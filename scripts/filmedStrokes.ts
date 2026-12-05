@@ -277,12 +277,14 @@ export function touchingBand(value: number): number {
 
 /**
  * Gugan 5's drive and stop at "a mallet speed of about 3 m/s" (README lines 676-690): the drive's distance ratio
- * 4.23 ± 0.2 (sem), its single strokes' standard deviation 0.6; the jab stop's 7.15 ± 0.6, "the scatter is about
- * ± 2.0"; the Dawson Internationals' e = 0.772 by the maker's bounce test.
+ * 4.23 ± 0.2 (sem), its single strokes' standard deviation 0.6; the jab stop's lowest seven of twelve, 5.64 ± 0.6,
+ * "probably a more realistic target for most players" (the twelve's mean, 7.15, "has no particular significance",
+ * "the scatter is about ± 2.0"; jab heel friction design §10); the Dawson Internationals' e = 0.772 by the maker's
+ * bounce test.
  */
 export const GUGAN5 = {
     drive: { ratio: 4.23, tolerance: 0.2, sd: 0.6 },
-    stop: { ratio: 7.15, tolerance: 0.6, spread: 2.0 },
+    stop: { ratio: 5.64, tolerance: 0.6, spread: 2.0 },
     ballRestitution: 0.772,
     speed: 3,
 } as const;

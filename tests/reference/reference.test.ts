@@ -473,8 +473,8 @@ describe("the ratio targets (P2b.2b.2c.2 design §5.1)", () => {
     it("gives Gugan 5's drive and stop ratios with his tolerances as bounds", () => {
         expect(ratioTargetsReference.drive.ratio.value).toBe(4.23);
         expect(ratioTargetsReference.drive.ratio.bounds).toEqual([4.03, 4.43]);
-        expect(ratioTargetsReference["stop-ac"].ratio.value).toBe(7.15);
-        expect(ratioTargetsReference["stop-ac"].ratio.bounds).toEqual([6.55, 7.75]);
+        expect(ratioTargetsReference["stop-ac"].ratio.value).toBe(5.64);
+        expect(ratioTargetsReference["stop-ac"].ratio.bounds).toEqual([5.04, 6.24]);
         expect(ratioTargetsReference.drive.speed.value).toBe(3);
         expect(ratioTargetsReference["stop-ac"].speed.value).toBe(3);
     });

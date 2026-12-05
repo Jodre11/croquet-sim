@@ -1,7 +1,7 @@
 # The jab's heel friction: design
 
-Status: implemented, 2026-12-05 (engine 0.48.0): option A's stance with the dig allowed (§5, rulings 4–6). Gugan's
-heel brake is not yet reproduced (§8): open.
+Status: superseded by §10, 2026-12-05 (engine 0.49.0): the stop struck on the up at the plain stance with a 5 mm jab;
+the jab stance of §7–§9 withdrawn. Gugan's heel brake is not reproduced (§9): a recorded gap.
 
 ## 1. Goal
 
@@ -228,3 +228,37 @@ first tap and at the start of the second, both over the planned contact speed U;
   objection), and a grounded sole is out of reach (§7). Neither is taken here.
 - **Status.** The outcome tests pass: Gugan 5's stop ratio in his band (6.72) and the coaches' AC stop in theirs
   (6.00). Acceptance 1, the second tap, is not met, and is recorded as a gap of the head–turf brake.
+
+## 10. On the up: the jab stance withdrawn (2026-12-05)
+
+- **What the jab stance did.** At the ball the head descended at 18.3° (3.0 m/s along the aim, 1.0 m/s down), as
+  steep as Gugan's slow full roll (16°), against 3.5° down at engine 0.47.0 and 6.0° up at the plain stance without a
+  jab. The descent was never checked against play.
+- **Gugan 5's target misread.** His twelve jab stops' mean, 7.15 ± 0.6, has "the scatter … about ± 2.0, which makes
+  it clear that … the value of the mean has no particular significance". The mean of the lowest seven, 5.64 ± 0.6, is
+  "probably a more realistic target for most players", and is the ratio his second tap of 0.400U belongs to. He finds
+  the jab "a hazard to the court". The target is now 5.64 ± 0.6 (`reference/swing.json`, `GUGAN5`), an assumption
+  from his text: the user ruled the stop's stroke, not the target.
+- **The user's rulings** (2026-12-05): "We're supposed to hit the ball on the up for a stop shot. Feet further back,
+  further forward in the arc. … the higher the ratio, the better the stopshot, but we shouldn't be damaging the
+  lawn." The AC stop returns to PLAIN_STOP (6° back, 22.5 mm below the face's centre); `JAB_STOP` is removed.
+- **The jab on the up.** A throwaway sweep on Gugan 5's setup at PLAIN_STOP, the angle read at the face's first touch:
+
+  | Dip onset | Jab | Ratio | At the ball | Deepest | Turf |
+  |---|---|---|---|---|---|
+  | on time | 0–5 mm | 4.73–4.76 | 6.0° up | 0 | – |
+  | 5 ms early | 1, 3, 5 mm | 4.89, 5.24, 5.56 | 5.1°, 3.2°, 1.2° up | 0 | – |
+  | 5 ms early | 6, 7 mm | 5.48, 5.55 | 0.3° up, 0.7° down | 0, 0.90 mm | –, rubs |
+  | 10 ms early | 1, 2, 3 mm | 5.03, 5.33, 5.56 | 4.1°, 2.2°, 0.3° up | 0 | – |
+  | 10 ms early | 4, 5 mm | 5.32, 5.38 | 1.6°, 3.5° down | 0 | – |
+  | 3 ms early | 7, 8 mm | 5.48, 5.58 | 2.0°, 1.4° up | 0.92, 1.71 mm | –, yield |
+
+  The clean stops on the up top out at about 5.56. **Default: 5 mm from 5 ms early**, the head still rising 1.2° and
+  never touching the turf. 3 mm from 10 ms early gives the same ratio at 0.3°: barely on the up.
+- **Its cost.** The dip, still under way as the balls part, brings the hold to its grip limit in the follow-through
+  (follow-grip-limit; no class, the balls gone, design A8 item 5): the canonical stop, and the text book from power
+  0.5 (was 1.0). 3 mm from 10 ms early does not slip on the canonical stop.
+- **Card** `2026-12-05-stop-on-the-up` (engine 0.49.0), the guard's new baseline: Gugan 5's stop 5.81 against 5.64 ±
+  0.6 (z 0.28), the coaches' AC stop 4.81 (band 4.1–6.2); nothing else moves; objective 6.64.
+- **What stays.** Rulings 4–6 (the dig, the lawn, the early jab) stand for any jab that reaches the turf; §7–§9's
+  measurements stay as the record of the jab stance and the head–turf brake.

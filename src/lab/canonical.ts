@@ -14,7 +14,7 @@ import {
     DEFAULT_TIMING,
     DEFAULT_WINDOW,
     defaultProfile,
-    JAB_STOP,
+    PLAIN_STOP,
 } from "../engine/swing/profile";
 import {
     CROQUET_STROKES,
@@ -76,9 +76,9 @@ export interface CanonicalOptions {
     readonly body?: Partial<SwingProfile["body"]>;
 }
 
-/** A preset's canonical contact height `up` (m): the AC stop's jab stance's (JAB_STOP), 0 otherwise. */
+/** A preset's canonical contact height `up` (m): the AC stop's stance's (PLAIN_STOP), 0 otherwise. */
 export function canonicalUp(type: StrokeType): number {
-    return type === "stop-ac" ? JAB_STOP.up : 0;
+    return type === "stop-ac" ? PLAIN_STOP.up : 0;
 }
 
 /**

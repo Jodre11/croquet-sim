@@ -41,14 +41,7 @@ import {
 import { simulateShot } from "../../../src/engine/shot";
 import { FINGER_REACH, FIST, RING_HEIGHT, handsForLean } from "../../../src/engine/swing/hands";
 import { MAX_BACK_ANGLE, planDownswing, scanDownswing } from "../../../src/engine/swing/downswing";
-import {
-    DEFAULT_JAB,
-    HAND_BREADTH,
-    ON_TIME,
-    SLOPE_HOLD,
-    defaultProfile,
-    shapeOf,
-} from "../../../src/engine/swing/profile";
+import { HAND_BREADTH, ON_TIME, SLOPE_HOLD, defaultProfile, shapeOf } from "../../../src/engine/swing/profile";
 import {
     CROQUET_STROKES,
     STROKE_TYPES,
@@ -558,9 +551,8 @@ const CANONICAL_APPROACH: Readonly<Record<StrokeType, number>> = {
     // P2b.2b.2c.2d: the stance, 5° back at 22.5 mm below the face's centre (was 11.1829e-3 at 4° and 20 mm).
     // Shapes design §8, ruling 19: the stance 6° back (was 9.27283e-3 at 5°).
     // Engine 0.47.0: the jab's dip, half done at contact, raises the approach 2.5 mm (was 4.614e-3). Jab heel friction
-    // design §7: the jab stance, its head as low as its jab allows, the 11.5 mm of §5 ruling 4 (was 7.114e-3 at 6°
-    // back, 22.5 mm below; 1.6054e-3 at 12.5 mm).
-    "stop-ac": 1.10544e-3,
+    // design §10: the dip from 5 ms early, less of it done at contact (was 7.114e-3).
+    "stop-ac": 5.239e-3,
     // P2b.2b.2b.2c: the mallet (was 0.1189e-3).
     "stop-gc": 6.2186e-3,
     // P2b.2b.2b.2c: the mallet: CANONICAL_CLEARANCE's (was 29.5203e-3, 36.6544e-3 and 39.7589e-3).
@@ -575,9 +567,8 @@ const CANONICAL_APPROACH: Readonly<Record<StrokeType, number>> = {
 const DEFAULT_LEAN: Readonly<Record<StrokeType, number>> = {
     "single-ball": 0,
     drive: 0,
-    // P2b.2b.2c.2d: the stance's lean (was -4). Shapes design §8, ruling 19: -6 (was -5). Jab heel friction design
-    // §7: the jab stance's -3.
-    "stop-ac": -3,
+    // P2b.2b.2c.2d: the stance's lean (was -4). Shapes design §8, ruling 19: -6 (was -5).
+    "stop-ac": -6,
     "stop-gc": 0,
     "half-roll": 24,
     "full-roll": 31,
@@ -600,10 +591,11 @@ describe("the default profile's canonical setups", () => {
     it.each(STROKE_TYPES)("%s starts at contact, by its planned clearance, its approach as planned", (type) => {
         const world = defaultWorld();
         const c = buildContact(canonicalSetup(type, { world }), world);
-        // The pass roll's hands push from 10 ms before contact (2026-11-23), and the AC stop's jab dips from 10 ms before
-        // it (2026-11-27), so their impacts start there, the head still on the downswing above its clearance at contact.
+        // The pass roll's hands push from 10 ms before contact (2026-11-23), and the AC stop's jab dips from 5 ms before
+        // it (jab heel friction design §10; was 10 ms), so their impacts start there, the head still on the downswing
+        // above its clearance at contact.
         const early = type === "pass-roll" || type === "stop-ac";
-        expect(arcOf(c).contactAt).toBe(early ? 0.01 : 0);
+        expect(arcOf(c).contactAt).toBe(type === "pass-roll" ? 0.01 : early ? 0.005 : 0);
         if (early) {
             expect(headLowestPoint(c, c.head)).toBeGreaterThan(CANONICAL_CLEARANCE[type]);
         } else {
@@ -629,15 +621,17 @@ describe("the default profile's canonical setups", () => {
         }
     });
 
-    it("meets the turf before the ball at the AC stop's jab stance without its jab, and only at the ball with it", () => {
-        // Jab heel friction design §7: the jab stance sets the head as low as the default jab allows. The jab's dip,
-        // under way at contact, is planned into the downswing, which it raises; without it the downswing's front edge
-        // meets the turf before the ball (the early jab's weak strike), so the impact starts there.
+    it("rises 6° into the AC stop without its jab, the face tilted up as much, and less with it", () => {
+        // P2b.2b.2c.2d: the stance's lean (was 4°). Shapes design §8, ruling 19: 6° (was 5°). The jab's dip, under way
+        // at contact (2026-11-27), takes the head in on a flatter path.
         const world = defaultWorld();
         const jabbed = canonicalSetup("stop-ac", { world });
         const plain = { ...jabbed, stroke: { ...jabbed.stroke, jab: 0, timing: ON_TIME } };
-        expect(arcOf(buildContact(jabbed, world)).contactAt).toBe(0.01);
-        expect(arcOf(buildContact(plain, world)).contactAt).toBeGreaterThan(0.05);
+        const c = buildContact(plain, world);
+        expect(arcOf(c).theta0).toBeCloseTo(6 * DEG, 15);
+        expect(rotate(c.orientation, vec3(1, 0, 0)).z).toBeCloseTo(Math.sin(6 * DEG), 12);
+        expect(c.velocity.z).toBeGreaterThan(0);
+        expect(arcOf(buildContact(jabbed, world)).theta0).toBeLessThan(arcOf(c).theta0);
     });
 
     it("places the GC stop's target GC_STOP_GAP ahead and live, and refuses a gap on a croquet stroke", () => {
@@ -1261,10 +1255,9 @@ describe("the jab (P2b.2b.2b.3 design §6.1)", () => {
     it("deepens the planned dip by the jab, on the dip's own timing", () => {
         const setup = canonicalSetup("stop-ac");
         const plain = planStroke(setup, world).contact.drive as TrackDrive;
-        // Deeper than the default: a shallower jab at the jab stance meets the turf before the ball, moving the start.
-        const jab = (DEFAULT_JAB["stop-ac"] as number) + 0.003;
-        const jabbed = planStroke({ ...setup, stroke: { ...setup.stroke, jab } }, world).contact.drive as TrackDrive;
-        expect(jabbed.arc.dip.depth).toBe(setup.profile.drive["stop-ac"].handDrop + jab);
+        const jabbed = planStroke({ ...setup, stroke: { ...setup.stroke, jab: 0.003 } }, world).contact
+            .drive as TrackDrive;
+        expect(jabbed.arc.dip.depth).toBe(setup.profile.drive["stop-ac"].handDrop + 0.003);
         expect(jabbed.arc.dip.start).toBe(plain.arc.dip.start);
         expect(jabbed.arc.dip.duration).toBe(plain.arc.dip.duration);
     });

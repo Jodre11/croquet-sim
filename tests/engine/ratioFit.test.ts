@@ -290,7 +290,7 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
 
 describe("Gugan's mallet (design 'My calls', §8.1)", () => {
     // About 33 s locally: each pass of each preset's solve plans the contact 62 times and the stroke's speed once.
-    // Jab heel friction design §7: about 100 s alone with the grounded jab, 213 s under the full suite's load.
+    // Under the full suite's load it has passed 150 s (2026-12-05).
     it("gives an effective mass of 2.30 ball masses on each preset, the lean kept, the default untouched", () => {
         for (const type of ["drive", "stop-ac", "single-ball"] as const) {
             const before = structuredClone(defaultProfile.mallet);

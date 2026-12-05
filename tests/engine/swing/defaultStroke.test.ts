@@ -88,7 +88,7 @@ describe("the default follow-through timing", () => {
     it("gives every stroke type a valid timing, on time but for the pass roll's early push and the AC stop's jab", () => {
         const early: Partial<Record<StrokeType, StrokeTiming>> = {
             "pass-roll": { ...ON_TIME, hands: -0.01 },
-            "stop-ac": { ...ON_TIME, dip: -0.01 },
+            "stop-ac": { ...ON_TIME, dip: -0.005 },
         };
         expect(Object.keys(DEFAULT_TIMING).sort()).toEqual([...STROKE_TYPES].sort());
         for (const type of STROKE_TYPES) {

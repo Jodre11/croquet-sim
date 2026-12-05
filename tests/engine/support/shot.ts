@@ -5,7 +5,6 @@
 import { faceHalfHeight } from "../../../src/engine/impact/shape";
 import { handsAheadFor, handsOf, headShapeOf, plannedSpeed, stanceLean } from "../../../src/engine/swing/buildContact";
 import { MAX_BACK_ANGLE } from "../../../src/engine/swing/downswing";
-import { PLAIN_STOP, stopStance } from "../../../src/engine/swing/profile";
 import {
     STROKE_TYPES,
     type MalletHeadProfile,
@@ -28,15 +27,7 @@ import {
     canonicalSetup,
     type CanonicalOptions,
 } from "../../../src/lab/canonical";
-import {
-    TEST_CHAIN,
-    TEST_FLEX,
-    TEST_GRIP_LIMIT,
-    TEST_HEAD,
-    TEST_PENDULUM_FORCE,
-    TEST_PUSH_BODY_MASS,
-    TEST_PUSH_FORCE,
-} from "./impact";
+import { TEST_CHAIN, TEST_FLEX, TEST_GRIP_LIMIT, TEST_HEAD, TEST_PENDULUM_FORCE, TEST_PUSH_BODY_MASS, TEST_PUSH_FORCE } from "./impact";
 
 export { CANONICAL_STRIKER, DEFAULT_CROQUET_GAP, GC_STOP_GAP, PASS_SPLIT, canonicalSetup, type CanonicalOptions };
 
@@ -350,18 +341,4 @@ export function regimeOf(setup: ShotSetup): 1 | 2 | 3 {
         return 1;
     }
     return backswing === swingReference[type].defaultBackswing.value ? 2 : 3;
-}
-
-/**
- * An AC stop `setup` played at the plain stop's stance (PLAIN_STOP: 6° back, the ball 22.5 mm below the face's
- * centre) in place of the jab stance (jab heel friction design §7): its profile's stop-ac stance and its contact's
- * height. For the tests that pin the plain stop's mechanisms. Test support only.
- */
-export function atPlainStop(setup: ShotSetup): ShotSetup {
-    const { stroke, profile } = setup;
-    return {
-        ...setup,
-        stroke: { ...stroke, contact: { ...stroke.contact, up: PLAIN_STOP.up } },
-        profile: { ...profile, stance: { ...profile.stance, "stop-ac": stopStance(PLAIN_STOP) } },
-    };
 }

@@ -367,13 +367,15 @@ describe("the re-anchor at the departure (roll launch design §3.1)", () => {
         "latches the %s's departure but neither re-anchors nor guides its check (amendment 3)",
         (type) => {
             // Before this design both stops followed through with no flag; the guide or the re-anchor on the check
-            // brought both to follow-grip-limit and the AC stop's to follow-turf-yield and follow-head-deep.
+            // brought both to follow-grip-limit and the AC stop's to follow-turf-yield and follow-head-deep. Jab heel
+            // friction design §10: the AC stop's jab, dipping from 5 ms early, is still under way as the balls part and
+            // brings its hold to the grip limit (follow-grip-limit, no class); no turf flag.
             const setup = canonicalSetup(type, { world: lawn });
             const { contact } = planStroke(setup, lawn);
             const { result, follow } = simulateStroke(contact, setup.balls, lawn);
             expect(result.departure).toBeDefined();
             expect(result.anchor).toBeUndefined();
-            expect(follow.flags).toEqual([]);
+            expect(follow.flags).toEqual(type === "stop-ac" ? ["follow-grip-limit"] : []);
         },
         60_000,
     );
