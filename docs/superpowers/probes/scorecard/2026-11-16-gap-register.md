@@ -153,6 +153,12 @@ gap before the re-catch.
 - **Ruling** (2026-11-17): a check, played on Gugan 5's own balls (e 0.772). Card `2026-11-17-gugan5-check`: drive
   3.79 (z −2.2), stop 5.66 (z −2.5); objective 18.80 → **11.19**, its whole fall the family's removal. The slow
   test's stop assertion plays the same balls and is marked `it.fails`.
+- **Drive diagnosed** (2026-12-05, engine 0.49.0, throwaway probes, no change). The stroke is not short: as the
+  impact ends neither ball spins and their settled rolling speeds give (v₂/w₁)² 4.49, above Gugan's 4.23 and his
+  calculated 4.12. The run-out loses it: the lawn's speed slope c (0.27 s/m, fitted to Gugan 4's court) slows the
+  faster croqueted ball more. Gugan 5 assumes "a uniform friction force" on his "fairly fast court" and his drives
+  bear it out. Gugan 5's drive and stop against c: 0.27, 3.77 and 5.81; 0.16, 3.96 and 6.17; 0.08, 4.13 and 6.51; 0,
+  4.36 and 6.95 (the stop at c 0 without its jab 5.87, 3 mm 6.52).
 
 ## G4. The croqueted ball's lift in the full and pass rolls
 
@@ -1289,6 +1295,8 @@ since the baseline. `gapProbe head-speed --half` (new option) and throwaway trac
   table, so its L1 (model +1.9 z) carries that variation.
 - **Open.** Ball 1 leaving with the head, as Gugan sees it, needs the second and third contacts' balance changed in
   every roll, not the half roll's settings; it would reopen the full and pass rolls' fit adopted above.
+- **Closed as a recorded gap** (user, 2026-12-05: "close it"). The half rolls play clean and the coaches' half roll
+  sits in its band; Gugan's half rolls' w₁/U stays high.
 
 ## The stop shots aren't stoppy (2026-11-23)
 
