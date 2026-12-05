@@ -518,10 +518,10 @@ function ownClass(
     if (!point.holds) {
         return { klass: "mishit", reason: offPointReason(point) };
     }
-    // A jab digs its heel into the turf on purpose once the face is on the ball (jab heel friction design §5, rulings 4
-    // and 6; user 2026-11-27 "Allow the jab's dig", 2026-12-05): that yield and depth stay in the run's events and
-    // flags, recorded, not a class. A dig before the face meets the ball is the early jab, the player's mistake, and
-    // stays a turf fault.
+    // A jab digs its heel into the turf on purpose once the face is on the ball (jab heel friction design §5, ruling 4;
+    // user 2026-11-27 "Allow the jab's dig", 2026-12-05): that yield and depth stay in the run's events and flags,
+    // recorded, not a class. A dig before the face meets the ball is the early jab, the player's mistake, and stays a
+    // turf fault (§5, item 6: the design's call, for the user to confirm).
     const firstFace = run.result.timeline[faceKey(setup.striker)]?.[0]?.start ?? Infinity;
     const jabbed = (setup.stroke.jab ?? 0) > 0;
     for (const kind of ["impact-head-deep", "turf-yield"]) {
