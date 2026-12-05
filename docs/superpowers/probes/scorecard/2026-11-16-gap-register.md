@@ -1280,7 +1280,10 @@ since the baseline. `gapProbe head-speed --half` (new option) and throwaway trac
 - **An inelastic re-contact is not the fix.** A throwaway face restitution for closures below 1 m/s, 0.05–0.6, does
   bring ball and head together, but in the full and pass rolls the hands then carry the ball: C1F, C3F, C10F, C3P and
   C10P read w₁/U 0.83–1.27, pushes. Gugan's e(U) also gives 0.86 at these speeds, and he finds "no clear evidence" the
-  ball and mallet are touching after the first millisecond.
+  ball and mallet are touching after the first millisecond. Re-run as damping on the re-closure of a ball pressed
+  over 1 mm into the turf (2026-12-05, engine 0.49.0, throwaway, canonical rolls): the late contacts happen in every
+  roll at 3.0–3.6 mm, not the half roll's alone, and gain 1.5 already lets the hands carry the half roll's ball
+  (1.88 m/s leaving, was 1.32); from gain 2–3 every roll is carried for 30–100 ms.
 - **Gugan on the half rolls' distances:** the measured and calculated runs agree "not so good for the two
   half-rolls", the balls "not rolling over the same pieces of grass"; C10H's L1 per w₁² is 0.68 of C3H's in his
   table, so its L1 (model +1.9 z) carries that variation.
