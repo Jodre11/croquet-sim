@@ -180,9 +180,9 @@ never falls; p_y/k_w = 1.477 mm).
   default on the band's floor would leave it on any later change). Implementation's 12.5 mm had been fitted to the
   band's centre, not to the smallest that works.
 - **The ratio comes from the dig, not from Gugan's brake** (corrected by §9: below 9.5 mm the strike is late). Up
-  to 9 mm the ratio barely moves (5.30–5.48). It jumps where the heel passes the depth limit and rises with the dig. The second
-  tap stays at 0.426–0.438U at every depth, against Gugan's 0.400U: the head is not braked before the second tap. Acceptance 1 is not met. Open: diagnosed next,
-  on the reference lawn (ruling 5).
+  to 9 mm the ratio barely moves (5.30–5.48). It jumps where the heel passes the depth limit and rises with the
+  dig. The second tap stays at 0.426–0.438U at every depth, against Gugan's 0.400U: the head is not braked before
+  the second tap. Acceptance 1 is not met. Open: diagnosed next, on the reference lawn (ruling 5).
 - **The lawn's resilience** (ruling 4's "Perhaps the lawn is more resilient than we think"). The model's turf bears a
   ball elastically to Gugan 4's 7.2 mm (A4R; k_w·w about 1.2 MPa, no set), yet under the head it sets from 240 kPa,
   1.48 mm, Crum's static bearing of sand rootzones. A static figure probably understates turf struck for about a
