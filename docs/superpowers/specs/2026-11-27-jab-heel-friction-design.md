@@ -1,6 +1,7 @@
 # The jab's heel friction: design
 
-Status: draft, 2026-11-27. Rulings open (§5).
+Status: implemented, 2026-12-05 (engine 0.48.0): option A's stance with the dig allowed (§5, rulings 4–6). Gugan's
+heel brake is not yet reproduced (§8): open.
 
 ## 1. Goal
 
@@ -93,7 +94,24 @@ The heel's back edge would dig into the turf and plough, Reece's N_c on the edge
    a very weak strike. Also, if the shot is very hard, it may be impractical to jab the ground. The timing gets more
    difficult ... and you may damage the lawn."
 3. **Turf contact.** **Ruled: damage stays a fault** (same account). A grounded sole rubs the turf without damage. A
-   jab that raises turf-yield or impact-head-deep is reported as a fault and is not exempted.
+   jab that raises turf-yield or impact-head-deep is reported as a fault and is not exempted. **Superseded by ruling
+   4** once §7 found a clean grounded sole out of reach.
+4. **The jab's dig.** **Ruled: "Allow the jab's dig"** (user, 2026-11-27, on §7's finding). Then (user, 2026-12-05):
+   "Depth wise it should be the smallest amount that makes the shot work. If that damages the lawn then we can't stop
+   it enough. It's a grey area or a compromise around what damaging the lawn means. But obviously, to get friction, we
+   are going to be in contact. Perhaps the lawn is more resilient than we think." The default jab is the smallest
+   that puts Gugan 5's stop inside his band (§8): 11.5 mm. Its dig is recorded, not a fault. Neither the model's 2 mm
+   depth limit (`headDeepLimit`, derived, bounds 2–7.2 mm) nor the Laws' test (C29.19.5: a slow ball deflected by
+   more than a ball's width) is a mathematical line, and the model's lawn keeps no dents to run the Laws' test on.
+5. **The lawn decides.** **Ruled** (user, 2026-12-05): "a slow ball is very different on a fast lawn versus a slow
+   lawn and the flexibility of the lawn differs massively between a hard lawn and a slow lawn". The jab's dig, its
+   brake and whether it damages the lawn are properties of the lawn. The default is fixed on the reference lawn, the
+   turf of Gugan's films (`bedModulus`, `turfYield`); P3's lawn presets carry both with their pace, and re-judge the
+   jab per preset (roadmap, provisional numbers).
+6. **The early jab stays a fault.** The design's call (an assumption, for the user to confirm), under the user's
+   account (ruling 2: "The mistake that players make is jabbing before contact"): only the dig from the face's first
+   contact with the striker's ball on is exempt. turf-yield or impact-head-deep before it classes the
+   run as turf (`runClass`). The follow-through's turf flags stay exempt for a jab, its heel still in the turf.
 
 ## 6. What the user's account adds to acceptance
 
@@ -133,3 +151,38 @@ These are measurements on Gugan 5's setup. In each one the dip starts 10 ms earl
   Gugan 5 gives 0.400U and a ratio of 7.15. The model reaches his ratio only by digging the heel about 2.7 mm into
   the turf, beyond the 2 mm damage limit. The turf rule (§5, ruling 3) forbids that, so option A as specified cannot
   meet acceptance 1–3 together. This needs the user's ruling.
+
+## 8. The smallest jab that works (2026-12-05)
+
+Measured on Gugan 5's setup at the jab stance (lean −3°, the ball at the face's centre, his mallet at 3 m/s, the dip
+from 10 ms early), engine 0.48.0. A throwaway sweep reading the card's `gugan5` stop, the second tap as the jab check
+reads it, the head's lowest point over the impact, and the deepest column's set, δ − p_y/k_w (the law's own, as a set
+never falls; p_y/k_w = 1.477 mm).
+
+| Jab (mm) | Ratio | Second tap / U | Deepest (mm) | Set (mm) | Turf events |
+|---|---|---|---|---|---|
+| 0 | 5.31 | 0.430 | 1.95 | 0.47 | yield |
+| 5.0 | 5.39 | 0.431 | 1.17 | 0 | – |
+| 7.0 | 5.38 | 0.433 | 0.77 | 0 | – |
+| 8.0 | 5.44 | 0.426 | 1.16 | 0 | – |
+| 9.0 | 5.30 | 0.435 | 1.78 | 0.30 | yield |
+| 9.5 | 6.25 | 0.438 | 2.64 | 1.17 | yield, deep |
+| 10.0 | 6.42 | 0.435 | 2.74 | 1.26 | yield, deep |
+| 11.0 | 6.51 | 0.432 | 2.91 | 1.43 | yield, deep |
+| 11.1 | 6.55 | 0.432 | 2.93 | 1.45 | yield, deep |
+| **11.5** | **6.72** | 0.430 | 3.00 | 1.53 | yield, deep |
+| 12.0 | 6.97 | 0.428 | 3.09 | 1.62 | yield, deep |
+| 12.5 | 7.21 | 0.427 | 3.18 | 1.70 | yield, deep |
+
+- **The default: 11.5 mm** (ruling 4). Gugan's band, 7.15 ± 0.6, is entered at 11.1 mm, on its floor. The default is
+  the first half-millimetre step inside it (an assumption: a player's jab is not set to a tenth of a millimetre, and a
+  default on the band's floor would leave it on any later change). Implementation's 12.5 mm had been fitted to the
+  band's centre, not to the smallest that works.
+- **The ratio comes from the dig, not from Gugan's brake.** Up to 9 mm the ratio barely moves (5.30–5.48). It jumps
+  where the heel passes the depth limit and rises with the dig. The second tap stays at 0.426–0.438U at every depth,
+  against Gugan's 0.400U: the head is not braked before the second tap. Acceptance 1 is not met. Open: diagnosed next,
+  on the reference lawn (ruling 5).
+- **The lawn's resilience** (ruling 4's "Perhaps the lawn is more resilient than we think"). The model's turf bears a
+  ball elastically to Gugan 4's 7.2 mm (A4R; k_w·w about 1.2 MPa, no set), yet under the head it sets from 240 kPa,
+  1.48 mm, Crum's static bearing of sand rootzones. A static figure probably understates turf struck for about a
+  millisecond. A lawn preset's `turfYield` is the lever, with its pace (ruling 5).

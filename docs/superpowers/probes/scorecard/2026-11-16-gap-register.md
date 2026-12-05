@@ -1331,6 +1331,21 @@ second tap is at 0.415U plain, already near his jab's, and the jab raises it (0.
 rises with the jab (4.86, 5.59, 6.07, 6.57; 10 mm digs) through the striker's ball's flight and spin (no hop, more
 backspin), not the mallet's braking. Open.
 
+The jab's heel friction (design `specs/2026-11-27-jab-heel-friction-design.md`, engine 0.48.0, card
+`2026-12-05-stop-jab-smallest`). Option A's grounded sole proved out of reach: a sole low enough to land meets the turf
+before the ball (the early jab, shown unprompted), and a heel landing cleanly is a corner that yields at once. The
+user's rulings: "Allow the jab's dig" (2026-11-27); the smallest jab that makes the shot work, damage a grey area, the
+lawn perhaps more resilient (2026-12-05); and the jab, its brake and its damage are properties of the lawn (2026-12-05).
+The AC stop now plays at the jab stance (3° back, the ball at the face's centre; `JAB_STOP`), Table 5's filmed stops at
+the plain one (`PLAIN_STOP`), and the default jab is 11.5 mm, the first half-millimetre step inside Gugan 5's band: his
+stop 6.72 against 7.15 ± 0.6 (was 5.59; z −2.60 → −0.71), the heel 3.0 mm deep with a 1.5 mm set. The coaches' AC
+stop 4.68 → 6.00 (band 4.1–6.2). Nothing else on the card moves; objective 6.64 unchanged; pass 123, near 30, miss 36.
+The 12.5 mm card first implemented, fitted to the band's centre, is kept as `2026-11-27-stop-jab-grounded` (Gugan 5
+7.21, coaches' 6.12). The dig from the face's first contact
+on is recorded, not a fault; an earlier dig, the early jab, stays a turf fault. **Still open:** the second tap is
+0.43U at every depth against Gugan's 0.400U, so the ratio comes from the dig and not from his brake before the second
+tap. Diagnosed next, on the reference lawn; lawn firmness waits for P3's presets.
+
 ## The pass roll doesn't pass (2026-11-23)
 
 Engine 0.45.0. The user, watching the viewer: the pass roll "doesn't actually pass". The text book's ratio is 1.05

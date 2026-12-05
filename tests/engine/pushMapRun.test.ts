@@ -466,6 +466,22 @@ describe("the push map practises (P2b.2b.2c.3b.1 plan Task 7)", () => {
         expect(runClass(setup, turf, NONE, ON, null)).toEqual({ klass: "turf", reason: "follow-turf-yield" });
     });
 
+    it("records a jab's dig from the strike on, and classes an early jab's dig as turf (jab heel friction §5)", () => {
+        const jabbed = { ...setup, stroke: { ...setup.stroke, jab: 0.0115 } };
+        const dig = (t: number) =>
+            stubRun(jabbed.striker, [
+                { kind: "turf-yield", t },
+                { kind: "impact-head-deep", t },
+            ]);
+        // From the face's first contact (10 ms) on, the dig is the jab's, recorded and not a class (ruling 4).
+        expect(runClass(jabbed, dig(0.01), NONE, ON, null)).toEqual({ klass: null, reason: null });
+        expect(runClass(jabbed, stubRun(jabbed.striker, [], ["follow-turf-yield"]), NONE, ON, null).klass).toBeNull();
+        // Before it, the early jab: the player's mistake, still a turf fault (ruling 6).
+        expect(runClass(jabbed, dig(0.0099), NONE, ON, null)).toEqual({ klass: "turf", reason: "impact-head-deep" });
+        // Without a jab the same dig is a turf fault wherever it falls.
+        expect(runClass(setup, dig(0.01), NONE, ON, null)).toEqual({ klass: "turf", reason: "impact-head-deep" });
+    });
+
     it("classes a contact that never ends as unlawful, after the turf (plan C-d1)", () => {
         const capped = stubRun(setup.striker, [{ kind: "impact-cap", t: 0.45 }]);
         expect(runClass(setup, capped, NONE, ON, null)).toEqual({ klass: "unlawful", reason: "impact-cap" });

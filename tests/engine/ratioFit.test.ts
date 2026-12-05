@@ -290,6 +290,7 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
 
 describe("Gugan's mallet (design 'My calls', §8.1)", () => {
     // About 33 s locally: each pass of each preset's solve plans the contact 62 times and the stroke's speed once.
+    // Jab heel friction design §7: about 100 s alone with the grounded jab, 213 s under the full suite's load.
     it("gives an effective mass of 2.30 ball masses on each preset, the lean kept, the default untouched", () => {
         for (const type of ["drive", "stop-ac", "single-ball"] as const) {
             const before = structuredClone(defaultProfile.mallet);
@@ -298,7 +299,7 @@ describe("Gugan's mallet (design 'My calls', §8.1)", () => {
             expect(leanOf(setup, WORLD)).toBeCloseTo(leanOf(canonicalSetup(type), WORLD), 12);
             expect(defaultProfile.mallet).toEqual(before);
         }
-    }, 150_000);
+    }, 300_000);
     it("throws when the target mass lies outside the bracket", () => {
         // Review focus 5: a world whose ball is so heavy that 2.30 m_b exceeds the heaviest head's effective mass.
         expect(() => gugansMallet("drive", 3, heavyBallWorld())).toThrow(/drive.*outside/);

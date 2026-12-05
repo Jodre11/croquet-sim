@@ -38,7 +38,7 @@ import type { World } from "../../../src/engine/types";
 import { defaultWorld } from "../../../src/engine/world";
 import { ballAt, testWorld } from "../support/fixtures";
 import { TEST_GRIP_LIMIT } from "../support/impact";
-import { backswingFor, canonicalSetup, testProfile } from "../support/shot";
+import { atPlainStop, backswingFor, canonicalSetup, testProfile } from "../support/shot";
 import { openWorld } from "../../../scripts/openLawn";
 import { canonicalPower, mapSetup, textBook } from "../../../scripts/pushMapRun";
 import NO_PUSH_BASELINE from "./fixtures/noPushBaseline.json";
@@ -452,7 +452,8 @@ describe("the planned brake (P2b.2b.2c.2d design §4.1)", () => {
         // variant's grip (bottom hand 0.45 m, both grips 0.1), which gives the figures above unchanged. At the hands
         // together and the firm top hand the brake never stops the head short: begun 60, 80, 100, 120 or 150 ms
         // (MAX_LEAD) early, the head meets the ball at 2.54–2.67 m/s.
-        const setup = braked(0.06);
+        // Jab heel friction design §7: pinned at the plain stance (6° back, 22.5 mm below), where it was measured.
+        const setup = atPlainStop(braked(0.06));
         const jab = {
             ...setup,
             stroke: { ...setup.stroke, grip: { bottom: 0.45, gripTension: 0.1, bottomGrip: 0.1 } },
@@ -503,6 +504,9 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // Engine 0.47.0 (user ruling 2026-11-27): stop-ac re-captured with its 5 mm jab dipping from 10 ms before
         // contact. Blue 1.610216 m/s (was 1.592938), leaving at −0.038 m/s vertically (was +0.220, a hop); red
         // 3.301695 (was 3.298087); the finish 0.14678 s (was 0.141675).
+        // Jab heel friction design §7: stop-ac re-captured at its jab stance (3° back, at the face's centre) with its
+        // 11.5 mm jab grounding the heel (§5, ruling 4: the smallest that works). Blue 1.045005 m/s (was 1.610216),
+        // leaving at +0.204 m/s vertically; red 3.298992 (was 3.301695); the finish 0.07737 s (was 0.14678).
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 

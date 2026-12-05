@@ -41,7 +41,7 @@ import {
     stanceLean,
 } from "../src/engine/swing/buildContact";
 import { FIST, handsForLean } from "../src/engine/swing/hands";
-import { ON_TIME, defaultProfile } from "../src/engine/swing/profile";
+import { ON_TIME, PLAIN_STOP, defaultProfile } from "../src/engine/swing/profile";
 import {
     CROQUET_STROKES,
     type ShotSetup,
@@ -839,12 +839,17 @@ export function digestGrid(
 }
 
 /**
- * guganSetup's options for a Gugan 4 filmed stroke on `preset`: the AC stop plain, no jab and its dip on time, as Gugan
- * filmed it ("an uppish mallet stroke", Gugan 4 §9; user ruling 2026-11-27, play each shot as Gugan did); none for
- * the other presets.
+ * guganSetup's options for a Gugan 4 filmed stroke on `preset`: the AC stop plain, at its stance (PLAIN_STOP), no jab
+ * and its dip on time, as Gugan filmed it ("an uppish mallet stroke", Gugan 4 §9; user ruling 2026-11-27, play each
+ * shot as Gugan did); none for the other presets.
  */
-export function asFilmed(preset: StrokeType): { readonly jab?: number; readonly timing?: StrokeTiming } {
-    return preset === "stop-ac" ? { jab: 0, timing: ON_TIME } : {};
+export function asFilmed(preset: StrokeType): {
+    readonly jab?: number;
+    readonly timing?: StrokeTiming;
+    readonly lean?: number;
+    readonly up?: number;
+} {
+    return preset === "stop-ac" ? { jab: 0, timing: ON_TIME, lean: PLAIN_STOP.lean, up: PLAIN_STOP.up } : {};
 }
 
 /**

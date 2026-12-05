@@ -127,7 +127,7 @@
             "power": 0.5,
             "klass": null,
             "reason": null,
-            "strokeEffort": 23.672161177457728,
+            "strokeEffort": 24.041970862321747,
             "pushEffort": 0,
             "coupleShare": 0,
             "pushImpulse": 0,
@@ -140,8 +140,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.5977452064303321,
-                    "ratio": 5.210642537799165,
+                    "range": 0.37236960083025394,
+                    "ratio": 8.657808962370813,
                     "splitAtRest": 0
                 }
             },
@@ -157,7 +157,7 @@
             "power": 0.5,
             "klass": null,
             "reason": null,
-            "strokeEffort": 23.672161177457728,
+            "strokeEffort": 24.041970862321747,
             "pushEffort": 0,
             "coupleShare": 0,
             "pushImpulse": 0,
@@ -170,24 +170,24 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.5977452064303321,
-                    "ratio": 5.210642537799165,
+                    "range": 0.37236960083025394,
+                    "ratio": 8.657808962370813,
                     "splitAtRest": 0
                 }
             },
             "firmness": 0.5,
-            "sigma": 0.3639744729645185
+            "sigma": 0.36528255591375086
         }
     },
     {
         "type": "stop-ac",
-        "power": 0.9435576606673687,
+        "power": 0.9368116594367327,
         "hold": "found",
         "sample": {
-            "power": 0.9435576606673687,
+            "power": 0.9368116594367327,
             "klass": null,
             "reason": null,
-            "strokeEffort": 32.51898544512129,
+            "strokeEffort": 32.908731163169,
             "pushEffort": 0,
             "coupleShare": 0,
             "pushImpulse": 0,
@@ -200,8 +200,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.1490103284498119,
-                    "ratio": 4.683963957155293,
+                    "range": 0.8959211011569934,
+                    "ratio": 5.999819992497669,
                     "splitAtRest": 0
                 }
             },
@@ -211,13 +211,13 @@
     },
     {
         "type": "stop-ac",
-        "power": 0.9435576606673687,
+        "power": 0.9368116594367327,
         "hold": 0.5,
         "sample": {
-            "power": 0.9435576606673687,
+            "power": 0.9368116594367327,
             "klass": null,
             "reason": null,
-            "strokeEffort": 32.51898544512129,
+            "strokeEffort": 32.908731163169,
             "pushEffort": 0,
             "coupleShare": 0,
             "pushImpulse": 0,
@@ -230,8 +230,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.1490103284498119,
-                    "ratio": 4.683963957155293,
+                    "range": 0.8959211011569934,
+                    "ratio": 5.999819992497669,
                     "splitAtRest": 0
                 }
             },

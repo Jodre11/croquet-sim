@@ -22,7 +22,14 @@ import { STROKE_TYPES, type ShotSetup } from "../../src/engine/swing/types";
 import { BALL_IDS, type BallId, type BallState, type Hoop, type World } from "../../src/engine/types";
 import { defaultWorld, hoopHalfSpan, hoopLateral } from "../../src/engine/world";
 import { TEST_GRIP_LIMIT, recorder } from "./support/impact";
-import { CANONICAL_CLEARANCE, CANONICAL_STRIKER, GC_STOP_GAP, backswingFor, canonicalSetup } from "./support/shot";
+import {
+    CANONICAL_CLEARANCE,
+    CANONICAL_STRIKER,
+    GC_STOP_GAP,
+    atPlainStop,
+    backswingFor,
+    canonicalSetup,
+} from "./support/shot";
 import { boundaryJumps } from "./support/trajectory";
 
 const WORLD = defaultWorld();
@@ -463,8 +470,17 @@ describe("simulateShot", () => {
         // breadth of lever. The user's hypothesis that more leverage would keep them inside it is a P2b.2b.2c.3b item.
         // P2b.2b.2c.3b gate stage 1 (user ruling 2026-11-05): the 11 mm dip removed (was ["follow-grip-limit"]): the
         // hold's grip limit came with the dip, and the hands now hold the canonical stop inside it.
+        // Jab heel friction design §7 (user ruling 2026-11-27, "Allow the jab's dig"; was ["turf-lift"]): the canonical
+        // stop jabs 11.5 mm at 3° back (§5, ruling 4), its heel grounding between the taps; the face meets the ball at
+        // 10.005 ms, the head yields the turf at 11.375 ms and passes the depth limit at 11.830 ms, then lifts it twice.
+        // A jab's dig after the face meets the ball is recorded, not a fault (ruling 6); the follow-through stays clean.
         const outcome = simulateShot(canonicalSetup("stop-ac"), undefined, { trajectory: true });
-        expect(outcome.impact.events.map((e) => e.kind)).toEqual(["turf-lift"]);
+        expect(outcome.impact.events.map((e) => e.kind)).toEqual([
+            "turf-yield",
+            "impact-head-deep",
+            "turf-lift",
+            "turf-lift",
+        ]);
         const flags = (outcome.trajectory as SwingTrajectory).flags;
         expect(flags).toEqual([]);
     });
@@ -741,10 +757,13 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
         // variant's grip. At the hands together and the firm top hand the 2 mm jab never meets the turf in the impact
         // (events ["turf-lift"] alone), so the default grip no longer shows the turf's braking.
         // Engine 0.47.0: the dip on time, as measured (the AC stop's default jab dips 10 ms early).
-        const jabbed = canonicalSetup("stop-ac", {
-            croquetGap: 0,
-            stroke: { jab: J_ON, grip: JAB_GRIP, timing: ON_TIME },
-        });
+        // Jab heel friction design §7: pinned at the plain stance (6° back, 22.5 mm below), where it was measured.
+        const jabbed = atPlainStop(
+            canonicalSetup("stop-ac", {
+                croquetGap: 0,
+                stroke: { jab: J_ON, grip: JAB_GRIP, timing: ON_TIME },
+            }),
+        );
         const { impact, turf } = braking(jabbed);
         const dug = impact.timeline["head/turf"]?.[0] as ContactInterval;
         expect(dug).toBeDefined();
@@ -808,13 +827,17 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
     // at 1 mm both runs double-tap the striker's ball (on time 0.005–1.095 and 1.265–2.620 ms, early 30.355–31.450
     // and 31.635–32.985 ms), and along the lawn the early one leaves faster, 1.5050 against 1.4661 m/s.
     const onTimeDip = () =>
-        simulateShot(canonicalSetup("stop-ac", { croquetGap: 0, stroke: { jab: J_EARLY, timing: ON_TIME } })).impact;
+        simulateShot(
+            atPlainStop(canonicalSetup("stop-ac", { croquetGap: 0, stroke: { jab: J_EARLY, timing: ON_TIME } })),
+        ).impact;
     const earlyOutcome = () =>
         simulateShot(
-            canonicalSetup("stop-ac", {
-                croquetGap: 0,
-                stroke: { jab: J_EARLY, timing: { arc: 0, hands: 0, dip: -0.03 } },
-            }),
+            atPlainStop(
+                canonicalSetup("stop-ac", {
+                    croquetGap: 0,
+                    stroke: { jab: J_EARLY, timing: { arc: 0, hands: 0, dip: -0.03 } },
+                }),
+            ),
         );
     const earlyDip = () => earlyOutcome().impact;
 
@@ -882,7 +905,8 @@ describe("the head's turf contact after the strike (P2b.2b.2b.3; user ruling 202
         // contact the head rests on the turf from 17.9 ms to 178 ms at up to 21 N.
         // P2b.2b.2c.3b gate stage 1 (user ruling 2026-11-05): the preset's 11 mm dip removed, so the case asks for it as
         // a jab (was the preset's): without it the head never meets the turf.
-        const base = canonicalSetup("stop-ac", { world: WORLD });
+        // Jab heel friction design §7: pinned at the plain stance (6° back, 22.5 mm below), where it was measured.
+        const base = atPlainStop(canonicalSetup("stop-ac", { world: WORLD }));
         // Engine 0.47.0: the dip on time, as measured (the AC stop's default jab dips 10 ms early).
         const preset = { ...base.stroke, drive: 0, jab: 0.011, timing: ON_TIME };
         const setup = { ...base, stroke: preset };

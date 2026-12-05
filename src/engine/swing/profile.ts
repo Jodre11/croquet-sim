@@ -93,6 +93,31 @@ function stanceFromLean(lean: number, up: number, hands: Omit<SwingStance, "hand
     return { handsAhead: handsAheadFor(lean, hands.top, up, REFERENCE_GEOMETRY), ...hands };
 }
 
+/** An AC stop's stance at contact: the shaft's lean (rad, forward positive) and the contact's height `up` (m). */
+export interface StopStance {
+    readonly lean: number;
+    readonly up: number;
+}
+
+/**
+ * The plain AC stop's stance (shapes design §8, ruling 19): 6° back, the ball met 22.5 mm below the face's centre,
+ * the head clear of the turf ("an uppish mallet stroke", Gugan 4 §9). Gugan 4's filmed stops play it (asFilmed).
+ */
+export const PLAIN_STOP: StopStance = { lean: -6 * DEG, up: -0.0225 };
+
+/**
+ * The jab stop's stance (jab heel friction design §7; user rulings 2026-11-27): 3° back, the ball met at the face's
+ * centre, the head as low as it goes without meeting the turf before contact (that edge at 0.18 mm up on both the
+ * default and Gugan's mallet, at 1.5–5 m/s), so the jab drives its heel into the turf through the taps. Lower, the
+ * downswing's front edge meets the turf before the ball: the early jab's weak strike.
+ */
+export const JAB_STOP: StopStance = { lean: -3 * DEG, up: 0 };
+
+/** The AC stop's swing stance at `stance`, on its hands from the lean and its grips (gripTension 1, bottomGrip 0.1). */
+export function stopStance(stance: StopStance): SwingStance {
+    return leaningStance("stop-ac", stance.lean, stance.up, { gripTension: 1, bottomGrip: 0.1 });
+}
+
 /**
  * A stance whose hands follow the lean (hands-from-lean design §3): the law (handsForLean) at `lean` on the default
  * mallet with the type's fist, and the type's grips.
@@ -381,7 +406,9 @@ export const defaultProfile: SwingProfile = {
         // the contact the ratio is 5.07 or 5.16. On Gugan's mallet the step no longer flips the branch: at 0.75 mm
         // the stop is 6.9323, 6.9430 and 6.9540 at dt/2, dt and 2·dt (was 5.9661, 5.9660 and 6.5810).
         // Hands-from-lean design §3: the same hands, the law's held flat behind lean 0.
-        "stop-ac": leaningStance("stop-ac", -6 * DEG, -0.0225, { gripTension: 1, bottomGrip: 0.1 }),
+        // Jab heel friction design §7 (user ruling 2026-11-27, "A is what the player does in practice"): the jab
+        // stance, JAB_STOP's, replaces the plain stop's (PLAIN_STOP, kept for Gugan 4's filmed stops).
+        "stop-ac": stopStance(JAB_STOP),
         // The lower hand low and firm, checking the swing through its lever just after contact (prototype). User
         // ruling (2026-11-14, hands-from-lean gate): "Hands for GC stop are like half roll, without the lean": the
         // half roll's hands, held at its own lean 0 whatever the shot's lean (was bottom 0.45 m).
@@ -457,13 +484,17 @@ export const DEFAULT_WINDOW: Readonly<Partial<Record<StrokeType, number>>> = {
 };
 
 /**
- * The planner's default jab per stroke type (m; stroke.jab); absent: none. The AC stop's 5 mm, its dip begun 10 ms
- * before contact (DEFAULT_TIMING), is Gugan's jab (user ruling 2026-11-27, over the 2026-11-05 no-dip ruling): the head
- * descending through the strike softens its second catch of the striker's ball, which sets a plain stop's ratio.
- * Canonical ratio 4.16 → 4.71 on the 10 s lawn, the turf clean to power 1.1; deeper or later jabs dig the turf.
+ * The planner's default jab per stroke type (m; stroke.jab); absent: none. The AC stop's 11.5 mm, its dip begun 10 ms
+ * before contact (DEFAULT_TIMING), is Gugan's jab (user ruling 2026-11-27, over the 2026-11-05 no-dip ruling): at the
+ * jab stance (JAB_STOP) it drives the heel into the turf through the taps. The smallest jab that makes the shot work
+ * (user ruling 2026-12-05; jab heel friction design §5, ruling 4, §8): on the half-millimetre grid, the first whose
+ * Gugan 5 stop ratio lies inside his band, 6.72 (Gugan 7.15 ± 0.6; the band's floor is reached at 11.1 mm). Its heel
+ * digs 3.0 mm and sets 1.5 mm, recorded as the jab's cost, not a fault (user ruling 2026-11-27, "Allow the jab's
+ * dig"; runClass). Its second tap stays 0.43U at every depth (Gugan 0.400U): the ratio does not yet come from Gugan's
+ * heel friction (§8). Fixed on the reference lawn; re-judged per lawn preset (ruling 5). Was 5 mm at the plain stance.
  */
 export const DEFAULT_JAB: Readonly<Partial<Record<StrokeType, number>>> = {
-    "stop-ac": 0.005,
+    "stop-ac": 0.0115,
 };
 
 /** Every action on time. */
