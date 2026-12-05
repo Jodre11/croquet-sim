@@ -1343,8 +1343,17 @@ stop 4.68 → 6.00 (band 4.1–6.2). Nothing else on the card moves; objective 6
 The 12.5 mm card first implemented, fitted to the band's centre, is kept as `2026-11-27-stop-jab-grounded` (Gugan 5
 7.21, coaches' 6.12). The dig from the face's first contact
 on is recorded, not a fault; an earlier dig, the early jab, stays a turf fault. **Still open:** the second tap is
-0.43U at every depth against Gugan's 0.400U, so the ratio comes from the dig and not from his brake before the second
-tap. Diagnosed next, on the reference lawn; lawn firmness waits for P3's presets.
+0.43U at every depth against Gugan's 0.400U.
+
+Diagnosed (design §9, 2026-12-05). Below 9.5 mm the shallower jab's flatter approach meets the turf from about 5 ms
+and strikes the ball 60–70 ms late, the early jab, classed turf; the ratio's jump at 9.5 mm is the strike coming on
+time. On time, the heel grounds during the first tap and the turf brakes the head by about 130 N between the taps,
+against the about 400 N Gugan's 0.463U to 0.400U needs (the design's earlier 175 N understated it). The bearing is
+elastic, the heel's corner alone: the turf's yield at its upper bound leaves the brake and the ratio as they are and
+cuts the set by a third, so a more resilient lawn changes the damage, not the stop. The face–turf friction at its
+upper bound raises the ratio to 7.58 and moves the second tap only to 0.420U. A gap of the head–turf brake, recorded:
+the stop's outcomes pass, and the 400 N needs a stiffer bed under the head or more of the sole pressed in, neither
+taken.
 
 ## The pass roll doesn't pass (2026-11-23)
 

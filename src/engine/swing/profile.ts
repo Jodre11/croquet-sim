@@ -491,7 +491,7 @@ export const DEFAULT_WINDOW: Readonly<Partial<Record<StrokeType, number>>> = {
  * Gugan 5 stop ratio lies inside his band, 6.72 (Gugan 7.15 ± 0.6; the band's floor is reached at 11.1 mm). Its heel
  * digs 3.0 mm and sets 1.5 mm, recorded as the jab's cost, not a fault (user ruling 2026-11-27, "Allow the jab's
  * dig"; runClass). Its second tap stays 0.43U at every depth (Gugan 0.400U): the ratio does not yet come from Gugan's
- * heel friction (§8). Fixed on the reference lawn; re-judged per lawn preset (ruling 5). Was 5 mm at the plain stance.
+ * heel friction (§9). Fixed on the reference lawn; re-judged per lawn preset (ruling 5). Was 5 mm at the plain stance.
  */
 export const DEFAULT_JAB: Readonly<Partial<Record<StrokeType, number>>> = {
     "stop-ac": 0.0115,

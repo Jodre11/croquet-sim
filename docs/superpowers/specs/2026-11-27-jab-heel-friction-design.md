@@ -178,11 +178,49 @@ never falls; p_y/k_w = 1.477 mm).
   the first half-millimetre step inside it (an assumption: a player's jab is not set to a tenth of a millimetre, and a
   default on the band's floor would leave it on any later change). Implementation's 12.5 mm had been fitted to the
   band's centre, not to the smallest that works.
-- **The ratio comes from the dig, not from Gugan's brake.** Up to 9 mm the ratio barely moves (5.30–5.48). It jumps
-  where the heel passes the depth limit and rises with the dig. The second tap stays at 0.426–0.438U at every depth,
+- **The ratio comes from the dig, not from Gugan's brake** (corrected by §9: below 9.5 mm the strike is late). Up
+  to 9 mm the ratio barely moves (5.30–5.48). It jumps where the heel passes the depth limit and rises with the dig. The second tap stays at 0.426–0.438U at every depth,
   against Gugan's 0.400U: the head is not braked before the second tap. Acceptance 1 is not met. Open: diagnosed next,
   on the reference lawn (ruling 5).
 - **The lawn's resilience** (ruling 4's "Perhaps the lawn is more resilient than we think"). The model's turf bears a
   ball elastically to Gugan 4's 7.2 mm (A4R; k_w·w about 1.2 MPa, no set), yet under the head it sets from 240 kPa,
   1.48 mm, Crum's static bearing of sand rootzones. A static figure probably understates turf struck for about a
   millisecond. A lawn preset's `turfYield` is the lever, with its pace (ruling 5).
+
+## 9. The brake between the taps, diagnosed (2026-12-05)
+
+Throwaway probes on Gugan 5's setup at the jab stance, engine 0.48.0: the head's speed along the aim at the end of the
+first tap and at the start of the second, both over the planned contact speed U; the turf's mean force along the aim
+(the brake) and vertical (the bearing) between the taps.
+
+- **Below 9.5 mm the strike comes late.** A shallower jab's approach is flatter: the head meets the turf from about
+  5 ms and runs along it, and the face reaches the ball 60–70 ms late (0 to 9 mm: at 68–81 ms; 9.5 mm and over: at
+  10.005 ms). That is the early jab of the user's account, and `runClass` classes it as turf
+  (`impact-mallet-grounded` before the first face contact). §8's jump in the ratio between 9 and 9.5 mm is the strike
+  coming on time, not the dig. From 9.5 mm every strike is on time.
+- **The brake works, but at a third of Gugan's.** At 11.5 mm the heel grounds at 10.17 ms, during the first tap. The
+  turf brakes the head by 95–165 N between the taps (mean 128 N, on a mean bearing of 237 N), and the head falls from
+  0.449U to 0.429U. Gugan's falls from 0.463U unrestricted to 0.400U. In the 0.38 ms between the model's taps that
+  needs about 400 N. §2's 175 N was estimated against the model's own 0.428U, not Gugan's 0.463U, and understated it.
+
+  | Jab (mm) | Override | Ratio | After tap 1 / U | Tap 2 / U | Brake (N) | Bearing (N) | Deepest (mm) | Set (mm) |
+  |---|---|---|---|---|---|---|---|---|
+  | 9.5 | – | 6.25 | 0.450 | 0.437 | 86 | 157 | 2.64 | 1.17 |
+  | 11.5 | – | 6.72 | 0.449 | 0.429 | 128 | 237 | 3.00 | 1.53 |
+  | 9.5 | turfYield 310 kPa (upper bound) | 6.25 | 0.450 | 0.437 | 86 | 157 | 2.58 | 0.67 |
+  | 11.5 | turfYield 310 kPa | 6.73 | 0.449 | 0.429 | 128 | 237 | 2.91 | 1.00 |
+  | 9.5 | headTurfFriction 0.7 (upper bound) | 6.74 | 0.448 | 0.431 | 117 | 157 | 2.60 | 1.12 |
+  | 11.5 | headTurfFriction 0.7 | 7.58 | 0.446 | 0.420 | 176 | 238 | 2.95 | 1.47 |
+
+- **A more resilient lawn changes the damage, not the stop.** At the yield's upper bound the bearing, the brake and the
+  ratio are unchanged and the set falls by a third (1.53 to 1.00 mm at 11.5 mm). Between the taps the bearing is
+  elastic, set by the depth and the area the heel's corner presses, not by the yield.
+- **The friction moves the ratio more than the tap.** At µ 0.7 the brake rises by 38 % and the ratio by 0.86, but the
+  second tap only to 0.420U. The model's ratio answers the turf's grip through the whole of the second tap and after,
+  not the head's speed at its start. So the second tap is not the lever on the ratio in the model that Gugan's
+  reading suggests.
+- **Where 400 N would come from.** About 800 N of bearing at µ 0.5: three times the corner's. Only a stiffer bed under
+  the head, or more of the sole pressed in, supplies it. The bed's modulus is fitted to the ball's bounce (option B's
+  objection), and a grounded sole is out of reach (§7). Neither is taken here.
+- **Status.** The outcome tests pass: Gugan 5's stop ratio in his band (6.72) and the coaches' AC stop in theirs
+  (6.00). Acceptance 1, the second tap, is not met, and is recorded as a gap of the head–turf brake.
