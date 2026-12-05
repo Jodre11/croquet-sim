@@ -105,3 +105,31 @@ export function worsened(before: Band, after: Band): boolean {
     const rank: Record<Band, number> = { pass: 0, near: 1, miss: 2 };
     return rank[after] > rank[before];
 }
+
+/** A target whose band class worsened against the baseline (design §7), with both measures and classes. */
+export interface Regression {
+    readonly id: string;
+    readonly before: { readonly measured: Measured; readonly band: Band };
+    readonly after: { readonly measured: Measured; readonly band: Band };
+}
+
+/**
+ * The standing guard's test (design §7): every one of `targets` whose band class worsens from `baseline`'s measures to
+ * `current`'s. A clean stroke that stops being clean, and a target the current run could not measure, worsen to miss.
+ */
+export function regressions(
+    targets: readonly Target[],
+    baseline: Readonly<Record<string, Measured>>,
+    current: Readonly<Record<string, Measured>>,
+): Regression[] {
+    const before = scoreAll(targets, baseline);
+    const after = scoreAll(targets, current);
+    return after
+        .map((a, i) => ({ a, b: before[i] as Scored }))
+        .filter(({ a, b }) => worsened(b.band, a.band))
+        .map(({ a, b }) => ({
+            id: a.target.id,
+            before: { measured: b.measured, band: b.band },
+            after: { measured: a.measured, band: a.band },
+        }));
+}

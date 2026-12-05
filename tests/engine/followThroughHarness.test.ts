@@ -199,6 +199,31 @@ describe("the follow-through harness (P2b.2b.2c.2d design §3.4)", () => {
             expect(Math.abs(routes.ratio - target.value)).toBeLessThanOrEqual(0.6);
         },
     );
+    // Reality scorecard design §7: Gugan 5's drive band, never asserted until now, played as the card plays it
+    // (scripts/scorecard/jobs.ts gugan5): no push, the canonical stance, timing and drive, on Gugan's mallet and balls.
+    // A known failure: 3.77 against 4.23 ± 0.2 (card 2026-12-05-stop-jab-smallest; gap register G3), so `.fails`
+    // turns red the day the drive reaches the band.
+    it.runIf(SLOW).fails(
+        "keeps the canonical drive's Gugan 5 ratio within the band at 3 m/s contact speed",
+        { timeout: 120_000 },
+        () => {
+            const target = ratioTargetsReference.drive.ratio;
+            const canonical = canonicalSetup("drive", { world: WORLD });
+            const setup = guganSetup("drive", 3, DEFAULT_CROQUET_GAP, {
+                world: WORLD,
+                gugan: true,
+                guideEffort: 0,
+                lean: leanOf(canonical, WORLD),
+                up: canonical.stroke.contact.up,
+                grips: "drive",
+                timing: DEFAULT_TIMING.drive,
+                drive: DEFAULT_DRIVE.drive,
+                contactSpeed: true,
+            });
+            const { routes } = playRoutes(setup, gugan5World(WORLD));
+            expect(Math.abs(routes.ratio - target.value)).toBeLessThanOrEqual(0.2);
+        },
+    );
     it("shares the canonical drive's strike among its taps", () => {
         // Every tap's impulse along aim over m_ball·w₁. The face's impulse on the striker's ball also carries the
         // croqueted ball's momentum through the balls' contact, so over the taps it is m_ball·(w₁ + v₂): the shares
