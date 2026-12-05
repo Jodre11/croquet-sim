@@ -108,10 +108,11 @@ The heel's back edge would dig into the turf and plough, Reece's N_c on the edge
    brake and whether it damages the lawn are properties of the lawn. The default is fixed on the reference lawn, the
    turf of Gugan's films (`bedModulus`, `turfYield`); P3's lawn presets carry both with their pace, and re-judge the
    jab per preset (roadmap, provisional numbers).
-6. **The early jab stays a fault.** The design's call (an assumption, for the user to confirm), under the user's
-   account (ruling 2: "The mistake that players make is jabbing before contact"): only the dig from the face's first
-   contact with the striker's ball on is exempt. turf-yield or impact-head-deep before it classes the
-   run as turf (`runClass`). The follow-through's turf flags stay exempt for a jab, its heel still in the turf.
+6. **The early jab is a fault if it damages the lawn.** **Ruled** (user, 2026-12-05, on the design's proposal: "Yes,
+   caveat, if it damages the lawn"). Only the dig from the face's first contact with the striker's ball on is exempt.
+   turf-yield or impact-head-deep before it, the model's damage, classes the run as turf (`runClass`). An early graze
+   that does neither is no fault: the strike is late and weak, its outcome and not a class. The follow-through's turf
+   flags stay exempt for a jab, its heel still in the turf.
 
 ## 6. What the user's account adds to acceptance
 
@@ -179,8 +180,8 @@ never falls; p_y/k_w = 1.477 mm).
   default on the band's floor would leave it on any later change). Implementation's 12.5 mm had been fitted to the
   band's centre, not to the smallest that works.
 - **The ratio comes from the dig, not from Gugan's brake** (corrected by §9: below 9.5 mm the strike is late). Up
-  to 9 mm the ratio barely moves (5.30–5.48). It jumps where the heel passes the depth limit and rises with the dig. The second tap stays at 0.426–0.438U at every depth,
-  against Gugan's 0.400U: the head is not braked before the second tap. Acceptance 1 is not met. Open: diagnosed next,
+  to 9 mm the ratio barely moves (5.30–5.48). It jumps where the heel passes the depth limit and rises with the dig. The second
+  tap stays at 0.426–0.438U at every depth, against Gugan's 0.400U: the head is not braked before the second tap. Acceptance 1 is not met. Open: diagnosed next,
   on the reference lawn (ruling 5).
 - **The lawn's resilience** (ruling 4's "Perhaps the lawn is more resilient than we think"). The model's turf bears a
   ball elastically to Gugan 4's 7.2 mm (A4R; k_w·w about 1.2 MPa, no set), yet under the head it sets from 240 kPa,
@@ -195,8 +196,11 @@ first tap and at the start of the second, both over the planned contact speed U;
 
 - **Below 9.5 mm the strike comes late.** A shallower jab's approach is flatter: the head meets the turf from about
   5 ms and runs along it, and the face reaches the ball 60–70 ms late (0 to 9 mm: at 68–81 ms; 9.5 mm and over: at
-  10.005 ms). That is the early jab of the user's account, and `runClass` classes it as turf
-  (`impact-mallet-grounded` before the first face contact). §8's jump in the ratio between 9 and 9.5 mm is the strike
+  10.005 ms). That is the early jab of the user's account. Under ruling 6 it is a turf fault where it damages the
+  lawn before the ball: at 0 mm the turf yields at 9.3 ms, the face meeting the ball at 80.9 ms. At 8 and 9 mm the
+  head only grazes before the ball (9 mm's yield, at 70.6 ms, follows the face's 68.5 ms: the jab's own dig), so the
+  strike is late and weak, no fault. At 5 mm the dragging head slips the grip before the strike (75.5 ms, the face at
+  78.2 ms): superhuman. §8's jump in the ratio between 9 and 9.5 mm is the strike
   coming on time, not the dig. From 9.5 mm every strike is on time.
 - **The brake works, but at a third of Gugan's.** At 11.5 mm the heel grounds at 10.17 ms, during the first tap. The
   turf brakes the head by 95–165 N between the taps (mean 128 N, on a mean bearing of 237 N), and the head falls from

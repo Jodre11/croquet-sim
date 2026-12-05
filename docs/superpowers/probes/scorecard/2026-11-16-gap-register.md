@@ -1346,7 +1346,8 @@ on is recorded, not a fault; an earlier dig, the early jab, stays a turf fault. 
 0.43U at every depth against Gugan's 0.400U.
 
 Diagnosed (design §9, 2026-12-05). Below 9.5 mm the shallower jab's flatter approach meets the turf from about 5 ms
-and strikes the ball 60–70 ms late, the early jab, classed turf; the ratio's jump at 9.5 mm is the strike coming on
+and strikes the ball 60–70 ms late, the early jab, a turf fault only where it yields the turf before the ball (user
+ruling 2026-12-05, "Yes, caveat, if it damages the lawn"); the ratio's jump at 9.5 mm is the strike coming on
 time. On time, the heel grounds during the first tap and the turf brakes the head by about 130 N between the taps,
 against the about 400 N Gugan's 0.463U to 0.400U needs (the design's earlier 175 N understated it). The bearing is
 elastic, the heel's corner alone: the turf's yield at its upper bound leaves the brake and the ratio as they are and
