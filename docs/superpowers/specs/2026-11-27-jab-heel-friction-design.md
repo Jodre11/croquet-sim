@@ -237,8 +237,8 @@ first tap and at the start of the second, both over the planned contact speed U;
 - **Gugan 5's target misread.** His twelve jab stops' mean, 7.15 ± 0.6, has "the scatter … about ± 2.0, which makes
   it clear that … the value of the mean has no particular significance". The mean of the lowest seven, 5.64 ± 0.6, is
   "probably a more realistic target for most players", and is the ratio his second tap of 0.400U belongs to. He finds
-  the jab "a hazard to the court". The target is now 5.64 ± 0.6 (`reference/swing.json`, `GUGAN5`), an assumption
-  from his text: the user ruled the stop's stroke, not the target.
+  the jab "a hazard to the court". The target is now 5.64 ± 0.6 (`reference/swing.json`, `GUGAN5`), confirmed by the
+  user (2026-12-05): "I agree, we are chasing mirages".
 - **The user's rulings** (2026-12-05): "We're supposed to hit the ball on the up for a stop shot. Feet further back,
   further forward in the arc. … the higher the ratio, the better the stopshot, but we shouldn't be damaging the
   lawn." The AC stop returns to PLAIN_STOP (6° back, 22.5 mm below the face's centre); `JAB_STOP` is removed.

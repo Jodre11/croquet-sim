@@ -1359,8 +1359,8 @@ taken.
 On the up (design §10, engine 0.49.0, card `2026-12-05-stop-on-the-up`, the guard's baseline). The jab stance struck
 down at 18°, unchecked against play; the user (2026-12-05): a stop is struck on the up, the feet further back, and the
 lawn is not damaged. Gugan 5's own text makes the twelve's mean, 7.15, of "no particular significance", and the lowest
-seven's 5.64 ± 0.6 his "more realistic target", the one his 0.400U belongs to: the target is now 5.64. The AC stop is
-back at the plain stance with a 5 mm jab from 5 ms early, the head rising 1.2° at the ball and clear of the turf:
+seven's 5.64 ± 0.6 his "more realistic target", the one his 0.400U belongs to: the target is now 5.64 (user,
+2026-12-05: "we are chasing mirages"). The AC stop is back at the plain stance with a 5 mm jab from 5 ms early, the head rising 1.2° at the ball and clear of the turf:
 Gugan 5's stop 5.81 (z 0.28), the coaches' 4.81. The dip brings the hold to its grip limit in the follow-through from
 power 0.5, the balls gone (no class). The head–turf brake stays a recorded gap; the stop is closed.
 
