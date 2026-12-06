@@ -277,9 +277,9 @@ export function touchingBand(value: number): number {
 
 /**
  * Gugan 5's drive and stop at "a mallet speed of about 3 m/s" (README lines 676-690): the drive's distance ratio
- * 4.23 ± 0.2 (sem), its single strokes' standard deviation 0.6; the jab stop's lowest seven of twelve, 5.64 ± 0.6,
- * "probably a more realistic target for most players" (the twelve's mean, 7.15, "has no particular significance",
- * "the scatter is about ± 2.0"; jab heel friction design §10); the Dawson Internationals' e = 0.772 by the maker's
+ * 4.23 ± 0.2 (sem), its single strokes' standard deviation 0.6; the jab stop's twelve's mean, 7.15 ± 0.6, "the
+ * scatter is about ± 2.0" (user ruling 2026-12-06 on Gugan 5's lawn; 5.64, the lowest seven's, from 2026-12-05); the
+ * Dawson Internationals' e = 0.772 by the maker's
  * bounce test; the lawn's speed slope c 0 (s/m): on his "well-grassed, closely-mown and fairly fast court" Gugan makes
  * "the usual assumption that the balls finally come to rest after their kinetic energy has been dissipated by a uniform
  * friction force", and his drives bear it out (4.23 measured against 4.12 calculated; user ruling 2026-12-06, gap
@@ -287,7 +287,7 @@ export function touchingBand(value: number): number {
  */
 export const GUGAN5 = {
     drive: { ratio: 4.23, tolerance: 0.2, sd: 0.6 },
-    stop: { ratio: 5.64, tolerance: 0.6, spread: 2.0 },
+    stop: { ratio: 7.15, tolerance: 0.6, spread: 2.0 },
     ballRestitution: 0.772,
     lawnSpeedSlope: 0,
     speed: 3,

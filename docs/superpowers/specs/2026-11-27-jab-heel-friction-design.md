@@ -260,5 +260,8 @@ first tap and at the start of the second, both over the planned contact speed U;
   0.5 (was 1.0). 3 mm from 10 ms early does not slip on the canonical stop.
 - **Card** `2026-12-05-stop-on-the-up` (engine 0.49.0), the guard's new baseline: Gugan 5's stop 5.81 against 5.64 ±
   0.6 (z 0.28), the coaches' AC stop 4.81 (band 4.1–6.2); nothing else moves; objective 6.64.
+- **Gugan 5's lawn** (2026-12-06, gap register G3). Gugan 5 now plays on its own lawn, its friction uniform as Gugan
+  assumes; there the default stop reads 6.95, and the target is the twelve's mean, 7.15 ± 0.6, again (user ruling):
+  the 5.64 retarget above answered Gugan 4's court's speed slope, not Gugan 5's stops. The stop is unchanged.
 - **What stays.** Rulings 4–6 (the dig, the lawn, the early jab) stand for any jab that reaches the turf; §7–§9's
   measurements stay as the record of the jab stance and the head–turf brake.

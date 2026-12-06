@@ -163,6 +163,9 @@ gap before the re-catch.
   `gugan5World`), as on its own balls; every other target keeps Gugan 4's court's slope. Card
   `2026-12-06-gugan5-lawn`, the guard's baseline: gugan5.drive 4.36 (z +0.65, pass; was 3.77, z −2.28); gugan5.stop
   6.95 against 5.64 ± 0.6 (z +2.18, miss; was 5.81, z +0.28), its target to be reconsidered; nothing else moves.
+- **Ruling** (2026-12-06): on Gugan 5's lawn the stop's target is the twelve's mean, 7.15 ± 0.6, again (5.64 from
+  2026-12-05). Card `2026-12-06-gugan5-stop-mean`, the guard's baseline: gugan5.stop 6.95 (z −0.34, pass); pass 124,
+  near 30, miss 35. G3 is closed: both Gugan 5 targets pass on his balls and lawn.
 
 ## G4. The croqueted ball's lift in the full and pass rolls
 

@@ -171,16 +171,16 @@ describe("the follow-through harness (P2b.2b.2c.2d design §3.4)", () => {
     // 5.64 ± 0.6, his "more realistic target"; the stop struck on the up with its 5 mm jab from 5 ms early reads 5.81.
     // About 40 s alone; past 120 s beside the scorecard's card run (2026-12-05).
     // Gap register G3 (user ruling 2026-12-06): Gugan 5 plays on its own lawn, its friction uniform (c 0, was Gugan 4's
-    // court's 0.27); the stop reads 6.95, above the band (5.81 on the old lawn), so this test is marked as a known
-    // failure while the stop's target is reconsidered.
-    it.runIf(SLOW).fails(
+    // court's 0.27); the stop reads 6.95 (5.81 on the old lawn), and the target is the twelve's mean, 7.15, again
+    // (user ruling 2026-12-06).
+    it.runIf(SLOW)(
         "keeps the canonical AC stop's Gugan 5 stop within the band at 3 m/s contact speed",
         { timeout: 300_000 },
         () => {
             // The stop at the canonical stance (lean 6° back, 22.5 mm below the face's centre) and timing (on time, so
             // the brake acts with the strike), on Gugan's mallet solved at that stance and the AC stop's own grips, at
             // the croquet gap Gugan measured: the ratio of the croqueted ball's travel to the striker's must stay
-            // within the mean's standard error of his 5.64 (the lowest seven of twelve; was the twelve's 7.15). The
+            // within the mean's standard error of his 7.15 (the lowest seven's 5.64 from 2026-12-05 to 2026-12-06). The
             // stance was set so that the head does not damage the turf (6.66 here; 7.34 at 6° and 20 mm, which dug 3.6 mm deep), not to match the ratio. Engine 0.47.0:
             // Gugan 5's stops are jab stops, played with the AC stop's default jab (5.59; 4.86 without). Jab heel
             // friction design §10: the jab 5 mm from 5 ms early, the head still rising at the ball (5.81).

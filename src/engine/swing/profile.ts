@@ -482,7 +482,7 @@ export const DEFAULT_WINDOW: Readonly<Partial<Record<StrokeType, number>>> = {
  * before contact (DEFAULT_TIMING), is Gugan's jab (user ruling 2026-11-27, over the 2026-11-05 no-dip ruling), sized
  * to the user's rulings of 2026-12-05 (jab heel friction design §10): the ball struck on the up, the lawn undamaged,
  * the ratio as high as those allow. At PLAIN_STOP it flattens the head's rise at the ball from 6.0° to 1.2°, the head
- * never touching the turf: Gugan 5's stop 5.81 on the card against his 5.64 ± 0.6, the coaches' AC stop 4.81. The
+ * never touching the turf: Gugan 5's stop 6.95 on his lawn against his 7.15 ± 0.6, the coaches' AC stop 4.81. The
  * clean stops on the up top out there (§10's sweep: 5.56 here, and 3 mm from 10 ms early at 0.3°; 4.75 without the
  * jab). Still under way as the balls part, the dip brings the hold to its grip limit in the follow-through from power
  * 0.5 (follow-grip-limit, no class). Was 11.5 mm at the jab stance (§8), and 5 mm from 10 ms early (engine 0.47.0),

@@ -87,12 +87,12 @@
         },
         "stop-ac": {
             "ratio": {
-                "value": 5.64,
+                "value": 7.15,
                 "unit": "1",
-                "bounds": [5.04, 6.24],
+                "bounds": [6.55, 7.75],
                 "source": "Gugan 5, Results for Stop-Shots (https://oxfordcroquet.org/tech/gugan5/)",
                 "provenance": "direct",
-                "note": "The mean of the lowest seven of twelve 'jab' stop-shots, 5.64 ± 0.6, which the bounds take as the tolerance: Gugan's \"probably a more realistic target for most players\", the ratio his second tap of 0.400U belongs to. The mean of all twelve, 7.15 ± 0.6 (scatter about ± 2.0), was the target until 2026-12-05; Gugan: \"the value of the mean has no particular significance\" (jab heel friction design §10). The Croquet Association's stop band is 4.1–6.2 (Project Croquet Dynamics, C3S, C10S and C20S), recorded beside the target and not fitted to."
+                "note": "The mean distance ratio of twelve 'jab' stop-shots, 7.15 ± 0.6 (the standard error of the mean), which the bounds take as the tolerance; the scatter of single strokes is about ± 2.0. Gugan: \"the value of the mean has no particular significance\", and the lowest seven's 5.64 ± 0.6 is \"probably a more realistic target for most players\"; 5.64 was the target from 2026-12-05 while Gugan 4's court's speed slope held the stop below 7.15, and on Gugan 5's own lawn (uniform friction) the twelve's mean is the target again (user ruling 2026-12-06; gap register G3, jab heel friction design §10). The Croquet Association's stop band is 4.1–6.2 (Project Croquet Dynamics, C3S, C10S and C20S), recorded beside the target and not fitted to."
             },
             "speed": {
                 "value": 3,

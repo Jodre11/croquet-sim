@@ -111,7 +111,7 @@ add({
     kind: "number",
     value: GUGAN5.stop.ratio,
     sigma: GUGAN5.stop.tolerance,
-    source: `${G5} stop, the lowest seven of twelve, 5.64 ± 0.6 (was the mean of twelve, 7.15)`,
+    source: `${G5} stop 7.15 ± 0.6 (sem), on Gugan 5's lawn (5.64, the lowest seven's, from 2026-12-05)`,
 });
 
 // Table 5 per stroke (fit; B1MS out, as Gugan), and the means.
