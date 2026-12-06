@@ -715,10 +715,17 @@ function solveGugansMallet(type: StrokeType, speed: number, world: World): Swing
 
 /**
  * `world` with Gugan 5's balls, the Dawson Internationals (ball–ball e GUGAN5.ballRestitution), in place of the card's
- * Table 1 balls: Gugan 5 is a check played on its own balls (the user's G3 ruling, gap register, 2026-11-17).
+ * Table 1 balls, and its lawn's speed slope GUGAN5.lawnSpeedSlope (Gugan's uniform friction) in place of Gugan 4's
+ * court's: Gugan 5 is a check played on its own balls and lawn (the user's G3 rulings, gap register, 2026-11-17 and
+ * 2026-12-06). The lawn's μ0 is kept: under a uniform friction the distance ratio does not depend on it.
  */
 export function gugan5World(world: World = defaultWorld()): World {
-    return { ...world, ballBall: { ...world.ballBall, restitution: GUGAN5.ballRestitution } };
+    const { lawn } = world;
+    return {
+        ...world,
+        ballBall: { ...world.ballBall, restitution: GUGAN5.ballRestitution },
+        lawn: { ...lawn, surfaceAt: (p) => ({ ...lawn.surfaceAt(p), rollingSpeedSlope: GUGAN5.lawnSpeedSlope }) },
+    };
 }
 
 /**

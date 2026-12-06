@@ -108,8 +108,8 @@ function table5(name: string): Record<string, Measured> {
 
 /**
  * Gugan 5's ratio for `type` at 3 m/s on his mallet, as the slow suite plays the stop (followThroughHarness), on
- * `world` (the standard court on Gugan 5's balls by default). The stop takes its default jab (engine 0.47.0): Gugan 5's
- * twelve stops are jab stops.
+ * `world` (the standard court on Gugan 5's balls and lawn by default, gugan5World). The stop takes its default jab
+ * (engine 0.47.0): Gugan 5's twelve stops are jab stops.
  */
 export function gugan5(type: "drive" | "stop-ac", world: World = gugan5World()): number {
     const canonical = canonicalSetup(type, { world });

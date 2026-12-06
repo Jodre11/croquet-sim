@@ -159,6 +159,10 @@ gap before the re-catch.
   faster croqueted ball more. Gugan 5 assumes "a uniform friction force" on his "fairly fast court" and his drives
   bear it out. Gugan 5's drive and stop against c: 0.27, 3.77 and 5.81; 0.16, 3.96 and 6.17; 0.08, 4.13 and 6.51; 0,
   4.36 and 6.95 (the stop at c 0 without its jab 5.87, 3 mm 6.52).
+- **Ruling** (2026-12-06): Gugan 5 plays on its own lawn, its friction uniform (`GUGAN5.lawnSpeedSlope` 0 in
+  `gugan5World`), as on its own balls; every other target keeps Gugan 4's court's slope. Card
+  `2026-12-06-gugan5-lawn`, the guard's baseline: gugan5.drive 4.36 (z +0.65, pass; was 3.77, z −2.28); gugan5.stop
+  6.95 against 5.64 ± 0.6 (z +2.18, miss; was 5.81, z +0.28), its target to be reconsidered; nothing else moves.
 
 ## G4. The croqueted ball's lift in the full and pass rolls
 
