@@ -4,4 +4,4 @@
  * card and points BASELINE at the new record in the same commit, naming each moved target in the commit and the gap
  * register.
  */
-export const BASELINE = "docs/superpowers/probes/scorecard/2026-12-06-user-calibration.json";
+export const BASELINE = "docs/superpowers/probes/scorecard/2026-12-06-c1f-settled.json";

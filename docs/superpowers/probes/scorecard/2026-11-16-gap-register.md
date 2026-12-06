@@ -1418,3 +1418,32 @@ within reach, the felt effort not the model's intensity. The user (2026-12-06): 
 problem, not a problem with the model". Both checks now measure the intensity that plays the yardage, passing within
 [0, 1] (σ 0.1): 30 yd at 0.582, 15 yd at 0.124. Card `2026-12-06-user-calibration`, the guard's baseline; pass 125,
 near 30, miss 34. The user's lawn speed is not known; the record assumes the reference 10 s lawn.
+
+## C1F's croqueted ball: read where Gugan read it (2026-12-06)
+
+Engine 0.49.0. C1F, the gentlest roll (U 1.2 m/s, held out), read its croqueted ball fast and short of topspin:
+v₂/U 0.826 against 0.725 (z +3.3), Ω₂ 5 against 39 (z −3.4). A throwaway trace of the croqueted ball against the turf,
+2 ms bins from the end of the ball–ball contact:
+
+| Roll | Ground's phase | v₂/U at its end (Gugan) | Ω₂ at its end (Gugan) | 15 mm window from contact |
+|---|---|---|---|---|
+| C1F | 0–16 ms, at the limit μ·N throughout | 0.753 (0.725) | 30 (39) | 15.1 ms |
+| C3F | 0–12 ms | 0.792 (0.886) | 13 (0) | 6.2 ms |
+| C10F | 0–10 ms | 0.806 (1.020) | 7 (−25) | 3.2 ms |
+| C3P | 0–12 ms | 0.784 (0.785) | 11 (0) | 5.5 ms |
+
+- **The model's ball settles where Gugan's does.** Pressed into the turf (N up to 4 mg), the croqueted ball slides at
+  the limit and trades speed for topspin until it unloads about 16 ms after the contact, then runs on at 0.753 U and
+  30 %. The 15 mm window (G1) averaged that whole phase at C1F's low speed; the faster rolls cross 15 mm in 3–6 ms,
+  before the ground has worked.
+- **Gugan read C1F after that phase.** Table 6 n.b. (ii), on C1F's Ω₂ (39*): "For this very gentle stroke, the initial
+  negative spin was rapidly overcome by the strong frictional torque acting during the early parts of the video
+  record, see figure 6"; §10.2: the deceleration lasts "up to about 15 ms", and the spin "appears to remain constant
+  after about 15 ms, at a rate corresponding to Ω 2 ≈ 0.4". For the other rolls "only for C1F was it possible to study
+  this in detail": their reads stay at the contact.
+- **A read change, not tuning.** C1F stays held out; no parameter moves. `scripts/table6.ts` gives C1F `settled`
+  0.015 s, and `rollFigures` starts its 15 mm window there (the later of that and the contact's end).
+- **Card** `2026-12-06-c1f-settled`, the guard's baseline: `t6.C1F.v2U` 0.753, z +3.30 → +0.92, and `t6.C1F.o2`
+  29.5, z −3.37 → −0.95, both miss → pass; no other row moves (the objective, on fit targets, stays 6.64). Pass 127,
+  near 30, miss 32.
+- **Still open on C1F:** the striker's ball's Ω₁ 73 against 100 (z −2.7) and w₁/U 0.615 against 0.667 (z −1.8, G6).

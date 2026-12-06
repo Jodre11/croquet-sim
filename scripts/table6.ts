@@ -12,7 +12,11 @@ import { playJudged, textBook, type PlayWatch } from "../src/lab/play";
 import { mapSetup, type RollType } from "./pushMapRun";
 import { READ_DELAY, readOut, type ReadSample } from "./ratioFit";
 
-/** One Table 6 row: U, w₁, Ω₁ (%), L₁ (m), v₂, Ω₂ (%), L₂ (m), as the speed-dependent lawn design §6 quotes them. */
+/**
+ * One Table 6 row: U, w₁, Ω₁ (%), L₁ (m), v₂, Ω₂ (%), L₂ (m), as the speed-dependent lawn design §6 quotes them; and,
+ * where Gugan read the croqueted ball only once the ground had worked on it, the time from the strike (s) at which
+ * his read begins (`settled`).
+ */
 export interface GuganRoll {
     readonly name: string;
     readonly type: RollType;
@@ -23,13 +27,18 @@ export interface GuganRoll {
     readonly v2: number;
     readonly o2: number;
     readonly l2: number;
+    readonly settled?: number;
 }
 
-// Gugan 4, Table 6: https://oxfordcroquet.org/tech/gugan4/
+// Gugan 4, Table 6: https://oxfordcroquet.org/tech/gugan4/. C1F's croqueted ball is read after the ground's friction,
+// Table 6 n.b. (ii): "For this very gentle stroke, the initial negative spin was rapidly overcome by the strong
+// frictional torque acting during the early parts of the video record, see figure 6"; §10.2: the deceleration lasts
+// "up to about 15 ms", and the spin "appears to remain constant after about 15 ms, at a rate corresponding to Ω 2 ≈
+// 0.4" (gap register, C1F's croqueted ball, 2026-12-06).
 export const ROLLS: readonly GuganRoll[] = [
     { name: "C3H", type: "half-roll", U: 3.55, w1: 1.35, o1: 92, l1: 3.12, v2: 3.35, o2: 0, l2: 7.67 },
     { name: "C10H", type: "half-roll", U: 6.5, w1: 2.6, o1: 94, l1: 7.83, v2: 6.8, o2: -35, l2: 18.0 },
-    { name: "C1F", type: "full-roll", U: 1.2, w1: 0.8, o1: 100, l1: 1.21, v2: 0.87, o2: 39, l2: 1.21 },
+    { name: "C1F", type: "full-roll", U: 1.2, w1: 0.8, o1: 100, l1: 1.21, v2: 0.87, o2: 39, l2: 1.21, settled: 0.015 },
     { name: "C3F", type: "full-roll", U: 2.71, w1: 1.61, o1: 93, l1: 3.66, v2: 2.4, o2: 0, l2: 4.39 },
     { name: "C10F", type: "full-roll", U: 5.1, w1: 2.9, o1: 90, l1: 8.49, v2: 5.2, o2: -25, l2: 10.5 },
     { name: "C25F", type: "full-roll", U: 8.01, w1: 4.01, o1: 90, l1: 20.27, v2: 7.1, o2: -23, l2: 25.1 },
@@ -170,7 +179,10 @@ export interface RollFigures {
     readonly l2: number | null;
 }
 
-/** `roll` played on `world` (the 13 s open lawn) and read as Gugan read it. */
+/**
+ * `roll` played on `world` (the 13 s open lawn) and read as Gugan read it: the croqueted ball over its window from the
+ * end of its contact with the striker's ball, or from `settled` where that is later.
+ */
 export function rollFigures(roll: GuganRoll, world: World): RollFigures {
     const none = { w1U: null, v2U: null, o1: null, o2: null, l1: null, l2: null };
     const power = powerFor(roll.type, roll.U, world);
@@ -181,7 +193,7 @@ export function rollFigures(roll: GuganRoll, world: World): RollFigures {
     const played: ShotSetup = setup;
     const r = readOut(played, world, {}, contact ?? undefined);
     const read = r.samples.find((s) => s.t >= r.time) ?? r.samples[r.samples.length - 1];
-    const two = windowRead(r.samples, croquetedRead(r, played, 0).t);
+    const two = windowRead(r.samples, Math.max(croquetedRead(r, played, 0).t, roll.settled ?? 0));
     const lawn = sample.byLawn?.[LAWN];
     const l1 = lawn?.range ?? null;
     const ratio = lawn?.ratio ?? null;
