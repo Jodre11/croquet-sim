@@ -267,21 +267,39 @@ function ca(name: string): Record<string, Measured> {
     return { [`ca.${name}.strike`]: release / c.ballSpeed, [`ca.${name}.lawn`]: travel / c.travel };
 }
 
-/** The user's yardages like for like (singleBallProbe's userChecks), on the 10 s open lawn. */
+/** Bisection steps on the intensity: 2^-12 of [0, 1], far below the check's σ of 0.1. */
+const USER_STEPS = 12;
+
+/**
+ * The user's yardages like for like (singleBallProbe's userChecks), on the 10 s open lawn: for each, the intensity
+ * that plays it from the 0.45 m backswing (a calibration record, USER_CHECKS), null where no intensity in [0, 1] does.
+ */
 function user(): Record<string, Measured> {
     const world = openWorld();
     const out: Record<string, Measured> = {};
-    const intensities: Readonly<Record<string, number>> = {
-        "user.single.0.45m.i0.4": 0.4,
-        "user.single.0.45m.i0.3": 0.3,
+    const yardsAt = (intensity: number): number => {
+        const setup = opened(canonicalSetup("single-ball", { world, stroke: { backswing: 0.45, intensity } }));
+        const shot = simulateShot(setup, world);
+        const start = (setup.balls.blue as BallState).position;
+        return length(horizontal(sub(shot.motion.rest.blue as Vec3, start))) / YARD;
     };
     for (const u of USER_CHECKS) {
-        const intensity = intensities[u.id] as number;
-        const setup = opened(canonicalSetup("single-ball", { world, stroke: { backswing: 0.45, intensity } }));
         try {
-            const shot = simulateShot(setup, world);
-            const start = (setup.balls.blue as BallState).position;
-            out[u.id] = length(horizontal(sub(shot.motion.rest.blue as Vec3, start))) / YARD;
+            if (yardsAt(0) > u.yards || yardsAt(1) < u.yards) {
+                out[u.id] = null;
+                continue;
+            }
+            let lo = 0;
+            let hi = 1;
+            for (let i = 0; i < USER_STEPS; i++) {
+                const mid = (lo + hi) / 2;
+                if (yardsAt(mid) < u.yards) {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            out[u.id] = (lo + hi) / 2;
         } catch {
             out[u.id] = null;
         }

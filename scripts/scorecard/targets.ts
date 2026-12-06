@@ -40,10 +40,16 @@ export const TABLE5_EXTRA: Readonly<Record<string, { readonly o1: number; readon
         C10D: { o1: 5, l1: 8.02, l2: 30.8 },
     };
 
-/** The user's yardages, like for like (roadmap "User play data and checks", 2026-10-08); one yard 0.9144 m. */
+/**
+ * The user's yardages, like for like (roadmap "User play data and checks", 2026-10-08); one yard 0.9144 m. A calibration
+ * record (user, 2026-12-06: "probably just a calibration problem, not a problem with the model"): the felt effort is
+ * not the model's intensity, so each check measures the intensity that plays its yardage from the 0.45 m backswing on
+ * the 10 s open lawn and passes while a player could give it, within [0, 1]. Was a number target at intensity 0.4 and
+ * 0.3 (25.1 and 22.1 yd against 30 and 15).
+ */
 export const USER_CHECKS = [
-    { id: "user.single.0.45m.i0.4", yards: 30, note: "single ball from about knee height at about 40% effort" },
-    { id: "user.single.0.45m.i0.3", yards: 15, note: "single ball from about knee height at about 30% (cast)" },
+    { id: "user.single.0.45m.30yd", yards: 30, note: "single ball from about knee height at about 40% effort" },
+    { id: "user.single.0.45m.15yd", yards: 15, note: "single ball from about knee height at about 30% (cast)" },
 ] as const;
 
 /** The pseudo-job of targets computed from other targets' measures (deriveMeans), never run by a worker. */
@@ -395,10 +401,10 @@ for (const u of USER_CHECKS) {
         job: "user",
         family: "user",
         use: "check",
-        kind: "number",
-        value: u.yards,
-        sigma: u.yards * TRAVEL_SHARE,
-        source: "roadmap, User play data and checks (2026-10-08)",
+        kind: "band",
+        band: [0, 1],
+        sigma: 0.1,
+        source: `roadmap, User play data and checks (2026-10-08): ${u.yards} yd, the intensity that plays it`,
         note: u.note,
     });
 }

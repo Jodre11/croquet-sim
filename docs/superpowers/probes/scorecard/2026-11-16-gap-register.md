@@ -1407,3 +1407,14 @@ P2b.2b.2b.2b, now passes: 1.7733 against 1.6505 m/s coasting.
 Cost: C25P (8.85 m/s) is out of the text book's reach, whose fastest planned contact at 36° is 8.82 m/s, so its rows
 score as unplayed (was clean, L2/L1 1.24). At 35° the reach is 8.86 m/s but the canonical pass is 0.99, a pass in name
 only. Kept at 36°; the choice is the user's.
+
+## The user's single balls: a calibration record (2026-12-06)
+
+Engine 0.49.0. The user's single balls from about knee height (0.45 m backswing): 30 yd at "about 40% effort" and
+15 yd at "about 30% (cast)". Played at intensity 0.4 and 0.3 the model gave 25.1 and 22.1 yd (the 15 yd a miss,
+z +2.4). From that backswing the model's distance on the 10 s lawn runs 7.5 yd at intensity 0, 13.7 at 0.1, 18.3 at
+0.2, 22.1 at 0.3, 25.1 at 0.4 and 28.0 at 0.5 (12 s lawn: 10.1 to 36.4; 14 s: 12.9 to 45.5): both yardages are well
+within reach, the felt effort not the model's intensity. The user (2026-12-06): "This is probably just a calibration
+problem, not a problem with the model". Both checks now measure the intensity that plays the yardage, passing within
+[0, 1] (σ 0.1): 30 yd at 0.582, 15 yd at 0.124. Card `2026-12-06-user-calibration`, the guard's baseline; pass 125,
+near 30, miss 34. The user's lawn speed is not known; the record assumes the reference 10 s lawn.
