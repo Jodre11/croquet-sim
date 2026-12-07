@@ -1447,3 +1447,15 @@ v₂/U 0.826 against 0.725 (z +3.3), Ω₂ 5 against 39 (z −3.4). A throwaway 
   29.5, z −3.37 → −0.95, both miss → pass; no other row moves (the objective, on fit targets, stays 6.64). Pass 127,
   near 30, miss 32.
 - **Still open on C1F:** the striker's ball's Ω₁ 73 against 100 (z −2.7) and w₁/U 0.615 against 0.667 (z −1.8, G6).
+
+## G2: the rolls' second contact (2026-12-07)
+
+C1F's striker's ball leaves at 0.593 U and Ω₁ 85 % (Gugan 0.667, 100 %). Traced (design
+`docs/superpowers/specs/2026-12-07-second-contact-design.md`): the model's second contact is two to four Hertz
+bounces over 10 ms at the wood's restitution, where Gugan films one continuous push of about 5 ms with the ball
+rolling up the face; C1F's last bounce lands as the ball leaves the turf, too late to spin it. A held re-catch (a
+re-closure's restitution 0.3), with the press spent on lift-off and with the hands re-anchored at the departure, was
+run on every Table 6 roll (throwaway, reverted): none qualifies. A held contact makes the hands carry ball 1 for
+20–100 ms; what ends the contact in the model is the hands, which have no law to yield to a ball running at the
+head's pace. Open, with the hands after the strike. The user (2026-12-07): adopt what works best over all shots,
+without special cases.
