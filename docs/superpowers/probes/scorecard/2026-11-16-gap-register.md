@@ -1489,3 +1489,24 @@ soft distances jump (p 0.05 0.70 m, 0.1 0.15, 0.125 0.53). Throwaway traces and 
   1. The user's soft-shot brake cannot be tested on rolls until this is understood.
 - **The re-hit at drive 1, p 0.2:** through the push the head keeps the slowing ball's pace (0.43 m/s at 50–100 ms);
   the finish's "no faster than the ball" cap acts only from the finish's start.
+
+## The soft roll brake (2026-12-07, engine 0.51.0)
+
+Why the brake did not brake: a negative drive scaled the push's gains, set to size a push (the rolls' handGain 0.1),
+so drive −1 slowed a roll's hands by only 10 % of their pace (0.60 → 0.54 m/s), and the hold springs drew the slowed
+head back onto the ball, the press firing at each closure. Adopted, one law for every shot:
+
+- **A brake slows the hands by its share of their own pace** along aim at contact, whatever the push's gain
+  (`buildContact.ts`): A = drive·V·aim/handWindow for drive < 0, so drive −1 brings them to rest in their window.
+- **A check presses nothing** (`pushIntent`, α < 0): a braking player does not push.
+- **A check whose hands stop short of the push's length** finishes at the brake's end (`integrate.ts` `finished`),
+  as it has no apex to wait for.
+
+Outcomes: card `2026-12-07-brake-probe` identical to the baseline (objective 6.53, pass 129, near 28, miss 32; no
+target moves; play pins unchanged), since no card shot brakes a roll. The full roll at drive −1, powers 0.05–0.4: clean
+at each, L1 0.01–0.53 m rising with power (was re-hits and carries to 1.95 m). The pass roll at drive −1: clean, ratio
+3.2–4.7, a stop shot. The full roll braked at canonical power (`firmness.test.ts`): ratio 1.075 → 9.18, a stop shot.
+
+Open: a part brake still re-hits. The full roll at drive −0.5 is unlawful (29.1.6.1) at p 0.1–0.3, L1 0.17–1.10 m: the
+hands keep half their pace through the push's length at a steady rate, overtaking the slowing ball; the finish's cap
+on the ball's pace acts only from the finish. The same cause as the drive-1 re-hit at p 0.175–0.2.

@@ -8,7 +8,9 @@
  *    law (P2b.2b.2c.1 design §4.4; P2b.2b.2c.3a design §4.1): ω₀ and the hands' V_c at contact, and from them the
  *    planned contact speed;
  * 3. the arcs' changes, against the planned speed: α = drive·speedGain·(speed/ℓ)/window, ℓ the pivot's distance from
- *    the head's centre, and A = drive·handGain·speed·aim/handWindow; the dip, handDrop deepened by the shot's jab,
+ *    the head's centre, and A = drive·handGain·speed·aim/handWindow, but for a brake (drive < 0) A = drive·V·aim/
+ *    handWindow, V the hands' pace along aim at contact, so drive −1 brings the hands to rest (soft roll brake,
+ *    2026-12-07); the dip, handDrop deepened by the shot's jab,
  *    over dropTime; the ground depth and the reach (the shot's, else the preset's); the coupling
  *    HAND_COUPLING; the hands the stance's, with the profile's body;
  * 4. the lead L, the earliest action's, or TURF_MARGIN before the downswing first meets the turf if that is earlier
@@ -966,7 +968,12 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
     const arc: SwingArc = {
         pivot: sub(planPose.pivot, scale(handsVelocity, lead)),
         pivotVelocity: handsVelocity,
-        pivotAcceleration: scale(aim, (stroke.drive * push.handGain * contactSpeed) / handWindow),
+        // A brake slows the hands by its share of their own pace, whatever the push's gain: the gains size a push,
+        // and at 0.1 drive −1 left a roll's hands at 90 % of their pace, carrying the head back onto the ball.
+        pivotAcceleration:
+            stroke.drive < 0
+                ? scale(aim, (stroke.drive * Math.max(0, dot(handsVelocity, aim))) / handWindow)
+                : scale(aim, (stroke.drive * push.handGain * contactSpeed) / handWindow),
         handStart: lead + timing.hands,
         handWindow,
         aim,

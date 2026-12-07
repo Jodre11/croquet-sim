@@ -451,8 +451,9 @@ function finished(
 ): boolean {
     const { push } = plan;
     if (kind === "check") {
-        // Moving hands carry a held head with them, at rest relative to them at once: wait for the hands' apex.
-        const apex = push === null ? null : handsApex(push);
+        // Moving hands carry a held head with them, at rest relative to them at once: wait for the hands' apex, or,
+        // where a full brake stops them short of the push's length (soft roll brake, 2026-12-07), their brake's end.
+        const apex = push === null ? null : (handsApex(push) ?? (push.end === null ? brakeEnd(plan) : null));
         if (push !== null && (apex === null || planned < apex)) {
             return false;
         }
@@ -1002,6 +1003,12 @@ function finish(
         }
     }
     return { ...run, headRegions, entryJumps: { count: jumps.count, worst: jumps.worst, keys: [...jumps.keys] } };
+}
+
+/** When a check's brake is over (s): both arcs' windows, after which the hands' plan is at rest along aim. */
+function brakeEnd(plan: PreparedTrack): number {
+    const { arc } = plan;
+    return Math.max(arc.arcStart + arc.window, arc.handStart + arc.handWindow);
 }
 
 /**

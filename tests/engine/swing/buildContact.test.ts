@@ -199,7 +199,13 @@ describe("buildContact, step by step", () => {
         const arc = arcOf(c);
         // The pendulum's contribution changes by drive·speedGain·speed over its window.
         expect(arc.alpha * pivotToCentre(c) * 0.02).toBeCloseTo(-0.5 * 0.4 * contactSpeed, 10);
-        expect(dist(arc.pivotAcceleration, scale(arc.aim, (-0.5 * 0.3 * contactSpeed) / 0.03))).toBeLessThan(1e-12);
+        // A brake slows the hands by its share of their own pace along aim, whatever handGain (soft roll brake,
+        // 2026-12-07).
+        const pace = Math.max(0, dot(arc.pivotVelocity, arc.aim));
+        expect(dist(arc.pivotAcceleration, scale(arc.aim, (-0.5 * pace) / 0.03))).toBeLessThan(1e-12);
+        const pushed = arcOf(planStroke(shot({ drive: 0.5 }, profile), WORLD).contact);
+        const speed = planStroke(shot({ drive: 0.5 }, profile), WORLD).contactSpeed;
+        expect(dist(pushed.pivotAcceleration, scale(pushed.aim, (0.5 * 0.3 * speed) / 0.03))).toBeLessThan(1e-12);
         expect([arc.window, arc.handWindow, arc.arcStart, arc.handStart, arc.contactAt]).toEqual([0.02, 0.03, 0, 0, 0]);
     });
 

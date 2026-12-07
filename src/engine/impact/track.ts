@@ -2363,11 +2363,12 @@ function holdChain(
  * through the push, until the pendulum phase starts, the hands press along aim at the arm's push, P = F_push·aim, while
  * the striker's face–ball pair was closed at the start of the step. Null where it is nil: off the ball (before the
  * first contact, across a gap between contacts, once the balls are removed), or in the pendulum phase. Nothing presses
- * across a gap, so the head never chases the ball.
+ * across a gap, so the head never chases the ball. A check (α < 0, finishKind's) presses nothing: a braking player
+ * does not push (soft roll brake, 2026-12-07; the user's soft shots, braked against a double hit).
  */
 function pushIntent(track: PreparedTrack, t: number, grip: GripState): Vec3 | null {
     const push = track.push as Push;
-    if (!grip.onBall || (push.pendulum !== null && t >= push.pendulum)) {
+    if (!grip.onBall || (push.pendulum !== null && t >= push.pendulum) || track.arc.alpha < 0) {
         return null;
     }
     return scale(track.arc.aim, track.hands.pushForce);
