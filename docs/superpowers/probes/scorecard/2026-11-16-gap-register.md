@@ -1472,3 +1472,20 @@ meets the ball at 0.994 of the planned U). Card `2026-12-07-full-roll-early-push
 `lawn.t6.C10F.L1` (+0.97 → +1.20); `coach.full-roll` 1.11 → 1.03. Still open: C1F's Ω₁ (73 % against 100), and the
 text book's full roll at power 0.2 now a late re-hit (29.1.6.1; 0.1, 0.15 and 0.25 clean). `settled` now counts from
 the face's first contact, which an early push puts after the run's t = 0.
+
+## The soft rolls (2026-12-07, engine 0.50.0)
+
+The text book on the 10 s lawn, powers 0.05–0.4. Full roll: clean but for 0.175 and 0.2 (late re-hit, 29.1.6.1, L1
+0.28–0.34 m); p 0.05 runs 1.02 m against p 0.1's 0.18. Pass roll (unchanged today): re-hits at 0.225–0.3, and its
+soft distances jump (p 0.05 0.70 m, 0.1 0.15, 0.125 0.53). Throwaway traces and switches, reverted:
+
+- **The press does not scale.** The hands press at F_push (92.2 N) while on the ball in every roll at any strength; at
+  p 0.05 the face stays on the full roll's ball from 30 to 103 ms. Scaled by the stroke's drive (P = max(drive, 0)·
+  F_push): the pass roll's soft distances rise with power and one re-hit is left (p 0.125); card
+  `2026-12-07-press-by-drive-probe`: objective 6.53 → 6.35, classes unchanged, C10P w₁/U 0.595 → 0.574 (Gugan 0.520),
+  C3P 0.589 → 0.569 (0.580), but `coach.pass-roll` 0.964 → 1.021, no longer a pass. Not adopted.
+- **The brake does not brake on a roll.** The full roll at drive −1, p 0.2: the head falls to 0.32 m/s after contact,
+  then speeds up to 0.40 at 50 ms and 0.73 at 100 ms, catching the ball (0.96 m/s); L1 1.63 m against 0.34 at drive
+  1. The user's soft-shot brake cannot be tested on rolls until this is understood.
+- **The re-hit at drive 1, p 0.2:** through the push the head keeps the slowing ball's pace (0.43 m/s at 50–100 ms);
+  the finish's "no faster than the ball" cap acts only from the finish's start.
