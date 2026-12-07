@@ -199,14 +199,15 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Gap register, the third refit (engine 0.42.0; was 1.3055): lawful in one pass, ratio 1.2527, just above the
         // band 1.0–1.2; the grip period the fit asked for (25 ms against 0.08 s) is what took it to 1.15.
         // Gap register G2, the strike's grip (engine 0.44.0; was 1.2527): the push's pitch hold at 20 ms and 1.25 times
-        // its couple, lawful in one pass, ratio 1.1098, in the band.
+        // its couple, lawful in one pass, ratio 1.1098, in the band. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
+        // was 1.1098): lawful in one pass, ratio 1.0340, in the band.
         const base = mapSetup("full-roll", textBook("full-roll"), 1);
         const p = swingReference["full-roll"].defaultBackswing.value / bodyBackswing(base, WORLD);
         const sample = playSample("full-roll", textBook("full-roll"), p, [10], "preset");
         expect(sample.klass).toBeNull();
         expect(sample.reason).toBeNull();
         expect(sample.passes).toBe(1);
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1098, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.034, 4);
     });
 
     it("plays the half roll's text book at its canonical power at ratio 1.604", () => {
@@ -273,10 +274,11 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             // shock, so the stroke plays (was superhuman): ratio 1.447 on the 10 s lawn at the preset hold, past the
             // full roll's band (1.619 at the found hold). Primed push design, amendment 1 (was 1.447): 1.426.
             // Gap register, the third refit (engine 0.42.0; was 1.426): 1.307. Gap register G2, the strike's grip
-            // (engine 0.44.0; was 1.307): 1.271.
+            // (engine 0.44.0; was 1.307): 1.271. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
+            // was 1.271): 1.256.
             const sample = playSample("full-roll", textBook("full-roll"), 2, [10], "preset");
             expect(sample.klass).toBeNull();
-            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.271, 3);
+            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.256, 3);
             expect(sample.firmness).toBe(defaultProfile.shape["full-roll"].holdFirmness);
         },
     );
@@ -298,14 +300,15 @@ describe("the map's found firmness (firmness design §5, A7 item 4)", () => {
         // so the tap's push now ends and its follow-through no longer runs to the cap; the play is otherwise as was.
         // Soft follow-through design §2.3 (was unlawful, impact-cap, at every hold, ratio 1.025): the tap's finish
         // shrinks to its floor share, and its head no longer holds the impact open; admissible at firmness 0, one
-        // pass, ratio 1.175. Gap register, the third refit (engine 0.42.0; was 1.1745): 1.2430.
+        // pass, ratio 1.175. Gap register, the third refit (engine 0.42.0; was 1.1745): 1.2430. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
+        // was 1.2430): 1.0200.
         const sample = playSample("full-roll", textBook("full-roll"), 0.1, [10]);
         expect(sample.klass).toBeNull();
         expect(sample.reason).toBeNull();
         expect(sample.passes).toBe(1);
         expect(sample.firmness).toBe(0);
         expect(sample.sigma).toBe(0);
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.243, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.02, 4);
         expect(sample.followCap).toBe(false);
     });
 
@@ -365,7 +368,9 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
             // ratio 1.003 on the 10 s lawn, no hold): the finish re-timed so the head never outpaces the striker's
             // ball; lawful in one pass at firmness 0, ratio 1.447, as before §2.1. Gap register, the third refit
             // (engine 0.42.0): re-pinned (was ratio 1.447 on the 10 s lawn, impulse 0.387 N·s): lawful in one pass at
-            // firmness 0, ratio 1.377, impulse 0.395 N·s.
+            // firmness 0, ratio 1.377, impulse 0.395 N·s. Second contact design §9 (engine 0.50.0): re-pinned (was
+            // ratio 1.377 on the 10 s lawn, impulse 0.395 N·s): the push from 10 ms before contact at drive 1, lawful in
+            // one pass at firmness 0, ratio 1.309, impulse 0.391 N·s.
             vi.mocked(simulateFreeMotion).mockClear();
             const sample = playSample("full-roll", textBook("full-roll"), 1, MAP_LAWNS);
             const rolled = vi
@@ -377,14 +382,14 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
                 klass: null,
                 reason: null,
                 byLawn: {
-                    6: { range: 1.499389197102552, ratio: 1.2069087042809459, splitAtRest: 1.8955525013336536e-14 },
-                    10: { range: 2.732776531224985, ratio: 1.3768812629436011, splitAtRest: 2.6000762508070673e-14 },
-                    14: { range: 4.414018977404773, ratio: 1.4519303926819769, splitAtRest: 2.897533814229671e-14 },
+                    6: { range: 1.5982127415357397, ratio: 1.1534039327528234, splitAtRest: 8.891716569313947e-15 },
+                    10: { range: 2.92804648302549, ratio: 1.3087956046810638, splitAtRest: 2.426678469345579e-14 },
+                    14: { range: 4.73925770845581, ratio: 1.3770059787164703, splitAtRest: 2.9985401911879404e-14 },
                 },
                 strokeEffort: 38.721193381815134,
                 pushEffort: 100,
                 coupleShare: 0.01902281170917693,
-                pushImpulse: 0.39507700000000323,
+                pushImpulse: 0.39138900000000393,
                 effectVerdicts: { shipped: false, contactOnly: false },
                 followCap: false,
                 followSlip: false,

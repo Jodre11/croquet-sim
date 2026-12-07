@@ -53,8 +53,8 @@ const SUNK = vec3(
 );
 
 describe("simulateImpact", () => {
-    it("is version 0.49.0", () => {
-        expect(ENGINE_VERSION).toBe("0.49.0");
+    it("is version 0.50.0", () => {
+        expect(ENGINE_VERSION).toBe("0.50.0");
     });
 
     it("starts a centre-struck ball rolling at 5/7 of its launch speed in phase 2", () => {

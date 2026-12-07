@@ -569,8 +569,8 @@ describe("the re-timed finish: no faster than the ball (soft follow-through desi
             fastest = Math.max(fastest, pace(retimed, t));
         }
         // retimeFinish reads the plan's fastest pace every RETIME_STEP (1 ms), so a peak between samples may pass c by
-        // a few μm/s.
-        expect(fastest).toBeLessThanOrEqual(c + 1e-5);
+        // a few μm/s (11.6 on the full roll's push begun 10 ms early, second contact design §9, engine 0.50.0).
+        expect(fastest).toBeLessThanOrEqual(c + 2e-5);
         expect(fastest).toBeGreaterThan(c - 1e-3);
     });
 

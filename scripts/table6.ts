@@ -3,7 +3,7 @@
  * scripts/table6Probe.ts and the scorecard (reality scorecard design §3.4): each roll's text book played at the power
  * whose planned head speed is Gugan's U, on the 13 s lawn (his court), at the preset hold.
  */
-import { ballPairKey } from "../src/engine/impact/contacts";
+import { ballPairKey, faceKey } from "../src/engine/impact/contacts";
 import type { ContactState, ImpactResult, TrackDrive } from "../src/engine/impact/types";
 import { plannedSpeed } from "../src/engine/swing/buildContact";
 import type { ShotSetup } from "../src/engine/swing/types";
@@ -14,8 +14,8 @@ import { READ_DELAY, readOut, type ReadSample } from "./ratioFit";
 
 /**
  * One Table 6 row: U, w₁, Ω₁ (%), L₁ (m), v₂, Ω₂ (%), L₂ (m), as the speed-dependent lawn design §6 quotes them; and,
- * where Gugan read the croqueted ball only once the ground had worked on it, the time from the strike (s) at which
- * his read begins (`settled`).
+ * where Gugan read the croqueted ball only once the ground had worked on it, the time from the strike (the face's first
+ * contact, s) at which his read begins (`settled`).
  */
 export interface GuganRoll {
     readonly name: string;
@@ -193,7 +193,9 @@ export function rollFigures(roll: GuganRoll, world: World): RollFigures {
     const played: ShotSetup = setup;
     const r = readOut(played, world, {}, contact ?? undefined);
     const read = r.samples.find((s) => s.t >= r.time) ?? r.samples[r.samples.length - 1];
-    const two = windowRead(r.samples, Math.max(croquetedRead(r, played, 0).t, roll.settled ?? 0));
+    // `settled` counts from the strike, the face's first contact, which an early push starts after the run's t = 0.
+    const strike = r.impact.timeline[faceKey(played.striker)]?.[0]?.start ?? 0;
+    const two = windowRead(r.samples, Math.max(croquetedRead(r, played, 0).t, strike + (roll.settled ?? 0)));
     const lawn = sample.byLawn?.[LAWN];
     const l1 = lawn?.range ?? null;
     const ratio = lawn?.ratio ?? null;

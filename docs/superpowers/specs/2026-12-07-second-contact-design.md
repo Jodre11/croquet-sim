@@ -130,3 +130,40 @@ candidate passed §6's rolls:
 - **The user's ruling (2026-12-07):** "Whatever works best over all shots should be adopted. Ideally, we should
   avoid special casing and the model will work across all shot types scaling through variance." A restitution set
   for re-catches only (e_r, unsourced) is such a special case: dropped with the run.
+
+## 9. The hands' intent: the full roll's push begun early (2026-12-07, adopted)
+
+The user, on §8's direction: "The point here is that the hands do different things depending on the desired outcome
+of the shot." What the hands do after contact is the stroke's input (drive, onset, window), not a law for every
+stroke; the physics must deliver each intent. The full roll's hands were on time (drive 0.25, 80 ms window), so its
+push built after the strike's few milliseconds, as the pass roll's did until 2026-11-23, when its hands were moved to
+10 ms before contact.
+
+A sweep of the full roll's onset (0, −5, −10, −15 ms) and drive (0.25, 0.5, 1) on Table 6's four full rolls, w₁/U
+(Gugan 0.667, 0.594, 0.569, 0.501):
+
+| Onset, drive | C1F | C3F | C10F | C25F |
+|---|---|---|---|---|
+| 0 ms, any drive | 0.615 | 0.558 | 0.541 | 0.483 |
+| −10 ms, 0.5 | 0.681 | 0.652 | 0.551 | 0.488 |
+| **−10 ms, 1** | **0.684** | **0.589** | **0.554** | **0.492** |
+| −15 ms, 1 | 0.686 | 0.655 | 0.554 | 0.491 |
+
+- **The push now acts inside the strike.** The head meets the ball at 0.994 of the planned U, as before: the gain is
+  the push, not a harder strike. Onset and drive trade (−10 ms at 0.5 ≡ −15 ms at 0.25), in steps, as the pass roll's
+  taps did; −10 ms at drive 1 is the setting where all four land within 0.02 U of Gugan.
+- **Adopted** (engine 0.50.0): the full roll's hands push from 10 ms before contact (`DEFAULT_TIMING`, as the pass
+  roll's), at drive 1 (`DEFAULT_DRIVE`, as the half roll's; was 0.25). No new mechanism, no parameter fitted to C1F.
+- **Card** `2026-12-07-full-roll-early-push` against `2026-12-06-c1f-settled`, now the guard's baseline: objective
+  6.64 → 6.53; pass 127 → 129, near 30 → 28, miss 32. Every full roll's w₁/U passes (z C1F −1.84 → +0.61, C3F
+  −1.43 → −0.21, C10F −1.16 → −0.60, C25F −0.84 → −0.42); C1F's L1 and L2 near → pass (−1.46 → −0.50, −1.09 →
+  −0.47); the coaches' full roll 1.11 → 1.03 (band 1.0–1.2). Pass → near: C1F's croqueted ball (v₂/U 0.753 →
+  0.774, z +1.60; Ω₂ 29.5 → 28.7, z −1.03) and C10F's L1 (z +0.97 → +1.20). Every other row as was; every play clean.
+- **Across strength** (text book, 10 s lawn, ratio): 1.00 at p 0.2, 1.01–1.06 from 0.3 to 1.1, 1.10 at 1.2, 1.26 at 2
+  (was 1.07–1.11 from 0.3 to 0.9, 1.27 at 2); every power clean except **p 0.2, unlawful (29.1.6.1, a late re-hit)**,
+  with 0.1, 0.15 and 0.25 clean. The user's very soft shots are braked against a double hit (2026-11-20), which the
+  text book does not do; recorded, not fixed.
+- **C1F's Ω₁ is unmoved** (73 % at the read, against 100): the push lands in the bounces of §3, so ball 1's spin is
+  still set by the last bounce. Open.
+- **Read fix found on the way:** `settled` (C1F's croqueted read) counted from the run's t = 0, which an early push puts
+  10 ms before the strike; it now counts from the face's first contact (`scripts/table6.ts`).

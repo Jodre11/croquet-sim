@@ -591,11 +591,12 @@ describe("the default profile's canonical setups", () => {
     it.each(STROKE_TYPES)("%s starts at contact, by its planned clearance, its approach as planned", (type) => {
         const world = defaultWorld();
         const c = buildContact(canonicalSetup(type, { world }), world);
-        // The pass roll's hands push from 10 ms before contact (2026-11-23), and the AC stop's jab dips from 5 ms before
-        // it (jab heel friction design §10; was 10 ms), so their impacts start there, the head still on the downswing
-        // above its clearance at contact.
-        const early = type === "pass-roll" || type === "stop-ac";
-        expect(arcOf(c).contactAt).toBe(type === "pass-roll" ? 0.01 : early ? 0.005 : 0);
+        // The pass roll's hands push from 10 ms before contact (2026-11-23), as the full roll's do (second contact
+        // design §9, 2026-12-07), and the AC stop's jab dips from 5 ms before it (jab heel friction design §10; was
+        // 10 ms), so their impacts start there, the head still on the downswing above its clearance at contact.
+        const rolls = type === "pass-roll" || type === "full-roll";
+        const early = rolls || type === "stop-ac";
+        expect(arcOf(c).contactAt).toBe(rolls ? 0.01 : early ? 0.005 : 0);
         if (early) {
             expect(headLowestPoint(c, c.head)).toBeGreaterThan(CANONICAL_CLEARANCE[type]);
         } else {

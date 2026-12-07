@@ -1459,3 +1459,16 @@ run on every Table 6 roll (throwaway, reverted): none qualifies. A held contact 
 20–100 ms; what ends the contact in the model is the hands, which have no law to yield to a ball running at the
 head's pace. Open, with the hands after the strike. The user (2026-12-07): adopt what works best over all shots,
 without special cases.
+
+## G2: the full roll's push begun early (2026-12-07, engine 0.50.0)
+
+The user: "the hands do different things depending on the desired outcome of the shot". The full roll's hands were
+on time (drive 0.25), so its push built after the strike's few milliseconds, as the pass roll's did until 2026-11-23.
+Adopted: the full roll's hands push from 10 ms before contact at drive 1 (second contact design §9; the head still
+meets the ball at 0.994 of the planned U). Card `2026-12-07-full-roll-early-push`, the guard's baseline: objective
+6.64 → 6.53, pass 127 → 129, near 30 → 28, miss 32. Moved targets: `t6.C1F.w1U` near → pass (z −1.84 → +0.61),
+`t6.C3F.w1U` near → pass (−1.43 → −0.21), `t6.C10F.w1U` near → pass (−1.16 → −0.60), `t6.C25F.w1U` −0.84 → −0.42,
+`lawn.t6.C1F.L1` and `.L2` near → pass; pass → near: `t6.C1F.v2U` (+0.92 → +1.60), `t6.C1F.o2` (−0.95 → −1.03),
+`lawn.t6.C10F.L1` (+0.97 → +1.20); `coach.full-roll` 1.11 → 1.03. Still open: C1F's Ω₁ (73 % against 100), and the
+text book's full roll at power 0.2 now a late re-hit (29.1.6.1; 0.1, 0.15 and 0.25 clean). `settled` now counts from
+the face's first contact, which an early push puts after the run's t = 0.

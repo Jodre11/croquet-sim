@@ -540,13 +540,14 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // The full roll at an eighth of its canonical power. Soft follow-through design §2.2 (was: the push never
         // reached its 0.3 m, so no release, no hands' apex, run to the follow-through's cap): the reach scales with the
         // contact speed, to 0.0378 m, which the hands reach at 109.8 ms. A push whose end is never found now needs a
-        // reach too long for its pace, which no preset gives.
+        // reach too long for its pace, which no preset gives. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
+        // was 109.8 ms): the push begun 10 ms early, the hands reach it at 113.5 ms.
         const lawn = openWorld(10);
         const setup = mapSetup("full-roll", textBook("full-roll"), canonicalPower("full-roll", lawn) / 8);
         const planned = planStroke(setup, lawn);
         const track = prepareTrack(planned.contact.drive as TrackDrive, planned.contact.head, lawn.gravity);
         expect(track.arc.handReach).toBeCloseTo(0.037839, 6);
-        expect((track.push as Push).end).toBeCloseTo(0.109763, 6);
+        expect((track.push as Push).end).toBeCloseTo(0.113515, 6);
         expect(releaseOf(track)).not.toBeNull();
     });
 

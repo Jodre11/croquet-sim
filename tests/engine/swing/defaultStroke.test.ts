@@ -85,8 +85,9 @@ describe(
 );
 
 describe("the default follow-through timing", () => {
-    it("gives every stroke type a valid timing, on time but for the pass roll's early push and the AC stop's jab", () => {
+    it("gives every stroke type a valid timing, on time but for the rolls' early push and the AC stop's jab", () => {
         const early: Partial<Record<StrokeType, StrokeTiming>> = {
+            "full-roll": { ...ON_TIME, hands: -0.01 },
             "pass-roll": { ...ON_TIME, hands: -0.01 },
             "stop-ac": { ...ON_TIME, dip: -0.005 },
         };

@@ -453,22 +453,26 @@ export const defaultProfile: SwingProfile = {
     ) as Record<StrokeType, SwingShape>,
 };
 
-/** The planner's default `drive` per stroke type (design §5.4): −1 check … 0 coast … +1 push. */
+/**
+ * The planner's default `drive` per stroke type (design §5.4): −1 check … 0 coast … +1 push. The full roll's full push
+ * (was 0.25), begun 10 ms before contact (DEFAULT_TIMING), puts the push in the strike's few milliseconds (second
+ * contact design §9, 2026-12-07): Table 6's four full rolls' w₁/U within 0.02 U of Gugan's.
+ */
 export const DEFAULT_DRIVE: Readonly<Record<StrokeType, number>> = {
     "single-ball": 0,
     drive: 0,
     "stop-ac": -1,
     "stop-gc": -1,
     "half-roll": 1,
-    "full-roll": 0.25,
+    "full-roll": 1,
     "pass-roll": 0.5,
 };
 
 /**
  * The planner's default `window` per stroke type (s); absent: the preset's. The full roll's 80 ms pulses, held for the
- * preset's 30 ms, with its default drive 0.25 are the push acceleration's fit to the ratio (shapes design §8, ruling
- * 16): 1.16 at canonical power, inside the band 1.0–1.2. No drive, window or speedGain on the sweep reached 1.1, and
- * the ratio varies by up to 0.3 between neighbouring settings, so the fit is fragile until that is understood. The pass
+ * preset's 30 ms, were with drive 0.25 the push acceleration's fit to the ratio (shapes design §8, ruling 16), 1.16 at
+ * canonical power; with the full push begun 10 ms early (DEFAULT_DRIVE) the ratio is 1.00–1.06 from power 0.3 to 1.1,
+ * rising to 1.26 at 2 (second contact design §9). The pass
  * roll's 60 ms pulses with its default drive 0.5, a subtly punchier push than the full roll's, at its 4° split are its
  * fit (ruling 17): 0.81 at canonical power, against Gugan 5's 0.83.
  */
@@ -508,7 +512,9 @@ export const DEFAULT_TIMING: Readonly<Record<StrokeType, StrokeTiming>> = {
     "stop-ac": { arc: 0, hands: 0, dip: -0.005 },
     "stop-gc": ON_TIME,
     "half-roll": ON_TIME,
-    "full-roll": ON_TIME,
+    // The full roll's hands push from 10 ms before contact too (second contact design §9, 2026-12-07; was on time):
+    // on time the push landed after the strike's few milliseconds, as the pass roll's did.
+    "full-roll": { arc: 0, hands: -0.01, dip: 0 },
     // The pass roll's hands push from 10 ms before contact (2026-11-23): Riches's "pronounced BUT SMOOTH acceleration",
     // the user's "start soft and smoothly accelerating". On time, the push began as the balls parted and moved nothing.
     "pass-roll": { arc: 0, hands: -0.01, dip: 0 },
