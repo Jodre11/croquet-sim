@@ -167,3 +167,9 @@ A sweep of the full roll's onset (0, −5, −10, −15 ms) and drive (0.25, 0.5
   still set by the last bounce. Open.
 - **Read fix found on the way:** `settled` (C1F's croqueted read) counted from the run's t = 0, which an early push puts
   10 ms before the strike; it now counts from the face's first contact (`scripts/table6.ts`).
+- **The pushes' order.** The full roll now pushes at drive 1 against the pass roll's 0.5, the reverse of
+  `DEFAULT_WINDOW`'s note ("a subtly punchier push than the full roll's"). The sweep gives the same w₁/U at drive 0.5
+  from 15 ms before contact (C1F 0.683, C3F 0.588, C10F 0.553, C25F 0.490). The user (2026-12-07): "There are two
+  ways to do a pass roll. One where you split the balls and another where you add acceleration. Some combination of
+  the two also works", and the shot is "a bit variable". The pass roll is not defined by the stronger push, so drive 1
+  is kept; the pass roll's outcome (ratio 0.964 against the full roll's 1.03) still sends the striker's ball further.
