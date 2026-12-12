@@ -1562,6 +1562,103 @@ export interface RestingBall {
     readonly radius: number;
 }
 
+/** The shortest ease (s) over which the late brake stops its plan (impact drag design §3; assumption). */
+export const BRAKE_EASE = 0.02;
+
+/**
+ * The late brake (impact drag design §3): read at real time `now`, every `look` s from the departure while the face is
+ * off the ball, with the striker's ball as now projected along its path (`ballAt`, its centre `dt` s on). The plan runs
+ * on until a brake begun at the next look over BRAKE_EASE would no longer stop the head short of the ball, at rest or
+ * on its way; then its clock eases from the rate it runs at to rest where the head would first touch it, and the braked
+ * track is returned; else null. The ball is re-read at each look, as the player watches it.
+ */
+export function brakeLate(
+    track: PreparedTrack,
+    head: MalletHead,
+    ballAt: (dt: number) => RestingBall | undefined,
+    now: number,
+    look: number,
+    apart = false,
+): PreparedTrack | null {
+    const { anchor, push } = track;
+    if (anchor === undefined || push === null || push.freed === null || brakedAt(track) !== null) {
+        return null;
+    }
+    const clock = anchor.finish;
+    const bare: PreparedTrack = clock === undefined ? track : { ...track, anchor: { ...anchor, finish: undefined } };
+    const reading = clock === undefined ? { s: now, ds: 1 } : finishClockAt(clock, now);
+    const to = anchoredTime(bare, push.freed);
+    if (!Number.isFinite(to) || !(to > reading.s) || !(reading.ds > 0)) {
+        return null;
+    }
+    // A plan instant s is reached at about now + (s − s_now)/rate: the ball is read there.
+    const rate = reading.ds;
+    const touch = firstCatch(bare, head, { from: reading.s, to }, (s) => ballAt((s - reading.s) / rate), apart);
+    if (touch === null) {
+        return null;
+    }
+    // Braking at the next look, over BRAKE_EASE, the plan would reach this far: past the touch, the brake is due now.
+    const reach = reading.s + reading.ds * (look + 0.5 * BRAKE_EASE);
+    if (reach < touch) {
+        return null;
+    }
+    // A plan already at the ball stops over BRAKE_EASE at the least, as the hands can (impact drag design §3).
+    const ease = Math.max((2 * Math.max(touch - reading.s, 0)) / reading.ds, BRAKE_EASE);
+    const stop: FinishClock = clock === undefined ? { at: now, k: 0, ease } : { at: now, k: 0, ease, prior: clock };
+    return { ...track, anchor: { ...anchor, finish: stop } };
+}
+
+/**
+ * The late brake's catch (impact drag design §3): the plan time (s) at which the head, travelling its path over `span`,
+ * first comes within BRAKE_MARGIN of the striker's ball on its projected way (`ballAt`), or null where it never does.
+ * A plan already at the ball where the span starts is a catch there only when the real face is `apart` from the ball
+ * (beyond MERGE_SEPARATION): the hands are then taking the head into a ball that has run on more slowly than the plan.
+ * Otherwise the face is still pushing, and only a gap that opens and then closes on the plan is a catch.
+ */
+function firstCatch(
+    bare: PreparedTrack,
+    head: MalletHead,
+    span: { readonly from: number; readonly to: number },
+    ballAt: (t: number) => RestingBall | undefined,
+    apart: boolean,
+): number | null {
+    const touches = (t: number): boolean => {
+        const ball = ballAt(t);
+        if (ball === undefined) {
+            return false;
+        }
+        const centre = sub(ball.centre, scale(bare.arc.aim, BRAKE_MARGIN));
+        return headBallContact(headOnPath(bare, head, t), head, centre, ball.radius) !== null;
+    };
+    if (apart && touches(span.from)) {
+        return span.from;
+    }
+    let open = false;
+    let lo = span.from;
+    let hi = Infinity;
+    for (let t = span.from; hi === Infinity; t += RETIME_STEP) {
+        const at = Math.min(t, span.to);
+        if (!touches(at)) {
+            open = true;
+            lo = at;
+        } else if (open) {
+            hi = at;
+        }
+        if (hi === Infinity && at >= span.to) {
+            return null;
+        }
+    }
+    for (let i = 0; i < 40 && hi - lo > 1e-6; i++) {
+        const mid = (lo + hi) / 2;
+        if (touches(mid)) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    return lo;
+}
+
 /**
  * The soft-shot brake (soft brake design; the user's account of 2026-11-20, very soft shots braked against a double
  * hit): the plan time (s, on `bare`'s clock) by which the head, travelling its path over `span`, is to stop short of

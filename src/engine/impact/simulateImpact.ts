@@ -14,7 +14,7 @@ import { add, dot, horizontal, length, scale, sub, vec3, type Vec3 } from "../ma
 import { stateAtTime } from "../sample";
 import { simulateFreeMotion } from "../simulate";
 import { BALL_IDS, type BallId, type BallState, type BallStates, type ShotResult, type World } from "../types";
-import { obstaclesOf, validateWorld } from "../world";
+import { obstaclesOf, rollingLawOf, validateWorld } from "../world";
 import { lawFromContactTime } from "./contactLaw";
 import { headBottom, headLowestPoint, outsideObstacle } from "./contacts";
 import { handover, type HandoverHead } from "./handover";
@@ -514,7 +514,8 @@ export function prepareImpact(
         if (!s) {
             continue;
         }
-        const law = bedLawOf(world.lawn.surfaceAt(s.position));
+        const surface = world.lawn.surfaceAt(s.position);
+        const law = bedLawOf(surface);
         let position = vec3(s.position.x, s.position.y, s.position.z - sink(s.position));
         let settled = false;
         for (let pass = 0; pass < PLACEMENT_PASSES && !settled; pass++) {
@@ -534,6 +535,7 @@ export function prepareImpact(
             id,
             state: { ...s, position },
             turf: law,
+            rolling: rollingLawOf(world, surface),
         });
     }
     const faceMass = (contact.head.mass * ball.mass) / (contact.head.mass + ball.mass);
