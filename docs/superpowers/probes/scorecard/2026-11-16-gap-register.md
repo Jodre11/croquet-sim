@@ -1673,3 +1673,4 @@ The user left the choice to "whichever works best". At 35° C25P is within reach
 ball runs 48.5 m against the croqueted ball's 26.3 m (L2/L1 0.54, Gugan 1.15), w₁/U 0.892 against 0.557 (z +14.2),
 and C3P's v₂/U and C10P's w₁/U worsen slightly. Objective 6.52 → 6.61; pass 127 → 129, miss 31 → 28 only because
 C25P's unplayed rows each scored z 5. Kept at 36°: C25P stays out of the text book's reach (8.82 against 8.85 m/s).
+Ruled (the user, 2026-12-12): 36°, the default pass roll truly passing over C25P being playable.
