@@ -1696,7 +1696,6 @@ its fourth adding 0.24 m/s before the read.
   driven into it, and C10H's fourth tap. Earlier sweeps of the turf's sliding friction and a firmer bed (G2,
   2026-11-22) left the striker's ball unmoved.
 - **The guard's baseline** is now `2026-12-12-half-roll-little-push`.
-||||||| 67df4b0
 
 ## The half rolls' spin: the turf's tangential spring (2026-12-12, engine 0.57.0, throwaway, reverted)
 
@@ -1718,3 +1717,26 @@ ball's foot slides back, the spring keeps pulling the foot back, handing its str
   loss through the ball's centre (the dent's leading wall, ploughing) rather than at its foot. The bed's ramp exists
   but tilts its resultant only about 1° back (n·a −0.02) at 3.4 mm deep. The next lever is the bed's leading wall, a
   design change, bounded by the Table 4(b) bed fit (A4R) and the drop tests.
+
+## The ball's plough on plastic unloading, refitted (2026-12-12, engine 0.57.0, throwaway, reverted)
+
+The leading wall tried as Reece's cohesion term: a drag against the ball's travel, through its centre, of
+c·N_c × depth × chord width (c·N_c from the mat strength and the plough factor), on the plastic unloading above.
+
+- **Plough at full strength (E5):** objective 7.61; every shot too short.
+- **Plough × 0.3 (E6, card `2026-12-12-e6-plastic-plough03`):** objective 7.45, pass 132, miss 28. At 0.3 the
+  wall's strength (about 32 kPa) sits below the mat strength's bounds (73–138 kPa).
+- **Refit on E6** (83 evaluations, converged; `2026-12-12-plough-fit.jsonl`, card `2026-12-12-plough-fit-best`):
+  objective 4.98 (springy bed 6.52), pass 131, near 28, miss 30 (was 127, 32, 30), 33 rows better and 32 worse, at
+  faceFriction 0.266, ballBallFriction 0.193, tangentialStiffnessRatio 0.307, handCouplingPeriod 0.0880,
+  handCouplingDampingRatio 0.791, armMass 0.882, ballTurfSliding 0.827.
+  - Better: the half rolls (C3H L1 4.36 → 3.16 m against 3.12, Ω₁ 135 → 76 %; C10H L1 11.5 → 8.67 m against 7.83,
+    Ω₁ 113 → 88 %, w₁/U z 0.91); C25P played clean (most of the objective's gain is its unplayed rows' z 5 gone).
+  - Worse: the full rolls' w₁/U (C10F z −0.60 → −2.16, C25F −0.44 → −2.05), C1F (v₂/U z −3.53, Ω₁ 66 %, rise
+    1.5 mm), C3P w₁/U z 2.73, the rolls' lift 2 → 6 mm.
+  - **coach.pass-roll 0.956 → 1.19, a miss:** the default pass roll no longer passes, against the user's 36° ruling
+    (the default pass roll truly passing comes first). The objective does not see this check, so the fit traded it.
+- **Not adopted.** The plough slows the striker's ball through its centre as hoped, but at a strength below the
+  mat's own and only with the full rolls and the pass roll given up. A further try would hold coach.pass-roll and
+  the full rolls' w₁/U as constraints in the fit, or put the wall's loss in the bed fit (A4R) and the drop tests
+  first, so its strength is not a free scale.
