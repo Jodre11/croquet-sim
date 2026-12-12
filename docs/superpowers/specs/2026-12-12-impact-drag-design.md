@@ -68,3 +68,8 @@ the next look over BRAKE_EASE would no longer stop the plan short, its clock eas
 - **D1:** SOFT_BRAKE_SPEED = 1.2 m/s, shared with the soft press.
 - **D2:** the projected way is read every 5 ms and interpolated.
 - **D3:** BRAKE_LOOK = 2 ms and BRAKE_EASE = 20 ms are unchanged from the trial.
+
+## Ruling
+
+- **2026-12-12, the user:** the late brake (the hands stopping a soft roll's mallet short of its slowing ball once the
+  face is clear of it) is acceptable and a playable technique. D1–D3 stand as working values.
