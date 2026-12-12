@@ -1744,7 +1744,11 @@ function continueStroke(
     // A stop holds its mallet still after the check (user decision 2026-10-07; Riches: "NO FOLLOW-THROUGH"): from the
     // check's window's end, or the impact's end if later, the pendulum is held and the hands grip the head firmly.
     const holdFrom = kind === "check" ? Math.max(plan.arc.arcStart + plan.arc.window, first * dt) : Infinity;
-    let path = kind === "check" ? holdPendulum(plan, holdFrom) : plan;
+    // A check the impact already holds keeps that hold, on the plan's own clock (hands after the strike design §2):
+    // holding it afresh from the impact's end, a real time, let the pendulum run on between the two.
+    const holding = (track: PreparedTrack): PreparedTrack =>
+        kind !== "check" ? track : track.held !== null ? track : holdPendulum(track, holdFrom);
+    let path = holding(plan);
     // The cap counts from the push's release, where the finish starts (P2b.2b.2c.3b.1 design §5; shapes design §8,
     // ruling 12), so that it never cuts a planned finish short; from contact without a push, or for one with no end.
     // The plan's instants are read through the re-anchor's warp, where the warped plan reaches them (roll launch design
@@ -1788,7 +1792,7 @@ function continueStroke(
             const released = releaseLift(plan, planned);
             if (released !== plan) {
                 plan = released;
-                path = kind === "check" ? holdPendulum(plan, holdFrom) : plan;
+                path = holding(plan);
             }
         }
         // The impact loop's hands, head–turf and advance, kept apart: sharing them would reorder the impact's sums.
