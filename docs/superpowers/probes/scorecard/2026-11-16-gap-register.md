@@ -1660,3 +1660,24 @@ catches it, and the third contact lifts w₁ to 0.83 and drops the roll to 63 %,
 the third contact Ω₁ would read about 110 % but w₁/U about 0.53 (Gugan 0.667). The model reaches Gugan's w₁ by a
 late, sliding re-strike where Gugan films one push that leaves the ball rolling: the push must carry the ball longer
 in one contact, not catch it again. Earlier tries (the held re-catch above) made the head carry every roll's ball.
+
+## The half roll's little push (2026-12-12, engine 0.57.0)
+
+C3H traced: the face, at the half roll's 24° lean, drives the striker's ball 3.4 mm into the bed (the turf bearing
+up to 294 N), whose grip spins it to about twice its rolling rate; it leaves the bed airborne (vz +0.85 m/s) at
+124 %. Rising, it meets the face again from 15 ms, and the hands' press, re-armed by the touch (pushIntent), drives
+it on for 12 ms (hands up to 70 N): w₁ 1.53 → 1.76 m/s after Gugan's read, about 30 % further. C10H takes four taps,
+its fourth adding 0.24 m/s before the read.
+
+- **Tried, not adopted:** never re-arming the press after the restart. C3H's late push goes, but every roll's
+  micro-hit press goes with it: the full and pass rolls' w₁/U fall 0.02–0.04 and the coaches' pass roll ratio reaches
+  1.00, a pass in name only (objective 6.47).
+- **Adopted:** the half roll's default drive 0.25 (was 1, a full push), the user's "little push" (2026-11-23). At 0.5
+  the late push remains (from 17.7 ms); at 0.25 and 0 it is gone.
+- **Card `2026-12-12-half-roll-little-push`:** objective 6.52, unchanged (the moves are held out): `lawn.t6.C3H.L1`
+  4.80 → 4.36 m (z 2.69 → 1.99, miss → near), C3H L2/L1 −1.38 → −1.16 z, C10H w₁/U 1.99 → 1.89 z. Sweep: 179 of 180
+  clean as before (the 1 cm full roll, out of play); the soft half rolls move by at most 0.004 in ratio.
+- **Still open:** the half rolls' spin (C3H Ω₁ 134 %, C10H 113 %, Gugan 92 and 94 %), from the bed's grip on a ball
+  driven into it, and C10H's fourth tap. Earlier sweeps of the turf's sliding friction and a firmer bed (G2,
+  2026-11-22) left the striker's ball unmoved.
+- **The guard's baseline** is now `2026-12-12-half-roll-little-push`.

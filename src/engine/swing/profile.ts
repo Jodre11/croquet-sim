@@ -463,7 +463,9 @@ export const DEFAULT_DRIVE: Readonly<Record<StrokeType, number>> = {
     drive: 0,
     "stop-ac": -1,
     "stop-gc": -1,
-    "half-roll": 1,
+    // The user's "little push" (2026-11-23; was 1, a full push): at 1 the press, re-armed as the hopping ball rose into
+    // the face, drove it on for 12 ms after it had left (C3H, 15–27 ms), 30 % further; at 0.25 it never re-touches.
+    "half-roll": 0.25,
     "full-roll": 1,
     "pass-roll": 0.5,
 };
