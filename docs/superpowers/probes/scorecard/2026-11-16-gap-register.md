@@ -1584,6 +1584,8 @@ check" was narrowed to the window for it (PR #57). Probed (throwaway, reverted):
   tests that hold the pendulum "where it was" fail by design. The impact's and the follow-through's holds share one
   track, so they cannot ease apart without a seam.
 
+- **Re-tried with the settling read against the held hands** (the follow-through's finish and the settle test reading `handsAt` on the held path): no change. The lightly braked drive at −0.25 finishes at about 0.14 s, not 0.66 s, its head passing FINISH_SPEED mid-swing (0.24 m/s against the hands 20 ms before its finish): the eased hold starts a swing the hold's pitch spring does not damp before the finish reads it. Diagnose that swing first.
+
 **Open:** ease the hold in at both, with the follow-through's settling (FINISH_SPEED read against the held hands, not
 the plan's) and its tests reworked together; in the viewer, watch part-braked checks for a jerk at the window's end.
 
