@@ -1556,3 +1556,15 @@ Soft brake design §5. The pass roll at drive −0.5, p 0.125, the soft sweep's 
 a check now brakes from its departure where its held head would reach the ball at rest, read by the head–ball contact.
 Every soft-sweep play is clean. Open: soft part-brake checks run shorter, and the pass roll's dips once (p 0.125
 0.04 m, p 0.15 0.03). Card `2026-12-12-check-brake`, the guard's baseline: identical.
+
+## The held re-catch, re-run with the hands after the strike (2026-12-12, engine 0.54.0, throwaway, reverted)
+
+The second contact design (§8) put C1F's Ω₁ down to the hands, which had no law to yield to a ball running at the
+head's pace; the hands after the strike gave them one (the head never outpaces the ball from the departure on). Its
+candidate (a) re-run on the full card: a face re-closure below 1 m/s takes restitution 0.3. C1F's Ω₁ 74 → 101 %
+(z −2.59 → +0.12), but the head carries the ball again: w₁/U C10F 0.997 (Gugan 0.569), C10P 0.941 (0.520), C3H 1.08
+(0.380); Table 5's stops' w₁/W 1.2–1.25 against 1.6–1.85; Gugan 5's drive 6.16 against 4.23; C3H no longer clean.
+Objective 6.52 → 37.50, pass 129 → 109, miss 31 → 49. Not adopted: the pace cap slows the head to the ball's pace,
+and a held, lossy contact at that pace keeps the two together, so the press carries the ball. C1F's Ω₁ stays open;
+what Gugan films (one push of about 5 ms, then no further impulse) needs the contact to end by the ball's run, not the
+hands'.
