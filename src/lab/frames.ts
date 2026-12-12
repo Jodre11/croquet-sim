@@ -269,6 +269,11 @@ export function playFrames(
         }
         for (let t = last + ROLL_STEP; t < finish + ROLL_STEP; t += ROLL_STEP) {
             const at = Math.min(t, finish);
+            // A step summed to a hair under the finish would clamp the next to the same instant.
+            if (at <= last) {
+                break;
+            }
+            last = at;
             frames.push({ t: at, ...still, ...rollAt(at - end), turf: 0, face: 0 });
         }
     }

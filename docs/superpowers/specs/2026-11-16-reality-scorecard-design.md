@@ -234,11 +234,13 @@ the model, and is listed separately so it is never mistaken for physics.
 
 **Built (2026-12-05).** The baseline is the record `scripts/scorecard/baseline.ts` names: first
 `2026-12-05-stop-jab-smallest`, `2026-12-05-stop-on-the-up`, `2026-12-06-gugan5-lawn`, `2026-12-06-gugan5-stop-mean`,
-then `2026-12-06-user-calibration` (objective 6.64; pass 125, near 30, miss 34). `tests/scorecard/guard.test.ts` holds
+then `2026-12-06-user-calibration` (objective 6.64; pass 125, near 30, miss 34); since 2026-12-12
+`2026-12-12-hands-after-strike` (objective 6.52; pass 129, near 29, miss 31). `tests/scorecard/guard.test.ts` holds
 the check (`regressions` in `scripts/scorecard/score.ts`) and, in the ordinary suite, its unit tests and a test that the
 baseline measured every target. With `SLOW_TESTS=1` it plays the whole card (about 75 s) and fails on any worsened band
-class, listing the card's table. Gugan 5's drive band is now asserted in the slow suite as a known failure (3.77 against
-4.23; `.fails`), beside the stop's, which passes; both take about 40 s each, past CI's 60 s together, so both stay slow.
+class, listing the card's table. Gugan 5's drive band is asserted in the slow suite beside the stop's; both pass since
+2026-12-06 (drive 4.36 against 4.23, on Gugan 5's uniform lawn; was a known failure at 3.77). Both take about 40 s
+each, past CI's 60 s together, so both stay slow.
 To re-baseline: run `scripts/scorecard.ts --label <label> --compare <baseline>`, point `BASELINE` at the new record and
 name each moved target in the commit and the gap register.
 

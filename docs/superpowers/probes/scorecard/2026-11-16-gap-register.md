@@ -1510,3 +1510,15 @@ at each, L1 0.01–0.53 m rising with power (was re-hits and carries to 1.95 m).
 Open: a part brake still re-hits. The full roll at drive −0.5 is unlawful (29.1.6.1) at p 0.1–0.3, L1 0.17–1.10 m: the
 hands keep half their pace through the push's length at a steady rate, overtaking the slowing ball; the finish's cap
 on the ball's pace acts only from the finish. The same cause as the drive-1 re-hit at p 0.175–0.2.
+
+## The hands after the strike (2026-12-12, engine 0.52.0)
+
+Design `docs/superpowers/specs/2026-12-12-hands-after-strike-design.md`, run on working assumptions (user, 2026-12-12).
+The follow-through's cap, "the head never outpaces the striker's ball", now acts from the ball's departure from the
+face (the re-anchor) on every stroke, checks included through an anchor that changes nothing, not only from the push's
+end; and a check holds its pendulum from its window's end through the impact, as its follow-through did. The soft
+sweep (`scripts/softSweep.ts`, five types × three drives × twelve powers): plays not clean 44 → 1 (the full roll's
+re-hits at p 0.175–0.2, the pass roll's at 0.225–0.3, every part brake's and the braked half roll's carries gone; left,
+the pass roll at drive −0.5, p 0.125). Card `2026-12-12-hands-after-strike`, the guard's baseline: objective 6.53 →
+6.52, pass 129, near 29, miss 31; `t6.C10H.w1U` miss → near; no class worsens. Still open: C1F's Ω₁ (74 % against
+100), unmoved, set by the push's bounces (second contact design §9).
