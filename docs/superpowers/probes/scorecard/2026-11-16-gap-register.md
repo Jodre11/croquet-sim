@@ -1522,3 +1522,20 @@ re-hits at p 0.175–0.2, the pass roll's at 0.225–0.3, every part brake's and
 the pass roll at drive −0.5, p 0.125). Card `2026-12-12-hands-after-strike`, the guard's baseline: objective 6.53 →
 6.52, pass 129, near 29, miss 31; `t6.C10H.w1U` miss → near; no class worsens. Still open: C1F's Ω₁ (74 % against
 100), unmoved, set by the push's bounces (second contact design §9).
+
+## The soft press, tried (2026-12-12, engine 0.52.0, throwaway, reverted)
+
+The full roll at p 0.05 runs 0.91 m against p 0.1's 0.12 (soft sweep): its head meets the ball at 0.17 m/s, then the
+hands press at the full F_push (92 N) for about 60 ms and carry the ball to 0.89 m/s (the soft rolls, 2026-12-07: "the
+press does not scale"). Tried: the press scaled with the contact speed below REACH_REF_SPEED, as the reach is (soft
+follow-through design §2.2). The soft full and pass rolls then rise with power (full roll p 0.05–0.15: 0.03, 0.07,
+0.10, 0.14 m; pass roll ratio 0.97–1.02 throughout, was 0.99–1.10), but the half roll at p 0.05 runs 0.81 m (was
+0.13). Diagnosed: its ball will stop within the head's finish, so the finish's re-time has no pace that never catches
+it and takes its floor, half the ball's pace at the push's end; the head crawls on at 0.13 m/s for seconds, its
+projected catch of the stopped ball holds the impact open to 3.3 s, and inside the impact the ball barely slows
+(0.27 → 0.19 m/s), so it rolls 0.8 m. Not adopted.
+
+**Open, next:** the soft-shot brake the user plays (2026-11-20: very soft shots braked against a double hit): where the
+striker's ball will stop within the head's remaining finish, the hands stop the head short of it, rather than the
+re-time's floor. Then the press scaled as above. The patch is not kept; the change is the one line in `buildContact`'s
+drive (`pushForce` × min(1, U/REACH_REF_SPEED)).
