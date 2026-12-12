@@ -1640,3 +1640,23 @@ check's departure-stage brake (soft brake design §5) gives way to it.
   −1.03).
 - **Re-pinned:** the pinned plays, the no-push baselines (balls within 0.5 mm/s), the push map's ratios and found-hold
   sample, the firmness test's least hold, and the drive's read-out w1 (1.39155).
+
+## The softest full roll's late hit, ruled out of play (2026-12-12, engine 0.56.0)
+
+The sweep's one late hit (full roll, drive −0.5 at p 0.05, both balls running about 1 cm) is outside the playable
+range: the user (2026-12-12) asks what rolling both balls a centimetre is for, when a split drive does the same. It
+stays a fault, and no hand movement is added for it. Tried and withdrawn: the late brake easing its plan back, 5 mm
+short of the ball over 50 ms, cleared it (sweep 180 of 180, card unchanged), but it is a draw-back of the hands that
+no player's account supports.
+
+- **The pass roll's dips (soft brake design §5, open) are gone:** drive −0.5 runs 0.01, 0.02, 0.03, 0.04, 0.06 m at
+  p 0.05–0.175, and every type and drive in the sweep now carries further with power.
+
+## C1F's Ω₁ traced on engine 0.56.0 (2026-12-12, open)
+
+C1F (U 1.19 m/s) takes three face contacts: 9.99–10.79 ms (the strike), 12.11–13.19 ms and 17.35–18.59 ms, the read
+at 19.59 ms. Before the third the striker's ball runs at 0.63 m/s rolling at 113 %; the head, steady at 0.68 m/s,
+catches it, and the third contact lifts w₁ to 0.83 and drops the roll to 63 %, recovering to 74 % by the read. Without
+the third contact Ω₁ would read about 110 % but w₁/U about 0.53 (Gugan 0.667). The model reaches Gugan's w₁ by a
+late, sliding re-strike where Gugan films one push that leaves the ball rolling: the push must carry the ball longer
+in one contact, not catch it again. Earlier tries (the held re-catch above) made the head carry every roll's ball.

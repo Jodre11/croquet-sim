@@ -60,8 +60,10 @@ the next look over BRAKE_EASE would no longer stop the plan short, its clock eas
 
 ## Open
 
-- A plan already inside the ball's rest cannot be stopped short by a clock; a brake that eases the plan back (or reads
-  the real head's lag before the plan reaches the ball) would close the last late hit.
+- ~~A plan already inside the ball's rest cannot be stopped short by a clock.~~ Ruled out of play (2026-12-12): the
+  user asks what rolling both balls about 1 cm is for, when a split drive does the same. The late hit at drive −0.5,
+  p 0.05 stays a fault. Easing the plan back 5 mm over 50 ms cleared it, but it was withdrawn: no player's account
+  supports the hands drawing the mallet back.
 
 ## Assumptions
 
