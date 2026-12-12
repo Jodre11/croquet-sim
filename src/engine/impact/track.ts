@@ -635,8 +635,6 @@ export interface FinishClock {
     readonly ease: number;
     readonly prior?: FinishClock;
     readonly departure?: boolean;
-    /** A late brake's plan time (s) to rest at, behind the reading where it starts (impact drag design §4). */
-    readonly to?: number;
 }
 
 /**
@@ -1604,61 +1602,11 @@ export function brakeLate(
     if (reach < touch) {
         return null;
     }
-    if (touch <= reading.s) {
-        // A plan already at the ball is eased back, over BACK_EASE, to where it last stood BACK_MARGIN short of the
-        // ball as it will lie then (impact drag design §4): stopped inside it, the lagging head would settle onto it.
-        const lie = ballAt(BACK_EASE);
-        const short = lie === undefined ? null : clearBehind(bare, head, reading.s, lie);
-        if (short !== null) {
-            const back: FinishClock =
-                clock === undefined
-                    ? { at: now, k: 0, ease: BACK_EASE, to: short }
-                    : { at: now, k: 0, ease: BACK_EASE, prior: clock, to: short };
-            return { ...track, anchor: { ...anchor, finish: back } };
-        }
-    }
     // A plan already at the ball stops over BRAKE_EASE at the least, as the hands can (impact drag design §3).
     const ease = Math.max((2 * Math.max(touch - reading.s, 0)) / reading.ds, BRAKE_EASE);
     const stop: FinishClock = clock === undefined ? { at: now, k: 0, ease } : { at: now, k: 0, ease, prior: clock };
     return { ...track, anchor: { ...anchor, finish: stop } };
 }
-
-/**
- * The latest plan time (s) at or before `from` at which the head on its path stands clear of `ball` drawn BACK_MARGIN
- * back along aim (impact drag design §4), or null where it is not clear within BACK_SPAN.
- */
-function clearBehind(bare: PreparedTrack, head: MalletHead, from: number, ball: RestingBall): number | null {
-    const centre = sub(ball.centre, scale(bare.arc.aim, BACK_MARGIN));
-    const clear = (s: number): boolean =>
-        headBallContact(headOnPath(bare, head, s), head, centre, ball.radius) === null;
-    if (clear(from)) {
-        return from;
-    }
-    let hi = from;
-    for (let s = from - RETIME_STEP; s >= from - BACK_SPAN; s -= RETIME_STEP) {
-        if (clear(s)) {
-            let lo = s;
-            for (let i = 0; i < 40 && hi - lo > 1e-6; i++) {
-                const mid = (lo + hi) / 2;
-                if (clear(mid)) {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            return lo;
-        }
-        hi = s;
-    }
-    return null;
-}
-
-/** How far back (s of plan time) the late brake looks for a plan clear of the ball (assumption). */
-const BACK_SPAN = 0.2;
-
-/** The gap (m) and the ease (s) of the late brake's ease back (impact drag design §4; assumptions). */
-const BACK_MARGIN = 0.005;
-const BACK_EASE = 0.05;
 
 /**
  * The late brake's catch (impact drag design §3): the plan time (s) at which the head, travelling its path over `span`,
@@ -1817,9 +1765,6 @@ function finishClockAt(
     if (t <= at) {
         return prior === undefined ? { s: t, ds: 1, dds: 0 } : finishClockAt(prior, t);
     }
-    if (clock.to !== undefined) {
-        return easedBack(clock, clock.to, t);
-    }
     const x = (t - at) / ease;
     if (prior !== undefined) {
         // After the departure's clock: from its reading and final rate at `at`, eased to k.
@@ -1848,65 +1793,9 @@ function finishClockAt(
     return { s: t - (1 - k) * ease * G, ds: 1 - (1 - k) * g, dds: (0 - (1 - k) * 30 * x * x * v * v) / ease };
 }
 
-/**
- * A clock eased back (impact drag design §4): from its reading s0 and rate k0 at `at` to rest at plan time `to` over
- * `ease`, by the quintic with no acceleration at either end; a `to` behind s0 runs the plan back.
- */
-function easedBack(
-    clock: FinishClock,
-    to: number,
-    t: number,
-): { readonly s: number; readonly ds: number; readonly dds: number } {
-    const { at, ease, prior } = clock;
-    const before = prior === undefined ? { s: at, ds: 1 } : finishClockAt(prior, at);
-    const x = Math.min((t - at) / ease, 1);
-    const d = to - before.s;
-    const k0 = before.ds;
-    // h(x) = 10x³ − 15x⁴ + 6x⁵ carries the distance; e(x) = x − 6x³ + 8x⁴ − 3x⁵ the starting rate.
-    const x2 = x * x;
-    const h = x2 * x * (10 + x * (6 * x - 15));
-    const h1 = 30 * x2 * (1 - x) * (1 - x);
-    const h2 = 60 * x * (1 - x) * (1 - 2 * x);
-    const e = x * (1 - x2 * (6 - x * (8 - 3 * x)));
-    const e1 = 1 - x2 * (18 - x * (32 - 15 * x));
-    const e2 = 0 - x * (36 - x * (96 - 60 * x));
-    return {
-        s: before.s + k0 * ease * e + d * h,
-        ds: k0 * e1 + (d / ease) * h1,
-        dds: (k0 * e2) / ease + (d / (ease * ease)) * h2,
-    };
-}
-
-/** The real time t (s) at which the finish clock first reads σ (finishClockAt's inverse); Infinity where it never does. */
+/** The real time t (s) at which the finish clock reads σ (finishClockAt's inverse; σ' ≥ k > 0, so it is monotone). */
 function finishClockInverse(clock: FinishClock, sigma: number): number {
     const { at, k, ease, prior } = clock;
-    if (clock.to !== undefined) {
-        const s0 = prior === undefined ? at : finishClockAt(prior, at).s;
-        if (sigma <= s0) {
-            return prior === undefined ? sigma : finishClockInverse(prior, sigma);
-        }
-        // The eased-back clock need not be monotone: its first crossing, by sampling and bisection.
-        const n = 64;
-        let lo = at;
-        for (let i = 1; i <= n; i++) {
-            const hi = at + (ease * i) / n;
-            if (finishClockAt(clock, hi).s >= sigma) {
-                let a = lo;
-                let b = hi;
-                for (let j = 0; j < 100 && b - a > 1e-15; j++) {
-                    const mid = (a + b) / 2;
-                    if (finishClockAt(clock, mid).s < sigma) {
-                        a = mid;
-                    } else {
-                        b = mid;
-                    }
-                }
-                return (a + b) / 2;
-            }
-            lo = hi;
-        }
-        return Infinity;
-    }
     if (prior !== undefined) {
         const s0 = finishClockAt(prior, at).s;
         if (sigma <= s0) {

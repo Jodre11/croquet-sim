@@ -1641,19 +1641,18 @@ check's departure-stage brake (soft brake design §5) gives way to it.
 - **Re-pinned:** the pinned plays, the no-push baselines (balls within 0.5 mm/s), the push map's ratios and found-hold
   sample, the firmness test's least hold, and the drive's read-out w1 (1.39155).
 
-## The late brake eases back (2026-12-12, engine 0.57.0)
+## The softest full roll's late hit, ruled out of play (2026-12-12, engine 0.56.0)
 
-Closes the last late hit above (impact drag design §4). Where the late brake's catch is immediate, the plan is already
-inside where the ball will lie, so the clock now eases it back to 5 mm short of the ball over 50 ms (assumptions): the
-hands stop and draw the head back. The user ruled the late brake a playable technique (2026-12-12).
+The sweep's one late hit (full roll, drive −0.5 at p 0.05, both balls running about 1 cm) is outside the playable
+range: the user (2026-12-12) asks what rolling both balls a centimetre is for, when a split drive does the same. It
+stays a fault, and no hand movement is added for it. Tried and withdrawn: the late brake easing its plan back, 5 mm
+short of the ball over 50 ms, cleared it (sweep 180 of 180, card unchanged), but it is a draw-back of the hands that
+no player's account supports.
 
-- **Sweep:** 180 of 180 clean (was 179). Drive −0.5 at p 0.05 draws its head back about 5 mm, at 0.23 m/s at most; the
-  only other change is full roll drive −0.5 at p 0.2, ratio 1.208 (was 1.209).
-- **Card:** objective 6.52, unchanged; pass 127, near 31, miss 31. The guard's baseline stays `2026-12-12-impact-drag`.
 - **The pass roll's dips (soft brake design §5, open) are gone:** drive −0.5 runs 0.01, 0.02, 0.03, 0.04, 0.06 m at
   p 0.05–0.175, and every type and drive in the sweep now carries further with power.
 
-## C1F's Ω₁ traced on engine 0.57.0 (2026-12-12, open)
+## C1F's Ω₁ traced on engine 0.56.0 (2026-12-12, open)
 
 C1F (U 1.19 m/s) takes three face contacts: 9.99–10.79 ms (the strike), 12.11–13.19 ms and 17.35–18.59 ms, the read
 at 19.59 ms. Before the third the striker's ball runs at 0.63 m/s rolling at 113 %; the head, steady at 0.68 m/s,
