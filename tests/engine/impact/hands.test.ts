@@ -203,8 +203,11 @@ describe("a tracked head with no ball", () => {
 
     it("converges on a full check as the step shrinks: the residual is the integrator's", () => {
         const check: SwingArc = { ...COAST, alpha: -COAST.omega0 / COAST.window };
-        // Before contact over 60 ms. Drafting measured a ratio of 0.504: semi-implicit Euler's O(dt·a) lag.
-        const o = { coupling: BEFORE, cap: 0.06 };
+        // Before contact over 60 ms. Drafting measured a ratio of 0.504: semi-implicit Euler's O(dt·a) lag. Hands after
+        // the strike design §4 (engine 0.52.0): over the check's window only, as the impact now holds a check's
+        // pendulum from the window's end, a deliberate step in the path's pitch rate (gravity's residual) as the
+        // follow-through's hold always had.
+        const o = { coupling: BEFORE, cap: COAST.window };
         const coarse = tracking(check, { ...o, dt: 1e-5 });
         const fine = tracking(check, { ...o, dt: 5e-6 });
         expect(fine.socket).toBeLessThan(0.6 * coarse.socket);

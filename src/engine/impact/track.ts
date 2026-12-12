@@ -624,12 +624,16 @@ export interface Anchor {
 
 /**
  * The re-timed finish's clock (soft follow-through design §2.4): from `at` (s, the finish's start) the warped plan runs
- * at k(t) = 1 − (1 − k)·g(x) of its rate, x = (t − at)/ease and g the minimum-jerk ramp, and at `k` from at + ease.
+ * at k(t) = k₀ + (k − k₀)·g(x) of its rate, x = (t − at)/ease and g the minimum-jerk ramp, and at `k` from at + ease.
+ * k₀ is 1, or, after a `prior` clock (the departure's; hands after the strike design §2), that clock's rate at `at`,
+ * the prior then reading the times before `at`. `departure` marks the departure's clock, which the finish's re-time follows.
  */
 export interface FinishClock {
     readonly at: number;
     readonly k: number;
     readonly ease: number;
+    readonly prior?: FinishClock;
+    readonly departure?: boolean;
 }
 
 /**
@@ -1454,13 +1458,20 @@ const RETIME_STEP = 1e-3;
  * `freed`; c is the largest pace with c ≤ ballPace(t_f + D/c), found from c₀ = ballPace(t_f) by fixed point (each
  * step lowers it), floored at c₀/2. The clock slows to k = c/w over the finish's ease, w the warped plan's fastest
  * along-aim head pace over the finish. Returns `track` itself where it has no anchor, no push end or finish, is already
- * re-timed, or where k would be 1.
+ * re-timed, or where k would be 1. `start` (s of real time), where given and before the finish's start, moves t_f
+ * back to it and reads the push alone, to its end (hands after the strike design §2): a departure's clock. A track
+ * with a departure's clock is re-timed once more at the finish, the plan's pace read without that clock, the rate eased
+ * from the departure's to the finish's own k (at most 1).
  */
-export function retimeFinish(track: PreparedTrack, head: MalletHead, ballPace: (t: number) => number): PreparedTrack {
+export function retimeFinish(
+    track: PreparedTrack,
+    head: MalletHead,
+    ballPace: (t: number) => number,
+    start?: number,
+): PreparedTrack {
     const { anchor, push } = track;
     if (
         anchor === undefined ||
-        anchor.finish !== undefined ||
         push === null ||
         push.end === null ||
         push.finish === null ||
@@ -1469,17 +1480,29 @@ export function retimeFinish(track: PreparedTrack, head: MalletHead, ballPace: (
     ) {
         return track;
     }
-    const { aim } = track.arc;
-    const from = anchoredTime(track, push.end);
-    const to = anchoredTime(track, push.freed);
-    if (!Number.isFinite(from) || !Number.isFinite(to) || !(to > from)) {
+    // A departure's clock is followed by the finish's own, once; any other clock is final.
+    const prior = anchor.finish;
+    if (prior !== undefined && (prior.departure !== true || start !== undefined)) {
         return track;
     }
-    const along = (t: number): number => dot(headOnPath(track, head, t).position, aim);
-    const travel = along(to) - along(from);
+    const { aim } = track.arc;
+    const pushEnd = anchoredTime(track, push.end);
+    const early = prior === undefined && start !== undefined && start < pushEnd;
+    const from = early ? (start as number) : pushEnd;
+    // The plan's own pace is read without the departure's clock; the finish's times on the clock it runs on.
+    const bare: PreparedTrack = prior === undefined ? track : { ...track, anchor: { ...anchor, finish: undefined } };
+    // From the departure the push alone is read, so that the finish the player plans never changes the strike.
+    const span = early
+        ? { from, to: pushEnd }
+        : { from: anchoredTime(bare, push.end), to: anchoredTime(bare, push.freed) };
+    if (!Number.isFinite(span.from) || !Number.isFinite(span.to) || !(span.to > span.from)) {
+        return track;
+    }
+    const along = (t: number): number => dot(headOnPath(bare, head, t).position, aim);
+    const travel = along(span.to) - along(span.from);
     let fastest = 0;
-    for (let t = from; t <= to; t += RETIME_STEP) {
-        fastest = Math.max(fastest, dot(headOnPath(track, head, t).velocity, aim));
+    for (let t = span.from; t <= span.to; t += RETIME_STEP) {
+        fastest = Math.max(fastest, dot(headOnPath(bare, head, t).velocity, aim));
     }
     if (!(fastest > 0) || !(travel > 0)) {
         return track;
@@ -1498,10 +1521,17 @@ export function retimeFinish(track: PreparedTrack, head: MalletHead, ballPace: (
     }
     c = Math.max(c, 0.5 * first);
     const k = Math.min(1, c / fastest);
+    if (prior !== undefined) {
+        // The finish eases from the departure's rate to its own, back towards the plan's where the ball allows.
+        return { ...track, anchor: { ...anchor, finish: { at: from, k, ease: push.finish.ease, prior } } };
+    }
     if (!(k < 1)) {
         return track;
     }
-    return { ...track, anchor: { ...anchor, finish: { at: from, k, ease: push.finish.ease } } };
+    const clock: FinishClock = early
+        ? { at: from, k, ease: push.finish.ease, departure: true }
+        : { at: from, k, ease: push.finish.ease };
+    return { ...track, anchor: { ...anchor, finish: clock } };
 }
 
 /**
@@ -1556,11 +1586,29 @@ function finishClockAt(
     clock: FinishClock,
     t: number,
 ): { readonly s: number; readonly ds: number; readonly dds: number } {
-    const { at, k, ease } = clock;
+    const { at, k, ease, prior } = clock;
     if (t <= at) {
-        return { s: t, ds: 1, dds: 0 };
+        return prior === undefined ? { s: t, ds: 1, dds: 0 } : finishClockAt(prior, t);
     }
     const x = (t - at) / ease;
+    if (prior !== undefined) {
+        // After the departure's clock: from its reading and final rate at `at`, eased to k.
+        // The departure's rate where it hands over, eased or not, so the rate runs on unbroken.
+        const before = finishClockAt(prior, at);
+        const s0 = before.s;
+        const k0 = before.ds;
+        if (x >= 1) {
+            return { s: s0 + ease * (k0 + 0.5 * (k - k0)) + k * (t - at - ease), ds: k, dds: 0 };
+        }
+        const v = 1 - x;
+        const g = x * x * x * (10 + x * (6 * x - 15));
+        const G = x * x * x * x * (2.5 + x * (x - 3));
+        return {
+            s: s0 + k0 * (t - at) + (k - k0) * ease * G,
+            ds: k0 + (k - k0) * g,
+            dds: ((k - k0) * 30 * x * x * v * v) / ease,
+        };
+    }
     if (x >= 1) {
         return { s: at + ease * (1 - 0.5 * (1 - k)) + k * (t - at - ease), ds: k, dds: 0 };
     }
@@ -1572,7 +1620,28 @@ function finishClockAt(
 
 /** The real time t (s) at which the finish clock reads σ (finishClockAt's inverse; σ' ≥ k > 0, so it is monotone). */
 function finishClockInverse(clock: FinishClock, sigma: number): number {
-    const { at, k, ease } = clock;
+    const { at, k, ease, prior } = clock;
+    if (prior !== undefined) {
+        const s0 = finishClockAt(prior, at).s;
+        if (sigma <= s0) {
+            return finishClockInverse(prior, sigma);
+        }
+        const end = finishClockAt(clock, at + ease).s;
+        if (sigma >= end) {
+            return at + ease + (sigma - end) / k;
+        }
+        let lo = at;
+        let hi = at + ease;
+        for (let i = 0; i < 200 && hi - lo > 1e-15; i++) {
+            const mid = (lo + hi) / 2;
+            if (finishClockAt(clock, mid).s < sigma) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        return (lo + hi) / 2;
+    }
     if (sigma <= at) {
         return sigma;
     }

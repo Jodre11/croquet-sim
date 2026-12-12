@@ -1209,7 +1209,16 @@ function strokeOnce(
 ): StrokeRun {
     const dt = options.dt ?? IMPACT_DT;
     const { head, ball, drive: plan } = setup;
-    let played: PreparedTrack | null = plan.kind === "track" ? plan : null;
+    // A check holds its pendulum from its window's end, or contact if later, in the impact as in the follow-through
+    // (holdPendulum), a brake before contact planned as it was: free, the
+    // braked half roll's mallet swung forward under the stopped hands and carried the ball metres (hands after the
+    // strike design §2).
+    let played: PreparedTrack | null =
+        plan.kind !== "track"
+            ? null
+            : finishKind(plan) === "check"
+              ? holdPendulum(plan, Math.max(plan.arc.arcStart + plan.arc.window, plan.arc.contactAt))
+              : plan;
     let parted: number | null = null;
     // The striker's face–ball pair from its latest departing parting, and whether the path has restarted (§3.1d).
     let opened: { readonly p: PairState; readonly from: number } | null = null;
@@ -1397,8 +1406,33 @@ function strokeOnce(
                     restarted = true;
                     // A check's share already fits its braking to the struck head (checkShare), so a check is not
                     // re-anchored (roll launch design, amendment 3).
-                    if (played !== null && finishKind(played) !== "check") {
+                    if (played !== null && finishKind(played) === "check") {
+                        // A check keeps its plan, read through an anchor that changes nothing, so that it too never
+                        // outpaces the ball (hands after the strike design §2): a part brake's hands keep their share
+                        // of the pace through the push while the ball slows. Kept only where it slows the clock.
+                        const neutral: PreparedTrack = {
+                            ...played,
+                            anchor: { at: t, rate: 1, by: ZERO, warp: null },
+                        };
+                        const paced = retimeFinish(
+                            neutral,
+                            head,
+                            strikerPace(setup, balls, grip.striker, played.arc.aim, t),
+                            t,
+                        );
+                        if (paced !== neutral) {
+                            played = paced;
+                        }
+                    } else if (played !== null) {
                         played = reanchor(played, head, state, t);
+                        // The head never outpaces the ball it has sent, from the departure on, not only through the
+                        // finish (hands after the strike design §2); the finish's own re-time follows at the push's end.
+                        played = retimeFinish(
+                            played,
+                            head,
+                            strikerPace(setup, balls, grip.striker, played.arc.aim, t),
+                            t,
+                        );
                     }
                 }
                 // Off the ball: the press stops from the next step (pushIntent).

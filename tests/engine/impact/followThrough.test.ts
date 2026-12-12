@@ -509,7 +509,9 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // contact. Blue 1.610216 m/s (was 1.592938), leaving at −0.038 m/s vertically (was +0.220, a hop); red
         // 3.301695 (was 3.298087); the finish 0.14678 s (was 0.141675). Jab heel friction design §10: the dip from 5 ms
         // early (was 10 ms), the ball struck on the up. Blue 1.605801 m/s, leaving at +0.005 m/s vertically; red
-        // 3.301767; the finish 0.162825 s.
+        // 3.301767; the finish 0.162825 s. Hands after the strike design §4 (engine 0.52.0): stop-ac re-captured with a
+        // check's pendulum held from its window's end through the impact. The balls are unchanged; the head at the
+        // finish moves 0.13 mm and the finish to 0.16287 s.
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 
