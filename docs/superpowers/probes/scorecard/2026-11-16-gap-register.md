@@ -1586,3 +1586,25 @@ check" was narrowed to the window for it (PR #57). Probed (throwaway, reverted):
 
 **Open:** ease the hold in at both, with the follow-through's settling (FINISH_SPEED read against the held hands, not
 the plan's) and its tests reworked together; in the viewer, watch part-braked checks for a jerk at the window's end.
+
+## The impact's ball rolls without the lawn's resistance (2026-12-12, engine 0.54.0, open)
+
+The impact phase has no rolling resistance: a ball on the bed keeps its pace however long the impact runs (phase 2's
+law, `rollingDecelAt`, acts only after it). Over a strike's few milliseconds that is nothing; in a soft shot the impact
+is held open for hundreds of milliseconds while the head stays near the ball. The pass roll at drive −0.5, p 0.125 (the
+fault the check's brake removes): its ball holds 0.127 m/s through 240 ms of impact while phase 2 projects it to rest
+within 20 mm, and the head rides 2–5 mm behind it. Two throwaway trials, reverted:
+
+- **A late brake** (a check reading the ball every 2 ms through its push and braking only when a brake over 20 ms at
+  the next look would not stop it short): never fires. The ball's projected rest stays 20 mm ahead as the ball runs
+  on, and the catch comes from the real head, which lags its planned path by up to 6 mm on the hands' flex and then
+  closes up at 0.05 m/s; every brake here reads the planned path.
+- **The lawn's rolling resistance in the impact** (a couple about the axis across the ball's travel, (7/5)·m·R·a(u),
+  scaled by the bed's share of the weight, so that a rolling ball slows at phase 2's rate): with the departure brake,
+  two new faults at the rolls' own drive (full roll p 0.1, pass roll at drive 0.5, p 0.1; caught at 183 ms in the
+  push); with the late brake, for checks or for every kind, four and still the full roll's. Most rows move by a
+  hundredth or less.
+
+**Open, one design:** the impact's ball given the lawn's resistance, with the brake reading the real head's gap to the
+ball, not the planned path's; then the departure-stage brake for checks (§5 of the soft brake design) and the part-
+brake checks' short runs re-judged.
