@@ -390,7 +390,11 @@ export function isolated(overrides: Partial<ImpactSetup> = {}): ImpactSetup {
  */
 export function freeTracked(head: MalletHead, centre: Vec3, velocity: Vec3, balls: readonly ImpactBall[]): ImpactSetup {
     const skinless: Hands = { ...TEST_HANDS, chain: { ...TEST_CHAIN, palmSkinMass: 0, fingerSkinMass: 0 } };
-    const drive = trackDrive(levelArc(centre), { period: Infinity, dampingRatio: 0, relaxAt: Infinity, strikePeriod: Infinity }, skinless);
+    const drive = trackDrive(
+        levelArc(centre),
+        { period: Infinity, dampingRatio: 0, relaxAt: Infinity, strikePeriod: Infinity },
+        skinless,
+    );
     return isolated({
         head,
         start: { position: centre, orientation: IDENTITY, velocity, angularVelocity: ZERO },
