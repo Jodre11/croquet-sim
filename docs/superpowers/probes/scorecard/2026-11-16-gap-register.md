@@ -1605,6 +1605,8 @@ within 20 mm, and the head rides 2–5 mm behind it. Two throwaway trials, rever
   push); with the late brake, for checks or for every kind, four and still the full roll's. Most rows move by a
   hundredth or less.
 
+- **With the couple, re-run:** the departure brake for every kind (the projection at the departure now agrees with the impact's ball): every play clean, but the full roll at p 0.125 runs 0.01 m (p 0.1: 0.05) and the pass roll at drive 0.5, p 0.125, 0.03 m (p 0.1: 0.05). The late brake for every kind instead: the same four faults as above, and the same p 0.125 dips, which come with the couple, not the brake.
+
 **Open, one design:** the impact's ball given the lawn's resistance, with the brake reading the real head's gap to the
 ball, not the planned path's; then the departure-stage brake for checks (§5 of the soft brake design) and the part-
 brake checks' short runs re-judged.
