@@ -10,8 +10,8 @@
  * at the push length (P2b.2b.2b.2b design §4.1; P2b.2b.2c.3a A2 item 8). On every stroke after contact the hands
  * flex to an intended path that starts from the actual grips (carryLoad; P2b.2b.2b.2b design §3, §4; P2b.2b.2c.3a A2
  * item 5), and with a push swing the mallet through the pendulum phase.
- * Through the push they also push along aim against the balls' resistance, at the muscles' pace and capped
- * (pushIntent; gate ruling 2026-10-11). From the flex's start each hand and arm is Dong et al. 2013's x_h 5-DOF
+ * Through the push they also press along aim at the arm's push while the face is on the striker's ball (pushIntent;
+ * primed push design, amendment 1, 2026-11-18). From the flex's start each hand and arm is Dong et al. 2013's x_h 5-DOF
  * hand–arm chain, its flex driving the chain's forearm (gate round 3 ruling, 2026-10-11). The
  * model's elements map to the engine's as: M0 the forearm, M1 the hand (palm–hand dorsum), M2 the fingers, each a
  * point mass (ArmChain); M3 and M4, the skin on the handle, rigid at the grip in the swung body (carryBody); K1, C1
@@ -49,12 +49,20 @@ const FORWARD = vec3(1, 0, 0);
 
 /**
  * The hands' coupling, period (s) and damping ratio of a firm grip (design §3.4). Provisional, a user decision
- * (reference/contact.json); P2b.2b.2 fits it.
+ * (reference/contact.json); P2b.2b.2 fits it. The push's pitch hold has its own period, strikePeriod (strike pitch
+ * hold design §2.1).
  */
 export const HAND_COUPLING = {
     period: contactReference.handCouplingPeriod.value,
     dampingRatio: contactReference.handCouplingDampingRatio.value,
+    strikePeriod: contactReference.strikePitchPeriod.value,
 } as const;
+
+/**
+ * How much the grip firms through the strike (reference/contact.json strikeGripFactor; gap register G2, "the hold's
+ * limit"): the push's pitch hold may reach this many times its share of the grip's couple. Provisional.
+ */
+export const STRIKE_GRIP_FACTOR = contactReference.strikeGripFactor.value;
 
 /** The arm's flex (P2b.2b.2b.2b design §3.1, §3.2), reference/contact.json's measured arm values. */
 export const ARM_FLEX: FlexLaw = {
@@ -68,11 +76,11 @@ export const ARM_FLEX: FlexLaw = {
 /** F_pendulum (N, design §4.2): the bottom hand's largest push in the pendulum phase (reference/contact.json). */
 export const PENDULUM_FORCE = contactReference.pendulumForce.value;
 
-/** F_push (N, gate ruling 2026-10-11): the cap on the hands' push intent through a push (reference/contact.json). */
+/** F_push (N, gate ruling 2026-10-11): the hands' press along aim while on the ball (reference/contact.json). */
 export const PUSH_FORCE = contactReference.pushForce.value;
 
-/** τ_push (s, gate ruling amendment 2026-10-11): the push intent's response time constant (reference/contact.json). */
-export const PUSH_RESPONSE_TIME = contactReference.pushResponseTime.value;
+/** M_b (kg, push body design §2.5): the body behind the push (reference/contact.json, Walilko et al. 2005). */
+export const PUSH_BODY_MASS = contactReference.pushBodyMass.value;
 
 /** F_max (N, P2b.2b.2b.3 design §5): the hands' grip limit (reference/contact.json, Young et al. 2009). */
 export const GRIP_LIMIT = contactReference.gripLimit.value;
@@ -391,6 +399,52 @@ export interface Push {
     readonly release: number | null;
     /** When the turn is at rest and the hands hold the mallet (s): HAND_EASE after `release`; null with `end`. */
     readonly freed: number | null;
+    /** The top hand's rise through the finish (flat push design §3.1); null where it is 0 throughout. */
+    readonly rise: FinishRise | null;
+}
+
+/**
+ * The top hand's rise through the finish (flat push design §3.1, the user's ruling of 2026-11-14): the head's lowest
+ * point lies d(θ) = k·cosθ + a·|sinθ| + e below the top hand at pitch θ, k = r + h + b, so the top hand rises
+ * R(θ) = d(min(θ, θ*)) − d(θ₀) from the finish's start, θ₀ its pitch there, and holds from d's peak θ* = −atan(a/k).
+ */
+export interface FinishRise {
+    readonly k: number;
+    readonly a: number;
+    readonly e: number;
+    readonly theta0: number;
+    readonly peak: number;
+}
+
+/**
+ * The head's lowest point below the top hand (m) at pitch θ, and its first and second derivatives in θ (flat push
+ * design §3.1): d = k·cosθ + a·|sinθ| + e, the head square to the shaft, in the swing plane.
+ */
+export function headDepth(
+    rise: Pick<FinishRise, "k" | "a" | "e">,
+    theta: number,
+): { d: number; d1: number; d2: number } {
+    const [s, c] = sinCos(theta);
+    const sign = theta < 0 ? -1 : 1;
+    return {
+        d: rise.k * c + rise.a * sign * s + rise.e,
+        d1: -rise.k * s + rise.a * sign * c,
+        d2: -rise.k * c - rise.a * sign * s,
+    };
+}
+
+/**
+ * The head's depth terms (flat push design §3.1) for `head` on a shaft gripped `radius` (m) from the socket: k = r + h + b,
+ * a and e, h the face's half-height, a box's core half-length L/2 − e and half-height h_z − e with e its edge radius, a
+ * cylinder's L/2 and ρ with e = 0.
+ */
+export function headDepthTerms(head: MalletHead, radius: number): Pick<FinishRise, "k" | "a" | "e"> {
+    const { shape } = head;
+    if (shape.kind === "cylinder") {
+        return { k: radius + 2 * shape.radius, a: head.length / 2, e: 0 };
+    }
+    const e = shape.edgeRadius;
+    return { k: radius + shape.halfHeight + (shape.halfHeight - e), a: head.length / 2 - e, e };
 }
 
 /**
@@ -400,14 +454,40 @@ export interface Push {
 export const HAND_EASE = 0.1;
 
 /**
+ * The finish's reference pace (m/s; flat push design §3.1): at or above it the hands ease over HAND_EASE and the carry
+ * runs the shape's followThrough; below it both shrink by V/FINISH_REF_PACE, down to FINISH_SHARE_MIN (soft
+ * follow-through design §2.3, superseding flat push amendment 3's stretch): a soft stroke has little follow-through
+ * ("If you're not hitting the ball hard, you don't need to follow through or push through", the user, 2026-11-20). An
+ * assumption: about the finish pace of the text-book full roll at power 1.0–1.1, where the rise was verified.
+ */
+export const FINISH_REF_PACE = 4;
+
+/**
+ * The shortest a soft finish shrinks to, as a share of HAND_EASE and followThrough (soft follow-through design §2.3):
+ * a 25 ms ease and let-go at least, so the let-go ramp, which divides by its span and the span squared, never turns a
+ * very soft finish's brake into an impulse. An assumption, as its value is.
+ */
+export const FINISH_SHARE_MIN = 0.25;
+
+/**
+ * The share of HAND_EASE and of followThrough a finish from pace V (m/s) takes (soft follow-through design §2.3):
+ * max(FINISH_SHARE_MIN, min(1, V/FINISH_REF_PACE)); 1 at rest, where nothing moves and the timings stay as they were.
+ */
+export function finishShare(V: number): number {
+    return V > 0 ? Math.max(FINISH_SHARE_MIN, Math.min(1, V / FINISH_REF_PACE)) : 1;
+}
+
+/**
  * The hands' finish (shapes design §8, ruling 14, superseding §2's point pendulum): the top hand stops pushing. From
  * the push's end `from` its pace along aim falls from `pace` (the push's finishSpeed, V) to rest on a minimum-jerk
- * ease over HAND_EASE, travelling V·HAND_EASE/2 on the hands' arc, and it holds from `apex`: `from` itself when V is 0.
+ * ease over `ease` (HAND_EASE·finishShare(V), soft follow-through design §2.3), travelling V·ease/2 on the hands' arc,
+ * and it holds from `apex`: `from` itself when V is 0.
  */
 export interface HandsFinish {
     readonly from: number;
     readonly pace: number;
     readonly apex: number;
+    readonly ease: number;
 }
 
 /** When `push`'s top hand has stopped and holds (s; shapes design §8, ruling 14); null when the push has no end. */
@@ -522,7 +602,50 @@ export interface PreparedTrack {
     readonly firm: HandGains;
     readonly top: HandGains;
     readonly bottom: HandGains;
+    /**
+     * The path re-anchored at the departure (flat push design, amendment 6; roll launch design §3.1): from `at` (s) on, the plan runs at `rate`
+     * (≤ 1) of its own pace from `at`, moved by `by` (m), so the hands carry on from where the head is, no faster.
+     */
+    readonly anchor?: Anchor;
 }
+
+/**
+ * A re-anchored path (PreparedTrack's `anchor`): from `at` (s), starting at `rate` of the plan's pace, moved by `by`
+ * (m), its time map `warp` (roll launch design §3.1c), or none for §3.1's fixed rate.
+ */
+export interface Anchor {
+    readonly at: number;
+    readonly rate: number;
+    readonly by: Vec3;
+    readonly warp: Warp | null;
+    /** The re-timed finish's clock (retimeFinish; soft follow-through design §2.4); absent where it is not slowed. */
+    readonly finish?: FinishClock;
+}
+
+/**
+ * The re-timed finish's clock (soft follow-through design §2.4): from `at` (s, the finish's start) the warped plan runs
+ * at k(t) = 1 − (1 − k)·g(x) of its rate, x = (t − at)/ease and g the minimum-jerk ramp, and at `k` from at + ease.
+ */
+export interface FinishClock {
+    readonly at: number;
+    readonly k: number;
+    readonly ease: number;
+}
+
+/**
+ * The speed-matched restart's time map (roll launch design §3.1c): on plan times u_i = at + i·WARP_STEP, g_i (≥ 1) is
+ * the plan's fastest along-aim pace since `at` over the head's speed `speed` (m/s), and t_i the time (s) the restarted
+ * plan reaches u_i; g is linear between samples, so dt/du = g and t is quadratic there. Past the last sample g holds.
+ */
+export interface Warp {
+    readonly speed: number;
+    readonly g: readonly number[];
+    readonly t: readonly number[];
+}
+
+/** The warp's plan-time step (s) and how far past the restart (s of plan time) it looks for a faster pace. */
+const WARP_STEP = 1e-4;
+const WARP_HORIZON = 0.3;
 
 /** A point's position, velocity and acceleration (world frame). */
 export interface Motion {
@@ -714,9 +837,29 @@ export function dipTravel(depth: number, duration: number, e: number): number {
 }
 
 /**
+ * Whether the hands' pulse starts on the downswing, before contact (the pass roll's early push, 2026-11-23): its base is
+ * then the downswing itself and its continuation (beforeHands), not the straight line from the pulse's start, so the
+ * hands arrive at contact on the planned path with no step in their velocity.
+ */
+function earlyPulse(arc: SwingArc): boolean {
+    return arc.downswing !== undefined && arc.handStart < arc.contactAt;
+}
+
+/**
+ * An early pulse's along-aim term `v` tilted onto the hands' path at contact: its rise k·(v·aim), k the downswing's
+ * slope there, which the push's arc takes on from (arcArrival), so the hands' velocity keeps its direction through
+ * contact.
+ */
+function onPath(arc: SwingArc, v: Vec3): Vec3 {
+    const c = beforeHands(arc, arc.contactAt).V;
+    const k = c.z / Math.sqrt(c.x * c.x + c.y * c.y);
+    return add(v, vec3(0, 0, k * dot(v, arc.aim)));
+}
+
+/**
  * The planned pivot at time t: before the hands' window (the downswing, or P₀ + V₀·t), then the minimum-jerk pulse of
- * mean A over the window T, s = τ/T: P_h + V_h·τ + A·T²·(s³ − s⁴/2), V_h + A·T·(3s² − 2s³), 6·A·s(1 − s); then
- * P_e + V_e·u (no reach, no dip).
+ * mean A over the window T, s = τ/T: P_h + V_h·τ + A·T²·(s³ − s⁴/2), V_h + A·T·(3s² − 2s³), 6·A·s(1 − s), on the
+ * downswing for a pulse begun before contact (earlyPulse); then P_e + V_e·u (no reach, no dip).
  */
 function planPivot(track: PreparedTrack, t: number): Motion {
     const { arc } = track;
@@ -728,13 +871,21 @@ function planPivot(track: PreparedTrack, t: number): Motion {
         const T = arc.handWindow;
         const tau = t - arc.handStart;
         const s = Math.min(tau / T, 1);
+        const travel = scale(arc.pivotAcceleration, T * T * (s * s * s * (1 - 0.5 * s)));
+        const gain = scale(arc.pivotAcceleration, T * (s * s * (3 - 2 * s)));
+        const push = scale(arc.pivotAcceleration, 6 * (s * (1 - s)));
+        if (earlyPulse(arc)) {
+            const on = beforeHands(arc, t);
+            return {
+                P: add(on.P, onPath(arc, travel)),
+                V: add(on.V, onPath(arc, gain)),
+                A: add(on.A, onPath(arc, push)),
+            };
+        }
         return {
-            P: add(
-                add(track.pivotHand, scale(track.pivotVelocityHand, tau)),
-                scale(arc.pivotAcceleration, T * T * (s * s * s * (1 - 0.5 * s))),
-            ),
-            V: add(track.pivotVelocityHand, scale(arc.pivotAcceleration, T * (s * s * (3 - 2 * s)))),
-            A: scale(arc.pivotAcceleration, 6 * (s * (1 - s))),
+            P: add(add(track.pivotHand, scale(track.pivotVelocityHand, tau)), travel),
+            V: add(track.pivotVelocityHand, gain),
+            A: push,
         };
     }
     const u = t - (arc.handStart + arc.handWindow);
@@ -874,7 +1025,7 @@ function travelTime(track: PreparedTrack, distance: number, advance: Advance | n
 }
 
 /** The push for `track` (design §4.1, §4.2; P2b.2b.2c.3a A2 item 8), its advance from the arc's. */
-function computePush(track: PreparedTrack): Push {
+function computePush(track: PreparedTrack, head: MalletHead): Push {
     const { arc } = track;
     // A shot's feet place the low point directly; without them, today's fraction of the push.
     const low = arc.lowPoint ?? arc.handArcLow * arc.handReach;
@@ -886,7 +1037,8 @@ function computePush(track: PreparedTrack): Push {
     const pace = end === null ? 0 : pushTravel(track, origin, advance, end).v;
     const finishSpeed = pace < FINISH_REST_PACE ? 0 : pace;
     const finish = end === null ? null : handsFinishOf(track, low, end, finishSpeed);
-    const release = finish === null ? null : finish.apex + arc.followThrough;
+    // Soft follow-through design §2.3 (superseding flat push amendment 3): a slower finish carries for less time.
+    const release = finish === null ? null : finish.apex + arc.followThrough * finishShare(finishSpeed);
     return {
         start: arc.contactAt,
         origin,
@@ -898,7 +1050,109 @@ function computePush(track: PreparedTrack): Push {
         finishSpeed,
         finish,
         release,
-        freed: release === null ? null : release + HAND_EASE,
+        freed: release === null || finish === null ? null : release + finish.ease,
+        rise: finish === null ? null : finishRiseOf(track, head, finish.from),
+    };
+}
+
+/**
+ * The top hand's rise for `track`'s finish from `from` (flat push design §3.1), θ₀ the kinematic pitch there (the carry
+ * is 0 at the finish's start); null where θ₀ is at or past d's peak, so the head never falls below its push-end height.
+ */
+function finishRiseOf(track: PreparedTrack, head: MalletHead, from: number): FinishRise | null {
+    const terms = headDepthTerms(head, track.arc.radius);
+    const peak = -atan2(terms.a, terms.k);
+    const theta0 = kinematicPitch(track, from).theta;
+    return theta0 < peak ? { ...terms, theta0, peak } : null;
+}
+
+/**
+ * The pendulum's kinematic part at time t without the carry (flat push design §3.1): the held path, from the box's end
+ * state where the slope is only partly held (λ < 1), as plannedPendulum blends it. It never reads the free table,
+ * whose α reads the pivot, so the rise that reads it cannot recurse.
+ */
+function kinematicPitch(track: PreparedTrack, t: number): Swing {
+    const { arc } = track;
+    const tw = arc.arcStart + arc.window;
+    if (arc.slopeHold === 1) {
+        return heldPath(track, t, tw, track.thetaEnd, track.omegaEnd);
+    }
+    const w = arc.window;
+    const thetaEnd = track.thetaArc + track.omegaArc * w + 0.5 * arc.alpha * w * w;
+    return heldPath(track, t, tw, thetaEnd, track.omegaArc + arc.alpha * w);
+}
+
+/** Samples across the finish at which checkRiseMonotone reads the pitch. */
+const RISE_CHECKS = 64;
+
+/**
+ * Throws where `track`'s rise reads a pitch that falls anywhere in its finish (flat push design §3.1): R's closed form
+ * holds only while the kinematic pitch with the carry never decreases from the finish's start to the turn's rest.
+ */
+function checkRiseMonotone(track: PreparedTrack): void {
+    const push = track.push;
+    if (push === null || push.rise === null || push.finish === null || push.freed === null) {
+        return;
+    }
+    const from = push.finish.from;
+    const span = push.freed - from;
+    let last = push.rise.theta0;
+    for (let i = 1; i <= RISE_CHECKS; i++) {
+        const t = from + (span * i) / RISE_CHECKS;
+        const theta = kinematicPitch(track, t).theta + carryAt(track, t).theta;
+        if (theta < last - 1e-12) {
+            throw new RangeError(
+                `the finish's pitch falls from ${last} to ${theta} rad at ${t} s, so the top hand's rise (flat push ` +
+                    `design §3.1) has no closed form`,
+            );
+        }
+        last = theta;
+    }
+}
+
+/**
+ * The top hand's rise R (m) at time t with its rate and acceleration (flat push design §3.1): R(θ) = d(min(θ, θ*)) −
+ * d(θ₀) on the kinematic pitch with the carry (kinematicPitch, carryAt), so Ṙ = d′·θ̇ and R̈ = d″·θ̇² + d′·θ̈ before
+ * the peak θ* and 0 from it; 0 before the finish's start and with no rise.
+ */
+function riseAt(
+    track: PreparedTrack,
+    push: Push,
+    t: number,
+): { readonly z: number; readonly v: number; readonly a: number } {
+    const { rise, finish } = push;
+    if (rise === null || finish === null || !(t > finish.from)) {
+        return { z: 0, v: 0, a: 0 };
+    }
+    const base = headDepth(rise, rise.theta0).d;
+    const held = kinematicPitch(track, t);
+    const carry = carryAt(track, t);
+    const theta = held.theta + carry.theta;
+    let full: { z: number; v: number; a: number };
+    if (theta >= rise.peak) {
+        full = { z: headDepth(rise, rise.peak).d - base, v: 0, a: 0 };
+    } else {
+        const omega = held.omega + carry.omega;
+        const alpha = held.alpha + carry.alpha;
+        const { d, d1, d2 } = headDepth(rise, theta);
+        full = { z: d - base, v: d1 * omega, a: d2 * omega * omega + d1 * alpha };
+    }
+    // The held pitch still turns at the finish's start, so R's rate there is not 0: the rise comes in on the top hand's
+    // own minimum-jerk stop (handsFinishAt), g = x³(10 − 15x + 6x²) over its ease, so the hands' place, velocity and
+    // acceleration stay continuous (flat push design §3.1, amendment 1).
+    if (t >= finish.apex) {
+        return full;
+    }
+    const x = (t - finish.from) / (finish.apex - finish.from);
+    const v = 1 - x;
+    const g = x * x * x * (10 + x * (6 * x - 15));
+    const T = finish.apex - finish.from;
+    const dg = (30 * x * x * v * v) / T;
+    const ddg = (60 * x * v * (1 - 2 * x)) / (T * T);
+    return {
+        z: g * full.z,
+        v: dg * full.z + g * full.v,
+        a: ddg * full.z + 2 * dg * full.v + g * full.a,
     };
 }
 
@@ -909,13 +1163,14 @@ function computePush(track: PreparedTrack): Push {
  */
 function handsFinishOf(track: PreparedTrack, low: number, from: number, V: number): HandsFinish {
     const { handArcRadius: rho, handReach } = track.arc;
-    if (!(handReach + 0.5 * V * HAND_EASE - low < rho)) {
+    const ease = HAND_EASE * finishShare(V);
+    if (!(handReach + 0.5 * V * ease - low < rho)) {
         throw new RangeError(
             `the hands' finish from ${V} m/s would carry them past the top of the hands' arc ` +
                 `(handArcRadius ${rho} m): their stop lies at or beyond a quarter turn`,
         );
     }
-    return { from, pace: V, apex: V > 0 ? from + HAND_EASE : from };
+    return { from, pace: V, apex: V > 0 ? from + ease : from, ease };
 }
 
 /**
@@ -929,9 +1184,9 @@ function handsFinishAt(
 ): { readonly s: number; readonly ds: number; readonly dds: number } {
     const V = finish.pace;
     if (t >= finish.apex) {
-        return { s: 0.5 * V * HAND_EASE, ds: 0, dds: 0 };
+        return { s: 0.5 * V * finish.ease, ds: 0, dds: 0 };
     }
-    const T = HAND_EASE;
+    const T = finish.ease;
     const x = (t - finish.from) / T;
     const v = 1 - x;
     const g = x * x * x * (10 + x * (6 * x - 15));
@@ -959,7 +1214,7 @@ function carryAt(track: PreparedTrack, t: number): Swing {
         const { s, ds, dds } = handsFinishAt(finish, t);
         return { theta: (V * (t - finish.from) - s) / r, omega: (V - ds) / r, alpha: (0 - dds) / r };
     }
-    const T = HAND_EASE;
+    const T = finish.ease;
     const carried = V * (0.5 * (finish.apex - finish.from) + (Math.min(t, push.release) - finish.apex));
     if (t <= push.release) {
         return { theta: carried / r, omega: V / r, alpha: 0 };
@@ -1040,10 +1295,19 @@ function carryPivot(track: PreparedTrack, push: Push, t: number): Motion {
         dds = stopped ? 0 : acc;
     }
     const height = arcHeight(track, push, s, ds, dds);
+    if (push.rise === null) {
+        return {
+            P: add(add(push.origin, scale(aim, s)), vec3(0, 0, height.z)),
+            V: add(scale(aim, ds), vec3(0, 0, height.v)),
+            A: add(scale(aim, dds), vec3(0, 0, height.a)),
+        };
+    }
+    // The top hand rises as the head turns about it (flat push design §3.1), on top of the arc's own height.
+    const up = riseAt(track, push, t);
     return {
-        P: add(add(push.origin, scale(aim, s)), vec3(0, 0, height.z)),
-        V: add(scale(aim, ds), vec3(0, 0, height.v)),
-        A: add(scale(aim, dds), vec3(0, 0, height.a)),
+        P: add(add(push.origin, scale(aim, s)), vec3(0, 0, height.z + up.z)),
+        V: add(scale(aim, ds), vec3(0, 0, height.v + up.v)),
+        A: add(scale(aim, dds), vec3(0, 0, height.a + up.a)),
     };
 }
 
@@ -1121,6 +1385,314 @@ function computeFree(track: PreparedTrack, head: MalletHead, gravity: number, pu
     return free;
 }
 
+/**
+ * `track` with its lift's push correction withdrawn from `at` (s; flat push design, amendment 4, 2026-11-14). The
+ * correction answers the balls' load on the face, which lifts it, so once the load has gone the hands ease a lowering
+ * off: its value there eases to 0 by the minimum-jerk ramp over the pendulum's window (liftAt), and the finish part
+ * runs on. A raise answers no load from the balls and stays. The follow-through calls it from the impact's end, or the
+ * push's end if later; practice's parts are each continuous there (nextLift). The free table is re-tabulated from
+ * `at`, its samples before `at` kept as they are. Unchanged without a push, without a lift in parts (practice's),
+ * with no lowering at `at`, or once released.
+ */
+export function releaseLift(track: PreparedTrack, at: number): PreparedTrack {
+    const { lift, window } = track.arc;
+    if (track.push === null || lift === undefined || lift.parts === undefined || lift.release !== undefined) {
+        return track;
+    }
+    const finish = liftAt({ from: lift.from, step: lift.step, values: lift.parts.finish }, at).z;
+    const held = liftAt(lift, at).z - finish;
+    if (!(held < 0)) {
+        return track;
+    }
+    const released: PreparedTrack = {
+        ...track,
+        arc: { ...track.arc, lift: { ...lift, release: { at, held, window } } },
+    };
+    return track.free === null ? released : { ...released, free: retabulate(released, track.free, at) };
+}
+
+/**
+ * `track` re-anchored at `at` (s; flat push design, amendment 6, 2026-11-15), the ball's departure from the face on
+ * every tracked stroke (roll launch design §3.1; the user's "Plan restarts", 2026-11-16): the push's added pace is for
+ * the ball, before it leaves (the user, 2026-11-15), so once it has gone the hands neither recover the lag the impact
+ * held the head to nor speed the head back up to the plan's pace, either of which ran the head onto the ball again.
+ * From `at` the plan's time runs at the head's along-aim speed s (at most the planned head's there) over the fastest
+ * along-aim pace the plan has reached since `at` (§3.1c, amendment 5): while the plan speeds up the path moves along
+ * the aim at s, and once it slows the rate holds, as §3.1's fixed rate with the peak for the pace. The path moves back
+ * along the aim by the socket's lag behind it; `state` is the head's. A head level with or ahead of its path keeps its
+ * place, and one at or above the plan's pace keeps its pace. A track already re-anchored is unchanged. The lag across
+ * the aim and the pitch's are kept (assumption): the surge runs along the aim, and the push's pitch hold ends here
+ * (pushPitch). The time map is read off the plan as it is at `at`; a later releaseLift moves the plan's height, not its
+ * time (assumption).
+ */
+export function reanchor(track: PreparedTrack, head: MalletHead, state: HeadState, at: number): PreparedTrack {
+    if (track.anchor !== undefined) {
+        return track;
+    }
+    const { aim } = track.arc;
+    const planned = headOnPath(track, head, at);
+    const pace = dot(planned.velocity, aim);
+    const rate = pace > 0 ? Math.min(Math.max(dot(state.velocity, aim) / pace, 0), 1) : 1;
+    const socket = add(state.position, rotate(state.orientation, head.socket));
+    const lag = Math.min(dot(sub(socket, pathAt(track, at).socket), aim), 0);
+    if (rate === 1 && lag === 0) {
+        return track;
+    }
+    // A plan that never speeds past its pace at `at` keeps §3.1's fixed rate exactly.
+    const warp = pace > 0 && rate > 0 ? warpOf(track, head, at, rate * pace) : null;
+    const rising = warp !== null && warp.g.length > 1 ? warp : null;
+    return { ...track, anchor: { at, rate, by: scale(aim, lag), warp: rising } };
+}
+
+/** The re-timed finish's sampling step (s of real time) over the warped finish (retimeFinish). */
+const RETIME_STEP = 1e-3;
+
+/**
+ * The finish of a re-anchored `track` re-timed so that the head never outpaces the striker's ball (soft follow-through
+ * design §2.4, the user's ruling of 2026-11-20). `ballPace(t)` is that ball's along-aim pace (m/s) at real time t, as
+ * phase 2 carries it on. From the finish's start t_f (the warped plan's push end), the head travels D along aim to
+ * `freed`; c is the largest pace with c ≤ ballPace(t_f + D/c), found from c₀ = ballPace(t_f) by fixed point (each
+ * step lowers it), floored at c₀/2. The clock slows to k = c/w over the finish's ease, w the warped plan's fastest
+ * along-aim head pace over the finish. Returns `track` itself where it has no anchor, no push end or finish, is already
+ * re-timed, or where k would be 1.
+ */
+export function retimeFinish(track: PreparedTrack, head: MalletHead, ballPace: (t: number) => number): PreparedTrack {
+    const { anchor, push } = track;
+    if (
+        anchor === undefined ||
+        anchor.finish !== undefined ||
+        push === null ||
+        push.end === null ||
+        push.finish === null ||
+        push.freed === null ||
+        !(push.finish.ease > 0)
+    ) {
+        return track;
+    }
+    const { aim } = track.arc;
+    const from = anchoredTime(track, push.end);
+    const to = anchoredTime(track, push.freed);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || !(to > from)) {
+        return track;
+    }
+    const along = (t: number): number => dot(headOnPath(track, head, t).position, aim);
+    const travel = along(to) - along(from);
+    let fastest = 0;
+    for (let t = from; t <= to; t += RETIME_STEP) {
+        fastest = Math.max(fastest, dot(headOnPath(track, head, t).velocity, aim));
+    }
+    if (!(fastest > 0) || !(travel > 0)) {
+        return track;
+    }
+    const first = ballPace(from);
+    if (!(first > 0)) {
+        return track;
+    }
+    let c = first;
+    for (let i = 0; i < 100 && c > 0.5 * first; i++) {
+        const next = Math.min(c, ballPace(from + travel / c));
+        if (c - next < 1e-9) {
+            break;
+        }
+        c = next;
+    }
+    c = Math.max(c, 0.5 * first);
+    const k = Math.min(1, c / fastest);
+    if (!(k < 1)) {
+        return track;
+    }
+    return { ...track, anchor: { ...anchor, finish: { at: from, k, ease: push.finish.ease } } };
+}
+
+/**
+ * The speed-matched time map from `at` (s) for a head at `speed` (m/s, > 0, at most the plan's along-aim pace at `at`;
+ * roll launch design §3.1c): the plan's running peak pace over `speed`, sampled to WARP_HORIZON and kept to the last
+ * sample at which the peak rose, past which it holds.
+ */
+export function warpOf(track: PreparedTrack, head: MalletHead, at: number, speed: number): Warp {
+    const plan: PreparedTrack = { ...track, anchor: undefined };
+    const { aim } = track.arc;
+    const n = Math.round(WARP_HORIZON / WARP_STEP);
+    const g: number[] = [];
+    let peak = 0;
+    let last = 0;
+    for (let i = 0; i <= n; i++) {
+        const pace = dot(headOnPath(plan, head, at + i * WARP_STEP).velocity, aim);
+        if (i === 0 || pace > peak) {
+            peak = Math.max(pace, speed);
+            last = i;
+        }
+        g.push(peak / speed);
+    }
+    const kept = g.slice(0, last + 1);
+    const t = [at];
+    for (let i = 1; i < kept.length; i++) {
+        t.push((t[i - 1] as number) + 0.5 * ((kept[i - 1] as number) + (kept[i] as number)) * WARP_STEP);
+    }
+    return { speed, g: kept, t };
+}
+
+/** The plan's time τ, τ', τ'² and τ'' at t (s) under `anchor` (reanchor; roll launch design §3.1c). */
+interface Warped {
+    readonly t: number;
+    readonly v: number;
+    readonly a: number;
+    readonly j: number;
+}
+
+function warped(anchor: Anchor | undefined, t: number): Warped {
+    if (anchor?.finish === undefined) {
+        return warpedBase(anchor, t);
+    }
+    // τ = W(σ(t)): τ' = W'·σ', τ'' = W''·σ'² + W'·σ''.
+    const sigma = finishClockAt(anchor.finish, t);
+    const w = warpedBase(anchor, sigma.s);
+    const v = w.v * sigma.ds;
+    return { t: w.t, v, a: v * v, j: w.j * sigma.ds * sigma.ds + w.v * sigma.dds };
+}
+
+/** The finish clock σ(t) (s), σ' and σ'' (FinishClock): t itself before its start. */
+function finishClockAt(
+    clock: FinishClock,
+    t: number,
+): { readonly s: number; readonly ds: number; readonly dds: number } {
+    const { at, k, ease } = clock;
+    if (t <= at) {
+        return { s: t, ds: 1, dds: 0 };
+    }
+    const x = (t - at) / ease;
+    if (x >= 1) {
+        return { s: at + ease * (1 - 0.5 * (1 - k)) + k * (t - at - ease), ds: k, dds: 0 };
+    }
+    const v = 1 - x;
+    const g = x * x * x * (10 + x * (6 * x - 15));
+    const G = x * x * x * x * (2.5 + x * (x - 3));
+    return { s: t - (1 - k) * ease * G, ds: 1 - (1 - k) * g, dds: (0 - (1 - k) * 30 * x * x * v * v) / ease };
+}
+
+/** The real time t (s) at which the finish clock reads σ (finishClockAt's inverse; σ' ≥ k > 0, so it is monotone). */
+function finishClockInverse(clock: FinishClock, sigma: number): number {
+    const { at, k, ease } = clock;
+    if (sigma <= at) {
+        return sigma;
+    }
+    const top = at + ease * (1 - 0.5 * (1 - k));
+    if (sigma >= top) {
+        return at + ease + (sigma - top) / k;
+    }
+    let lo = at;
+    let hi = at + ease;
+    for (let i = 0; i < 200 && hi - lo > 1e-15; i++) {
+        const mid = (lo + hi) / 2;
+        if (finishClockAt(clock, mid).s < sigma) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return (lo + hi) / 2;
+}
+
+function warpedBase(anchor: Anchor | undefined, t: number): Warped {
+    if (anchor === undefined || t < anchor.at) {
+        return { t, v: 1, a: 1, j: 0 };
+    }
+    const { warp } = anchor;
+    if (warp === null) {
+        const k = anchor.rate;
+        return { t: anchor.at + k * (t - anchor.at), v: k, a: k * k, j: 0 };
+    }
+    const last = warp.t.length - 1;
+    const i = sampleBefore(warp.t, t);
+    const from = anchor.at + i * WARP_STEP;
+    const gi = warp.g[i] as number;
+    const elapsed = t - (warp.t[i] as number);
+    if (i === last) {
+        const v = 1 / gi;
+        return { t: from + elapsed * v, v, a: v * v, j: 0 };
+    }
+    // dt/du = g_i + c·d on the sample: t − t_i = g_i·d + c·d²/2, solved for d in its cancellation-free form.
+    const c = ((warp.g[i + 1] as number) - gi) / WARP_STEP;
+    const d = (2 * elapsed) / (gi + Math.sqrt(gi * gi + 2 * c * elapsed));
+    const g = gi + c * d;
+    const v = 1 / g;
+    return { t: from + d, v, a: v * v, j: (0 - c) * v * v * v };
+}
+
+/** The index of the last of the ascending `times` at or before t, at least 0. */
+function sampleBefore(times: readonly number[], t: number): number {
+    let lo = 0;
+    let hi = times.length - 1;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if ((times[mid] as number) <= t) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return lo;
+}
+
+/**
+ * The time (s) at which `track`'s re-anchored plan reaches its planned instant `planned` (roll launch design §3.1,
+ * §3.1c): `planned` itself before the anchor, or with none; past it, the warp's time there, or at + (planned − at)/k at
+ * §3.1's fixed rate, or Infinity at a rate of 0.
+ */
+export function anchoredTime(track: PreparedTrack, planned: number): number {
+    const { anchor } = track;
+    const base = anchoredBase(track, planned);
+    return anchor?.finish === undefined ? base : finishClockInverse(anchor.finish, base);
+}
+
+function anchoredBase(track: PreparedTrack, planned: number): number {
+    const { anchor } = track;
+    if (anchor === undefined || planned < anchor.at) {
+        return planned;
+    }
+    const { warp } = anchor;
+    if (warp === null) {
+        return anchor.rate > 0 ? anchor.at + (planned - anchor.at) / anchor.rate : Infinity;
+    }
+    const last = warp.t.length - 1;
+    const i = Math.min(Math.floor((planned - anchor.at) / WARP_STEP), last);
+    const d = planned - (anchor.at + i * WARP_STEP);
+    const gi = warp.g[i] as number;
+    const c = i === last ? 0 : ((warp.g[i + 1] as number) - gi) / WARP_STEP;
+    return (warp.t[i] as number) + gi * d + 0.5 * c * d * d;
+}
+
+/** The planned instant (s) that `track`'s re-anchored plan plays at time t: the inverse of anchoredTime. */
+export function plannedTime(track: PreparedTrack, t: number): number {
+    return warped(track.anchor, t).t;
+}
+
+/**
+ * `free` re-tabulated for `track` from `at` (s) on, as computeFree steps it: the samples whose step reads the pivot
+ * only before `at` are kept, so the table is unchanged there to the bit, and its length is kept.
+ */
+function retabulate(track: PreparedTrack, free: FreePendulum, at: number): FreePendulum {
+    const { arc } = track;
+    const n = free.theta.length - 1;
+    const k = Math.min(Math.max(Math.ceil((at - free.tw) / FREE_STEP), 0), n);
+    const theta = free.theta.slice(0, k + 1);
+    const omega = free.omega.slice(0, k + 1);
+    const table: FreePendulum = { ...free, theta, omega };
+    const end = arc.arcStart + arc.window;
+    const pulsed = arc.alpha !== 0;
+    let th = theta[k] as number;
+    let om = omega[k] as number;
+    for (let i = k; i < n; i++) {
+        const t = free.tw + i * FREE_STEP;
+        const a = freeAlpha(track, table, th, t);
+        om += (pulsed && t < end ? a + pulseAlpha(arc, t) : a) * FREE_STEP;
+        th += om * FREE_STEP;
+        theta.push(th);
+        omega.push(om);
+    }
+    return table;
+}
+
 /** θ and ω interpolated in `free`'s table at t (s, from its start on), clamped to its last sample beyond it. */
 function tableAt(free: FreePendulum, t: number): { readonly theta: number; readonly omega: number } {
     const x = (t - free.tw) / FREE_STEP;
@@ -1143,16 +1715,40 @@ function tableAt(free: FreePendulum, t: number): { readonly theta: number; reado
  * table runs through the pulse only: a caller that reads the path only up to the pendulum's window's
  * end saves its cost, and a read past it throws.
  */
+/**
+ * `arc` with its held slope's fall lengthened, where it must be, so the bottom hand can brake it within its grip (flat
+ * push design, amendment 7). The held fall's peak α is 1.5·ω_e/W (heldPath), and the bottom hand alone turns the
+ * pendulum about the top hand, so its force is λ·1.5·I_P·|ω_e| / (W·(r − b)); W is at least the planned window and at
+ * least the one that keeps that force at F_max. Unchanged with no held slope or no bottom hand.
+ */
+function gripBoundedHold(arc: SwingArc, hands: Hands, inertia: number, atArc: Swing): SwingArc {
+    const lever = arc.radius - hands.bottom;
+    if (arc.slopeHold === 0 || !(lever > 0)) {
+        return arc;
+    }
+    const omegaEnd = atArc.omega + arc.alpha * arc.window;
+    const planned = arc.holdWindow ?? arc.window;
+    const held = (arc.slopeHold * 1.5 * inertia * Math.abs(omegaEnd)) / (lever * hands.gripLimit);
+    return held > planned ? { ...arc, holdWindow: held } : arc;
+}
+
 export function prepareTrack(drive: TrackDrive, head: MalletHead, gravity: number, withFree = true): PreparedTrack {
-    const { arc, coupling, hands } = drive;
-    const w = arc.window;
-    const wh = arc.handWindow;
-    const atArc = beforeWindow(arc, arc.arcStart);
-    const atHands = beforeHands(arc, arc.handStart);
+    const { coupling, hands } = drive;
+    const w = drive.arc.window;
+    const wh = drive.arc.handWindow;
+    const atArc = beforeWindow(drive.arc, drive.arc.arcStart);
+    const atHands = beforeHands(drive.arc, drive.arc.handStart);
+    // A pulse begun before contact ends on the downswing's continuation (earlyPulse), not the line from its start.
+    const early = earlyPulse(drive.arc);
+    const handsEnd = early
+        ? beforeHands(drive.arc, drive.arc.handStart + wh)
+        : { P: add(atHands.P, scale(atHands.V, wh)), V: atHands.V };
+    const pulse = (v: Vec3): Vec3 => (early ? onPath(drive.arc, v) : v);
     // Every stroke's hands hold the mallet through their hand–arm chains (gate round 3 ruling, 2026-10-11; P2b.2b.2c.3a
     // A2 item 4), which replace the arm mass riding rigidly at the top grip: the swung body is the head with the hands'
     // skin at the grips. The downswing still plans on the arm mass (swungBody, downswingInput).
-    const body = carryBody(head, hands.chain, arc.radius, hands.bottom);
+    const body = carryBody(head, hands.chain, drive.arc.radius, hands.bottom);
+    const arc = gripBoundedHold(drive.arc, hands, pendulumOf(head, body, drive.arc.radius, gravity).inertia, atArc);
     const plain: PreparedTrack = {
         kind: "track",
         arc,
@@ -1166,8 +1762,8 @@ export function prepareTrack(drive: TrackDrive, head: MalletHead, gravity: numbe
         omegaEnd: atArc.omega + arc.alpha * w,
         pivotHand: atHands.P,
         pivotVelocityHand: atHands.V,
-        pivotEnd: add(add(atHands.P, scale(atHands.V, wh)), scale(arc.pivotAcceleration, 0.5 * wh * wh)),
-        pivotVelocityEnd: add(atHands.V, scale(arc.pivotAcceleration, wh)),
+        pivotEnd: add(handsEnd.P, pulse(scale(arc.pivotAcceleration, 0.5 * wh * wh))),
+        pivotVelocityEnd: add(handsEnd.V, pulse(scale(arc.pivotAcceleration, wh))),
         dipAccel: (4 * arc.dip.depth) / (arc.dip.duration * arc.dip.duration),
         reach: null,
         push: null,
@@ -1187,7 +1783,8 @@ export function prepareTrack(drive: TrackDrive, head: MalletHead, gravity: numbe
     // Hands that reach forward push through, at the plan's pace plus any advance's (P2b.2b.2c.3a A2 item 8); a push of
     // length 0 is none, and the planned pivot rests along aim from contact.
     const reached: PreparedTrack =
-        arc.handReach > 0 ? { ...plain, push: computePush(plain) } : { ...plain, reach: restingReach(plain) };
+        arc.handReach > 0 ? { ...plain, push: computePush(plain, head) } : { ...plain, reach: restingReach(plain) };
+    checkRiseMonotone(reached);
     // A fully held slope (λ = 1) has no free pendulum to tabulate (P2b.2b.2c.3a design §4.1).
     let free: PreparedTrack = reached;
     if (arc.slopeHold < 1) {
@@ -1434,6 +2031,28 @@ export function holdPendulum(track: PreparedTrack, from: number): PreparedTrack 
  * freeAlpha evaluates sinCos(θ) and the pivot once more).
  */
 export function pathAt(track: PreparedTrack, t: number): PathPoint {
+    const { anchor } = track;
+    if (anchor === undefined || t < anchor.at) {
+        return plannedPath(track, t);
+    }
+    // A velocity is the plan's times τ', an acceleration the plan's times τ'² plus its velocity times τ'' (§3.1c).
+    const w = warped(anchor, t);
+    const p = plannedPath(track, w.t);
+    const dipVelocity = w.j === 0 ? 0 : 0 - dipAt(track, w.t).v;
+    return {
+        ...p,
+        socket: add(p.socket, anchor.by),
+        socketVelocity: scale(p.socketVelocity, w.v),
+        socketAcceleration: add(scale(p.socketAcceleration, w.a), scale(p.socketVelocity, w.j)),
+        angularVelocity: scale(p.angularVelocity, w.v),
+        angularAcceleration: add(scale(p.angularAcceleration, w.a), scale(p.angularVelocity, w.j)),
+        dipAcceleration: add(scale(p.dipAcceleration, w.a), vec3(0, 0, dipVelocity * w.j)),
+        pendulumAcceleration: p.pendulumAcceleration * w.a + dot(p.angularVelocity, track.axis) * w.j,
+    };
+}
+
+/** The path at time t as planned, before any re-anchoring (pathAt). */
+function plannedPath(track: PreparedTrack, t: number): PathPoint {
     const { arc } = track;
     const { theta, omega, alpha } = pendulumAt(track, t);
     const pivot = pivotAt(track, t);
@@ -1460,9 +2079,15 @@ export function pathAt(track: PreparedTrack, t: number): PathPoint {
 
 /** The top hand's planned place and velocity at time t (design §3.2): the pivot with the reach and the dip. */
 export function handsAt(track: PreparedTrack, t: number): { readonly position: Vec3; readonly velocity: Vec3 } {
-    const pivot = pivotAt(track, t);
-    const dip = dipAt(track, t);
-    return { position: sub(pivot.P, vec3(0, 0, dip.z)), velocity: sub(pivot.V, vec3(0, 0, dip.v)) };
+    const { anchor } = track;
+    const w = warped(anchor, t);
+    const pivot = pivotAt(track, w.t);
+    const dip = dipAt(track, w.t);
+    const position = sub(pivot.P, vec3(0, 0, dip.z));
+    const velocity = scale(sub(pivot.V, vec3(0, 0, dip.v)), w.v);
+    return anchor === undefined || t < anchor.at
+        ? { position, velocity }
+        : { position: add(position, anchor.by), velocity };
 }
 
 /**
@@ -1522,10 +2147,10 @@ export interface FlexStart {
  * the forward reach, on a stroke without a push: a push's never opens; P2b.2b.2c.3a A2 item 6; P2b.2b.2c.3b.1 design
  * §2) and the shaft's turn since relaxAt then. Also where the flex took hold, each hand's last stiffness (N/m; the
  * bottom hand's 0 once it has let go), whether the shaft has passed vertical once the bottom hand has opened (it is
- * then off the mallet; P2b.2b.2b.2b design §4.2), and the hands' sensed resistance R̃ (N): the balls' resistance R =
- * max(0, −aim·F_balls), F_balls their total force on the head, followed through a first-order lag (senseResistance),
- * which the integrator updates with a push after each step's contacts and the push intent reads (gate ruling 2026-10-11
- * and its amendment). From where the flex takes hold, each hand's hand–arm chain (gate round 3 ruling, 2026-10-11):
+ * then off the mallet; P2b.2b.2b.2b design §4.2). The striker's ball, the ball of the first face–ball pair to close,
+ * which the integrator latches once (null until then), and whether that pair was closed at the end of the last step
+ * (`onBall`), which the integrator sets after each step's contacts, clears once the balls are removed, and the push
+ * intent reads (primed push design, amendment 1, 2026-11-18). From where the flex takes hold, each hand's hand–arm chain (gate round 3 ruling, 2026-10-11):
  * null before then, the bottom hand's null once it has let go, and both null from a stop's hold. With a push also when
  * a ball first departed from the face (s; gate round 13 ruling, "Relax from first departure", 2026-10-12), which the
  * integrator latches once, null until then, and reports; the arms' hold no longer relaxes from it (carryLoad;
@@ -1542,7 +2167,8 @@ export interface GripState {
     topStiffness: number;
     bottomStiffness: number;
     vertical: boolean;
-    resistance: number;
+    striker: number | null;
+    onBall: boolean;
     topChain: ArmChain | null;
     bottomChain: ArmChain | null;
     departedAt: number | null;
@@ -1551,7 +2177,7 @@ export interface GripState {
 }
 
 /**
- * A grip state for a new run: no contact yet, the bottom hand closed, no flex, no resistance, no chains, no departure.
+ * A grip state for a new run: no contact yet, the bottom hand closed, no flex, no striker, no chains, no departure.
  */
 export function newGripState(): GripState {
     return {
@@ -1562,7 +2188,8 @@ export function newGripState(): GripState {
         topStiffness: 0,
         bottomStiffness: 0,
         vertical: false,
-        resistance: 0,
+        striker: null,
+        onBall: false,
         topChain: null,
         bottomChain: null,
         departedAt: null,
@@ -1732,29 +2359,19 @@ function holdChain(
 }
 
 /**
- * The share of the gap between the balls' resistance and the hands' sensed resistance that one step of `dt` (s)
- * closes (gate ruling amendment, 2026-10-11): 1 − exp(−dt/τ_push), the muscles' first-order force rise.
- */
-export function pushResponse(hands: Hands, dt: number): number {
-    return 1 - exp(0 - dt / hands.pushResponseTime);
-}
-
-/** The hands' sensed resistance R̃ (N) after one step: `sensed` moved towards the balls' `resistance` by `response`. */
-export function senseResistance(sensed: number, resistance: number, response: number): number {
-    return sensed + (resistance - sensed) * response;
-}
-
-/**
- * The push intent at time t (gate ruling 2026-10-11 and its amendment): through the push, until the pendulum
- * phase starts, the hands push along aim with the balls' resistance as they sense it (R̃, lagged at the muscles'
- * pace), up to the arm's push: P = min(R̃, F_push)·aim. Null where it is nil: no resistance, or in the pendulum phase.
+ * The push intent at time t (primed push design, amendment 1, 2026-11-18, the user's ruling "Press while on the ball"):
+ * through the push, until the pendulum phase starts, the hands press along aim at the arm's push, P = F_push·aim, while
+ * the striker's face–ball pair was closed at the start of the step. Null where it is nil: off the ball (before the
+ * first contact, across a gap between contacts, once the balls are removed), or in the pendulum phase. Nothing presses
+ * across a gap, so the head never chases the ball. A check (α < 0, finishKind's) presses nothing: a braking player
+ * does not push (soft roll brake, 2026-12-07; the user's soft shots, braked against a double hit).
  */
 function pushIntent(track: PreparedTrack, t: number, grip: GripState): Vec3 | null {
     const push = track.push as Push;
-    if (!(grip.resistance > 0) || (push.pendulum !== null && t >= push.pendulum)) {
+    if (!grip.onBall || (push.pendulum !== null && t >= push.pendulum) || track.arc.alpha < 0) {
         return null;
     }
-    return scale(track.arc.aim, Math.min(grip.resistance, track.hands.pushForce));
+    return scale(track.arc.aim, track.hands.pushForce);
 }
 
 /** The hands' load in one step (design §3.3, §3.7), world frame. */
@@ -1828,6 +2445,15 @@ function slid(offset: Vec3 | null, slide: Vec3, q: Quaternion): Vec3 {
     return offset === null ? body : add(offset, body);
 }
 
+/**
+ * The guiding bottom hand's slide (roll launch design, amendment 1): `force`'s forward excess over `share` along
+ * `aim` (a unit vector), as a vector along `aim`; zero where the force is at or below its share there.
+ */
+export function guideExcess(force: Vec3, share: Vec3, aim: Vec3): Vec3 {
+    const over = dot(sub(force, share), aim);
+    return over > 0 ? scale(aim, over) : ZERO;
+}
+
 /** What carryLoad needs from handLoad's step: the feed-forward's shares, the shaft and the grips' arms. */
 interface CarryStep {
     /** The top hand's share without the dip, the dip's F_d, the bottom hand's share, and the whole F_ff (N). */
@@ -1860,21 +2486,25 @@ interface CarryStep {
  * I_P about the top hand, M_p held to the arc's holdFirmness share of the grip's couple (gripCouple; shapes design §8,
  * ruling 15). The balls' impulse at the face turns the shaft
  * back about the top hand, and without this nothing but the grips' spread resists it (the 2026-11-01 diagnosis).
- * It runs on through the bottom hand's carry and the hold that follows it (shapes design §8, ruling 14). Zero with no
- * push and inside a check.
+ * It ends at the path's restart (roll launch design §3.1e, amendment 7; the user's "End the hold at restart",
+ * 2026-11-16, superseding shapes design §8, ruling 14's run on through the carry and the hold after it): the ball has
+ * gone, and the strike leaves the head's pitch rate so far behind the path's that the hold, at its limit, swung the head
+ * forward onto the ball again. Zero with no push and inside a check.
  */
 function pushPitch(track: PreparedTrack, state: HeadState, t: number, path: PathPoint, step: CarryStep): number {
-    const { push } = track;
+    const { push, anchor } = track;
     // A check brakes the pitch to rest (checkShare), and the hold would drive it on along the unbraked path.
-    if (push === null || step.checking) {
+    if (push === null || step.checking || (anchor !== undefined && t >= anchor.at)) {
         return 0;
     }
+    // The hold firms through the strike at its own period (strike pitch hold design §2.2); a stop's hold keeps the
+    // grip's.
     return heldPitch(
-        track.coupling,
+        { ...track.coupling, period: track.coupling.strikePeriod },
         step.pitchInertia,
         dot(rotationError(path.orientation, state.orientation), track.axis),
         dot(step.spinLag, track.axis),
-        track.arc.holdFirmness * gripCouple(track.hands, track.arc.radius),
+        STRIKE_GRIP_FACTOR * track.arc.holdFirmness * gripCouple(track.hands, track.arc.radius),
     );
 }
 
@@ -2005,6 +2635,16 @@ function carryLoad(
             // On F_max to rounding, as the top hand's; not re-clipped.
             bottom = chainForces(chain, bottomArm, anchor, bottomVelocity, bottomDrive, g);
             saturated = saturated ?? "bottom";
+        }
+        // From the departure the bottom hand guides (roll launch design, amendment 1): its hold slides by any forward
+        // excess over its share along the aim, as the grip limit slides, so its arm's momentum is not passed on. Not on
+        // a check (α < 0, finishKind), whose share already fits the struck head (checkShare; amendment 3).
+        const guiding = grip.departedAt !== null && !(arc.alpha < 0);
+        const excess = guiding ? guideExcess(bottom, bottomFed, arc.aim) : ZERO;
+        if (excess !== ZERO) {
+            grip.bottomOffset = slid(grip.bottomOffset, scale(excess, 1 / spring), q);
+            const anchor = add(bottomAt, rotate(q, grip.bottomOffset));
+            bottom = chainForces(chain, bottomArm, anchor, bottomVelocity, bottomDrive, g);
         }
         const twist = hands.bottomGrip * step.twist + track.bottom.twistDamping * dot(step.spinLag, step.s);
         return load(top, bottom, twist, add(topFed, bottomFed), saturated);

@@ -246,16 +246,41 @@ export interface Lift {
     readonly from: number;
     readonly step: number;
     readonly values: readonly number[];
+    /** Practice's finish part of the lift (nextLift); absent elsewhere. */
+    readonly parts?: LiftParts;
+    /** Where the stroke withdrew the push's correction (releaseLift); absent until then. */
+    readonly release?: LiftRelease;
+}
+
+/**
+ * Practice's lift in parts (nextLift; flat push design, amendment 4): `finish` (m, on the lift's samples) is the
+ * finish's correction of drops; the rest of the lift is the push's correction, which the stroke withdraws once the face
+ * no longer carries a ball (releaseLift).
+ */
+export interface LiftParts {
+    readonly finish: readonly number[];
+}
+
+/**
+ * The push's correction withdrawn (flat push design, amendment 4): from `at` (s) its value `held` (m) eases to 0 by the
+ * minimum-jerk ramp over `window` (s); the finish part runs on.
+ */
+export interface LiftRelease {
+    readonly at: number;
+    readonly held: number;
+    readonly window: number;
 }
 
 /**
  * The hands' coupling (design §3.3): the natural period (s) and damping ratio of a firm grip; the grips relax at
- * `relaxAt` (s from t = 0) and are firm before it.
+ * `relaxAt` (s from t = 0) and are firm before it. The push's pitch hold, from contact to the path's restart, takes its
+ * own natural period `strikePeriod` (s; strike pitch hold design §2.2) at the same damping ratio.
  */
 export interface Coupling {
     readonly period: number;
     readonly dampingRatio: number;
     readonly relaxAt: number;
+    readonly strikePeriod: number;
 }
 
 /**
@@ -292,9 +317,9 @@ export type HandName = "top" | "bottom";
  * (P2b.2b.2c.3b.1 design §2). From contact
  * each hand flexes by `flex`, its feed and flex scaled by its grip; `guideEffort` (in [0, 1]) scales the bottom
  * hand's flex outside a check: 1 holds the planned arc, 0 leaves that hand its feed alone; a check brakes in full
- * (design §3.3; the player's choice, user's account, 2026-10-06; A2 item 5). The hands' push intent through a push
- * follows the balls' resistance with time constant `pushResponseTime` up to `pushForce`, and the bottom hand's push
- * once open is at most `pendulumForce` (P2b.2b.2b.2b design §3, §4.2; gate ruling 2026-10-11).
+ * (design §3.3; the player's choice, user's account, 2026-10-06; A2 item 5). Through a push the hands press along
+ * aim at `pushForce` while the face is on the striker's ball (primed push design, amendment 1), and the bottom
+ * hand's push once open is at most `pendulumForce` (P2b.2b.2b.2b design §3, §4.2).
  */
 export interface Hands {
     readonly bottom: number;
@@ -311,15 +336,15 @@ export interface Hands {
      */
     readonly pendulumForce: number;
     /**
-     * F_push (N): the push intent's cap (gate ruling 2026-10-11). Through the push the hands push along aim
-     * with the balls' resistance as they sense it, up to this.
+     * F_push (N, gate ruling 2026-10-11): through the push the hands press along aim with this while the face is
+     * on the striker's ball (primed push design, amendment 1, 2026-11-18).
      */
     readonly pushForce: number;
     /**
-     * τ_push (s): the time constant at which the hands' sensed resistance follows the balls' (gate ruling amendment,
-     * 2026-10-11): the muscles' voluntary force rise.
+     * M_b (kg; may be Infinity): the body behind the push, which drives the hands on a push stroke that is not a
+     * check and is slowed only by the grips' coupling beyond the press (push body design §2.1).
      */
-    readonly pushResponseTime: number;
+    readonly pushBodyMass: number;
     /** From contact (gate round 3 ruling, 2026-10-11): each hand and arm, the hand–arm impedance model's chain. */
     readonly chain: HandChain;
     /**
@@ -407,7 +432,7 @@ export interface ContactState extends HeadState {
  * - `impact-turf-pit`: when the impact ended, a ball's surface lay more than TURF_PIT_DEPTH below the turf over a
  *   cell it held (P2b.2b.2b.2a design §4.6); the handover places it on the flat lawn, and the pit is discarded;
  * - `grip-limit`: a hand's force first reached its grip's limit (P2b.2b.2b.3 design §5), with the hand; recorded, not
- *   judged;
+ *   judged here. A tracked stroke records the first before its first departure and the first to begin after it;
  * - `turf-yield`: a column of the head's turf first yielded (P2b.2b.2b.3 design §4.2); recorded, not judged;
  * - `impact-head-stopped`: the head came to rest in the turf before any face contact (P2b.2b.2b.3 design §4.6): the
  *   impact ends there and hands the balls over as they lie;
@@ -472,12 +497,18 @@ export interface ImpactRun {
      */
     readonly release?: { readonly t: number; readonly deltaTheta: number };
     /**
-     * A push's first departure of a ball from the face (s; gate round 13 ruling, "Relax from first departure",
-     * 2026-10-12); the arms' hold no longer relaxes from it (P2b.2b.2c.3b.1 design §2). The impact does not know which
-     * ball is the striker's, so it is any ball's; in a roll the face meets only the striker's. Absent if no ball left
-     * the face, and with no push.
+     * A tracked stroke's first departure of a ball from the face (s; gate round 13 ruling, "Relax from first
+     * departure", 2026-10-12; roll launch design §3.1), where the hands' path is re-anchored. The impact does not know
+     * which ball is the striker's, so it is any ball's; in every stroke the face meets the striker's first. Absent if no
+     * ball left the face, and for a force table.
      */
     readonly departure?: number;
+    /**
+     * The hands' path's re-anchor (roll launch design §3.1): when (s), at the departure, and the rate the plan runs at
+     * from then (reanchor). Absent where the path was not re-anchored: no departure, or a head level with its path and
+     * at its pace there.
+     */
+    readonly anchor?: { readonly at: number; readonly rate: number };
     /**
      * Slip distance (m) of the head's material at the head–turf resistance's centre (P2b.2b.2b.3 design §4.3): its
      * horizontal speed there·dt, summed per step while a column bears; absent when the pair never closed.

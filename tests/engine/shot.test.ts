@@ -16,10 +16,10 @@ import { ZERO, add, cross, dot, horizontal, length, scale, sub, vec3, type Vec3 
 import { simulateShot, strokeContext, type ShotOutcome } from "../../src/engine/shot";
 import { simulateFreeMotion } from "../../src/engine/simulate";
 import { MAX_LEAD, buildContact, planStroke, swingApproach } from "../../src/engine/swing/buildContact";
-import { defaultProfile } from "../../src/engine/swing/profile";
+import { ON_TIME, defaultProfile } from "../../src/engine/swing/profile";
 import type { SwingTrajectory } from "../../src/engine/swing/trajectory";
 import { STROKE_TYPES, type ShotSetup } from "../../src/engine/swing/types";
-import type { BallId, BallState, Hoop, World } from "../../src/engine/types";
+import { BALL_IDS, type BallId, type BallState, type Hoop, type World } from "../../src/engine/types";
 import { defaultWorld, hoopHalfSpan, hoopLateral } from "../../src/engine/world";
 import { TEST_GRIP_LIMIT, recorder } from "./support/impact";
 import { CANONICAL_CLEARANCE, CANONICAL_STRIKER, GC_STOP_GAP, backswingFor, canonicalSetup } from "./support/shot";
@@ -198,22 +198,26 @@ describe("strokeContext", () => {
 describe("simulateShot", () => {
     const ROLLS: readonly (typeof STROKE_TYPES)[number][] = ["half-roll", "full-roll", "pass-roll"];
 
-    const lowFlight = (type: (typeof STROKE_TYPES)[number]): void => {
+    /** The canonical setup's highest centre over the impact and the flights: every ball's, or the croqueted ball's. */
+    const lowFlight = (type: (typeof STROKE_TYPES)[number], only?: "croqueted"): void => {
         const setup = canonicalSetup(type);
         const outcome = simulateShot(setup);
         expect(outcome.impact.entryJumps?.count).toBe(0);
         expect(hits(outcome.impact).length).toBeGreaterThan(0);
         expect(outcome.motion.aborted).toBe(false);
+        const ids = BALL_IDS.filter((id) => setup.balls[id] !== undefined);
+        const counted = (id: BallId): boolean => only === undefined || id === setup.croqueted;
         let highest = 0;
         const probe: ImpactProbe = {
             step: (s) => {
-                for (const ball of s.balls) {
-                    highest = Math.max(highest, ball.position.z);
-                }
+                s.balls.forEach((ball, i) => {
+                    if (counted(ids[i] as BallId)) highest = Math.max(highest, ball.position.z);
+                });
             },
         };
         simulateImpact(outcome.contact, setup.balls, WORLD, { probe });
-        for (const segments of Object.values(outcome.motion.segments)) {
+        for (const [id, segments] of Object.entries(outcome.motion.segments)) {
+            if (!counted(id as BallId)) continue;
             for (const { start } of segments ?? []) {
                 const vz = start.velocity.z;
                 highest = Math.max(highest, start.position.z + (vz > 0 ? (vz * vz) / (2 * WORLD.gravity) : 0));
@@ -228,7 +232,7 @@ describe("simulateShot", () => {
     // measures stop-gc on its target setup (its 0.81 mm was on the retired touching setup).
     it.each(STROKE_TYPES.filter((type) => !ROLLS.includes(type)))(
         "runs the %s canonical setup with no entry jump and no ball above R + 5 mm",
-        lowFlight,
+        (type) => lowFlight(type),
     );
 
     // P2b.2b.2b.2b: push intent (was skipped at the pre-flight gate: full 7.18 mm at 45 ms, pass 6.64 mm at 59 ms).
@@ -241,8 +245,11 @@ describe("simulateShot", () => {
     // Shapes plan Task 5: the push's pitch hold (was passing). The striker's ball leaves the impact at its end (96.0 ms)
     // 3.58 mm above R and rising at 0.388 m/s, so its first hop peaks 11.27 mm above R, as the pass roll's does (below).
     // Kept skipped rather than loosened, as the pass roll is: R + 5 mm is exit criterion 6's bound. For the gate.
-    it.skip("runs the full-roll canonical setup with no entry jump and no ball above R + 5 mm", () => {
-        lowFlight("full-roll");
+    // Gap register G4, the user's ruling (2026-11-18; was it.skip, the striker's ball 14.7 mm in the impact): the bound
+    // is the croqueted ball's, whose hop is not seen in an ordinary roll; the striker's ball, seen to lift, is judged on
+    // Gugan 4's Fig. 6 (the scorecard's look.c1f.striker). The croqueted ball: 4.1 mm in the impact, 1.8 in flight.
+    it("runs the full-roll canonical setup with no entry jump and the croqueted ball below R + 5 mm", () => {
+        lowFlight("full-roll", "croqueted");
     });
 
     // P2b.2b.2b.2b: arm chain (was skipped at the pre-flight gate: 5.78 mm at 45.9 ms with the hands' mass and grip
@@ -257,8 +264,19 @@ describe("simulateShot", () => {
     // P2b.2b.2c.2c: the ball–ball contact time set from Table 1 (was it.fails, 5.237 mm at 37.92 ms): the balls part at
     // 1.16 ms, not 1.37 ms, the face's taps 0.01–0.64, 1.57–2.50, 6.29–7.40 and 18.37–19.55 ms, and the striker's ball
     // rises at most 3.938 mm above R at 30.01 ms.
-    it("runs the half-roll canonical setup with no entry jump and no ball above R + 5 mm", () => {
-        lowFlight("half-roll");
+    // Roll launch design §3.1 and amendment 1 (was passing): with the hands re-anchored at the departure and the bottom
+    // hand guiding, the face taps the striker's ball five times (0.01–0.66, 1.24–2.20, 6.37–7.48, 25.62–26.81 and
+    // 47.70–48.95 ms), and the ball rises 5.197 mm above R at 29.88 ms, in the impact, 0.2 mm past exit criterion 6's
+    // R + 5 mm. The bound is kept; the case is marked for the user, as the rolls' were before it.
+    // Roll launch design §3.1f, amendment 8 (was it.fails): with the face's friction fitted (0.38) and the balls'
+    // (0.16), the face taps the striker's ball three times (0.01–0.67, 1.15–2.06 and 6.80–7.88 ms); the highest centre
+    // is 2.125 mm above R in the impact and 4.813 mm in the flights.
+    // Gap register, the third refit (engine 0.42.0; was every ball, 4.813 mm): the striker's ball rises 12.7 mm above R
+    // in the impact and 14.4 mm in flight, the croqueted ball 2.3 and 1.7 mm. G4's ruling (2026-11-18) splits the lift
+    // by ball, as for the full roll: the croqueted ball keeps R + 5 mm; the striker's ball, seen to lift in a roll, is
+    // the scorecard's to judge.
+    it("runs the half-roll canonical setup with no entry jump and the croqueted ball below R + 5 mm", () => {
+        lowFlight("half-roll", "croqueted");
     });
 
     // P2b.2b.2b.2b: gate-ruled skip (round 14, 2026-10-12; arm chain, round 3). Un-skipped by the push intent (4.61
@@ -280,8 +298,10 @@ describe("simulateShot", () => {
     // P2b.2b.2b.3: the turf strike, gate ruling 2026-10-17: 20.756 mm at 3 m/s (11.577 mm at 2 m/s), unchanged
     // against the accepted 20.76 mm; the impact never grounds the head, so the turf law leaves it as it was. Kept
     // skipped for the same cause.
-    it.skip("runs the pass-roll canonical setup with no entry jump and no ball above R + 5 mm", () => {
-        lowFlight("pass-roll");
+    // Gap register G4, the user's ruling (2026-11-18; was it.skip, the striker's ball 11.7 mm in the impact): the
+    // croqueted ball's bound, as the full roll's. The croqueted ball: 4.1 mm in the impact, 1.8 in flight.
+    it("runs the pass-roll canonical setup with no entry jump and the croqueted ball below R + 5 mm", () => {
+        lowFlight("pass-roll", "croqueted");
     });
 
     it("runs each stage in turn, and hands phase 2 exactly the impact's handover", () => {
@@ -320,13 +340,19 @@ describe("simulateShot", () => {
         expect(simulateShot(setup, WORLD).motion.aborted).toBe(false);
     });
 
-    it("raises grip-limit once in the impact and follow-grip-limit once in the follow-through (P2b.2b.2b.3 §5)", () => {
+    it("raises grip-limit once in the strike, once after it, and follow-grip-limit once (P2b.2b.2b.3 §5)", () => {
         // A 20 N grip cannot carry the hands' share of the mallet's weight and the downswing's pull, so a hand
         // saturates in the impact and again in the follow-through: each is reported once, the first time.
+        // Roll launch design §3.1 (was a 20 N grip): the hands re-anchor at the departure, so the slowed plan's
+        // follow-through stays within 20 N; at 15 N a hand saturates in both again, an input change.
+        // Gap register G2 (2026-11-17): the impact reports the first saturation before the departure and the first
+        // after it, so that the judge can tell the strike's shock from a hold.
         const base = canonicalSetup("single-ball");
-        const setup = { ...base, profile: { ...base.profile, body: { ...base.profile.body, gripLimit: 20 } } };
+        const setup = { ...base, profile: { ...base.profile, body: { ...base.profile.body, gripLimit: 15 } } };
         const outcome = simulateShot(setup, WORLD, { trajectory: true });
-        expect(outcome.impact.events.filter((e) => e.kind === "grip-limit")).toHaveLength(1);
+        const limits = outcome.impact.events.filter((e) => e.kind === "grip-limit");
+        const departure = outcome.impact.departure ?? NaN;
+        expect(limits.map((e) => e.t < departure)).toEqual([true, false]);
         expect((outcome.trajectory as SwingTrajectory).flags.filter((f) => f === "follow-grip-limit")).toHaveLength(1);
     });
 
@@ -344,7 +370,16 @@ describe("simulateShot", () => {
         // The release, the impact's start (every canonical downswing outlasts its lead) and end, and a stop's hold.
         // The hold is never a seam of its own: the impact cannot end before the drive's windows have (integrate's
         // `driveEnd`), so holdFrom = max(window end, impactEnd) is the impact's end unless the impact caps.
-        expect(jumps).toHaveLength(type === "stop-ac" || type === "stop-gc" ? 4 : 3);
+        // Flat push design, amendment 5: an impact held open to a catch that runs to its cap has no follow-through after
+        // it, so no end seam (the unpractised full roll, off the face at 47 ms, rides its ball to the cap).
+        // Roll launch design §3.1: the canonical pass roll, re-anchored at the departure, still rides its ball to the
+        // impact's cap (0.45 s) but is no longer held open to a catch, so its follow-through runs on to 0.954 s and
+        // the impact's end is a seam: only a cap with nothing after it drops the end seam.
+        const capped =
+            outcome.impact.events.some((e) => e.kind === "impact-cap") && trajectory.finish === trajectory.impactEnd
+                ? 1
+                : 0;
+        expect(jumps).toHaveLength((type === "stop-ac" || type === "stop-gc" ? 4 : 3) - capped);
         for (const jump of jumps) {
             // P2b.2b.2c.3a gate stage 2: the hold's pitch impedance (was a fixed 1e-6 m): the position's slack scales
             // with the acceleration's change across the pair, as the velocity's bound scales with the acceleration
@@ -364,6 +399,7 @@ describe("simulateShot", () => {
     it.each(STROKE_TYPES.filter((type) => type !== "half-roll"))(
         "runs the %s canonical setup from the top to its finish (P2b.2b.2a design, exit criterion 3)",
         runsToFinish,
+        60_000,
     );
 
     // P2b.2b.2b.2b: fast impedance (was skipped at the pre-flight gate). On the flex the half roll raised follow-cap:
@@ -427,10 +463,13 @@ describe("simulateShot", () => {
         // breadth of lever. The user's hypothesis that more leverage would keep them inside it is a P2b.2b.2c.3b item.
         // P2b.2b.2c.3b gate stage 1 (user ruling 2026-11-05): the 11 mm dip removed (was ["follow-grip-limit"]): the
         // hold's grip limit came with the dip, and the hands now hold the canonical stop inside it.
+        // Jab heel friction design §10 (was ["turf-lift"] and no flag): the jab's dip from 5 ms early lifts the turf
+        // twice and, still under way after the balls part, brings the hold to its grip limit in the follow-through
+        // (follow-grip-limit: no class, the balls gone; design A8 item 5). The head never yields the turf.
         const outcome = simulateShot(canonicalSetup("stop-ac"), undefined, { trajectory: true });
-        expect(outcome.impact.events.map((e) => e.kind)).toEqual(["turf-lift"]);
+        expect(outcome.impact.events.map((e) => e.kind)).toEqual(["turf-lift", "turf-lift"]);
         const flags = (outcome.trajectory as SwingTrajectory).flags;
-        expect(flags).toEqual([]);
+        expect(flags).toEqual(["follow-grip-limit"]);
     });
 
     it("raises no 29.1.6.1 on the canonical drive: its follow-through does not catch the ball again", () => {
@@ -650,8 +689,10 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
         // the struck head towards its planned path where the swing law's guide steered its rate into [0, ω_path]. The
         // head slows all the way, never back, and ends the impact at 0.7419 m/s along aim, about half the single-ball
         // stroke's 1.4150 m/s; the stop's hold takes it from there. It no longer reaches rest by the window's end, as
-        // the user's decision of 2026-10-06 has it: unpredicted in size, for the gate (stage 2).
-        expect(headSpeed(gcStop)).toBeCloseTo(0.7419, 4);
+        // the user's decision of 2026-10-06 has it: unpredicted in size, for the gate (stage 2). Hands-from-lean gate
+        // (user ruling 2026-11-14): the half roll's hands, the bottom at 0.4572 m (was 0.45 m); 0.7399 m/s (was 0.7419).
+        // User ruling 2026-11-23: the half roll's bottom hand halfway to the head, 0.4025 m; 0.7553 m/s (was 0.7399).
+        expect(headSpeed(gcStop)).toBeCloseTo(0.7553, 4);
         expect(lowest).toBeGreaterThan(-0.01);
         expect(headSpeed(plain)).toBeGreaterThan(1);
         expect(headSpeed(gcStop)).toBeLessThan(0.6 * headSpeed(plain));
@@ -677,12 +718,17 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
         expect(hold.damping / hold.stiffness).toBeCloseTo(20.7 / 744, 15);
     });
 
-    it("the GC stop's check brakes the head through the hands: positive at drive −1, negative at 0", () => {
+    it("the GC stop's check brakes the head through the hands: firmly at drive −1, all but nil at 0", () => {
         // D9.2, restated as the design's total hand impulse. On the touching setup the prototype gave +1.697 N·s
         // checked and −2.465 N·s coasting; pre-flight, on the target setup with the check to rest, +1.187 N·s and
-        // −0.789 N·s.
-        expect(braking(canonicalSetup("stop-gc")).hands).toBeGreaterThan(0);
-        expect(braking(canonicalSetup("stop-gc", { stroke: { drive: 0 } })).hands).toBeLessThan(0);
+        // −0.789 N·s. Roll launch design §3.1 and amendment 3 (was negative at drive 0): the coasting stroke, not a
+        // check, re-anchors its hands at the departure to the head's pace, so they no longer drive it on: +0.049 N·s,
+        // against the check's +0.681 N·s.
+        const checked = braking(canonicalSetup("stop-gc")).hands;
+        const coasting = braking(canonicalSetup("stop-gc", { stroke: { drive: 0 } })).hands;
+        expect(checked).toBeGreaterThan(0);
+        expect(Math.abs(coasting)).toBeLessThan(0.1);
+        expect(checked).toBeGreaterThan(10 * Math.abs(coasting));
     });
 
     it("the AC stop's relaxed head meets the turf after the ball and the turf brakes it, not too deep", () => {
@@ -697,7 +743,11 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
         // P2b.2b.2c.3a gate stage 2: the AC stop's grip retune (was the default grip): the stroke takes the jab
         // variant's grip. At the hands together and the firm top hand the 2 mm jab never meets the turf in the impact
         // (events ["turf-lift"] alone), so the default grip no longer shows the turf's braking.
-        const jabbed = canonicalSetup("stop-ac", { croquetGap: 0, stroke: { jab: J_ON, grip: JAB_GRIP } });
+        // Engine 0.47.0: the dip on time, as measured (the AC stop's default jab dips 10 ms early).
+        const jabbed = canonicalSetup("stop-ac", {
+            croquetGap: 0,
+            stroke: { jab: J_ON, grip: JAB_GRIP, timing: ON_TIME },
+        });
         const { impact, turf } = braking(jabbed);
         const dug = impact.timeline["head/turf"]?.[0] as ContactInterval;
         expect(dug).toBeDefined();
@@ -714,29 +764,43 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
         // Shapes design §8, ruling 19: the stance 6° back (was the yield at 17.49 ms and the depth limit at 17.92 ms):
         // the head, lower behind, lifts off the turf twice before the dig, meets it from 12.79 ms, yields it at
         // 13.89 ms and reaches the depth limit at 14.25 ms.
+        // Roll launch design §3.1f, amendment 8 (was the yield at 13.885 ms and the depth limit at 14.25 ms): the
+        // face's friction 0.38 and the balls' 0.16; the head meets the turf from 12.76 ms, yields it at 13.86 ms and
+        // reaches the depth limit at 14.225 ms.
+        // Gap register, the third refit (engine 0.42.0; was the yield at 13.86 ms and the depth limit at 14.225 ms): the
+        // yield at 13.875 ms and the depth limit at 14.24 ms.
         expect(impact.events.map((e) => e.kind)).toEqual(["turf-lift", "turf-lift", "turf-yield", "impact-head-deep"]);
         const times = impact.events.map((e) => ("t" in e ? e.t : NaN));
-        expect(times[2]).toBeCloseTo(0.013885, 5);
-        expect(times[3]).toBeCloseTo(0.01425, 5);
+        expect(times[2]).toBeCloseTo(0.013875, 5);
+        expect(times[3]).toBeCloseTo(0.01424, 5);
     });
 
     // Spec exit criterion 2 (P2b.2b.2b.2b). On the bed (P2b.2b.2b.2a) the canonical pass roll's follow-through kept its
     // face on the striker's ball and pinned it in its pit; the roll's stroke (the flex, the push with no brake and the
     // pendulum phase) lets it go. The test is unchanged: drive +1 against 0, at the canonical pendulum phase.
+    // Roll launch design §3.1c–e (was 1.8882 and 1.3607 m/s at the last note): with the path restarted from the head
+    // once the parting has held and the push's pitch hold ended there, the punch acts only before the ball leaves;
+    // 1.6605 against 1.6668 m/s. A known gap with the rolls' topspin (amendment 8), for the user.
+    // Amendment 8 (was it.fails): with the face's friction fitted (0.38) and the balls' (0.16), 1.5443 against 1.5436
+    // m/s, a margin of 0.7 mm/s.
+    // Restart confirmation design (was passing by 0.7 mm/s): with the 0.5 ms hold the hands no longer drive the striker's
+    // ball on after the face's re-catch, punch or not; 1.4971 against 1.5034 m/s. The push acts only through the
+    // strike, where its 0.6 ms leaves no margin. A known gap, for the refit and the user (gap register G2).
+    // Prototype: 1.226 m/s at drive +1, 1.099 m/s at drive 0. P2b.2b.2b.2a: Hertzian face (was 1.099 at drive 0): 1.894
+    // m/s at drive +1, 0.29 m/s at drive 0, the coasted ball already pinned under the face. P2b.2b.2b.2a: turf bed (was
+    // 1.894 and 0.29): 0.038 m/s at drive +1, 0.088 m/s at drive 0, both pinned. P2b.2b.2b.2b: hands' arc (was
+    // it.fails): 1.2170 and 1.1300 m/s. P2b.2b.2b.2b: flex (was 1.2170 and 1.1300): 1.8786 and 1.6386 m/s. P2b.2b.2b.2b:
+    // push intent and fast impedance (was 1.8786 and 1.6386): 1.7016 and 1.2624 m/s. P2b.2b.2b.2b: arm chain (was 1.7016
+    // and 1.2624): 1.8493 and 1.2824 m/s. P2b.2b.2b.2b: continuous α (was 1.8493 and 1.2824): 1.8412 and 1.2824 m/s.
+    // P2b.2b.2b.2b: posture-holding push (was 1.8412 and 1.2824): 2.1111 and 1.3187 m/s. P2b.2b.2b.2b: hold relaxes from
+    // the first departure (was 2.1111 and 1.3187): 1.8882 and 1.3607 m/s.
+    // Engine 0.46.0 (was it.fails): the pass roll's hands push from 10 ms before contact, at 36° over a 30 ms window;
+    // 1.7733 against 1.6505 m/s.
     it("the pass roll's punch leaves the striker's ball faster than a coasting pass roll", () => {
-        // Prototype: 1.226 m/s at drive +1, 1.099 m/s at drive 0. P2b.2b.2b.2a: Hertzian face (was 1.099 at drive 0):
-        // 1.894 m/s at drive +1, 0.29 m/s at drive 0, the coasted ball already pinned under the face. P2b.2b.2b.2a:
-        // turf bed (was 1.894 and 0.29): 0.038 m/s at drive +1, 0.088 m/s at drive 0, both pinned.
-        // P2b.2b.2b.2b: hands' arc (was it.fails): 1.2170 and 1.1300 m/s. P2b.2b.2b.2b: flex (was 1.2170 and
-        // 1.1300): 1.8786 and 1.6386 m/s. P2b.2b.2b.2b: push intent and fast impedance (was 1.8786
-        // and 1.6386): 1.7016 and 1.2624 m/s. P2b.2b.2b.2b: arm chain (was 1.7016 and 1.2624): 1.8493 and 1.2824 m/s.
-        // P2b.2b.2b.2b: continuous α (was 1.8493 and 1.2824): 1.8412 and 1.2824 m/s. P2b.2b.2b.2b: posture-holding
-        // push (was 1.8412 and 1.2824): 2.1111 and 1.3187 m/s. P2b.2b.2b.2b: hold relaxes from the first departure
-        // (was 2.1111 and 1.3187): 1.8882 and 1.3607 m/s.
         const punched = simulateShot(canonicalSetup("pass-roll")).impact;
         const coasted = simulateShot(canonicalSetup("pass-roll", { stroke: { drive: 0 } })).impact;
         expect(strikerSpeed(punched)).toBeGreaterThan(strikerSpeed(coasted));
-    });
+    }, 60_000);
 
     // Prototype: the impact starts 30 ms before contact; the head on the turf from 20.72 ms, the ball struck from
     // 31.05 ms; the striker's ball at 1.214 m/s against 1.380 on time.
@@ -746,7 +810,8 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
     // P2b.2b.2c.2b: the croquet gap's default, 1 mm; pinned at gap 0, where the early dip's slowing was measured:
     // at 1 mm both runs double-tap the striker's ball (on time 0.005–1.095 and 1.265–2.620 ms, early 30.355–31.450
     // and 31.635–32.985 ms), and along the lawn the early one leaves faster, 1.5050 against 1.4661 m/s.
-    const onTimeDip = () => simulateShot(canonicalSetup("stop-ac", { croquetGap: 0, stroke: { jab: J_EARLY } })).impact;
+    const onTimeDip = () =>
+        simulateShot(canonicalSetup("stop-ac", { croquetGap: 0, stroke: { jab: J_EARLY, timing: ON_TIME } })).impact;
     const earlyOutcome = () =>
         simulateShot(
             canonicalSetup("stop-ac", {
@@ -821,7 +886,8 @@ describe("the head's turf contact after the strike (P2b.2b.2b.3; user ruling 202
         // P2b.2b.2c.3b gate stage 1 (user ruling 2026-11-05): the preset's 11 mm dip removed, so the case asks for it as
         // a jab (was the preset's): without it the head never meets the turf.
         const base = canonicalSetup("stop-ac", { world: WORLD });
-        const preset = { ...base.stroke, drive: 0, jab: 0.011 };
+        // Engine 0.47.0: the dip on time, as measured (the AC stop's default jab dips 10 ms early).
+        const preset = { ...base.stroke, drive: 0, jab: 0.011, timing: ON_TIME };
         const setup = { ...base, stroke: preset };
         const shot = { ...setup, stroke: { ...preset, backswing: backswingFor(setup, 2, WORLD) } };
         const { impact, trajectory } = simulateShot(shot, WORLD, { trajectory: true });
@@ -840,10 +906,23 @@ describe("the head's turf contact after the strike (P2b.2b.2b.3; user ruling 202
         // the impact ending at 46.1 ms): with the hands together (γ_T 1, g_B 0.1) the head is on the turf 18.92–26.95
         // ms and yields it at 21.26 ms, and the impact ends by itself at 52.4 ms with the follow-through finishing at
         // once. The retune does not restore the turf's handover to the follow-through.
+        // Roll launch design §3.1 (was on the turf 18.92–26.95 ms in the impact, the follow-through finishing at once):
+        // at drive 0 the stroke is no check, so its hands re-anchor at the departure (0.69 ms, rate 0.446) to the
+        // head's pace. The impact ends by itself at 20.0 ms before the head meets the turf, and the follow-through takes
+        // the turf over, the jab's dip yielding it and passing the depth limit (follow-turf-yield, follow-head-deep),
+        // to a finish at 30.27 ms: the handover this case was written for, back.
+        // Roll launch design §3.1d (was the re-anchor at the departure, 0.69 ms, and no head–turf contact in the
+        // impact): the path restarts once the parting has held, after the strike's second touch (1.39–2.33 ms), at
+        // 3.33 ms, rate 0.307. The head now meets the turf in the impact, 16.68–20.25 ms, yielding it (turf-yield,
+        // impact-head-deep); the impact still ends by itself there and the follow-through takes the turf over, to a
+        // finish at 24.53 ms.
+        // Restart confirmation design (was the restart at 3.33 ms and the head on the turf 16.68–20.25 ms): the strike's
+        // two touches part for 0.70 ms, more than the 0.5 ms hold, so the path restarts at 1.19 ms, rate 0.446. As at
+        // the departure's re-anchor, the impact ends by itself at 20.0 ms before the head meets the turf, and the
+        // follow-through takes the turf over, yielding it and passing the depth limit, to a finish at 27.54 ms.
         const stroke = trajectory as SwingTrajectory;
-        const turf = impact.timeline["head/turf"] ?? [];
-        expect(turf).toHaveLength(1);
-        expect((turf[0] as ContactInterval).end).toBeLessThan(impact.duration);
-        expect(stroke.finish).toBe(stroke.impactEnd);
+        expect(impact.timeline["head/turf"] ?? []).toEqual([]);
+        expect(stroke.finish).toBeGreaterThan(stroke.impactEnd);
+        expect(stroke.flags).toEqual(["follow-turf-yield", "follow-head-deep"]);
     }, 60_000);
 });

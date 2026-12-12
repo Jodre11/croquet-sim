@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { IMPACT_DT } from "../../src/engine/impact/integrate";
 import { length } from "../../src/engine/math/vec3";
 import { simulateShot } from "../../src/engine/shot";
-import { DEFAULT_DRIVE, DEFAULT_TIMING } from "../../src/engine/swing/profile";
+import { DEFAULT_DRIVE, DEFAULT_JAB, DEFAULT_TIMING, PLAIN_STOP } from "../../src/engine/swing/profile";
 import { ratioTargetsReference } from "../../src/reference/index";
 import { buildContact } from "../../src/engine/swing/buildContact";
 import type { StrokeTiming } from "../../src/engine/swing/types";
@@ -15,7 +15,7 @@ import {
     strokeForContact,
     turfLimited,
 } from "../../scripts/followThrough";
-import { guganSetup, leanOf } from "../../scripts/ratioFit";
+import { gugan5World, guganSetup, leanOf } from "../../scripts/ratioFit";
 import { DEFAULT_CROQUET_GAP, canonicalSetup } from "./support/shot";
 
 const WORLD = defaultWorld();
@@ -94,7 +94,8 @@ describe("the follow-through harness (P2b.2b.2c.2d design §3.4)", () => {
         expect(() => backswingForContact(setup, 3, WORLD)).toThrow(/3 m\/s lies below .* 3\.5\d* m\/s/);
     }, 120_000);
     it("sets the AC stop's canonical stance at 6° back, 22.5 mm below the face's centre, and plays it", () => {
-        // P2b.2b.2c.2d: the stance (was 6° at 20 mm).
+        // P2b.2b.2c.2d: the stance (was 6° at 20 mm). Jab heel friction design §10: the jab stance of §7 (3° back, at
+        // the face's centre) withdrawn for this one, the ball struck on the up.
         const setup = canonicalSetup("stop-ac");
         expect(Math.abs(leanOf(setup, WORLD) - (-6 * Math.PI) / 180)).toBeLessThanOrEqual(1e-12);
         expect(setup.stroke.contact.up).toBe(-0.0225);
@@ -132,17 +133,18 @@ describe("the follow-through harness (P2b.2b.2c.2d design §3.4)", () => {
         const setup = guganSetup("stop-ac", 3, 0.75e-3, { world: WORLD, contactSpeed: true });
         expect(Math.abs((firstTouch(setup, WORLD)?.contactSpeed ?? NaN) - 3)).toBeLessThanOrEqual(1e-6);
     });
-    it("solves Gugan's stroke for its contact speed under an early brake", { timeout: 120_000 }, () => {
-        // The AC stop's stage 2 setup (Gugan's mallet, the stance at −6° on its own grips) under a brake begun
+    it("solves Gugan's stroke for its contact speed under an early brake", { timeout: 240_000 }, () => {
+        // The AC stop's stage 2 setup (Gugan's mallet, PLAIN_STOP's stance on its grips) under a brake begun
         // before contact: the pulse takes speed before the ball, so the stroke is solved for the speed at the ball,
         // not the planned one, and the planned speed lies above it. About 18 s locally, Gugan's mallet's solve
         // included.
-        const lean = (-6 * Math.PI) / 180;
+        const { lean, up } = PLAIN_STOP;
         const setup = guganSetup("stop-ac", 3, 0.75e-3, {
             world: WORLD,
             gugan: true,
             jab: 0,
             lean,
+            up,
             grips: "stop-ac",
             timing: EARLY_BRAKE,
             drive: -1,
@@ -162,21 +164,32 @@ describe("the follow-through harness (P2b.2b.2c.2d design §3.4)", () => {
     // the hands together (γ_T 1, g_B 0.1), the head clear of the turf through the impact and only rubbing it in the
     // follow-through. The pass sits on the stop's step-sensitive high branch (squeezeConvergence.test.ts).
     // Shapes design §8, ruling 19: the stance 6° back (was 6.6029 at 5°), 6.913, a branch the step no longer flips.
+    // Gap G3 (gap register, 2026-11-16): 5.354 after amendments 5–7. The user's ruling (2026-11-17): Gugan 5 is a
+    // check, played on its own balls (e 0.772); there the stop reads 5.66, below the band, so this test is marked as a
+    // known failure while Gugan 4's filmed stops (Table 5) stay the fit's.
+    // Jab heel friction design §10 (was it.fails at 5.59 against 7.15): Gugan 5's target is the lowest seven's
+    // 5.64 ± 0.6, his "more realistic target"; the stop struck on the up with its 5 mm jab from 5 ms early reads 5.81.
+    // About 40 s alone; past 120 s beside the scorecard's card run (2026-12-05).
+    // Gap register G3 (user ruling 2026-12-06): Gugan 5 plays on its own lawn, its friction uniform (c 0, was Gugan 4's
+    // court's 0.27); the stop reads 6.95 (5.81 on the old lawn), and the target is the twelve's mean, 7.15, again
+    // (user ruling 2026-12-06).
     it.runIf(SLOW)(
         "keeps the canonical AC stop's Gugan 5 stop within the band at 3 m/s contact speed",
-        { timeout: 120_000 },
+        { timeout: 300_000 },
         () => {
             // The stop at the canonical stance (lean 6° back, 22.5 mm below the face's centre) and timing (on time, so
             // the brake acts with the strike), on Gugan's mallet solved at that stance and the AC stop's own grips, at
             // the croquet gap Gugan measured: the ratio of the croqueted ball's travel to the striker's must stay
-            // within the mean's standard error of his 7.15. The stance was set so that the head does not damage the
-            // turf (6.66 here; 7.34 at 6° and 20 mm, which dug 3.6 mm deep), not to match the ratio.
+            // within the mean's standard error of his 7.15 (the lowest seven's 5.64 from 2026-12-05 to 2026-12-06). The
+            // stance was set so that the head does not damage the turf (6.66 here; 7.34 at 6° and 20 mm, which dug 3.6 mm deep), not to match the ratio. Engine 0.47.0:
+            // Gugan 5's stops are jab stops, played with the AC stop's default jab (5.59; 4.86 without). Jab heel
+            // friction design §10: the jab 5 mm from 5 ms early, the head still rising at the ball (5.81).
             const target = ratioTargetsReference["stop-ac"].ratio;
             const canonical = canonicalSetup("stop-ac", { world: WORLD });
             const setup = guganSetup("stop-ac", 3, DEFAULT_CROQUET_GAP, {
                 world: WORLD,
                 gugan: true,
-                jab: 0,
+                jab: DEFAULT_JAB["stop-ac"] ?? 0,
                 lean: leanOf(canonical, WORLD),
                 up: canonical.stroke.contact.up,
                 grips: "stop-ac",
@@ -184,8 +197,33 @@ describe("the follow-through harness (P2b.2b.2c.2d design §3.4)", () => {
                 drive: DEFAULT_DRIVE["stop-ac"],
                 contactSpeed: true,
             });
-            const { routes } = playRoutes(setup, WORLD);
+            const { routes } = playRoutes(setup, gugan5World(WORLD));
             expect(Math.abs(routes.ratio - target.value)).toBeLessThanOrEqual(0.6);
+        },
+    );
+    // Reality scorecard design §7: Gugan 5's drive band, never asserted until now, played as the card plays it
+    // (scripts/scorecard/jobs.ts gugan5): no push, the canonical stance, timing and drive, on Gugan's mallet, balls and
+    // lawn. Gap register G3 (user ruling 2026-12-06; was it.fails at 3.77 on Gugan 4's court's speed slope): on Gugan
+    // 5's uniform friction 4.36 against 4.23 ± 0.2.
+    it.runIf(SLOW)(
+        "keeps the canonical drive's Gugan 5 ratio within the band at 3 m/s contact speed",
+        { timeout: 120_000 },
+        () => {
+            const target = ratioTargetsReference.drive.ratio;
+            const canonical = canonicalSetup("drive", { world: WORLD });
+            const setup = guganSetup("drive", 3, DEFAULT_CROQUET_GAP, {
+                world: WORLD,
+                gugan: true,
+                guideEffort: 0,
+                lean: leanOf(canonical, WORLD),
+                up: canonical.stroke.contact.up,
+                grips: "drive",
+                timing: DEFAULT_TIMING.drive,
+                drive: DEFAULT_DRIVE.drive,
+                contactSpeed: true,
+            });
+            const { routes } = playRoutes(setup, gugan5World(WORLD));
+            expect(Math.abs(routes.ratio - target.value)).toBeLessThanOrEqual(0.2);
         },
     );
     it("shares the canonical drive's strike among its taps", () => {

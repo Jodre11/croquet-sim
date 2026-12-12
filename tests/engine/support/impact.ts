@@ -91,7 +91,7 @@ export const TEST_SHARP: MalletHead = {
 export const TEST_FACE: FaceMaterial = { friction: 0.4 };
 
 /** A coupling for tracked test heads: plausible, not sourced (design §3.4 sets the engine's); contact at t = 0. */
-export const TEST_COUPLING: Coupling = { period: 0.04, dampingRatio: 0.7, relaxAt: 0 };
+export const TEST_COUPLING: Coupling = { period: 0.04, dampingRatio: 0.7, relaxAt: 0, strikePeriod: 0.04 };
 
 /**
  * A plausible, unsourced arm (P2b.2b.2b.2b design §3.1): k₀ 200 N/m, κ 20 /m, ζ 0.3 on 0.5 kg, with no posture hold
@@ -111,8 +111,10 @@ export const TEST_PENDULUM_FORCE = 20;
 /** A plausible, unsourced cap (N) on the hands' push intent (P2b.2b.2b.2b gate ruling 2026-10-11). */
 export const TEST_PUSH_FORCE = 100;
 
+/** The body behind the push (kg) in the test hands. */
+export const TEST_PUSH_BODY_MASS = 2.9;
+
 /** A plausible, unsourced time constant (s) of the push intent's response (gate ruling amendment, 2026-10-11). */
-export const TEST_PUSH_RESPONSE_TIME = 0.03;
 
 /**
  * A grip limit (N) far above any test hand's force (P2b.2b.2b.3 plan decision 12), so that tests written before the
@@ -155,7 +157,7 @@ export const TEST_HANDS: Hands = {
     flex: TEST_FLEX,
     pendulumForce: TEST_PENDULUM_FORCE,
     pushForce: TEST_PUSH_FORCE,
-    pushResponseTime: TEST_PUSH_RESPONSE_TIME,
+    pushBodyMass: TEST_PUSH_BODY_MASS,
     chain: TEST_CHAIN,
     gripLimit: TEST_GRIP_LIMIT,
 };
@@ -388,7 +390,11 @@ export function isolated(overrides: Partial<ImpactSetup> = {}): ImpactSetup {
  */
 export function freeTracked(head: MalletHead, centre: Vec3, velocity: Vec3, balls: readonly ImpactBall[]): ImpactSetup {
     const skinless: Hands = { ...TEST_HANDS, chain: { ...TEST_CHAIN, palmSkinMass: 0, fingerSkinMass: 0 } };
-    const drive = trackDrive(levelArc(centre), { period: Infinity, dampingRatio: 0, relaxAt: Infinity }, skinless);
+    const drive = trackDrive(
+        levelArc(centre),
+        { period: Infinity, dampingRatio: 0, relaxAt: Infinity, strikePeriod: Infinity },
+        skinless,
+    );
     return isolated({
         head,
         start: { position: centre, orientation: IDENTITY, velocity, angularVelocity: ZERO },

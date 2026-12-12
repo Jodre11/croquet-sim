@@ -7,7 +7,7 @@
  * strokes whose slope is not fully held.
  */
 import type { Hands } from "../src/engine/impact/types";
-import { contactPose, downswingInput, poseSpeed, type ContactPose } from "../src/engine/swing/buildContact";
+import { contactPose, downswingInput, handsOf, poseSpeed, type ContactPose } from "../src/engine/swing/buildContact";
 import { planDownswing, type PlannedDownswing } from "../src/engine/swing/downswing";
 import { defaultProfile } from "../src/engine/swing/profile";
 import { STROKE_TYPES, type StrokeType, type SwingEffort, type SwingProfile } from "../src/engine/swing/types";
@@ -20,9 +20,13 @@ import { canonicalSetup } from "../tests/engine/support/shot";
  */
 export const CEILING = 9.0;
 
-/** The default profile's swing stroke types (the slope not fully held), in the presets' order. */
+/**
+ * The default profile's swing stroke types (the pendulum alone, the top hand still), in the presets' order. The half
+ * roll swings its slope too since the user's ruling of 2026-11-23 but keeps a hands' share, so it is not one (was the
+ * slope not fully held).
+ */
 export const SWING_PRESETS: readonly StrokeType[] = STROKE_TYPES.filter(
-    (type) => defaultProfile.shape[type].slopeHold < 1,
+    (type) => defaultProfile.shape[type].pendulumShare === 1,
 );
 
 /** Numerical, not physical: the effort's bisections stop when the bracket is this close to its upper end, relative. */
@@ -62,8 +66,8 @@ function caseOf(type: StrokeType, profile: SwingProfile): Case {
     if (known !== undefined) {
         return known;
     }
-    const stance = profile.stance[type];
     const setup = { ...canonicalSetup(type, { world: WORLD }), profile };
+    const stance = handsOf(setup);
     const made: Case = {
         pose: contactPose(setup, WORLD),
         hands: {
@@ -76,7 +80,7 @@ function caseOf(type: StrokeType, profile: SwingProfile): Case {
             flex: profile.body.flex,
             pendulumForce: profile.body.pendulumForce,
             pushForce: profile.body.pushForce,
-            pushResponseTime: profile.body.pushResponseTime,
+            pushBodyMass: profile.body.pushBodyMass,
             chain: profile.body.chain,
             gripLimit: profile.body.gripLimit,
         },

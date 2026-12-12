@@ -30,10 +30,18 @@ import { faceHalfHeight } from "../src/engine/impact/shape";
 import { simulateImpact } from "../src/engine/impact/simulateImpact";
 import { effectiveMass, swungBody } from "../src/engine/impact/track";
 import type { ContactInterval, ContactState, ImpactResult } from "../src/engine/impact/types";
-import { dot, horizontal, length } from "../src/engine/math/vec3";
+import { cross, dot, horizontal, length, vec3, type Vec3 } from "../src/engine/math/vec3";
 import { simulateFreeMotion } from "../src/engine/simulate";
-import { buildContact, handsAheadFor, headShapeOf, planStroke, stanceLean } from "../src/engine/swing/buildContact";
-import { defaultProfile } from "../src/engine/swing/profile";
+import {
+    buildContact,
+    handsAheadFor,
+    handsOf,
+    headShapeOf,
+    planStroke,
+    stanceLean,
+} from "../src/engine/swing/buildContact";
+import { FIST, handsForLean } from "../src/engine/swing/hands";
+import { ON_TIME, PLAIN_STOP, defaultProfile } from "../src/engine/swing/profile";
 import {
     CROQUET_STROKES,
     type ShotSetup,
@@ -460,14 +468,25 @@ export interface ReadOut {
     readonly open: boolean;
     readonly impact: ImpactResult;
     readonly samples: readonly ReadSample[];
+    /** The arc's aim, along which the speeds, rolling fractions and the hands' force are read. */
+    readonly aim: Vec3;
 }
 
-/** One impact step as readOut records it: its end (s), the head centre's speed along aim and both balls' speeds. */
+/**
+ * One impact step as readOut records it: its end (s), the head centre's speed along aim, both balls' speeds, each
+ * ball's rolling fraction along aim (R·ω·(ẑ × aim) over its velocity along aim; 1 rolling, negative for backspin, NaN
+ * while at rest), the second ball's surface speed from its spin, R·ω·(ẑ × aim) (m/s), and the hands' force along aim
+ * (N; the drive's without the hands' load; roll launch design §3.3).
+ */
 export interface ReadSample {
     readonly t: number;
     readonly head: number;
     readonly w1: number;
     readonly v2: number;
+    readonly roll1: number;
+    readonly roll2: number;
+    readonly spin2: number;
+    readonly hands: number;
 }
 
 /**
@@ -476,7 +495,7 @@ export interface ReadSample {
  * read at its last sample, and that sample's time reported. Throws a RangeError for no samples.
  */
 export function readSamples(
-    samples: readonly ReadSample[],
+    samples: readonly Pick<ReadSample, "t" | "head" | "w1" | "v2">[],
     start: number,
     time: number,
 ): { readonly U: number; readonly W: number; readonly w1: number; readonly v2: number; readonly time: number } {
@@ -484,7 +503,7 @@ export function readSamples(
     if (last === undefined) {
         throw new RangeError("readSamples: no samples");
     }
-    const at = (t: number): ReadSample => samples.find((s) => s.t >= t) ?? last;
+    const at = (t: number): Pick<ReadSample, "t" | "head" | "w1" | "v2"> => samples.find((s) => s.t >= t) ?? last;
     const struck = at(start);
     const after = at(time);
     return { U: struck.head, W: after.head, w1: after.w1, v2: after.v2, time: after.t };
@@ -493,12 +512,17 @@ export function readSamples(
 /**
  * `setup`'s impact on `world` (planStroke, simulateImpact at `options`' step), read as Gugan read his strokes
  * (readSamples): U the head centre's velocity along the arc's aim at the face's first contact, and W, w₁ and v₂ at
- * readTimeOf's time. The second ball is the croqueted ball, else the single live one. Throws a RangeError for a setup
- * with neither, or whose planned contact has no tracked drive.
+ * readTimeOf's time. The second ball is the croqueted ball, else the single live one. `contact` replaces the planned
+ * contact, for a stroke played otherwise (a practised pass's lift, say). Throws a RangeError for a setup with neither
+ * ball, or whose contact has no tracked drive.
  */
-export function readOut(setup: ShotSetup, world: World, options: StepOption = {}): ReadOut {
+export function readOut(
+    setup: ShotSetup,
+    world: World,
+    options: StepOption = {},
+    contact: ContactState = planStroke(setup, world).contact,
+): ReadOut {
     const { type } = setup.stroke;
-    const contact = planStroke(setup, world).contact;
     const drive = contact.drive;
     if (drive.kind !== "track") {
         throw new RangeError(`readOut: the ${type} stroke's planned contact has no tracked drive`);
@@ -512,6 +536,10 @@ export function readOut(setup: ShotSetup, world: World, options: StepOption = {}
     const second = ids.indexOf(other);
     const { aim } = drive.arc;
     const speedOf = (ball: BallState | undefined): number => length(horizontal((ball as BallState).velocity));
+    const R = world.ball.radius;
+    const rollAxis = cross(vec3(0, 0, 1), aim);
+    const spinOf = (ball: BallState | undefined): number => R * dot((ball as BallState).angularVelocity, rollAxis);
+    const rollOf = (ball: BallState | undefined): number => spinOf(ball) / dot((ball as BallState).velocity, aim);
     const samples: ReadSample[] = [];
     const probe: ImpactProbe = {
         step(s) {
@@ -520,6 +548,10 @@ export function readOut(setup: ShotSetup, world: World, options: StepOption = {}
                 head: dot(s.head.velocity, aim),
                 w1: speedOf(s.balls[striker]),
                 v2: speedOf(s.balls[second]),
+                roll1: rollOf(s.balls[striker]),
+                roll2: rollOf(s.balls[second]),
+                spin2: spinOf(s.balls[second]),
+                hands: dot(s.hand === undefined ? s.drive : s.hand.force, aim),
             });
         },
     };
@@ -527,7 +559,7 @@ export function readOut(setup: ShotSetup, world: World, options: StepOption = {}
     const face = impact.timeline[faceKey(setup.striker)] ?? [];
     const read = readTimeOf(face, impact.timeline[ballPairKey(setup.striker, other)] ?? []);
     const speeds = readSamples(samples, (face[0] as ContactInterval).start, read.time);
-    return { ...speeds, open: read.open, impact, samples };
+    return { ...speeds, open: read.open, impact, samples, aim };
 }
 
 /**
@@ -591,7 +623,7 @@ const LEAN_TOLERANCE = 1e-12;
 export function leanOf(setup: ShotSetup, world: World): number {
     const { stroke, profile } = setup;
     const stance = profile.stance[stroke.type];
-    return stanceLean(stance.handsAhead, stance.top, stroke.contact.up, {
+    return stanceLean(stance.handsAhead, handsOf(setup).top, stroke.contact.up, {
         ballRadius: world.ball.radius,
         headLength: profile.mallet.headLength,
         faceHalfHeight: faceHalfHeight(headShapeOf(profile.mallet.head)),
@@ -603,8 +635,11 @@ function atSpeed(setup: ShotSetup, speed: number, world: World): ShotSetup {
     return { ...setup, stroke: { ...setup.stroke, ...strokeFor(setup, speed, world) } };
 }
 
-/** Numerical, not physical: gugansMallet's most re-plans of the stroke at the solved head's mass. */
-const HEAD_PASSES = 4;
+/**
+ * Numerical, not physical: gugansMallet's most re-plans of the stroke at the solved head's mass. 8 (was 4) for the AC
+ * stop's early jab, whose passes close by about 1e-4 a pass (engine 0.47.0).
+ */
+const HEAD_PASSES = 8;
 
 /**
  * Gugan's mallet for `type` at `speed` (m/s) on `world` (default `defaultWorld()`): the default mallet with the head's
@@ -679,6 +714,21 @@ function solveGugansMallet(type: StrokeType, speed: number, world: World): Swing
 }
 
 /**
+ * `world` with Gugan 5's balls, the Dawson Internationals (ball–ball e GUGAN5.ballRestitution), in place of the card's
+ * Table 1 balls, and its lawn's speed slope GUGAN5.lawnSpeedSlope (Gugan's uniform friction) in place of Gugan 4's
+ * court's: Gugan 5 is a check played on its own balls and lawn (the user's G3 rulings, gap register, 2026-11-17 and
+ * 2026-12-06). The lawn's μ0 is kept: under a uniform friction the distance ratio does not depend on it.
+ */
+export function gugan5World(world: World = defaultWorld()): World {
+    const { lawn } = world;
+    return {
+        ...world,
+        ballBall: { ...world.ballBall, restitution: GUGAN5.ballRestitution },
+        lawn: { ...lawn, surfaceAt: (p) => ({ ...lawn.surfaceAt(p), rollingSpeedSlope: GUGAN5.lawnSpeedSlope }) },
+    };
+}
+
+/**
  * `type`'s canonical setup on `world` (default `defaultWorld()`) at `gap` (m): the croqueted ball's gap for a croquet
  * stroke, else the target's (`targetGap`, default `gap`), with Gugan's mallet (gugansMallet) when `gugan` is true, the
  * stroke's `guideEffort`, `jab`, `timing` and `drive` (the magnitude) where given, and the stroke for `speed` (m/s):
@@ -750,12 +800,15 @@ function stanced(
     }
     if (o.lean !== undefined) {
         const { mallet } = setup.profile;
-        const handsAhead = handsAheadFor(o.lean, stance.top, stroke.contact.up, {
+        // A stance that follows the lean takes the law's hands at it (hands-from-lean design §3), keeping borrowed grips.
+        const law = stance.followsLean === true ? handsForLean(o.lean, mallet, FIST[type]) : stance;
+        const bottom = o.grips === undefined ? law.bottom : stance.bottom;
+        const handsAhead = handsAheadFor(o.lean, law.top, stroke.contact.up, {
             ballRadius: world.ball.radius,
             headLength: mallet.headLength,
             faceHalfHeight: faceHalfHeight(headShapeOf(mallet.head)),
         });
-        stance = { ...stance, handsAhead };
+        stance = { ...stance, top: law.top, bottom, handsAhead };
     }
     return { ...setup, stroke, profile: { ...setup.profile, stance: { ...setup.profile.stance, [type]: stance } } };
 }
@@ -793,6 +846,20 @@ export function digestGrid(
 }
 
 /**
+ * guganSetup's options for a Gugan 4 filmed stroke on `preset`: the AC stop plain, at its stance (PLAIN_STOP), no jab
+ * and its dip on time, as Gugan filmed it ("an uppish mallet stroke", Gugan 4 §9; user ruling 2026-11-27, play each
+ * shot as Gugan did); none for the other presets.
+ */
+export function asFilmed(preset: StrokeType): {
+    readonly jab?: number;
+    readonly timing?: StrokeTiming;
+    readonly lean?: number;
+    readonly up?: number;
+} {
+    return preset === "stop-ac" ? { jab: 0, timing: ON_TIME, lean: PLAIN_STOP.lean, up: PLAIN_STOP.up } : {};
+}
+
+/**
  * Every filmed stroke (FILMED_STROKES) played on its preset at its U and at `gapOf`'s gap (default the recorded one),
  * with the preset's own push, no jab and the default mallet (design §5.2), on `o.world` (default `defaultWorld()`) at
  * `o.dt`'s step: its read-out, and its figures with k effectiveMassOf's over the ball's mass.
@@ -810,7 +877,7 @@ export function filmedStrokeRuns(
     const step: StepOption = o.dt === undefined ? {} : { dt: o.dt };
     return FILMED_STROKES.map((stroke) => {
         const gap = gapOf(stroke);
-        const setup = guganSetup(stroke.preset, stroke.malletSpeed, gap, { world });
+        const setup = guganSetup(stroke.preset, stroke.malletSpeed, gap, { world, ...asFilmed(stroke.preset) });
         const read = readOut(setup, world, step);
         return { stroke, gap, read, figures: figuresOf(read, effectiveMassOf(setup, world) / world.ball.mass) };
     });

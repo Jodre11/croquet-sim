@@ -8,7 +8,9 @@
  *    law (P2b.2b.2c.1 design §4.4; P2b.2b.2c.3a design §4.1): ω₀ and the hands' V_c at contact, and from them the
  *    planned contact speed;
  * 3. the arcs' changes, against the planned speed: α = drive·speedGain·(speed/ℓ)/window, ℓ the pivot's distance from
- *    the head's centre, and A = drive·handGain·speed·aim/handWindow; the dip, handDrop deepened by the shot's jab,
+ *    the head's centre, and A = drive·handGain·speed·aim/handWindow, but for a brake (drive < 0) A = drive·V·aim/
+ *    handWindow, V the hands' pace along aim at contact, so drive −1 brings the hands to rest (soft roll brake,
+ *    2026-12-07); the dip, handDrop deepened by the shot's jab,
  *    over dropTime; the ground depth and the reach (the shot's, else the preset's); the coupling
  *    HAND_COUPLING; the hands the stance's, with the profile's body;
  * 4. the lead L, the earliest action's, or TURF_MARGIN before the downswing first meets the turf if that is earlier
@@ -38,6 +40,7 @@ import { atan2, sinCos } from "../math/elementary";
 import { add, cross, dot, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
 import type { BallState, World } from "../types";
 import { planDownswing, scanDownswing, type DownswingInput, type PlannedDownswing } from "./downswing";
+import { FINGER_REACH, FIST, HAND_BREADTH, handsForLean } from "./hands";
 import {
     type MalletHeadProfile,
     type ShotSetup,
@@ -47,6 +50,7 @@ import {
     type SwingProfile,
     type SwingShape,
     type SwingStance,
+    type StrokeType,
 } from "./types";
 
 /**
@@ -84,10 +88,16 @@ export const MAX_WINDOW = 0.1;
 const WOOD: FaceMaterial = { friction: malletReference.faceFriction.value };
 
 /** A stance's numbers, each checked finite by name (a missing one included). */
-const STANCE_NUMBERS: readonly (keyof SwingStance)[] = ["handsAhead", "top", "bottom", "gripTension", "bottomGrip"];
+const STANCE_NUMBERS: readonly Exclude<keyof SwingStance, "followsLean">[] = [
+    "handsAhead",
+    "top",
+    "bottom",
+    "gripTension",
+    "bottomGrip",
+];
 
-/** A stance's grip: its values a shot may give one by one (P2b.2b.2c.3a design §2). */
-type Grip = Omit<SwingStance, "handsAhead">;
+/** A stance's grip: its values a shot may give one by one (P2b.2b.2c.3a design §2), resolved by handsOf. */
+export type Grip = Omit<SwingStance, "handsAhead" | "followsLean">;
 
 /** The grip's values, each a shot's checked finite by name where given. */
 const GRIP_NUMBERS: readonly (keyof Grip)[] = ["top", "bottom", "gripTension", "bottomGrip"];
@@ -120,6 +130,24 @@ const SHAPE_NUMBERS: readonly "pendulumShare"[] = ["pendulumShare"];
  * planned contact speed over this, at most the whole couple.
  */
 export const HOLD_SPEED = 3;
+
+/**
+ * The contact speed (m/s) at or above which a preset's handReach is travelled whole (soft follow-through design §2.2),
+ * null where the preset has no reach: each roll text book's canonical contactSpeed (scripts/scratchReachRef.ts,
+ * 2026-11-20: 3.000 m/s each, the half roll's an ulp under, the pass roll's too at 36°, 2026-11-23), rounded down to
+ * 1e-3 m/s, so the canonical strokes keep their reach to the bit. Below it the reach scales with the contact speed: a softer stroke is the same stroke played
+ * slower ("If you're not hitting the ball hard, you don't need to follow through or push through", the user,
+ * 2026-11-20). The linear scale is an assumption.
+ */
+export const REACH_REF_SPEED: Readonly<Record<StrokeType, number | null>> = {
+    "single-ball": null,
+    drive: null,
+    "stop-ac": null,
+    "stop-gc": null,
+    "half-roll": 2.999,
+    "full-roll": 3,
+    "pass-roll": 2.999,
+};
 
 function fail(message: string): never {
     throw new RangeError(message);
@@ -226,34 +254,48 @@ function headInertia(mallet: SwingProfile["mallet"]): Vec3 {
     );
 }
 
-/** The grip of `setup` (P2b.2b.2c.3a design §2): each value the shot gives, else the preset's. */
-function gripOf(setup: ShotSetup): Grip {
+/**
+ * The hands of `setup` (P2b.2b.2c.3a design §2; hands-from-lean design §3), field by field: the shot's `stroke.grip`
+ * where it gives that field; else, on a stance that follows the lean, the law (handsForLean) at the shot's lean and
+ * fist, or, with no lean, the stance's hands moved by FINGER_REACH where the shot's fist differs from the type's; else
+ * the stance's.
+ */
+export function handsOf(setup: ShotSetup): Grip {
     const { stroke, profile } = setup;
     const stance = profile.stance[stroke.type];
-    const { grip } = stroke;
-    if (grip === undefined) {
-        return stance;
+    const grip = stroke.grip ?? {};
+    let { top, bottom } = stance;
+    if (stance.followsLean === true) {
+        const fist = stroke.fist ?? FIST[stroke.type];
+        if (stroke.lean !== undefined) {
+            ({ top, bottom } = handsForLean(stroke.lean, profile.mallet, fist));
+        } else if (fist !== FIST[stroke.type]) {
+            // The stance's hands are the law at its own lean and the type's fist, and the fist only shifts the law.
+            const shift = fist ? -FINGER_REACH : FINGER_REACH;
+            top += shift;
+            bottom += shift;
+        }
     }
     return {
-        top: grip.top ?? stance.top,
-        bottom: grip.bottom ?? stance.bottom,
+        top: grip.top ?? top,
+        bottom: grip.bottom ?? bottom,
         gripTension: grip.gripTension ?? stance.gripTension,
         bottomGrip: grip.bottomGrip ?? stance.bottomGrip,
     };
 }
 
 /**
- * The stance of `setup` on `geometry` (P2b.2b.2c.3a design §2): the shot's grip (gripOf), and a shot's lean placing
+ * The stance of `setup` on `geometry` (P2b.2b.2c.3a design §2): the shot's hands (handsOf), and a shot's lean placing
  * the top hand, handsAheadFor at the shot's top and contact. Without a lean the preset's handsAhead stands, whatever
  * the top hand or the contact.
  */
 function stanceOf(setup: ShotSetup, geometry: StanceGeometry): SwingStance {
     const { stroke, profile } = setup;
     const preset = profile.stance[stroke.type];
-    if (stroke.grip === undefined && stroke.lean === undefined) {
+    if (stroke.grip === undefined && stroke.lean === undefined && stroke.fist === undefined) {
         return preset;
     }
-    const { top, bottom, gripTension, bottomGrip } = gripOf(setup);
+    const { top, bottom, gripTension, bottomGrip } = handsOf(setup);
     const handsAhead =
         stroke.lean === undefined ? preset.handsAhead : handsAheadFor(stroke.lean, top, stroke.contact.up, geometry);
     return { handsAhead, top, bottom, gripTension, bottomGrip };
@@ -362,7 +404,7 @@ function validate(setup: ShotSetup, ballRadius: number): void {
     finiteNumber(body.armMass, "profile.body.armMass");
     finiteNumber(body.reachSlack, "profile.body.reachSlack");
 
-    const { top, bottom, gripTension, bottomGrip } = gripOf(setup);
+    const { top, bottom, gripTension, bottomGrip } = handsOf(setup);
     positive(top, gripName("top"));
     if (top > mallet.shaftLength) {
         fail(
@@ -376,6 +418,13 @@ function validate(setup: ShotSetup, ballRadius: number): void {
             fail(`stroke.grip.top must lie above the bottom hand, ${gripName("bottom")} = ${bottom} m (got ${top})`);
         }
         fail(`${gripName("bottom")} must lie in (0, top) = (0, ${top}) m (got ${bottom})`);
+    }
+    if (bottom - HAND_BREADTH / 2 <= 0) {
+        // Law 29.1.1 (reference/laws.json): the bottom hand's lower edge at or below the socket touches the head.
+        fail(
+            `Law 29.1.1: the bottom hand touches the head of the mallet: ${gripName("bottom")} is ${bottom} m, its ` +
+                `lower edge ${bottom - HAND_BREADTH / 2} m from the socket (a hand's breadth ${HAND_BREADTH} m)`,
+        );
     }
     positive(stroke.backswing, "stroke.backswing");
     if (stroke.window !== undefined) {
@@ -484,8 +533,8 @@ function validate(setup: ShotSetup, ballRadius: number): void {
     positive(body.pendulumForce, "profile.body.pendulumForce");
     finiteNumber(body.pushForce, "profile.body.pushForce");
     positive(body.pushForce, "profile.body.pushForce");
-    finiteNumber(body.pushResponseTime, "profile.body.pushResponseTime");
-    positive(body.pushResponseTime, "profile.body.pushResponseTime");
+    // M_b may be Infinity: the hands then run the plan through the push (push body design §3).
+    positive(body.pushBodyMass, "profile.body.pushBodyMass");
     finiteNumber(body.gripLimit, "profile.body.gripLimit");
     positive(body.gripLimit, "profile.body.gripLimit");
     for (const [key, value] of Object.entries(body.chain)) {
@@ -547,9 +596,9 @@ function validate(setup: ShotSetup, ballRadius: number): void {
  * The hands of `setup`'s stance (stanceOf) with its profile's body, and the shot's guide effort, else the preset's. The
  * hands read only the grip, which no lean moves.
  */
-function handsOf(setup: ShotSetup): Hands {
+function bodyHandsOf(setup: ShotSetup): Hands {
     const { stroke, profile } = setup;
-    const stance = gripOf(setup);
+    const stance = handsOf(setup);
     return {
         bottom: stance.bottom,
         gripTension: stance.gripTension,
@@ -560,7 +609,7 @@ function handsOf(setup: ShotSetup): Hands {
         flex: profile.body.flex,
         pendulumForce: profile.body.pendulumForce,
         pushForce: profile.body.pushForce,
-        pushResponseTime: profile.body.pushResponseTime,
+        pushBodyMass: profile.body.pushBodyMass,
         chain: profile.body.chain,
         gripLimit: profile.body.gripLimit,
     };
@@ -632,7 +681,7 @@ function downswingOf(setup: ShotSetup, pose: ContactPose, hands: Hands, gravity:
  */
 export function downswingInputOf(setup: ShotSetup, world: World): DownswingInput {
     const pose = contactPose(setup, world);
-    return downswingInput(pose, handsOf(setup), choiceOf(setup, pose), world.gravity);
+    return downswingInput(pose, bodyHandsOf(setup), choiceOf(setup, pose), world.gravity);
 }
 
 /** A stroke's pose at contact (design §5.2 steps 1–5, 10). */
@@ -833,7 +882,7 @@ export interface StrokePlan {
  *   or the shot's pendulumAt or pendulumEffort outside [0, 1]; handArcLow outside [0, 1]; a jab negative or
  *   non-finite (P2b.2b.2b.3 design §6.1); handArcRadius not above the push length; a flex value not positive, or a
  *   flex damping ratio above 1; pendulumForce not positive (P2b.2b.2b.2b design §6);
- *   pushForce, pushResponseTime, gripLimit or a hand–arm chain value not positive (its gate rulings, 2026-10-11;
+ *   pushForce, gripLimit or a hand–arm chain value not positive (its gate rulings, 2026-10-11;
  *   P2b.2b.2b.3 design §5);
  * - pendulumShare outside [0, 1]; handAngle outside (0, 90°) when pendulumShare < 1 (neither read
  *   nor checked otherwise); a slopeHold outside [0, 1]; a followThrough negative; a pendulumShare of 0 where the downswing needs
@@ -879,7 +928,7 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
     if (atContact < 0) {
         fail(`the head is in the turf at contact: its lowest point is ${0 - atContact} m below it`);
     }
-    const hands = handsOf(setup);
+    const hands = bodyHandsOf(setup);
     // A croquet stroke's dip under way at contact is part of the stroke as rehearsed (P2b.2b.2c.2d design §4.2): the
     // downswing, the hands' arc and the scan are planned its travel by contact, z_c, higher, and the dip lowers them
     // onto the pose. A single-ball stroke's dip before contact is left unplanned, so a deliberate graze keeps its
@@ -908,12 +957,23 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
     // A shot's window sets both pulses; the change in each is kept, so only the rate moves. Absent, the preset's own.
     const window = stroke.window ?? push.window;
     const handWindow = stroke.window ?? push.handWindow;
-    const low = lowPointOf(setup, pose);
+    // Soft follow-through design §2.2: below REACH_REF_SPEED the push travels less, in proportion to the contact speed.
+    // The reach given, the shot's or the preset's, is the reach at full pace. The low point keeps it, as the
+    // downswing's arrival was planned with it.
+    const reachRef = REACH_REF_SPEED[type];
+    const fullReach = stroke.handReach ?? push.handReach;
+    const handReach = reachRef === null ? fullReach : fullReach * Math.min(1, contactSpeed / reachRef);
+    const low = lowPointOf(setup, pose) ?? (handReach === fullReach ? undefined : push.handArcLow * fullReach);
     // Steps 3 and 4, the arc expressed from the start, L before contact.
     const arc: SwingArc = {
         pivot: sub(planPose.pivot, scale(handsVelocity, lead)),
         pivotVelocity: handsVelocity,
-        pivotAcceleration: scale(aim, (stroke.drive * push.handGain * contactSpeed) / handWindow),
+        // A brake slows the hands by its share of their own pace, whatever the push's gain: the gains size a push,
+        // and at 0.1 drive −1 left a roll's hands at 90 % of their pace, carrying the head back onto the ball.
+        pivotAcceleration:
+            stroke.drive < 0
+                ? scale(aim, (stroke.drive * Math.max(0, dot(handsVelocity, aim))) / handWindow)
+                : scale(aim, (stroke.drive * push.handGain * contactSpeed) / handWindow),
         handStart: lead + timing.hands,
         handWindow,
         aim,
@@ -934,7 +994,7 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
             1,
             ((stroke.holdFirmness ?? profile.shape[type].holdFirmness) * contactSpeed) / HOLD_SPEED,
         ),
-        handReach: stroke.handReach ?? push.handReach,
+        handReach,
         pendulumAt: stroke.pendulumAt ?? push.pendulumAt,
         pendulumEffort: stroke.pendulumEffort ?? push.pendulumEffort,
         handArcRadius: push.handArcRadius,
@@ -957,7 +1017,12 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
     const drive: TrackDrive = {
         kind: "track",
         arc,
-        coupling: { period: HAND_COUPLING.period, dampingRatio: HAND_COUPLING.dampingRatio, relaxAt: lead },
+        coupling: {
+            period: HAND_COUPLING.period,
+            dampingRatio: HAND_COUPLING.dampingRatio,
+            relaxAt: lead,
+            strikePeriod: HAND_COUPLING.strikePeriod,
+        },
         hands,
     };
     // t = 0 is at or before the pendulum's window (arcStart = L + the arc's timing ≥ 0), so no free table is read.
@@ -990,7 +1055,7 @@ export function buildContact(setup: ShotSetup, world: World): ContactState {
 export function plannedSpeed(setup: ShotSetup, world: World): number {
     validate(setup, world.ball.radius);
     const pose = contactPose(setup, world);
-    return poseSpeed(pose, downswingOf(setup, pose, handsOf(setup), world.gravity));
+    return poseSpeed(pose, downswingOf(setup, pose, bodyHandsOf(setup), world.gravity));
 }
 
 /**

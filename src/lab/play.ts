@@ -27,6 +27,7 @@ import {
     arcArrival,
     contactPose,
     downswingInputOf,
+    handsOf,
     headShapeOf,
     planStroke,
     plannedSpeed,
@@ -71,11 +72,17 @@ export interface StrokeExtras {
     readonly gripTension?: number;
     readonly bottomGrip?: number;
     readonly followThrough?: number;
+    /** The fist (hands-from-lean design §2), the stroke's `fist`. */
+    readonly fist?: boolean;
+    /** The jab (m), the stroke's `jab`: the hands' dip deepened by it. */
+    readonly jab?: number;
+    /** The dip's timing from the pendulum's pulse (s), the stroke's `timing.dip`. */
+    readonly dip?: number;
 }
 
 /** The stroke fields `extras` gives, to spread over a stroke (none for none). */
 function extrasStroke(extras: StrokeExtras, grip: ShotSetup["stroke"]["grip"]): Partial<ShotSetup["stroke"]> {
-    const { gripTension, bottomGrip, followThrough } = extras;
+    const { gripTension, bottomGrip, followThrough, fist, jab } = extras;
     const gripped =
         gripTension === undefined && bottomGrip === undefined
             ? {}
@@ -86,7 +93,12 @@ function extrasStroke(extras: StrokeExtras, grip: ShotSetup["stroke"]["grip"]): 
                       ...(bottomGrip === undefined ? {} : { bottomGrip }),
                   },
               };
-    return { ...gripped, ...(followThrough === undefined ? {} : { followThrough }) };
+    return {
+        ...gripped,
+        ...(followThrough === undefined ? {} : { followThrough }),
+        ...(fist === undefined ? {} : { fist }),
+        ...(jab === undefined ? {} : { jab }),
+    };
 }
 
 /**
@@ -176,7 +188,7 @@ export function textBook(type: MapType): MapPlan {
     const setup = opened(canonicalSetup(type));
     const stance = defaultProfile.stance[type];
     const { mallet } = defaultProfile;
-    const lean = stanceLean(stance.handsAhead, stance.top, setup.stroke.contact.up, {
+    const lean = stanceLean(stance.handsAhead, handsOf(setup).top, setup.stroke.contact.up, {
         ballRadius: IMPACT_WORLD.ball.radius,
         headLength: mallet.headLength,
         faceHalfHeight: faceHalfHeight(headShapeOf(mallet.head)),
@@ -247,7 +259,12 @@ export function mapSetup(
             drive: plan.drive,
             handReach: plan.handReach,
             window: plan.window,
-            timing: { ...base.stroke.timing, hands: plan.onset + early, arc: base.stroke.timing.arc + early },
+            timing: {
+                ...base.stroke.timing,
+                hands: plan.onset + early,
+                arc: base.stroke.timing.arc + early,
+                ...(extras.dip === undefined ? {} : { dip: extras.dip }),
+            },
             ...extrasStroke(extras, base.stroke.grip),
         },
     };
@@ -271,7 +288,7 @@ export function bodyBackswing(setup: ShotSetup, world: World): number {
     const stance = profile.stance[type];
     const shape = profile.shape[type];
     const rho = faceHalfHeight(headShapeOf(profile.mallet.head));
-    const top = stroke.grip?.top ?? stance.top;
+    const { top } = handsOf(setup);
     const lever = rho + top;
     const lean =
         stroke.lean ??
@@ -486,7 +503,11 @@ function ownClass(
     const { events } = run.result;
     const flags = run.follow.flags;
     const event = (kind: string): boolean => events.some((e) => e.kind === kind);
-    if (event("grip-limit")) {
+    // A grip limit reached inside the strike, before the first departure, is the strike's shock against the hand's
+    // breakaway strength, a sustained pull (Young et al. 2009): the hold slips, and the stroke is played (the user's
+    // ruling, gap register G2, 2026-11-17; Gugan 4 filmed C25P). Without a departure every grip limit counts.
+    const { departure } = run.result;
+    if (events.some((e) => e.kind === "grip-limit" && (departure === undefined || e.t >= departure))) {
         return { klass: "superhuman", reason: "grip-limit" };
     }
     for (const kind of ["impact-off-face", "impact-no-strike"]) {
@@ -497,17 +518,22 @@ function ownClass(
     if (!point.holds) {
         return { klass: "mishit", reason: offPointReason(point) };
     }
+    // A jab digs its heel into the turf on purpose once the face is on the ball (jab heel friction design §5, ruling 4;
+    // user 2026-11-27 "Allow the jab's dig", 2026-12-05): that yield and depth stay in the run's events and flags,
+    // recorded, not a class. A dig before the face meets the ball is the early jab, the player's mistake: a turf fault
+    // where it damages the lawn (§5, ruling 6; user 2026-12-05, "Yes, caveat, if it damages the lawn").
+    const firstFace = run.result.timeline[faceKey(setup.striker)]?.[0]?.start ?? Infinity;
+    const jabbed = (setup.stroke.jab ?? 0) > 0;
     for (const kind of ["impact-head-deep", "turf-yield"]) {
-        if (event(kind)) {
+        if (events.some((e) => e.kind === kind && !(jabbed && e.t >= firstFace))) {
             return { klass: "turf", reason: kind };
         }
     }
-    for (const flag of ["follow-turf-yield", "follow-head-deep"] as const) {
+    for (const flag of jabbed ? [] : (["follow-turf-yield", "follow-head-deep"] as const)) {
         if (flags.includes(flag)) {
             return { klass: "turf", reason: flag };
         }
     }
-    const firstFace = run.result.timeline[faceKey(setup.striker)]?.[0]?.start ?? Infinity;
     if (events.some((e) => e.kind === "impact-mallet-grounded" && e.t <= firstFace)) {
         return { klass: "turf", reason: "impact-mallet-grounded" };
     }

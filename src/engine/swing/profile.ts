@@ -36,8 +36,9 @@ import {
     type StrokeShapeReference,
 } from "../../reference/index";
 import { faceHalfHeight } from "../impact/shape";
-import { ARM_FLEX, GRIP_LIMIT, HAND_CHAIN, PENDULUM_FORCE, PUSH_FORCE, PUSH_RESPONSE_TIME } from "../impact/track";
+import { ARM_FLEX, GRIP_LIMIT, HAND_CHAIN, PENDULUM_FORCE, PUSH_BODY_MASS, PUSH_FORCE } from "../impact/track";
 import { handsAheadFor, headShapeOf } from "./buildContact";
+import { FIST, HAND_BREADTH, handsForLean } from "./hands";
 import {
     STROKE_TYPES,
     type StrokeTiming,
@@ -50,13 +51,7 @@ import {
 
 const DEG = Math.PI / 180;
 
-/**
- * A hand's breadth (m): the men's 50th percentile, 3.46 in, of the 2012 US Army anthropometric survey (ANSUR II,
- * Gordon et al. 2014) as the NCSU Ergonomics Center tabulates it (reference/sources/README.md, P2b.2b.2c.3a; user
- * ruling 2026-10-28). It is the breadth across the palm, read here as the span one hand takes on the shaft: an
- * assumption.
- */
-export const HAND_BREADTH = 3.46 * 0.0254;
+export { HAND_BREADTH };
 
 /**
  * The default mallet (P2b.2b.2b.2c design §5.3): the Pidcock 2000 11", a wooden body with brass blocks at its ends and
@@ -96,6 +91,38 @@ const REFERENCE_GEOMETRY = {
  */
 function stanceFromLean(lean: number, up: number, hands: Omit<SwingStance, "handsAhead">): SwingStance {
     return { handsAhead: handsAheadFor(lean, hands.top, up, REFERENCE_GEOMETRY), ...hands };
+}
+
+/** An AC stop's stance at contact: the shaft's lean (rad, forward positive) and the contact's height `up` (m). */
+export interface StopStance {
+    readonly lean: number;
+    readonly up: number;
+}
+
+/**
+ * The AC stop's stance (shapes design §8, ruling 19): 6° back, the ball met 22.5 mm below the face's centre, the head
+ * clear of the turf ("an uppish mallet stroke", Gugan 4 §9). The ball is struck on the up, the feet further back and
+ * the ball further forward in the arc (user, 2026-12-05). Gugan 4's filmed stops and the default stop both play it.
+ * Jab heel friction design §10: the jab stance tried in its place (3° back, at the face's centre) is withdrawn.
+ */
+export const PLAIN_STOP: StopStance = { lean: -6 * DEG, up: -0.0225 };
+
+/** The AC stop's swing stance at `stance`, on its hands from the lean and its grips (gripTension 1, bottomGrip 0.1). */
+export function stopStance(stance: StopStance): SwingStance {
+    return leaningStance("stop-ac", stance.lean, stance.up, { gripTension: 1, bottomGrip: 0.1 });
+}
+
+/**
+ * A stance whose hands follow the lean (hands-from-lean design §3): the law (handsForLean) at `lean` on the default
+ * mallet with the type's fist, and the type's grips.
+ */
+function leaningStance(
+    type: StrokeType,
+    lean: number,
+    up: number,
+    grips: Pick<SwingStance, "gripTension" | "bottomGrip">,
+): SwingStance {
+    return stanceFromLean(lean, up, { ...handsForLean(lean, MALLET, FIST[type]), ...grips, followsLean: true });
 }
 
 /**
@@ -260,7 +287,8 @@ export const SLOPE_HOLD: Readonly<Record<StrokeType, number>> = {
     drive: 0,
     "stop-ac": 0,
     "stop-gc": 0,
-    "half-roll": 1,
+    // User ruling 2026-11-23: the half roll is played like a drive, the shaft swinging, with a little push (was 1).
+    "half-roll": 0,
     "full-roll": 1,
     "pass-roll": 1,
 };
@@ -311,7 +339,7 @@ export const defaultProfile: SwingProfile = {
         flex: ARM_FLEX,
         pendulumForce: PENDULUM_FORCE,
         pushForce: PUSH_FORCE,
-        pushResponseTime: PUSH_RESPONSE_TIME,
+        pushBodyMass: PUSH_BODY_MASS,
         chain: HAND_CHAIN,
         gripLimit: GRIP_LIMIT,
         backswingLimit: swingBodyReference.backswingLimit.value,
@@ -324,7 +352,8 @@ export const defaultProfile: SwingProfile = {
         // The top hand fixed at the top of the handle; the bottom hand high and light, a guide only (prototype). Riches
         // has the hands "slightly forward of the mallet head" until the instant of contact; at contact the model's are
         // over the socket (lean 0).
-        "single-ball": stanceFromLean(0, 0, { top: 0.805, bottom: 0.7, gripTension: 1, bottomGrip: 0.1 }),
+        // Hands-from-lean design §3: the law's hands at lean 0, the drive's (bottom was 0.7).
+        "single-ball": leaningStance("single-ball", 0, 0, { gripTension: 1, bottomGrip: 0.1 }),
         // The hands together at the top of the handle, the bottom hand a hand's breadth (HAND_BREADTH) below the top,
         // firmer than single-ball's but still only a guide (P2b.2b.2c.3a design decision 3, §5; was 0.6, a third of the
         // way down). Riches, of the stop-shot: "With both hands at the top of the handle, they use the wrists to swing
@@ -334,7 +363,8 @@ export const defaultProfile: SwingProfile = {
         // something we intentionally have to coach new players not to do as it really affects their ability to vary
         // their ratios. They imagine that holding the mallet is like holding a sledgehammer, which is not the case.
         // It's very much about using the natural pendulum swing." The grips are the prototype's.
-        drive: stanceFromLean(0, 0, { top: 0.805, bottom: 0.805 - HAND_BREADTH, gripTension: 1, bottomGrip: 0.25 }),
+        // Hands-from-lean design §3: the same hands, now the law's at lean 0.
+        drive: leaningStance("drive", 0, 0, { gripTension: 1, bottomGrip: 0.25 }),
         // Feet set back, the ball met on the up: the shaft leans back 5°, so the strike rises 5° and the face tilts up
         // 5°, within the feasibility spike's 3–5° tilt. User decision 2026-10-25: the stroke may rub the lawn and
         // disturb the grass but must not damage the turf, so the head must not pass the depth limit (impact-head-deep)
@@ -369,33 +399,45 @@ export const defaultProfile: SwingProfile = {
         // The user accepts a little turf contact in the stop. 5.86 lies on a second branch: 2.5 mm above or below
         // the contact the ratio is 5.07 or 5.16. On Gugan's mallet the step no longer flips the branch: at 0.75 mm
         // the stop is 6.9323, 6.9430 and 6.9540 at dt/2, dt and 2·dt (was 5.9661, 5.9660 and 6.5810).
-        "stop-ac": stanceFromLean(-6 * DEG, -0.0225, {
-            top: 0.805,
-            bottom: 0.805 - HAND_BREADTH,
+        // Hands-from-lean design §3: the same hands, the law's held flat behind lean 0.
+        // Jab heel friction design §10 (user, 2026-12-05: the stop is struck on the up): PLAIN_STOP's, after the jab
+        // stance of §7 struck down at 18° and dug the turf.
+        "stop-ac": stopStance(PLAIN_STOP),
+        // The lower hand low and firm, checking the swing through its lever just after contact (prototype). User
+        // ruling (2026-11-14, hands-from-lean gate): "Hands for GC stop are like half roll, without the lean": the
+        // half roll's hands, held at its own lean 0 whatever the shot's lean (was bottom 0.45 m).
+        "stop-gc": stanceFromLean(0, 0, {
+            ...handsForLean(24 * DEG, MALLET, false),
             gripTension: 1,
-            bottomGrip: 0.1,
+            bottomGrip: 1,
         }),
-        // The lower hand low and firm, checking the swing through its lever just after contact (prototype).
-        "stop-gc": stanceFromLean(0, 0, { top: 0.805, bottom: 0.45, gripTension: 1, bottomGrip: 1 }),
         // Riches: "Stand further forward over the balls, with your front toe level with the back of your striker's
         // ball"; "Most players place the bottom hand almost half-way down the handle for this shot, leaving the other
         // hand at the top". His handle "making an angle of about 75 degrees with the ground" (a 15° lean) is a cue,
         // superseded by Gugan 4 Table 6's face angles, 23.5° and 25° (C3H, C10H): 24°, their mean to the table's 1°.
-        "half-roll": stanceFromLean(24 * DEG, 0, { top: 0.805, bottom: 0.42, gripTension: 1, bottomGrip: 1 }),
+        // Hands-from-lean design §2: the user's account (2026-11-12), "top hand in the drive position, middle hand
+        // around half way", half the shaft (bottom was 0.42).
+        "half-roll": leaningStance("half-roll", 24 * DEG, 0, { gripTension: 1, bottomGrip: 1 }),
         // Riches: "Your lower hand should be placed at least two-thirds of the way down the handle, and your top hand
         // will also need to be moved, to about one-third of the way down the handle"; and, to send the striker's ball
         // further, "move your hands down the handle and stand further forward to increase both the slope of the handle
         // and the fractional distance travelled by the striker's ball". His "approximately 45 degrees between the
         // mallet handle and the ground" is a cue, superseded by Gugan 4 Table 6: 31°, 29°, 33° and 30° (C1F, C3F,
         // C10F, C25F), mean 31°.
-        "full-roll": stanceFromLean(31 * DEG, 0, { top: 0.61, bottom: 0.3, gripTension: 1, bottomGrip: 1 }),
+        // Hands-from-lean design §2: the bottom hand "a finger's length + a brass ring from the base of the mallet
+        // head", the top the half roll's gap above it (was top 0.61, bottom 0.3).
+        "full-roll": leaningStance("full-roll", 31 * DEG, 0, { gripTension: 1, bottomGrip: 1 }),
         // Riches: "The bottom hand should be placed at the very bottom of the mallet shaft for this shot", the handle
         // sloping "at least as much as for a full roll" (48° until P2b.2b.2b.1), a cue superseded by Gugan 4 Table 6:
         // 36°, 34° and 32° (C3P, C10P, C25P), mean 34°. 32°, the table's lowest, a degree past the full roll's: the
         // user's view (2026-11-01) that the mean's lean plays the pass roll too far into the ground, a hypothesis.
         // Ruling 17: the full roll's grips (was top 0.45, bottom 0.09, the bottom hand at the shaft's foot), the pass
         // roll being a full roll with a little more lean.
-        "pass-roll": stanceFromLean(32 * DEG, 0, { top: 0.61, bottom: 0.3, gripTension: 1, bottomGrip: 1 }),
+        // Hands-from-lean design §2: the full roll's set-up at its own lean with the fist, the bottom hand "fisted,
+        // lower, touching the brass ring" (was top 0.61, bottom 0.3).
+        // 2026-11-23: 36°, C3P's (was 32°): with the push begun early (DEFAULT_TIMING) it is the plateau where the pass
+        // roll passes, its ratio 0.88–0.97 from power 0.5 to 1.1 (gap register, "The pass roll doesn't pass").
+        "pass-roll": leaningStance("pass-roll", 36 * DEG, 0, { gripTension: 1, bottomGrip: 1 }),
     },
     drive: DRIVE,
     shape: Object.fromEntries(
@@ -411,44 +453,69 @@ export const defaultProfile: SwingProfile = {
     ) as Record<StrokeType, SwingShape>,
 };
 
-/** The planner's default `drive` per stroke type (design §5.4): −1 check … 0 coast … +1 push. */
+/**
+ * The planner's default `drive` per stroke type (design §5.4): −1 check … 0 coast … +1 push. The full roll's full push
+ * (was 0.25), begun 10 ms before contact (DEFAULT_TIMING), puts the push in the strike's few milliseconds (second
+ * contact design §9, 2026-12-07): Table 6's four full rolls' w₁/U within 0.02 U of Gugan's.
+ */
 export const DEFAULT_DRIVE: Readonly<Record<StrokeType, number>> = {
     "single-ball": 0,
     drive: 0,
     "stop-ac": -1,
     "stop-gc": -1,
     "half-roll": 1,
-    "full-roll": 0.25,
+    "full-roll": 1,
     "pass-roll": 0.5,
 };
 
 /**
  * The planner's default `window` per stroke type (s); absent: the preset's. The full roll's 80 ms pulses, held for the
- * preset's 30 ms, with its default drive 0.25 are the push acceleration's fit to the ratio (shapes design §8, ruling
- * 16): 1.16 at canonical power, inside the band 1.0–1.2. No drive, window or speedGain on the sweep reached 1.1, and
- * the ratio varies by up to 0.3 between neighbouring settings, so the fit is fragile until that is understood. The pass
+ * preset's 30 ms, were with drive 0.25 the push acceleration's fit to the ratio (shapes design §8, ruling 16), 1.16 at
+ * canonical power; with the full push begun 10 ms early (DEFAULT_DRIVE) the ratio is 1.00–1.06 from power 0.3 to 1.1,
+ * rising to 1.26 at 2 (second contact design §9). The pass
  * roll's 60 ms pulses with its default drive 0.5, a subtly punchier push than the full roll's, at its 4° split are its
  * fit (ruling 17): 0.81 at canonical power, against Gugan 5's 0.83.
  */
 export const DEFAULT_WINDOW: Readonly<Partial<Record<StrokeType, number>>> = {
     "full-roll": 0.08,
-    "pass-roll": 0.06,
+    "pass-roll": 0.03,
+};
+
+/**
+ * The planner's default jab per stroke type (m; stroke.jab); absent: none. The AC stop's 5 mm, its dip begun 5 ms
+ * before contact (DEFAULT_TIMING), is Gugan's jab (user ruling 2026-11-27, over the 2026-11-05 no-dip ruling), sized
+ * to the user's rulings of 2026-12-05 (jab heel friction design §10): the ball struck on the up, the lawn undamaged,
+ * the ratio as high as those allow. At PLAIN_STOP it flattens the head's rise at the ball from 6.0° to 1.2°, the head
+ * never touching the turf: Gugan 5's stop 6.95 on his lawn against his 7.15 ± 0.6, the coaches' AC stop 4.81. The
+ * clean stops on the up top out there (§10's sweep: 5.56 here, and 3 mm from 10 ms early at 0.3°; 4.75 without the
+ * jab). Still under way as the balls part, the dip brings the hold to its grip limit in the follow-through from power
+ * 0.5 (follow-grip-limit, no class). Was 11.5 mm at the jab stance (§8), and 5 mm from 10 ms early (engine 0.47.0),
+ * which struck down at 3.5°. Fixed on the reference lawn (§5, ruling 5).
+ */
+export const DEFAULT_JAB: Readonly<Partial<Record<StrokeType, number>>> = {
+    "stop-ac": 0.005,
 };
 
 /** Every action on time. */
 export const ON_TIME: StrokeTiming = { arc: 0, hands: 0, dip: 0 };
 
 /**
- * The planner's default timing per stroke type: every type on time. The AC stop's brake is on time too, the player
- * having "to mentally initiate before the strike but this is more cognitive than active" (user decision 2026-10-25),
- * so no stroke brakes, dips or releases early by default.
+ * The planner's default timing per stroke type: on time but for two. The AC stop's brake is on time, the player
+ * having "to mentally initiate before the strike but this is more cognitive than active" (user decision 2026-10-25);
+ * the pass roll's push and the AC stop's jab begin early (below).
  */
 export const DEFAULT_TIMING: Readonly<Record<StrokeType, StrokeTiming>> = {
     "single-ball": ON_TIME,
     drive: ON_TIME,
-    "stop-ac": ON_TIME,
+    // The AC stop's jab dips from 5 ms before contact (DEFAULT_JAB; was 10 ms, jab heel friction design §10); on time,
+    // the dip came as the balls parted.
+    "stop-ac": { arc: 0, hands: 0, dip: -0.005 },
     "stop-gc": ON_TIME,
     "half-roll": ON_TIME,
-    "full-roll": ON_TIME,
-    "pass-roll": ON_TIME,
+    // The full roll's hands push from 10 ms before contact too (second contact design §9, 2026-12-07; was on time):
+    // on time the push landed after the strike's few milliseconds, as the pass roll's did.
+    "full-roll": { arc: 0, hands: -0.01, dip: 0 },
+    // The pass roll's hands push from 10 ms before contact (2026-11-23): Riches's "pronounced BUT SMOOTH acceleration",
+    // the user's "start soft and smoothly accelerating". On time, the push began as the balls parted and moved nothing.
+    "pass-roll": { arc: 0, hands: -0.01, dip: 0 },
 };

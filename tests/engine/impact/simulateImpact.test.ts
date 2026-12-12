@@ -53,8 +53,8 @@ const SUNK = vec3(
 );
 
 describe("simulateImpact", () => {
-    it("is version 0.30.0", () => {
-        expect(ENGINE_VERSION).toBe("0.30.0");
+    it("is version 0.51.0", () => {
+        expect(ENGINE_VERSION).toBe("0.51.0");
     });
 
     it("starts a centre-struck ball rolling at 5/7 of its launch speed in phase 2", () => {
@@ -549,6 +549,9 @@ describe("simulateImpact with a tracked drive", () => {
         ["a non-positive period", withCoupling({ period: 0 }), /coupling\.period must be a positive/],
         ["a negative damping ratio", withCoupling({ dampingRatio: -0.1 }), /coupling\.dampingRatio must be/],
         ["a negative relaxation time", withCoupling({ relaxAt: -0.01 }), /coupling\.relaxAt must be a non-negative/],
+        ["a zero strike period", withCoupling({ strikePeriod: 0 }), /coupling\.strikePeriod must be a positive/],
+        ["a negative strike period", withCoupling({ strikePeriod: -1 }), /coupling\.strikePeriod must be a positive/],
+        ["a NaN strike period", withCoupling({ strikePeriod: NaN }), /coupling\.strikePeriod must be a positive/],
         ["a bottom hand at the socket", withHands({ bottom: 0 }), /hands\.bottom must lie in \(0, arc\.radius\)/],
         [
             "a bottom hand at the top hand",
@@ -613,12 +616,6 @@ describe("simulateImpact with a tracked drive", () => {
         ["no pendulum force", withHands({ pendulumForce: 0 }), /hands\.pendulumForce must be a positive/],
         ["no push force", withHands({ pushForce: 0 }), /hands\.pushForce must be a positive/],
         ["an infinite push force", withHands({ pushForce: Infinity }), /hands\.pushForce must be finite/],
-        ["no push response time", withHands({ pushResponseTime: 0 }), /hands\.pushResponseTime must be a positive/],
-        [
-            "an infinite push response time",
-            withHands({ pushResponseTime: Infinity }),
-            /hands\.pushResponseTime must be finite/,
-        ],
         ["no grip limit", withHands({ gripLimit: 0 }), /hands\.gripLimit must be a positive finite number/],
         ["a negative grip limit", withHands({ gripLimit: -1 }), /hands\.gripLimit must be a positive finite number/],
         ["a NaN grip limit", withHands({ gripLimit: NaN }), /hands\.gripLimit must be finite/],
@@ -671,20 +668,25 @@ describe("the roll's impact (P2b.2b.2b.2b design §4.2)", () => {
         }
     });
 
-    it("latches the striker's ball's first departure, not a later one, as the hold's relaxation start", () => {
-        // Gate ruling round 13, "Relax from first departure": the canonical pass roll meets the striker's ball twice
-        // at the 1 mm default gap (0.005–1.035 and 2.645–26.305 ms), and its
-        // departure is the end of the first face interval, to within a step; a latch that moved with each opening would
-        // end at the last.
-        const setup = canonicalSetup("pass-roll", { world: WORLD });
-        const result = simulateImpact(buildContact(setup, WORLD), setup.balls, WORLD);
-        const intervals = result.timeline[`face/${setup.striker}`] ?? [];
-        expect(intervals.length).toBeGreaterThan(1);
-        const first = intervals[0] as { start: number; end: number };
-        expect(result.departure).toBeDefined();
-        expect(Math.abs((result.departure as number) - first.end)).toBeLessThanOrEqual(IMPACT_DT * 1.000001);
-        expect(result.departure as number).toBeLessThan((intervals[1] as { start: number }).start);
-    });
+    // 120 s: about 17 s alone at engine 0.46.0 (the pass roll's impact starts 10 ms early), past 60 s under the suite.
+    it(
+        "latches the striker's ball's first departure, not a later one, as the hold's relaxation start",
+        { timeout: 120_000 },
+        () => {
+            // Gate ruling round 13, "Relax from first departure": the canonical pass roll meets the striker's ball twice
+            // at the 1 mm default gap (0.005–1.035 and 2.645–26.305 ms), and its
+            // departure is the end of the first face interval, to within a step; a latch that moved with each opening would
+            // end at the last.
+            const setup = canonicalSetup("pass-roll", { world: WORLD });
+            const result = simulateImpact(buildContact(setup, WORLD), setup.balls, WORLD);
+            const intervals = result.timeline[`face/${setup.striker}`] ?? [];
+            expect(intervals.length).toBeGreaterThan(1);
+            const first = intervals[0] as { start: number; end: number };
+            expect(result.departure).toBeDefined();
+            expect(Math.abs((result.departure as number) - first.end)).toBeLessThanOrEqual(IMPACT_DT * 1.000001);
+            expect(result.departure as number).toBeLessThan((intervals[1] as { start: number }).start);
+        },
+    );
 
     it("runs a roll with no push to a normal finish", () => {
         // Review focus 1: a push of 0 puts the arc's low point at contact and starts the pendulum phase there.

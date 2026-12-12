@@ -3,7 +3,7 @@
  * sourced, as fixtures.ts. src/ must never import this file.
  */
 import { faceHalfHeight } from "../../../src/engine/impact/shape";
-import { handsAheadFor, headShapeOf, plannedSpeed, stanceLean } from "../../../src/engine/swing/buildContact";
+import { handsAheadFor, handsOf, headShapeOf, plannedSpeed, stanceLean } from "../../../src/engine/swing/buildContact";
 import { MAX_BACK_ANGLE } from "../../../src/engine/swing/downswing";
 import {
     STROKE_TYPES,
@@ -33,8 +33,8 @@ import {
     TEST_GRIP_LIMIT,
     TEST_HEAD,
     TEST_PENDULUM_FORCE,
+    TEST_PUSH_BODY_MASS,
     TEST_PUSH_FORCE,
-    TEST_PUSH_RESPONSE_TIME,
 } from "./impact";
 
 export { CANONICAL_STRIKER, DEFAULT_CROQUET_GAP, GC_STOP_GAP, PASS_SPLIT, canonicalSetup, type CanonicalOptions };
@@ -72,7 +72,7 @@ export interface TestProfileOptions {
  * swung body is the head, as TEST_HANDS has it. Every stroke type has the same stance: level (lean 0, the top hand over
  * the socket at contact), the hands 0.8 m and 0.4 m from the socket, firm grips. Every type has the same drive: a
  * coast with no dip or reach, a full guide, a pendulum phase at 0.8 of the push with no effort and a 1.5 m
- * hands' arc lowest halfway; the body has TEST_FLEX, TEST_PENDULUM_FORCE, TEST_PUSH_FORCE, TEST_PUSH_RESPONSE_TIME,
+ * hands' arc lowest halfway; the body has TEST_FLEX, TEST_PENDULUM_FORCE, TEST_PUSH_FORCE,
  * TEST_CHAIN, TEST_GRIP_LIMIT, no backswing limit short of MAX_BACK_ANGLE, no effort (τ_0 = 0, ω_max = 1 rad/s), so
  * a stroke falls by gravity alone, and the default's 300 m/s² hands' peak acceleration. Every type has the same
  * shape: the pendulum alone (share 1), a 0.4 s hands' tempo halving at intensity 1, and the slope free (λ = 0). A test
@@ -140,7 +140,7 @@ export function testProfile(o: TestProfileOptions = {}): SwingProfile {
             flex: TEST_FLEX,
             pendulumForce: TEST_PENDULUM_FORCE,
             pushForce: TEST_PUSH_FORCE,
-            pushResponseTime: TEST_PUSH_RESPONSE_TIME,
+            pushBodyMass: TEST_PUSH_BODY_MASS,
             chain: TEST_CHAIN,
             gripLimit: TEST_GRIP_LIMIT,
             backswingLimit: MAX_BACK_ANGLE,
@@ -156,6 +156,12 @@ export function testProfile(o: TestProfileOptions = {}): SwingProfile {
         shape: every(shape),
     };
 }
+
+/**
+ * The full and pass rolls' hands before the law (shapes design §8, ruling 17; hands-from-lean design §3), typed so
+ * that a stance given them keeps them at any lean. They keep the head-over-ball mechanism (plan B-d8) under test.
+ */
+export const OLD_ROLL_HANDS = { top: 0.61, bottom: 0.3, followsLean: false } as const;
 
 /**
  * The P2b.2b.2b.2b default mallet: the Jaques 9" round head, 1.0 kg, on a massless 36 in shaft. It keeps the round
@@ -223,6 +229,7 @@ export function backswingFor(setup: ShotSetup, speed: number, world: World = def
         stroke.intensity ?? null,
         stroke.contact.up,
         stroke.grip ?? null,
+        stroke.fist ?? null,
         stroke.lean ?? null,
         stroke.feet ?? null,
         stroke.slopeHold ?? null,
@@ -240,8 +247,9 @@ export function backswingFor(setup: ShotSetup, speed: number, world: World = def
         return known;
     }
     const rho = faceHalfHeight(headShapeOf(profile.mallet.head));
-    const lever = rho + stance.top;
-    const lean = stanceLean(stance.handsAhead, stance.top, stroke.contact.up, {
+    const { top } = handsOf(setup);
+    const lever = rho + top;
+    const lean = stanceLean(stance.handsAhead, top, stroke.contact.up, {
         ballRadius: world.ball.radius,
         headLength: profile.mallet.headLength,
         faceHalfHeight: rho,

@@ -2,6 +2,7 @@
  * Validated, typed access to the sourced reference data in reference/*.json. Loading fails with a
  * ReferenceDataError if any entry is malformed or unsourced.
  */
+import airJson from "../../reference/air.json";
 import ballJson from "../../reference/ball.json";
 import contactJson from "../../reference/contact.json";
 import courtJson from "../../reference/court.json";
@@ -85,6 +86,12 @@ export const ballReference = {
     diameter: readValue(ballJson, "diameter", "ball"),
     mass: readValue(ballJson, "mass", "ball"),
     rebound: readQuote(ballJson, "rebound", "ball"),
+    dragCoefficient: readValue(ballJson, "dragCoefficient", "ball"),
+} as const;
+
+/** The air a rolling ball moves through (speed-dependent lawn design §3.1). */
+export const airReference = {
+    density: readValue(airJson, "density", "air"),
 } as const;
 
 /** Court dimensions and standard setting. */
@@ -103,6 +110,7 @@ export const courtReference = {
 
 /** Law 29 (faults) and the Glossary entries the fault judge relies on, keyed by Law number (reference/laws.json). */
 export const FAULT_LAW_KEYS = [
+    "29.1.1",
     "29.1.5",
     "29.1.6.1",
     "29.1.6.2",
@@ -166,6 +174,7 @@ export const lawnReference = {
     speedDefinition: readQuote(lawnJson, "speedDefinition", "lawn"),
     speedDistance: readValue(lawnJson, "speedDistance", "lawn"),
     defaultSpeed: readValue(lawnJson, "defaultSpeed", "lawn"),
+    rollingSpeedSlope: readValue(lawnJson, "rollingSpeedSlope", "lawn"),
 } as const;
 
 /** Free-motion friction and restitution coefficients. */
@@ -196,6 +205,8 @@ export const contactReference = {
     tangentialStiffnessRatio: readValue(contactJson, "tangentialStiffnessRatio", "contact"),
     handCouplingPeriod: readValue(contactJson, "handCouplingPeriod", "contact"),
     handCouplingDampingRatio: readValue(contactJson, "handCouplingDampingRatio", "contact"),
+    strikePitchPeriod: readValue(contactJson, "strikePitchPeriod", "contact"),
+    strikeGripFactor: readValue(contactJson, "strikeGripFactor", "contact"),
     armMass: readValue(contactJson, "armMass", "contact"),
     reachSlack: readValue(contactJson, "reachSlack", "contact"),
     headTurfFriction: readValue(contactJson, "headTurfFriction", "contact"),
@@ -211,7 +222,7 @@ export const contactReference = {
     armHoldDamping: readValue(contactJson, "armHoldDamping", "contact"),
     pendulumForce: readValue(contactJson, "pendulumForce", "contact"),
     pushForce: readValue(contactJson, "pushForce", "contact"),
-    pushResponseTime: readValue(contactJson, "pushResponseTime", "contact"),
+    pushBodyMass: readValue(contactJson, "pushBodyMass", "contact"),
     gripLimit: readValue(contactJson, "gripLimit", "contact"),
     forearmMass: readValue(contactJson, "forearmMass", "contact"),
     handMass: readValue(contactJson, "handMass", "contact"),

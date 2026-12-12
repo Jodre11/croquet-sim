@@ -30,10 +30,9 @@
  * push, the pendulum phase's start; P2b.2b.2b.2b design §4.2) standing for the drive window, and only once the head
  * is neither closing on any ball within reach (headClosing) nor would reach one ahead of its face within LOOK_AHEAD:
  * a re-contact is integrated, not flagged. With a push it also waits until the hands have started the pendulum
- * phase. Its cap is TRACK_IMPACT_CAP after the planned contact. With a push each step, once its contacts are
- * resolved, moves the hands' sensed resistance towards the balls' resistance along aim (their total force on the head)
- * at the muscles' pace, for the hands' push intent on the next step (track.ts; gate ruling 2026-10-11 and its
- * amendment).
+ * phase. Its cap is TRACK_IMPACT_CAP after the planned contact. Each tracked step, once its contacts are resolved,
+ * records whether the striker's face–ball pair is closed, for the hands' push intent on the next step (track.ts; primed
+ * push design, amendment 1, 2026-11-18).
  *
  * A tracked drive's face–ball pairs meet the whole head, a solid cylinder or a rounded box (contacts.ts
  * headBallContact; P2b.2b.1 design §4.5; P2b.2b.2b.2c design §3): each also records its intervals per region of its
@@ -115,15 +114,18 @@ import {
 } from "./turfBed";
 import {
     advanceChains,
+    anchoredTime,
     handLoad,
     handsApex,
     handsAt,
     holdPendulum,
+    reanchor,
+    releaseLift,
+    retimeFinish,
     releaseOf,
     newGripState,
     pathAt,
-    pushResponse,
-    senseResistance,
+    plannedTime,
     swungOf,
     type ArmChain,
     type ArmChainState,
@@ -177,6 +179,16 @@ export const IMPACT_CAP = 0.06;
  * (pre-flight; 324.8 ms before the check to rest); 0.45 s is about 43 % over it. A force table keeps IMPACT_CAP.
  */
 export const TRACK_IMPACT_CAP = 0.45;
+
+/**
+ * How long (s) the striker's face–ball pair stays open, in one interval, after a departing parting before the hands'
+ * path restarts from the head (roll launch design §3.1d, amendment 6; the user's "Confirmed parting", 2026-11-16).
+ * Numerical, not physical: it separates the partings the strike closes again (at the reference values Table 6's
+ * longest, C3H's, 0.39 ms) from the gaps before Gugan's second contact (C25P's 0.76 ms the shortest), the restart
+ * confirmation design (gap G2, 2026-11-17). Its first value, 1 ms, lay inside the second range and let the hands
+ * drive C25's head and striker's ball for 40 ms.
+ */
+export const RESTART_HOLD = 0.0005;
 
 /**
  * Depth (m) below the turf plane past which a head with the head–turf pair raises `impact-head-deep` (P2b.2b.2b.3
@@ -269,6 +281,11 @@ export interface ImpactSetup {
      * the law of the turf under its head and a force table none. Isolated set-ups (tests) may give any head the pair.
      */
     readonly headTurf: HeadTurfLaw | null;
+    /**
+     * The balls `dt` (s) after the impact's end, carried on from `balls` (the run's at its end) by phase 2's own motion
+     * with no head (soft follow-through design §2.1); absent, they are carried on in a straight line at their velocity.
+     */
+    readonly project?: (balls: BallStates, dt: number) => BallStates;
 }
 
 /** One closed pair in one step, as the probe sees it: forces applied during the step, on body B. */
@@ -414,7 +431,8 @@ interface SwingWatch {
 }
 
 /**
- * True once the head in `state` at time t has reached its finish (P2b.2b.2a design §4.2; shapes design §2).
+ * True once the head in `state` at time t has reached its finish (P2b.2b.2a design §4.2; shapes design §2), the plan's
+ * instants read at `planned`, the instant its re-anchored plan plays at t (plannedTime; roll launch design §3.1).
  * - A swing with nothing released (no push, λ = 0): at the pendulum's apex, its pitch rate about n at or below zero.
  * - A push: once the bottom hand holds its carry at rest (push.freed; shapes design §8, ruling 14). A push whose plan
  *   never reaches its length has no release and never finishes: it runs to the cap.
@@ -423,12 +441,20 @@ interface SwingWatch {
  *   carried positive through the release and dying away is not the swing's. If it never rises, at the release.
  * - A check: at rest relative to the hands once any push's hands are at their apex.
  */
-function finished(kind: FinishKind, plan: PreparedTrack, state: HeadState, t: number, watch: SwingWatch): boolean {
+function finished(
+    kind: FinishKind,
+    plan: PreparedTrack,
+    state: HeadState,
+    t: number,
+    planned: number,
+    watch: SwingWatch,
+): boolean {
     const { push } = plan;
     if (kind === "check") {
-        // Moving hands carry a held head with them, at rest relative to them at once: wait for the hands' apex.
-        const apex = push === null ? null : handsApex(push);
-        if (push !== null && (apex === null || t < apex)) {
+        // Moving hands carry a held head with them, at rest relative to them at once: wait for the hands' apex, or,
+        // where a full brake stops them short of the push's length (soft roll brake, 2026-12-07), their brake's end.
+        const apex = push === null ? null : (handsApex(push) ?? (push.end === null ? brakeEnd(plan) : null));
+        if (push !== null && (apex === null || planned < apex)) {
             return false;
         }
         return length(sub(state.velocity, handsAt(plan, t).velocity)) < FINISH_SPEED;
@@ -439,9 +465,9 @@ function finished(kind: FinishKind, plan: PreparedTrack, state: HeadState, t: nu
         return push === null && rate <= 0;
     }
     if (push !== null) {
-        return t >= (push.freed as number);
+        return planned >= (push.freed as number);
     }
-    if (t < release) {
+    if (planned < release) {
         return false;
     }
     const gaining = watch.last !== null && rate > watch.last;
@@ -533,15 +559,13 @@ function lawOf(setup: ImpactSetup, pair: Pair): PairLaw | null {
 }
 
 /**
- * One step's forces and torques, summed in pair-list order: on the head (world frame) and on each ball. With a push
- * also the balls' total force on the head, for the push intent (gate ruling 2026-10-11); null otherwise.
+ * One step's forces and torques, summed in pair-list order: on the head (world frame) and on each ball.
  */
 interface StepLoads {
     headForce: Vec3;
     headTorque: Vec3;
     readonly forces: Vec3[];
     readonly torques: Vec3[];
-    ballsOnHead: Vec3 | null;
 }
 
 /**
@@ -601,9 +625,6 @@ function applyPair(
     if (pair.kind === "face-ball") {
         loads.headForce = sub(loads.headForce, force);
         loads.headTorque = sub(loads.headTorque, cross(sub(contact.point, head.position), force));
-        if (loads.ballsOnHead !== null) {
-            loads.ballsOnHead = sub(loads.ballsOnHead, force);
-        }
     } else if (sa) {
         loads.forces[pair.a] = sub(loads.forces[pair.a] as Vec3, force);
         loads.torques[pair.a] = sub(loads.torques[pair.a] as Vec3, cross(sub(contact.point, sa.position), force));
@@ -984,6 +1005,12 @@ function finish(
     return { ...run, headRegions, entryJumps: { count: jumps.count, worst: jumps.worst, keys: [...jumps.keys] } };
 }
 
+/** When a check's brake is over (s): both arcs' windows, after which the hands' plan is at rest along aim. */
+function brakeEnd(plan: PreparedTrack): number {
+    const { arc } = plan;
+    return Math.max(arc.arcStart + arc.window, arc.handStart + arc.handWindow);
+}
+
 /**
  * When a tracked drive's actions are over: both arcs' windows, the dip if it has depth and, with a push, the
  * pendulum phase's start (P2b.2b.2b.2b design §4.2), so that its start and effort can act on the balls.
@@ -1055,8 +1082,141 @@ function shaftWeightOf(head: MalletHead, gravity: number): { readonly force: Vec
  * state, and the run is fixed before the follow-through starts.
  */
 export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {}, follow = false): StrokeRun {
+    const plan = setup.drive;
+    if (plan.kind !== "track" || finishKind(plan) === "check") {
+        return strokeOnce(setup, options, follow, 0);
+    }
+    // The follow-through can run the head back into a ball the impact has let go (flat push design, amendment 5): the
+    // stroke is then played again with the impact held open to that catch. A probe sees only the play that is kept.
+    // The follow-through is played to look for a catch even where it is not wanted, so the impact is the same either way:
+    // then only up to the cap. A catch at or past the default cap moves it once (soft follow-through design §2.1).
+    let cap = options.cap ?? plan.arc.contactAt + TRACK_IMPACT_CAP;
+    let capMovable = options.cap === undefined;
+    let openUntil = 0;
+    for (;;) {
+        const calls: (() => void)[] = [];
+        const outer = options.probe;
+        const probe: ImpactProbe | undefined =
+            outer === undefined
+                ? undefined
+                : {
+                      step: (s) => calls.push(() => outer.step(s)),
+                      ...(outer.follow === undefined || !follow
+                          ? {}
+                          : { follow: (s: FollowSnapshot) => calls.push(() => outer.follow?.(s)) }),
+                  };
+        const played = { ...options, cap };
+        const stroke = strokeOnce(
+            setup,
+            probe === undefined ? played : { ...played, probe },
+            true,
+            openUntil,
+            follow ? Infinity : cap,
+        );
+        const next = nextReplay(catchAt(setup, stroke), openUntil, cap, capMovable);
+        if (next === null) {
+            for (const call of calls) {
+                call();
+            }
+            return follow ? stroke : { run: stroke.run, follow: null };
+        }
+        ({ openUntil, cap, capMovable } = next);
+    }
+}
+
+/**
+ * The replay a follow-through catch at `caught` (s) calls for (flat push design amendment 5; soft follow-through design
+ * §2.1), or null for none: a catch after `openUntil` and before `cap` is replayed with the impact held open to it; one
+ * at or past a movable cap moves the cap, once, to the catch plus TRACK_IMPACT_CAP.
+ */
+export function nextReplay(
+    caught: number | null,
+    openUntil: number,
+    cap: number,
+    capMovable: boolean,
+): { openUntil: number; cap: number; capMovable: boolean } | null {
+    if (caught === null || caught <= openUntil) {
+        return null;
+    }
+    if (caught < cap) {
+        return { openUntil: caught, cap, capMovable };
+    }
+    if (!capMovable) {
+        return null;
+    }
+    return { openUntil: caught, cap: caught + TRACK_IMPACT_CAP, capMovable: false };
+}
+
+/**
+ * The first follow-through sample (s) at which the head touches a ball carried on from the impact's end: by
+ * `setup.project` where given (soft follow-through design §2.1), else in a straight line at its velocity there (flat
+ * push design, amendment 5); null where it touches none.
+ */
+function catchAt(setup: ImpactSetup, stroke: StrokeRun): number | null {
+    const { follow, run } = stroke;
+    if (follow === null) {
+        return null;
+    }
+    const R = setup.ball.radius;
+    const project = setup.project;
+    const straight = (dt: number): BallState[] =>
+        Object.values(run.balls)
+            .filter((b): b is BallState => b !== undefined)
+            .map((b) => ({ ...b, position: add(b.position, scale(b.velocity, dt)) }));
+    for (const s of follow.samples) {
+        if (s.t <= follow.impactEnd) {
+            continue;
+        }
+        const dt = s.t - follow.impactEnd;
+        const balls =
+            project === undefined
+                ? straight(dt)
+                : Object.values(project(run.balls, dt)).filter((b): b is BallState => b !== undefined);
+        for (const b of balls) {
+            if (headBallContact(s.head, setup.head, b.position, R) !== null) {
+                return s.t;
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * Whether `ball` is leaving `head` at the contact last seen along `normal` (from the head to the ball's centre; roll
+ * launch design §3.1): its material at the contact point, R behind its centre along the normal, moves away from the
+ * head's along the normal. A pair that reopens without it is a flicker of the contact, not a departure.
+ */
+export function departing(ball: BallState, head: HeadState, normal: Vec3, R: number): boolean {
+    const point = sub(ball.position, scale(normal, R));
+    const away = sub(
+        pointVelocity(ball.position, ball.velocity, ball.angularVelocity, point),
+        pointVelocity(head.position, head.velocity, head.angularVelocity, point),
+    );
+    return dot(away, normal) > 0;
+}
+
+/**
+ * integrateStroke's single play: the impact may not end before `openUntil` (s). An end the rule finds before it is the
+ * parting, from which the push's correction is withdrawn as the follow-through withdraws it (amendment 4). The
+ * follow-through runs no further than `until` (s).
+ */
+function strokeOnce(
+    setup: ImpactSetup,
+    options: ImpactOptions,
+    follow: boolean,
+    openUntil: number,
+    until = Infinity,
+): StrokeRun {
     const dt = options.dt ?? IMPACT_DT;
     const { head, ball, drive: plan } = setup;
+    let played: PreparedTrack | null = plan.kind === "track" ? plan : null;
+    let parted: number | null = null;
+    // The striker's face–ball pair from its latest departing parting, and whether the path has restarted (§3.1d).
+    let opened: { readonly p: PairState; readonly from: number } | null = null;
+    let restarted = false;
+    // Whether the finish has been re-timed against the striker's ball (soft follow-through design §2.4): once, at the
+    // first step the re-anchored plan reaches its push's end, or at the impact's end if that comes first.
+    let timed = false;
     const cap = options.cap ?? (plan.kind === "force" ? IMPACT_CAP : plan.arc.contactAt + TRACK_IMPACT_CAP);
     const R = ball.radius;
     const ballInertia = 0.4 * ball.mass * R * R;
@@ -1070,9 +1230,6 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
     const tracked = plan.kind === "track";
     const contactAt = plan.kind === "track" ? plan.arc.contactAt : 0;
     const names = regionsOf(head.shape);
-    // Only a push senses the balls' resistance and latches their first departure (P2b.2b.2c.3a A2 item 5).
-    const pushed = plan.kind === "track" && plan.push !== null;
-    const response = pushed ? pushResponse(plan.hands, dt) : 0;
     const pairs: PairState[] = pairList(
         ids,
         hasTurf,
@@ -1108,7 +1265,8 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
     let deep = false;
     let yielded = false;
     let resting = 0;
-    let limited = false;
+    const limited = [false, false];
+    let saturating = false;
     const jumps: EntryJumps | null = tracked ? { count: 0, worst: 0, keys: [] } : null;
     let state: HeadState = setup.start;
     let grounded = false;
@@ -1129,13 +1287,40 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
             drive = driveAt(plan.samples, t);
             headTorque = cross(rotate(state.orientation, head.socket), drive);
         } else {
-            hand = handLoad(plan, state, head, t, grip, dt);
+            // Held open past the parting, the impact withdraws the push's correction as the follow-through would.
+            if (
+                parted !== null &&
+                played !== null &&
+                played.push !== null &&
+                played.push.end !== null &&
+                t >= played.push.end &&
+                played.arc.lift?.release === undefined
+            ) {
+                played = releaseLift(played, t);
+            }
+            if (
+                !timed &&
+                played?.anchor !== undefined &&
+                played.push !== null &&
+                played.push.end !== null &&
+                plannedTime(played, t) >= played.push.end
+            ) {
+                timed = true;
+                played = retimeFinish(played, head, strikerPace(setup, balls, grip.striker, played.arc.aim, t));
+            }
+            hand = handLoad(played ?? plan, state, head, t, grip, dt);
             drive = hand.force;
             headTorque = hand.torque;
-            if (hand.saturated !== null && !limited) {
-                limited = true;
+            // The first saturation inside the strike and the first to begin after it are each recorded, so that the
+            // judge can tell a strike's shock from a hold the hand cannot keep (gap register G2, the user's ruling
+            // 2026-11-17). A saturation the strike began is the strike's while it runs on past the departure, and a
+            // hold the hand cannot keep once it is still on when the hands' path restarts.
+            const phase = grip.departedAt === null ? 0 : 1;
+            if (hand.saturated !== null && !limited[phase] && (phase === 0 || !saturating || restarted)) {
+                limited[phase] = true;
                 events.push({ kind: "grip-limit", t, hand: hand.saturated });
             }
+            saturating = hand.saturated !== null;
         }
         const loads: StepLoads = {
             headForce: shaft === null ? add(drive, headWeight) : add(add(drive, headWeight), shaft.force),
@@ -1143,7 +1328,6 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
                 shaft === null ? headTorque : add(headTorque, cross(rotate(state.orientation, shaft.at), shaft.force)),
             forces: balls.map(() => ballWeight),
             torques: balls.map(() => ZERO),
-            ballsOnHead: pushed ? ZERO : null,
         };
         const samples: ContactSample[] = [];
         let hardClosed = false;
@@ -1186,22 +1370,40 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
                 p.regions === null ? null : headBallContact(state, head, (balls[pair.b] as BallState).position, R);
             const contact = p.regions === null ? pairContact(pair, state, head, balls, R, setup.obstacles) : hit;
             if (contact === OFF_FACE || contact === null) {
-                // A push latches a ball's first departure from the face (gate round 13 ruling, "Relax from first
-                // departure", 2026-10-12): the first step a face–ball pair closed at the last step is open, with the
-                // ball's material at the last contact point moving away from the head's along the last normal. The
-                // impact does not know which ball is the striker's, so any ball's counts; in a roll the face meets
-                // only the striker's. It is reported only: the arms' hold no longer relaxes from it (P2b.2b.2c.3b.1
-                // design §2).
-                if (pushed && grip.departedAt === null && pair.kind === "face-ball" && p.closure !== null) {
-                    const sb = balls[pair.b] as BallState;
-                    const point = sub(sb.position, scale(p.normal, R));
-                    const away = sub(
-                        pointVelocity(sb.position, sb.velocity, sb.angularVelocity, point),
-                        pointVelocity(state.position, state.velocity, state.angularVelocity, point),
-                    );
-                    if (dot(away, p.normal) > 0) {
-                        grip.departedAt = t;
+                // A tracked stroke latches a ball's first departure from the face (gate round 13 ruling, "Relax from
+                // first departure", 2026-10-12; on every tracked stroke, roll launch design §3.1): the first step a
+                // face–ball pair closed at the last step is open, with the ball moving away (departing). Any ball's
+                // counts; in every stroke the face meets the striker's first. There the hands' path is re-anchored to the head's place and pace (flat push
+                // design, amendment 6, moved from the parting) once that pair has stayed open RESTART_HOLD (roll launch
+                // design §3.1d, amendment 6): the hands stop chasing the plan the impact slowed the head from, read
+                // from the head as the strike leaves it, not at a parting the strike closes again. A replay re-latches
+                // at the same step, so it and the play it replaces follow one path.
+                if (
+                    tracked &&
+                    pair.kind === "face-ball" &&
+                    p.closure !== null &&
+                    (opened === null || opened.p === p) &&
+                    departing(balls[pair.b] as BallState, state, p.normal, R)
+                ) {
+                    grip.departedAt ??= t;
+                    opened = { p, from: t };
+                } else if (
+                    opened !== null &&
+                    opened.p === p &&
+                    !restarted &&
+                    p.closure === null &&
+                    t - opened.from >= RESTART_HOLD - dt / 2
+                ) {
+                    restarted = true;
+                    // A check's share already fits its braking to the struck head (checkShare), so a check is not
+                    // re-anchored (roll launch design, amendment 3).
+                    if (played !== null && finishKind(played) !== "check") {
+                        played = reanchor(played, head, state, t);
                     }
+                }
+                // Off the ball: the press stops from the next step (pushIntent).
+                if (tracked && pair.kind === "face-ball" && pair.b === grip.striker) {
+                    grip.onBall = false;
                 }
                 p.spring = ZERO;
                 p.closure = null;
@@ -1232,6 +1434,16 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
             hardClosed = true;
             if (pair.kind === "face-ball") {
                 struck = true;
+                // The strike closed the parting again: the restart waits for the next (§3.1d).
+                if (opened !== null && opened.p === p) {
+                    opened = { p, from: Infinity };
+                }
+                // The striker's ball is the first the face meets; on it, the hands press from the next step
+                // (pushIntent; primed push design §2.1, amendment 1).
+                if (tracked) {
+                    grip.striker ??= pair.b;
+                    grip.onBall ||= pair.b === grip.striker;
+                }
             }
             // The re-entry guard reads the interval's first step, before the step is recorded.
             if (hit !== null && jumps !== null && p.line.start === null) {
@@ -1259,12 +1471,6 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
                     : undefined;
             recordStep(p.line, true, force, t, face);
             recordRegions(p.regions, names, hit === null ? null : hit.region, force, t, face);
-        }
-        // The balls' resistance along aim, which the hands sense at the muscles' pace and their push intent reads from
-        // the next step (gate ruling 2026-10-11 and its amendment).
-        if (loads.ballsOnHead !== null && plan.kind === "track") {
-            const resistance = Math.max(0, 0 - dot(plan.arc.aim, loads.ballsOnHead));
-            grip.resistance = senseResistance(grip.resistance, resistance, response);
         }
 
         // The head–turf pair comes after every other pair (design §4.1). A head at rest in the turf no longer holds
@@ -1345,8 +1551,15 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
         // (P2b.2b.2c.3b.1 design §2): that step was the opening's on a push the reach had not opened earlier.
         const waiting =
             plan.kind === "track" && plan.push !== null && plan.push.pendulum !== null && t < plan.push.pendulum;
-        if (settled && !waiting && (plan.kind === "force" || !stillReaching(state, head, balls, R, plan, now))) {
-            break;
+        if (
+            settled &&
+            !waiting &&
+            (plan.kind === "force" || !stillReaching(state, head, balls, R, played ?? plan, now))
+        ) {
+            if (now >= openUntil) {
+                break;
+            }
+            parted ??= now;
         }
         // A head stopped dead in the turf before any face contact ends the impact (P2b.2b.2b.3 design §4.6; plan
         // decision 13): the balls are handed over as they lie.
@@ -1372,11 +1585,50 @@ export function integrateStroke(setup: ImpactSetup, options: ImpactOptions = {},
     const run = finish(setup, state, balls, pairs, turf, jumps, events, steps, steps * dt, touchingAtStart, names);
     const released =
         grip.releasedAt === null ? run : { ...run, release: { t: grip.releasedAt, deltaTheta: grip.releaseDelta } };
-    const done = grip.departedAt === null ? released : { ...released, departure: grip.departedAt };
+    const departed = grip.departedAt === null ? released : { ...released, departure: grip.departedAt };
+    const anchor = played?.anchor;
+    const done = anchor === undefined ? departed : { ...departed, anchor: { at: anchor.at, rate: anchor.rate } };
     if (trace === null || plan.kind !== "track") {
         return { run: done, follow: null };
     }
-    return { run: done, follow: continueStroke(setup, plan, state, grip, turf, steps, dt, trace, options.probe) };
+    if (!timed && played?.anchor !== undefined) {
+        played = retimeFinish(played, head, strikerPace(setup, balls, grip.striker, played.arc.aim, steps * dt));
+    }
+    return {
+        run: done,
+        follow: continueStroke(setup, played ?? plan, state, grip, turf, steps, dt, trace, options.probe, until),
+    };
+}
+
+/**
+ * The striker's ball's along-aim pace (m/s) at real time t ≥ `now`, carried on from `balls` (setup order, at `now`)
+ * by phase 2's motion (`setup.project`), or held where there is none (soft follow-through design §2.4). 0 with no
+ * striker.
+ */
+function strikerPace(
+    setup: ImpactSetup,
+    balls: readonly BallState[],
+    striker: number | null,
+    aim: Vec3,
+    now: number,
+): (t: number) => number {
+    const ball = striker === null ? undefined : balls[striker];
+    if (striker === null || ball === undefined) {
+        return () => 0;
+    }
+    const { project } = setup;
+    if (project === undefined) {
+        return () => dot(ball.velocity, aim);
+    }
+    const states: BallStates = {};
+    balls.forEach((b, i) => {
+        states[(setup.balls[i] as ImpactBall).id] = b;
+    });
+    const id = (setup.balls[striker] as ImpactBall).id;
+    return (t) => {
+        const projected = project(states, Math.max(t - now, 0))[id];
+        return projected === undefined ? 0 : dot(projected.velocity, aim);
+    };
 }
 
 /** Integrates the impact from `setup` until it ends (see the file header). */
@@ -1405,24 +1657,25 @@ function continueStroke(
     dt: number,
     trace: StrokeState[],
     probe: ImpactProbe | undefined,
+    until = Infinity,
 ): FollowThrough {
     const { head } = setup;
     const every = Math.max(1, Math.round(FOLLOW_SAMPLE / dt));
     const kind = finishKind(plan);
-    // The balls are removed, so nothing resists a push's intent any more: the hands' sensed resistance relaxes to 0 at
-    // the muscles' pace, as it would after any blow. It only matters where the push never reaches the pendulum phase
-    // (push.pendulum null), or before a check's hold; in the pendulum phase the intent is nil whatever it senses.
-    const pushing = plan.push !== null;
-    const response = pushing ? pushResponse(plan.hands, dt) : 0;
+    // The balls are removed, so the face is on no ball and the hands' press is nil (pushIntent; primed push design
+    // §2.1).
+    grip.onBall = false;
     // A stop holds its mallet still after the check (user decision 2026-10-07; Riches: "NO FOLLOW-THROUGH"): from the
     // check's window's end, or the impact's end if later, the pendulum is held and the hands grip the head firmly.
     const holdFrom = kind === "check" ? Math.max(plan.arc.arcStart + plan.arc.window, first * dt) : Infinity;
-    const path = kind === "check" ? holdPendulum(plan, holdFrom) : plan;
+    let path = kind === "check" ? holdPendulum(plan, holdFrom) : plan;
     // The cap counts from the push's release, where the finish starts (P2b.2b.2c.3b.1 design §5; shapes design §8,
     // ruling 12), so that it never cuts a planned finish short; from contact without a push, or for one with no end.
+    // The plan's instants are read through the re-anchor's warp, where the warped plan reaches them (roll launch design
+    // §3.1): a slowed plan reaches its release, its push's end and its finish later.
     const capFrom = plan.push !== null && plan.push.release !== null ? plan.push.release : plan.arc.contactAt;
-    const cap = capFrom + FOLLOW_CAP;
-    const releaseAt = releaseTime(plan);
+    const cap = anchoredTime(plan, capFrom) + FOLLOW_CAP;
+    const releaseAt = anchoredTime(plan, releaseTime(plan));
     const headWeight = vec3(0, 0, 0 - head.mass * setup.gravity);
     const shaft = shaftWeightOf(head, setup.gravity);
     const ground: HeadTurfState | null =
@@ -1439,12 +1692,28 @@ function continueStroke(
     const watch: SwingWatch = { risen: false, last: null };
     for (;;) {
         const t = steps * dt;
-        if (finished(kind, plan, state, t, watch)) {
+        const planned = plannedTime(plan, t);
+        if (finished(kind, plan, state, t, planned, watch) || t >= until) {
             break;
         }
         if (t >= cap) {
             flags.push("follow-cap");
             break;
+        }
+        // The push's correction of the lift answers the balls' load on the face (flat push design, amendment 4,
+        // 2026-11-14). The impact's end is the integrator's judgement that the balls are done with the face (a gap
+        // between taps is not), so from it, or from the push's end if later, the correction is withdrawn, once.
+        if (
+            plan.push !== null &&
+            plan.push.end !== null &&
+            planned >= plan.push.end &&
+            plan.arc.lift?.release === undefined
+        ) {
+            const released = releaseLift(plan, planned);
+            if (released !== plan) {
+                plan = released;
+                path = kind === "check" ? holdPendulum(plan, holdFrom) : plan;
+            }
         }
         // The impact loop's hands, head–turf and advance, kept apart: sharing them would reorder the impact's sums.
         const hand = handLoad(path, state, head, t, grip, dt, t >= holdFrom);
@@ -1459,7 +1728,6 @@ function continueStroke(
                     : add(hand.torque, cross(rotate(state.orientation, shaft.at), shaft.force)),
             forces: [],
             torques: [],
-            ballsOnHead: null,
         };
         if (ground !== null) {
             const load = applyHeadTurf(ground, state, head, dt, loads, t, null, plan.arc.aim);
@@ -1471,9 +1739,6 @@ function continueStroke(
         assertFinite(state, none, [], (steps + 1) * dt - plan.arc.contactAt, steps + 1, "follow-through");
         // Every stroke's chains step until a stop's hold lets them go (advanceChains skips a null chain).
         advanceChains(grip, plan.hands.chain, dt);
-        if (pushing) {
-            grip.resistance = senseResistance(grip.resistance, 0, response);
-        }
         steps++;
         // The offsets are immutable vectors, so the snapshot keeps this step's offsets: handLoad replaces them, never
         // mutates them.

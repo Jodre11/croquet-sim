@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { openWorld } from "../../../scripts/openLawn";
 import { headLowestPoint } from "../../../src/engine/impact/contacts";
 import { boxInertia, rotate, solidCylinderInertia } from "../../../src/engine/impact/rigidBody";
 import { simulateImpact } from "../../../src/engine/impact/simulateImpact";
@@ -21,6 +22,7 @@ import {
     MAX_LEAD,
     MAX_WINDOW,
     MIN_WINDOW,
+    REACH_REF_SPEED,
     START_GAP,
     TURF_MARGIN,
     arcArrival,
@@ -29,6 +31,7 @@ import {
     downswingInput,
     downswingInputOf,
     handsAheadFor,
+    handsOf,
     planStroke,
     plannedSpeed,
     poseSpeed,
@@ -36,6 +39,7 @@ import {
     swingApproach,
 } from "../../../src/engine/swing/buildContact";
 import { simulateShot } from "../../../src/engine/shot";
+import { FINGER_REACH, FIST, RING_HEIGHT, handsForLean } from "../../../src/engine/swing/hands";
 import { MAX_BACK_ANGLE, planDownswing, scanDownswing } from "../../../src/engine/swing/downswing";
 import { HAND_BREADTH, ON_TIME, SLOPE_HOLD, defaultProfile, shapeOf } from "../../../src/engine/swing/profile";
 import {
@@ -51,6 +55,7 @@ import {
 } from "../../../src/engine/swing/types";
 import type { BallState } from "../../../src/engine/types";
 import { defaultWorld } from "../../../src/engine/world";
+import { canonicalPower, mapSetup, textBook } from "../../../src/lab/play";
 import { contactReference, malletReference, swingBodyReference, swingReference } from "../../../src/reference/index";
 import { TEST_BALL, ballAt, testWorld } from "../support/fixtures";
 import {
@@ -59,8 +64,8 @@ import {
     TEST_GRIP_LIMIT,
     TEST_HANDS,
     TEST_PENDULUM_FORCE,
+    TEST_PUSH_BODY_MASS,
     TEST_PUSH_FORCE,
-    TEST_PUSH_RESPONSE_TIME,
     mirrorBall,
     mirrorContact,
     mirrorQuat,
@@ -194,7 +199,13 @@ describe("buildContact, step by step", () => {
         const arc = arcOf(c);
         // The pendulum's contribution changes by drive·speedGain·speed over its window.
         expect(arc.alpha * pivotToCentre(c) * 0.02).toBeCloseTo(-0.5 * 0.4 * contactSpeed, 10);
-        expect(dist(arc.pivotAcceleration, scale(arc.aim, (-0.5 * 0.3 * contactSpeed) / 0.03))).toBeLessThan(1e-12);
+        // A brake slows the hands by its share of their own pace along aim, whatever handGain (soft roll brake,
+        // 2026-12-07).
+        const pace = Math.max(0, dot(arc.pivotVelocity, arc.aim));
+        expect(dist(arc.pivotAcceleration, scale(arc.aim, (-0.5 * pace) / 0.03))).toBeLessThan(1e-12);
+        const pushed = arcOf(planStroke(shot({ drive: 0.5 }, profile), WORLD).contact);
+        const speed = planStroke(shot({ drive: 0.5 }, profile), WORLD).contactSpeed;
+        expect(dist(pushed.pivotAcceleration, scale(pushed.aim, (0.5 * 0.3 * speed) / 0.03))).toBeLessThan(1e-12);
         expect([arc.window, arc.handWindow, arc.arcStart, arc.handStart, arc.contactAt]).toEqual([0.02, 0.03, 0, 0, 0]);
     });
 
@@ -241,7 +252,7 @@ describe("buildContact, step by step", () => {
             flex: TEST_FLEX,
             pendulumForce: TEST_PENDULUM_FORCE,
             pushForce: TEST_PUSH_FORCE,
-            pushResponseTime: TEST_PUSH_RESPONSE_TIME,
+            pushBodyMass: TEST_PUSH_BODY_MASS,
             chain: TEST_CHAIN,
             gripLimit: TEST_GRIP_LIMIT,
         });
@@ -249,6 +260,7 @@ describe("buildContact, step by step", () => {
             period: HAND_COUPLING.period,
             dampingRatio: HAND_COUPLING.dampingRatio,
             relaxAt: 0,
+            strikePeriod: HAND_COUPLING.strikePeriod,
         });
         // The shot's reach, when it gives one, over the preset's: 0 included.
         const reaching = testProfile({ drive: { handReach: 0.2 } });
@@ -273,7 +285,7 @@ describe("buildContact, step by step", () => {
         const profile = testProfile({
             drive: { handReach: 0.2, pendulumAt: 0.7, pendulumEffort: 0.2, handArcRadius: 1.2 },
             shape: { slopeHold: 1 },
-            body: { flex, pendulumForce: 25, pushForce: 120, pushResponseTime: 0.05, chain },
+            body: { flex, pendulumForce: 25, pushForce: 120, chain },
         });
         const preset = (buildContact(shot({}, profile), WORLD).drive as TrackDrive).arc;
         expect([preset.pendulumAt, preset.pendulumEffort, preset.handArcRadius, preset.handArcLow]).toEqual([
@@ -283,24 +295,13 @@ describe("buildContact, step by step", () => {
             .arc;
         expect([own.pendulumAt, own.pendulumEffort]).toEqual([0.4, 1]);
         const { hands } = buildContact(shot({}, profile), WORLD).drive as TrackDrive;
-        expect([hands.flex, hands.pendulumForce, hands.pushForce, hands.pushResponseTime]).toEqual([
-            flex,
-            25,
-            120,
-            0.05,
-        ]);
+        expect([hands.flex, hands.pendulumForce, hands.pushForce]).toEqual([flex, 25, 120]);
         expect(hands.chain).toEqual(chain);
     });
 
     it.each([
         ["no push force", { pushForce: 0 }, /profile\.body\.pushForce must be positive/],
         ["an infinite push force", { pushForce: Infinity }, /profile\.body\.pushForce must be finite/],
-        ["no push response time", { pushResponseTime: 0 }, /profile\.body\.pushResponseTime must be positive/],
-        [
-            "an infinite push response time",
-            { pushResponseTime: Infinity },
-            /profile\.body\.pushResponseTime must be finite/,
-        ],
         ["no grip limit", { gripLimit: 0 }, /profile\.body\.gripLimit must be/],
         ["a negative grip limit", { gripLimit: -1 }, /profile\.body\.gripLimit must be/],
         ["a NaN grip limit", { gripLimit: NaN }, /profile\.body\.gripLimit must be/],
@@ -555,14 +556,17 @@ const CANONICAL_APPROACH: Readonly<Record<StrokeType, number>> = {
     // P2b.2b.2b.2c: the mallet (was 6.8318e-3).
     // P2b.2b.2c.2d: the stance, 5° back at 22.5 mm below the face's centre (was 11.1829e-3 at 4° and 20 mm).
     // Shapes design §8, ruling 19: the stance 6° back (was 9.27283e-3 at 5°).
-    "stop-ac": 4.614e-3,
+    // Engine 0.47.0: the jab's dip, half done at contact, raises the approach 2.5 mm (was 4.614e-3). Jab heel friction
+    // design §10: the dip from 5 ms early, less of it done at contact (was 7.114e-3).
+    "stop-ac": 5.239e-3,
     // P2b.2b.2b.2c: the mallet (was 0.1189e-3).
     "stop-gc": 6.2186e-3,
     // P2b.2b.2b.2c: the mallet: CANONICAL_CLEARANCE's (was 29.5203e-3, 36.6544e-3 and 39.7589e-3).
     "half-roll": 39.1827e-3,
     "full-roll": 45.9355e-3,
-    // Shapes design §8, ruling 14's approval: the pass roll's lean 32° (was 48.8202e-3 at 34°).
-    "pass-roll": 46.8985e-3,
+    // Shapes design §8, ruling 14's approval: the pass roll's lean 32° (was 48.8202e-3 at 34°). 2026-11-23: 36°, where
+    // the early push passes (was 46.8985e-3 at 32°).
+    "pass-roll": 50.7344e-3,
 };
 
 /** Each preset's default lean in degrees (P2b.2b.2b.1 design §4): the swing presets' unchanged, the rolls' Gugan's. */
@@ -575,7 +579,7 @@ const DEFAULT_LEAN: Readonly<Record<StrokeType, number>> = {
     "half-roll": 24,
     "full-roll": 31,
     // Shapes design §8, ruling 14's approval: Gugan's lowest, 32° (was 34°, his mean).
-    "pass-roll": 32,
+    "pass-roll": 36,
 };
 
 describe("the default profile's canonical setups", () => {
@@ -593,8 +597,17 @@ describe("the default profile's canonical setups", () => {
     it.each(STROKE_TYPES)("%s starts at contact, by its planned clearance, its approach as planned", (type) => {
         const world = defaultWorld();
         const c = buildContact(canonicalSetup(type, { world }), world);
-        expect(arcOf(c).contactAt).toBe(0);
-        expect(headLowestPoint(c, c.head)).toBeCloseTo(CANONICAL_CLEARANCE[type], 6);
+        // The pass roll's hands push from 10 ms before contact (2026-11-23), as the full roll's do (second contact
+        // design §9, 2026-12-07), and the AC stop's jab dips from 5 ms before it (jab heel friction design §10; was
+        // 10 ms), so their impacts start there, the head still on the downswing above its clearance at contact.
+        const rolls = type === "pass-roll" || type === "full-roll";
+        const early = rolls || type === "stop-ac";
+        expect(arcOf(c).contactAt).toBe(rolls ? 0.01 : early ? 0.005 : 0);
+        if (early) {
+            expect(headLowestPoint(c, c.head)).toBeGreaterThan(CANONICAL_CLEARANCE[type]);
+        } else {
+            expect(headLowestPoint(c, c.head)).toBeCloseTo(CANONICAL_CLEARANCE[type], 6);
+        }
         expect(swingApproach(c).clearance).toBeCloseTo(CANONICAL_APPROACH[type], 6);
     });
 
@@ -615,13 +628,17 @@ describe("the default profile's canonical setups", () => {
         }
     });
 
-    it("rises 6° into the AC stop, the face tilted up as much", () => {
-        // P2b.2b.2c.2d: the stance's lean (was 4°). Shapes design §8, ruling 19: 6° (was 5°).
+    it("rises 6° into the AC stop without its jab, the face tilted up as much, and less with it", () => {
+        // P2b.2b.2c.2d: the stance's lean (was 4°). Shapes design §8, ruling 19: 6° (was 5°). The jab's dip, under way
+        // at contact (2026-11-27), takes the head in on a flatter path.
         const world = defaultWorld();
-        const c = buildContact(canonicalSetup("stop-ac", { world }), world);
+        const jabbed = canonicalSetup("stop-ac", { world });
+        const plain = { ...jabbed, stroke: { ...jabbed.stroke, jab: 0, timing: ON_TIME } };
+        const c = buildContact(plain, world);
         expect(arcOf(c).theta0).toBeCloseTo(6 * DEG, 15);
         expect(rotate(c.orientation, vec3(1, 0, 0)).z).toBeCloseTo(Math.sin(6 * DEG), 12);
         expect(c.velocity.z).toBeGreaterThan(0);
+        expect(arcOf(buildContact(jabbed, world)).theta0).toBeLessThan(arcOf(c).theta0);
     });
 
     it("places the GC stop's target GC_STOP_GAP ahead and live, and refuses a gap on a croquet stroke", () => {
@@ -717,7 +734,7 @@ describe("defaultProfile", () => {
             },
             pendulumForce: contactReference.pendulumForce.value,
             pushForce: contactReference.pushForce.value,
-            pushResponseTime: contactReference.pushResponseTime.value,
+            pushBodyMass: contactReference.pushBodyMass.value,
             chain: {
                 forearmMass: contactReference.forearmMass.value,
                 handMass: contactReference.handMass.value,
@@ -744,7 +761,7 @@ describe("defaultProfile", () => {
 
     it("swings the single-ball stroke, the drive and the stops, and carries the rolls to their reach", () => {
         const holds = STROKE_TYPES.map((type) => defaultProfile.shape[type].slopeHold);
-        expect(holds).toEqual([0, 0, 0, 0, 1, 1, 1]);
+        expect(holds).toEqual([0, 0, 0, 0, 0, 1, 1]);
         const reaches = STROKE_TYPES.map((type) => defaultProfile.drive[type].handReach);
         // Shapes design §8, rulings 11 and 14: the half roll's minimal push (was 0.15, then 0.05).
         expect(reaches).toEqual([0, 0, 0, 0, 0.025, 0.3, 0.3]);
@@ -761,16 +778,26 @@ describe("defaultProfile", () => {
         const hands = STROKE_TYPES.map((type) => [defaultProfile.stance[type].top, defaultProfile.stance[type].bottom]);
         // P2b.2b.2c.3a: the drive's hands together (was 0.6). P2b.2b.2c.3a gate stage 2: the AC stop's grip retune
         // (was 0.45): the AC stop's hands together too. Shapes design §8, ruling 17: the pass roll takes the full roll's
-        // grips (was 0.45, 0.09).
-        expect(hands).toEqual([
-            [0.805, 0.7],
+        // grips (was 0.45, 0.09). Hands-from-lean design §3: every preset but the GC stop's takes the law at its lean
+        // (was single-ball [0.805, 0.7], half roll [0.805, 0.42], full and pass rolls [0.61, 0.3]); the GC stop the
+        // half roll's hands held at lean 0 (user ruling 2026-11-14; was [0.805, 0.45]). User ruling 2026-11-23: the
+        // half roll's bottom hand halfway between the top hand and the head (was 0.4572, half the shaft).
+        const finger = RING_HEIGHT + FINGER_REACH + HAND_BREADTH / 2;
+        const gap = 0.805 - 0.4572;
+        const want = [
             [0.805, 0.805 - HAND_BREADTH],
             [0.805, 0.805 - HAND_BREADTH],
-            [0.805, 0.45],
-            [0.805, 0.42],
-            [0.61, 0.3],
-            [0.61, 0.3],
-        ]);
+            [0.805, 0.805 - HAND_BREADTH],
+            [0.805, 0.805 / 2],
+            [0.805, 0.805 / 2],
+            [finger + gap, finger],
+            [finger - FINGER_REACH + gap, finger - FINGER_REACH],
+        ];
+        hands.forEach(([top, bottom], i) => {
+            const [wantTop, wantBottom] = want[i] as [number, number];
+            expect(top, STROKE_TYPES[i]).toBeCloseTo(wantTop, 12);
+            expect(bottom, STROKE_TYPES[i]).toBeCloseTo(wantBottom, 12);
+        });
         expect(defaultProfile.stance.drive).toMatchObject({ gripTension: 1, bottomGrip: 0.25 });
         expect(defaultProfile.stance["stop-ac"]).toMatchObject({ gripTension: 1, bottomGrip: 0.1 });
     });
@@ -800,9 +827,10 @@ describe("defaultProfile", () => {
         });
     });
 
-    it("lets the swing presets' slope swing and holds the rolls' (P2b.2b.2c.3a design §4.1)", () => {
-        expect(STROKE_TYPES.map((type) => defaultProfile.shape[type].slopeHold)).toEqual([0, 0, 0, 0, 1, 1, 1]);
-        expect(STROKE_TYPES.map((type) => SLOPE_HOLD[type])).toEqual([0, 0, 0, 0, 1, 1, 1]);
+    it("lets the swing presets' and the half roll's slope swing and holds the full and pass rolls'", () => {
+        // P2b.2b.2c.3a design §4.1; user ruling 2026-11-23: the half roll is played like a drive (was held).
+        expect(STROKE_TYPES.map((type) => defaultProfile.shape[type].slopeHold)).toEqual([0, 0, 0, 0, 0, 1, 1]);
+        expect(STROKE_TYPES.map((type) => SLOPE_HOLD[type])).toEqual([0, 0, 0, 0, 0, 1, 1]);
     });
 });
 
@@ -1242,8 +1270,10 @@ describe("the jab (P2b.2b.2b.3 design §6.1)", () => {
     });
 
     it.each(STROKE_TYPES)("leaves the %s stroke unchanged to the bit at a jab of 0", (type) => {
+        // Against the stroke with no jab given (the AC stop's default jab removed, 2026-11-27).
         const setup = canonicalSetup(type);
-        expect(planStroke({ ...setup, stroke: { ...setup.stroke, jab: 0 } }, world)).toEqual(planStroke(setup, world));
+        const none = { ...setup, stroke: { ...setup.stroke, jab: undefined } };
+        expect(planStroke({ ...setup, stroke: { ...setup.stroke, jab: 0 } }, world)).toEqual(planStroke(none, world));
     });
 
     it("rejects a negative or non-finite jab, and accepts a carry stroke's jab of 0", () => {
@@ -1258,7 +1288,8 @@ describe("the jab (P2b.2b.2b.3 design §6.1)", () => {
     });
 
     it("accepts a jab on a held slope", () => {
-        const roll = canonicalSetup("half-roll");
+        // The full roll: the half roll's slope swings since the user's ruling of 2026-11-23.
+        const roll = canonicalSetup("full-roll");
         const plain = planStroke(roll, world).contact.drive as TrackDrive;
         const jabbed = planStroke({ ...roll, stroke: { ...roll.stroke, jab: 0.002 } }, world).contact
             .drive as TrackDrive;
@@ -1606,5 +1637,125 @@ describe("the per-shot set-up (P2b.2b.2c.3a design §2)", () => {
                 contact: { ...plain.contact, drive: null },
             });
         }
+    });
+});
+
+describe("the hands from the lean (hands-from-lean design §3)", () => {
+    const world = defaultWorld();
+    type Stroke = ShotSetup["stroke"];
+    const withStroke = (setup: ShotSetup, stroke: Partial<Stroke>): ShotSetup => ({
+        ...setup,
+        stroke: { ...setup.stroke, ...stroke },
+    });
+    const { mallet } = defaultProfile;
+
+    it("follows the lean on every preset but the GC stop's, at the preset's own lean and fist", () => {
+        const following = STROKE_TYPES.filter((type) => defaultProfile.stance[type].followsLean === true);
+        expect(following).toEqual(STROKE_TYPES.filter((type) => type !== "stop-gc"));
+        expect(STROKE_TYPES.filter((type) => FIST[type])).toEqual(["pass-roll"]);
+        const pass = handsForLean((32 * Math.PI) / 180, mallet, true);
+        expect(defaultProfile.stance["pass-roll"]).toMatchObject(pass);
+    });
+
+    it("takes the law's hands at a shot's lean, its tensions the stance's", () => {
+        const setup = withStroke(canonicalSetup("half-roll"), { lean: 0.3 });
+        const stance = setup.profile.stance["half-roll"];
+        expect(handsOf(setup)).toEqual({
+            ...handsForLean(0.3, mallet, false),
+            gripTension: stance.gripTension,
+            bottomGrip: stance.bottomGrip,
+        });
+    });
+
+    it("resolves field by field: a shot's bottom hand alone keeps the law's top", () => {
+        const setup = withStroke(canonicalSetup("full-roll"), { lean: 0.5, grip: { bottom: 0.2 } });
+        const hands = handsOf(setup);
+        expect(hands.bottom).toBe(0.2);
+        expect(hands.top).toBe(handsForLean(0.5, mallet, false).top);
+    });
+
+    it("keeps a stance's typed hands where it does not follow the lean", () => {
+        const setup = withStroke(canonicalSetup("stop-gc"), { lean: 0.3 });
+        const stance = setup.profile.stance["stop-gc"];
+        expect(handsOf(setup)).toMatchObject({ top: stance.top, bottom: stance.bottom });
+    });
+
+    it("lowers or raises both hands by a finger's reach with the shot's fist", () => {
+        const half = withStroke(canonicalSetup("half-roll"), { lean: 0.3, fist: true });
+        expect(handsOf(half)).toMatchObject(handsForLean(0.3, mallet, true));
+        const pass = canonicalSetup("pass-roll");
+        const stance = pass.profile.stance["pass-roll"];
+        const open = handsOf(withStroke(pass, { fist: false }));
+        expect(open.top).toBeCloseTo(stance.top + FINGER_REACH, 12);
+        expect(open.bottom).toBeCloseTo(stance.bottom + FINGER_REACH, 12);
+    });
+
+    it("rejects a bottom hand on the head, naming Law 29.1.1 and stroke.grip.bottom", () => {
+        const setup = canonicalSetup("full-roll");
+        const at = (bottom: number) => () => planStroke(withStroke(setup, { grip: { bottom } }), world);
+        expect(at(HAND_BREADTH / 2 - 0.001)).toThrow(/Law 29\.1\.1/);
+        expect(at(HAND_BREADTH / 2 - 0.001)).toThrow(/stroke\.grip\.bottom/);
+        expect(at(HAND_BREADTH / 2 + 0.001)).not.toThrow();
+        expect(at(0)).toThrow(/must lie in/);
+    });
+});
+
+describe("the reach scales with pace (soft follow-through design §2.2)", () => {
+    const world = openWorld(10);
+    const ROLLS = ["half-roll", "full-roll", "pass-roll"] as const;
+    type Roll = (typeof ROLLS)[number];
+    const preset = (type: Roll) => defaultProfile.drive[type];
+    const ref = (type: Roll) => REACH_REF_SPEED[type] as number;
+    const at = (type: Roll, power: number, over: Partial<Stroke> = {}): ShotSetup => {
+        const base = mapSetup(type, textBook(type), power);
+        return { ...base, stroke: { ...base.stroke, ...over } };
+    };
+    /** `setup` without its feet, so the arc's low point is the preset's fraction of the reach. */
+    const footless = (setup: ShotSetup): ShotSetup => {
+        const stroke = { ...setup.stroke };
+        delete stroke.feet;
+        return { ...setup, stroke };
+    };
+
+    it("keeps each roll's canonical contactSpeed at or just above REACH_REF_SPEED (the guard)", () => {
+        for (const type of ROLLS) {
+            const u = plannedSpeed(at(type, canonicalPower(type, world)), world);
+            expect(u).toBeGreaterThanOrEqual(ref(type));
+            expect(u).toBeLessThan(ref(type) + 1e-3);
+        }
+        expect(REACH_REF_SPEED["single-ball"]).toBeNull();
+    });
+    it("keeps the preset's reach exactly at canonical power", () => {
+        for (const type of ROLLS) {
+            const { contact } = planStroke(at(type, canonicalPower(type, world)), world);
+            expect(arcOf(contact).handReach).toBe(preset(type).handReach);
+        }
+    });
+    it("scales the reach by contactSpeed over REACH_REF_SPEED below it", () => {
+        for (const type of ROLLS) {
+            const { contact, contactSpeed } = planStroke(at(type, 0.4), world);
+            expect(contactSpeed).toBeLessThan(ref(type));
+            expect(arcOf(contact).handReach).toBeCloseTo((preset(type).handReach * contactSpeed) / ref(type), 12);
+        }
+    });
+    it("plans the low point from the unscaled reach", () => {
+        // The downswing's arrival reads the same unscaled reach (choiceOf), planned before the contact speed exists.
+        const type = "full-roll";
+        const scaled = arcOf(planStroke(footless(at(type, 0.4)), world).contact);
+        expect(scaled.handReach).toBeLessThan(preset(type).handReach);
+        expect(scaled.lowPoint).toBe(preset(type).handArcLow * preset(type).handReach);
+    });
+    it("scales a shot's own reach as the preset's, and keeps a lowPoint the feet set", () => {
+        const type = "pass-roll";
+        const { contact, contactSpeed } = planStroke(at(type, 0.4, { handReach: 0.2 }), world);
+        expect(arcOf(contact).handReach).toBeCloseTo((0.2 * contactSpeed) / ref(type), 12);
+        expect(
+            arcOf(planStroke(at(type, canonicalPower(type, world), { handReach: 0.2 }), world).contact).handReach,
+        ).toBe(0.2);
+        const setup = at(type, 0.4);
+        expect(setup.stroke.feet).toBeDefined();
+        const footed = arcOf(planStroke(setup, world).contact);
+        const unscaled = arcOf(planStroke(at(type, 0.4, { handReach: preset(type).handReach }), world).contact);
+        expect(footed.lowPoint).toBe(unscaled.lowPoint);
     });
 });

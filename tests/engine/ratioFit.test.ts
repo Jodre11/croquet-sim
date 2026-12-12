@@ -4,7 +4,7 @@ import { defaultProfile } from "../../src/engine/swing/profile";
 import type { ShotSetup } from "../../src/engine/swing/types";
 import { BALL_IDS, type BallState, type ShotResult, type World } from "../../src/engine/types";
 import { defaultWorld } from "../../src/engine/world";
-import { length, sub } from "../../src/engine/math/vec3";
+import { cross, dot, length, sub, vec3 } from "../../src/engine/math/vec3";
 import { FILMED_STROKES } from "../../scripts/filmedStrokes";
 import { OPEN_LAWN, OPEN_START, haltedText, openWorld, opened } from "../../scripts/openLawn";
 import {
@@ -232,14 +232,20 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         // P2b.2b.2c.3a: the drive's hands together (was 0.6; the face letting go at 1.050 ms, striker 1.3928, croqueted
         // 3.7644, mallet 0.8876 m/s): the bottom hand a hand's breadth below the top. The face lets go at 1.045 ms;
         // read as the ball leaves at 1.05 ms, striker 1.3904, croqueted 3.7630, mallet 0.8831 m/s.
+        // Roll launch design §3.1f, amendment 8 (was striker 1.3904, croqueted 3.7630, mallet 0.8831 m/s): the face's
+        // friction 0.38 and the balls' 0.16; the face lets go at 1.045 ms as before, striker 1.3911, croqueted 3.7636,
+        // mallet 0.8833 m/s.
+        // Gap register, the third refit (engine 0.42.0; was striker 1.3911, croqueted 3.7636, mallet 0.8833 m/s): the
+        // face lets go at 1.050 ms; read as the ball leaves at 1.055 ms, striker 1.3916, croqueted 3.7619, mallet
+        // 0.8840 m/s.
         const r = readOut(guganSetup("drive", 3, 0, { guideEffort: 0 }), WORLD);
         const face = r.impact.timeline["face/blue"] ?? [];
         const end = face[face.length - 1]?.end ?? Infinity;
         const leaving = r.samples.find((s) => s.t > end);
         expect(face).toHaveLength(1);
-        expect(leaving?.w1).toBeCloseTo(1.3904, 4);
-        expect(leaving?.v2).toBeCloseTo(3.763, 4);
-        expect(leaving?.head).toBeCloseTo(0.8831, 4);
+        expect(leaving?.w1).toBeCloseTo(1.3916, 4);
+        expect(leaving?.v2).toBeCloseTo(3.7619, 4);
+        expect(leaving?.head).toBeCloseTo(0.884, 4);
         // The read-out's own, 1 ms after the last contact (2.5 ms): the croqueted ball skids on the turf with no
         // forward roll yet, and the turf's sliding friction on it (about 3.5–3.9 N against aim, under a normal force
         // of about 7.2–8.1 N) slows it by about 0.008 m/s; the striker's ball and the mallet barely change. The
@@ -256,15 +262,35 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         // 2.050 ms; w₁ 1.3917, v₂ 3.7565, and the mallet, no longer dragged by the swing law's damper, 0.8978 m/s.
         // P2b.2b.2c.3a: the drive's hands together (was 2.050 ms; w₁ 1.3917, v₂ 3.7565, W 0.8978): the face lets go at
         // 1.045 ms, so the read is at 2.045 ms; w₁ 1.3895, v₂ 3.7550, W 0.8853 m/s.
-        expect(r.time).toBeCloseTo(2.045e-3, 12);
-        expect(r.w1).toBeCloseTo(1.3895, 4);
-        expect(r.v2).toBeCloseTo(3.755, 4);
-        expect(r.W).toBeCloseTo(0.8853, 4);
+        // Roll launch design §3.1 (was W 0.8853 m/s): the hands re-anchor at the departure, 1.045 ms, to the head's
+        // pace, so they stop chasing the planned swing: the mallet reads 0.8851 m/s; the balls are unchanged.
+        // Roll launch design §3.1f, amendment 8 (was w₁ 1.3895, v₂ 3.7550, W 0.8851): the face's friction 0.38 and
+        // the balls' 0.16; the read still at 2.045 ms, w₁ 1.3897, v₂ 3.7562, W 0.8853 m/s.
+        // Gap register, the third refit (engine 0.42.0; was 2.045 ms, w₁ 1.3897, v₂ 3.7562, W 0.8853): the face lets go
+        // at 1.050 ms, so the read is at 2.050 ms; w₁ 1.3889, v₂ 3.7522, W 0.8860 m/s.
+        expect(r.time).toBeCloseTo(2.05e-3, 12);
+        expect(r.w1).toBeCloseTo(1.3889, 4);
+        expect(r.v2).toBeCloseTo(3.7522, 4);
+        expect(r.W).toBeCloseTo(0.886, 4);
+    });
+
+    it("samples each ball's rolling fraction and the hands' force along aim (roll launch design §3.3)", () => {
+        const setup = guganSetup("drive", 3, 0, { guideEffort: 0 });
+        const r = readOut(setup, WORLD);
+        const last = r.samples[r.samples.length - 1];
+        const ball = r.impact.handover[setup.striker] as BallState;
+        const aim = r.aim;
+        const R = WORLD.ball.radius;
+        const roll = (R * dot(ball.angularVelocity, cross(vec3(0, 0, 1), aim))) / dot(ball.velocity, aim);
+        expect(last?.roll1).toBeCloseTo(roll, 9);
+        expect(r.samples[0]?.hands).toBe(0);
+        expect(r.samples.some((s) => s.hands !== 0)).toBe(true);
     });
 });
 
 describe("Gugan's mallet (design 'My calls', §8.1)", () => {
     // About 33 s locally: each pass of each preset's solve plans the contact 62 times and the stroke's speed once.
+    // Under the full suite's load it has passed 150 s (2026-12-05).
     it("gives an effective mass of 2.30 ball masses on each preset, the lean kept, the default untouched", () => {
         for (const type of ["drive", "stop-ac", "single-ball"] as const) {
             const before = structuredClone(defaultProfile.mallet);
@@ -273,7 +299,7 @@ describe("Gugan's mallet (design 'My calls', §8.1)", () => {
             expect(leanOf(setup, WORLD)).toBeCloseTo(leanOf(canonicalSetup(type), WORLD), 12);
             expect(defaultProfile.mallet).toEqual(before);
         }
-    }, 150_000);
+    }, 300_000);
     it("throws when the target mass lies outside the bracket", () => {
         // Review focus 5: a world whose ball is so heavy that 2.30 m_b exceeds the heaviest head's effective mass.
         expect(() => gugansMallet("drive", 3, heavyBallWorld())).toThrow(/drive.*outside/);

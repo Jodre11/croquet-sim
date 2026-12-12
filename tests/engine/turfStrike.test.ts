@@ -23,7 +23,9 @@ const SLOW = Boolean(import.meta.env.SLOW_TESTS);
 const GRAZE = { type: "single-ball", speed: 3, up: 0.01, dip: -0.005, jab: 0.001 } as const;
 // P2b.2b.2c.3a: the swung body on every stroke (was a 5 mm jab): see the biting test.
 const BITING = { type: "single-ball", speed: 4, up: 0.01, dip: -0.02, jab: 0.008 } as const;
-const FOLLOW = { type: "half-roll", speed: 4 } as const;
+// The full roll: the half roll, played like a drive since the user's ruling of 2026-11-23, no longer reaches 4 m/s
+// with no intensity (was the half roll).
+const FOLLOW = { type: "full-roll", speed: 4 } as const;
 /** 4 m/s with no intensity needs a backswing past the head's 0.48 m rise limit (firmness design §3): lifted. */
 const LIFTED = { headRiseLimit: 2 } as const;
 /** The dug push's arc (m) and its low point (push lengths along aim from the hands at contact). */
@@ -154,10 +156,17 @@ describe("the follow-through's flags (P2b.2b.2b.3 design §4.6)", () => {
         // follows the planned dip and first yields at 73.1 ms, 1 ms before the impact's end at 74.1 ms; it yields again
         // in the follow-through, which its own flag records. Low points from 1.7 to 2.0 push lengths all yield inside
         // the impact (the dip is part of trackEnd), and 2.1 carries the hands past their arc's quarter turn.
-        expect(result.events.map((e) => e.kind)).toContain("turf-yield");
+        // Roll launch design §3.1 (was turf-yield in the impact too, and the follow-through's flags without
+        // follow-grip-limit): the hands re-anchor at the departure (0.65 ms, rate 0.519), so the impact ends at
+        // 62.4 ms with the head lifting off the turf only (turf-lift twice), and the slowed plan's follow-through, to
+        // 1.36 s, yields the turf, digs past HEAD_DEEP_LIMIT and saturates a hand on this narrowed arc's dip.
+        expect(result.events.map((e) => e.kind)).not.toContain("turf-yield");
         // Measured while building it: the head digs past HEAD_DEEP_LIMIT too, and the finish still ends at rest.
+        // Soft follow-through design §2.3 (was follow-grip-limit too): the finish no longer stretches below
+        // FINISH_REF_PACE, so neither hand saturates on the dip.
         expect(follow.flags).toEqual(["follow-turf-yield", "follow-head-deep"]);
-    }, 60_000);
+        // The slowed follow-through, dug in to 1.36 s, takes about 100 s beside other files (was 60 s).
+    }, 300_000);
 });
 
 describe("Gugan's jab (P2b.2b.2b.3 design §7.3; slow)", () => {

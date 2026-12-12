@@ -26,8 +26,6 @@ import {
     heldPitch,
     pathAt,
     prepareTrack,
-    pushResponse,
-    senseResistance,
     swingOrientation,
     swungOf,
     type ArmChain,
@@ -40,10 +38,9 @@ import {
     type Push,
     holdPendulum,
 } from "../../../src/engine/impact/track";
-import { exp } from "../../../src/engine/math/elementary";
 import { flexGains } from "../../../src/engine/impact/flex";
 import type { Coupling, HandChain, Hands, HeadState, SwingArc } from "../../../src/engine/impact/types";
-import { simulateStroke } from "../../../src/engine/impact/simulateImpact";
+import { practiseStroke } from "../../../src/engine/impact/practice";
 import { planStroke } from "../../../src/engine/swing/buildContact";
 import type { BallState, BallStates } from "../../../src/engine/types";
 import { STANDARD_GRAVITY } from "../../../src/engine/world";
@@ -61,7 +58,6 @@ import {
     TEST_RHO,
     TEST_PENDULUM_FORCE,
     TEST_PUSH_FORCE,
-    TEST_PUSH_RESPONSE_TIME,
     freeBall,
     integratePulse,
     isolated,
@@ -182,6 +178,7 @@ describe("a tracked head with no ball", () => {
         expect(HAND_COUPLING).toEqual({
             period: contactReference.handCouplingPeriod.value,
             dampingRatio: contactReference.handCouplingDampingRatio.value,
+            strikePeriod: contactReference.strikePitchPeriod.value,
         });
     });
 
@@ -576,8 +573,11 @@ describe("the tracked end rule", () => {
         // ended at 120.5 ms): three face–blue intervals, from 0.005, 18.65 and 44.29 ms, no event, and the impact
         // ends at 115.66 ms. P2b.2b.2c.2c: the face's T(U) re-set (was three intervals and no event): seventeen
         // face–blue intervals, from 0.005, 5.51 and 10.13 ms on, every 4–6 ms, until the face, pitching up, leaves blue
-        // (impact-off-face at 74.56 ms); the impact ends at 121.11 ms.
-        expect((run.timeline["face/blue"] ?? []).length).toBeGreaterThanOrEqual(2);
+        // (impact-off-face at 74.56 ms); the impact ends at 121.11 ms. Roll launch design §3.1 (was at least two
+        // face–blue intervals): the hands re-anchor at blue's departure, 1.875 ms, to the head's own pace, so the head
+        // no longer closes on blue: one face–blue interval, [0.005, 1.875) ms, no event, and the impact ends at the
+        // window's end, 10 ms. The test keeps its cover of the events.
+        expect(run.timeline["face/blue"] ?? []).toHaveLength(1);
         const kinds = run.events.map((e) => e.kind);
         expect(kinds).not.toContain("impact-head-approaching");
         expect(kinds).not.toContain("impact-cap");
@@ -596,7 +596,10 @@ describe("the tracked end rule", () => {
         // law's damper no longer holds the head to the path; the hands' flex lets it slow below blue after the first
         // tap, face–blue [0.005, 1.875) ms, and it closes on blue again from 33.5 ms, within LOOK_AHEAD of it, until a
         // second tap at [55.315, 56.510) ms. The cap moves to 40 ms, an input change; the expectation is unchanged.
-        const { run } = strikeRun([freeBall("blue", BALL), freeBall("red", RED)], 40e-3);
+        // Roll launch design §3.1 (was a cap at 40 ms): the re-anchor at blue's departure keeps the head off blue after
+        // the first tap, so the cap moves to 1 ms, inside that tap while the head still closes on blue; an input
+        // change, the expectation unchanged.
+        const { run } = strikeRun([freeBall("blue", BALL), freeBall("red", RED)], 1e-3);
         expect(run.events.map((e) => e.kind)).toEqual(["impact-cap", "impact-head-approaching"]);
     });
 });
@@ -697,6 +700,28 @@ describe("the flex (P2b.2b.2b.2b design §3.1, §7.1)", () => {
         expect(0 - extra(1e-5)).toBeGreaterThan(0);
     });
 
+    it("holds the push's pitch at the strike period, and nothing else at it (strike pitch hold design §2.2)", () => {
+        // The hold's spring is K_p = I_P·(2π/T)², so halving the strike period quadruples the push's extra stiffness.
+        // Without a push the strike period changes nothing.
+        const pitchAbout = (handReach: number, strikePeriod: number, turn: number): number => {
+            const coupling = { ...TEST_COUPLING, strikePeriod };
+            const arc = STILL({ theta0: -0.5, handReach });
+            const track = prepareTrack(trackDrive(arc, coupling, TEST_HANDS), TEST_HEAD, 0);
+            const grip = newGripState();
+            const on = headOnPath(track, TEST_HEAD, 0);
+            handLoad(track, on, TEST_HEAD, 0, grip, IMPACT_DT);
+            const turned = { ...on, orientation: multiply(axisAngle(track.axis, turn), on.orientation) };
+            return dot(handLoad(track, turned, TEST_HEAD, 0, grip, IMPACT_DT).torque, track.axis);
+        };
+        const step = 1e-6;
+        const stiffness = (handReach: number, strikePeriod: number): number =>
+            (pitchAbout(handReach, strikePeriod, 1e-5 + step) - pitchAbout(handReach, strikePeriod, 1e-5)) / step;
+        const T = TEST_COUPLING.period;
+        const extra = (strikePeriod: number): number => stiffness(0.1, strikePeriod) - stiffness(0, strikePeriod);
+        expect(extra(T / 2) / extra(T)).toBeCloseTo(4, 3);
+        expect(pitchAbout(0, T / 2, 1e-5)).toBe(pitchAbout(0, T, 1e-5));
+    });
+
     it("holds heldPitch's couple to ±bound, linear within it", () => {
         const coupling = prepareAt(STILL(), 0).coupling;
         const linear = heldPitch(coupling, 0.2, 0.01, 0.3, Infinity);
@@ -761,7 +786,8 @@ describe("the flex (P2b.2b.2b.2b design §3.1, §7.1)", () => {
             const held = prepareAt(arc, STANDARD_GRAVITY, HELD);
             const plain = prepareAt(arc, STANDARD_GRAVITY);
             const pendulum = (held.push as Push).pendulum as number;
-            const tau = HELD.pushResponseTime;
+            // The retired τ_push (0.125 s), kept as the samples' spacing.
+            const tau = 0.125;
             const departed = pendulum / 2;
             const topStiffness = (track: PreparedTrack, t: number, departedAt: number | null): number => {
                 const grip = { ...newGripState(), departedAt };
@@ -787,7 +813,7 @@ describe("the flex (P2b.2b.2b.2b design §3.1, §7.1)", () => {
         it("latches the first departure: the first step the face–ball pair opens with the ball separating", () => {
             // A held 3 m/s carry into a free ball (gravity off): the run's departure is the end of the face's first
             // interval on the ball, to within a step, and it stays there through any later taps. A run that strikes no
-            // ball never departs; a stroke with no push never records one.
+            // ball never departs; a stroke with no push records one too (roll launch design §3.1; was never).
             const ball = vec3(0, 0, 1);
             const begin = vec3(ball.x - R - 1e-6 - TEST_HEAD.length / 2, 0, ball.z);
             const omega0 = 3 / (0.8 + TEST_HEAD.socket.z);
@@ -810,7 +836,9 @@ describe("the flex (P2b.2b.2b.2b design §3.1, §7.1)", () => {
                 isolated({ start: headOnPath(swing, TEST_HEAD, 0), drive: swing, balls: [freeBall("blue", ball)] }),
                 { cap: 0.03 },
             );
-            expect(swung.departure).toBeUndefined();
+            // Roll launch design §3.1 (was none without a push): every tracked stroke latches it.
+            const hit = (swung.timeline["face/blue"] ?? [])[0] as { start: number; end: number };
+            expect(Math.abs((swung.departure as number) - hit.end)).toBeLessThanOrEqual(IMPACT_DT * 1.000001);
         });
     });
 
@@ -831,16 +859,16 @@ describe("the flex (P2b.2b.2b.2b design §3.1, §7.1)", () => {
     });
 });
 
-describe("the push intent (P2b.2b.2b.2b gate ruling 2026-10-11)", () => {
+describe("the push intent (primed push design, amendment 1, 2026-11-18: press while on the ball)", () => {
     /** A still carry in a vertical swing plane: the hands never travel, so the push never ends. */
     const PUSHING = (o: Partial<SwingArc> = {}): SwingArc =>
         still({ slopeHold: 1, handReach: 0.1, pendulumAt: 1, ...o });
     const prepareAt = (arc: SwingArc, gravity: number): PreparedTrack =>
         prepareTrack(trackDrive(arc, TEST_COUPLING, TEST_HANDS), TEST_HEAD, gravity);
-    /** A fresh grip state holding the balls' resistance `R` (N) from the last step. */
-    const resisted = (R: number): GripState => ({ ...newGripState(), resistance: R });
+    /** A fresh grip state whose striker's face–ball pair was closed (`onBall`) or open at the last step's end. */
+    const gripOn = (onBall: boolean): GripState => ({ ...newGripState(), striker: 0, onBall });
 
-    it("adds min(R, F_push) along aim to the feed-forward, shared over both hands, during the push", () => {
+    it("adds F_push along aim to the feed-forward, shared over both hands, while on the ball", () => {
         // A vertical shaft at rest on the path: the grips sit on their intended points and move with them, so each
         // hand's force is its feed-forward share. P along aim is perpendicular to the shaft and carries no moment
         // about the swung body's centre, so the sharing rule puts −P·b/(a − b) on the top hand and P·a/(a − b) on the
@@ -849,39 +877,31 @@ describe("the push intent (P2b.2b.2b.2b gate ruling 2026-10-11)", () => {
         const track = prepareAt(PUSHING(), STANDARD_GRAVITY);
         const t = 0.002;
         const on = headOnPath(track, TEST_HEAD, t);
-        const grip0 = resisted(0);
-        const plain = handLoad(track, on, TEST_HEAD, t, grip0, IMPACT_DT);
+        const off = gripOn(false);
+        const plain = handLoad(track, on, TEST_HEAD, t, off, IMPACT_DT);
+        expect(plain.intent).toBeUndefined();
         const a = TEST_HEAD.socket.z + track.arc.radius - track.body.offset;
         const b = TEST_HEAD.socket.z + TEST_HANDS.bottom - track.body.offset;
-        for (const [R, P] of [
-            [30, 30],
-            [TEST_PUSH_FORCE, TEST_PUSH_FORCE],
-            [250, TEST_PUSH_FORCE],
-        ] as const) {
-            const grip = resisted(R);
-            const load = handLoad(track, on, TEST_HEAD, t, grip, IMPACT_DT);
-            expect(dist(sub(load.feedForward, plain.feedForward), scale(track.arc.aim, P)), `R ${R}`).toBeLessThan(
-                1e-9,
-            );
-            expect(dist(sub(load.force, plain.force), scale(track.arc.aim, P)), `R ${R}`).toBeLessThan(1e-9);
-            const topShare = scale(track.arc.aim, (0 - P * b) / (a - b));
-            const bottomShare = scale(track.arc.aim, (P * a) / (a - b));
-            expect(dist(sub(load.top, plain.top), topShare), `R ${R}`).toBeLessThan(1e-9);
-            expect(dist(sub(load.bottom, plain.bottom), bottomShare), `R ${R}`).toBeLessThan(1e-9);
-            // Each hand's stiffness follows its larger share: k = k₀ + κ·|F_ff,h|, F_ff,h with its chain's weight.
-            const c = TEST_CHAIN;
-            const all = c.forearmMass + c.handMass + c.fingerMass + c.palmSkinMass + c.fingerSkinMass;
-            const chainWeight = vec3(0, 0, all * STANDARD_GRAVITY);
-            const k = (share: Vec3): number =>
-                TEST_FLEX.stiffness + TEST_FLEX.stiffnessPerForce * length(add(share, chainWeight));
-            expect(grip.topStiffness, `R ${R}`).toBeCloseTo(k(load.top), 9);
-            expect(grip.bottomStiffness, `R ${R}`).toBeCloseTo(k(load.bottom), 9);
-            expect(grip.topStiffness, `R ${R}`).toBeGreaterThan(grip0.topStiffness);
-            expect(grip.bottomStiffness, `R ${R}`).toBeGreaterThan(grip0.bottomStiffness);
-        }
-        for (const R of [0, -5]) {
-            expect(handLoad(track, on, TEST_HEAD, t, resisted(R), IMPACT_DT), `R ${R}`).toEqual(plain);
-        }
+        const P = TEST_PUSH_FORCE;
+        const grip = gripOn(true);
+        const load = handLoad(track, on, TEST_HEAD, t, grip, IMPACT_DT);
+        expect(dist(load.intent as Vec3, scale(track.arc.aim, P))).toBeLessThan(1e-12);
+        expect(dist(sub(load.feedForward, plain.feedForward), scale(track.arc.aim, P))).toBeLessThan(1e-9);
+        expect(dist(sub(load.force, plain.force), scale(track.arc.aim, P))).toBeLessThan(1e-9);
+        const topShare = scale(track.arc.aim, (0 - P * b) / (a - b));
+        const bottomShare = scale(track.arc.aim, (P * a) / (a - b));
+        expect(dist(sub(load.top, plain.top), topShare)).toBeLessThan(1e-9);
+        expect(dist(sub(load.bottom, plain.bottom), bottomShare)).toBeLessThan(1e-9);
+        // Each hand's stiffness follows its larger share: k = k₀ + κ·|F_ff,h|, F_ff,h with its chain's weight.
+        const c = TEST_CHAIN;
+        const all = c.forearmMass + c.handMass + c.fingerMass + c.palmSkinMass + c.fingerSkinMass;
+        const chainWeight = vec3(0, 0, all * STANDARD_GRAVITY);
+        const k = (share: Vec3): number =>
+            TEST_FLEX.stiffness + TEST_FLEX.stiffnessPerForce * length(add(share, chainWeight));
+        expect(grip.topStiffness).toBeCloseTo(k(load.top), 9);
+        expect(grip.bottomStiffness).toBeCloseTo(k(load.bottom), 9);
+        expect(grip.topStiffness).toBeGreaterThan(off.topStiffness);
+        expect(grip.bottomStiffness).toBeGreaterThan(off.bottomStiffness);
     });
 
     it("ends with the push: no intent in the pendulum phase", () => {
@@ -889,168 +909,117 @@ describe("the push intent (P2b.2b.2b.2b gate ruling 2026-10-11)", () => {
         expect((track.push as Push).pendulum).toBe(0);
         const t = 0.002;
         const on = headOnPath(track, TEST_HEAD, t);
-        expect(handLoad(track, on, TEST_HEAD, t, resisted(50), IMPACT_DT)).toEqual(
-            handLoad(track, on, TEST_HEAD, t, resisted(0), IMPACT_DT),
+        expect(handLoad(track, on, TEST_HEAD, t, gripOn(true), IMPACT_DT)).toEqual(
+            handLoad(track, on, TEST_HEAD, t, gripOn(false), IMPACT_DT),
         );
     });
 
     it("is never read without a push", () => {
-        // P2b.2b.2c.3a A2 item 5: keyed on the push, not the mode (was "is never read in swing mode").
-        // P2b.2b.2c.3a: a push wherever handReach > 0 (A2 item 8), so the arc without one has a handReach of 0 (was
-        // the fixture's 10 m reach, which never bound in swing mode).
+        // P2b.2b.2c.3a A2 item 5: keyed on the push, not the mode. A push wherever handReach > 0 (A2 item 8).
         const track = prepareAt(still({ omega0: 3, handReach: 0 }), STANDARD_GRAVITY);
         expect(track.push).toBeNull();
         const t = 0.002;
         const on = headOnPath(track, TEST_HEAD, t);
-        expect(handLoad(track, on, TEST_HEAD, t, resisted(500), IMPACT_DT)).toEqual(
-            handLoad(track, on, TEST_HEAD, t, resisted(0), IMPACT_DT),
+        expect(handLoad(track, on, TEST_HEAD, t, gripOn(true), IMPACT_DT)).toEqual(
+            handLoad(track, on, TEST_HEAD, t, gripOn(false), IMPACT_DT),
         );
     });
 
-    it("answers a held resistance at the muscles' pace: 1 − 1/e of it after τ_push", () => {
-        // Amendment (user, 2026-10-11): R̃ ← R̃ + (R − R̃)·(1 − exp(−dt/τ_push)). After n = τ/dt steps from 0 under a
-        // held R, R̃ = R·(1 − (exp(−dt/τ))ⁿ), 1 − 1/e of R up to the steps' rounding.
-        const response = pushResponse(TEST_HANDS, IMPACT_DT);
-        expect(response).toBeCloseTo(1 - Math.exp(-IMPACT_DT / TEST_PUSH_RESPONSE_TIME), 15);
-        const held = 1000;
-        const answered = (steps: number): number => {
-            let sensed = 0;
-            for (let i = 0; i < steps; i++) {
-                sensed = senseResistance(sensed, held, response);
-            }
-            return sensed;
-        };
-        const tau = Math.round(TEST_PUSH_RESPONSE_TIME / IMPACT_DT);
-        expect(answered(tau) / held).toBeCloseTo(1 - Math.exp(-1), 9);
-        // The first blow, about 1.25 ms of a held resistance, is answered with only 1 − exp(−1.25 ms/τ) of it.
-        const blow = Math.round(1.25e-3 / IMPACT_DT);
-        expect(answered(blow) / held).toBeCloseTo(1 - Math.exp(-1.25e-3 / TEST_PUSH_RESPONSE_TIME), 9);
-        // And relaxes at the same pace once the resistance has gone.
-        expect(senseResistance(held, 0, response)).toBeCloseTo(held * (1 - response), 9);
-    });
-
     /**
-     * Replays `snapshots`' hands from `start` with a grip state whose sensed resistance R̃ follows, after each step,
-     * that step's head–ball contacts alone through the lag (or stays 0 without `fromBalls`), its chains advanced
-     * after each step as the integrator advances them. Returns the steps whose
-     * hands' force differs from the integrator's, the largest R and the largest R̃.
+     * Replays `snapshots`' hands from `start` with a grip state whose striker is the first ball whose face pair closes
+     * and whose `onBall` is whether that pair closed in the last step, its chains advanced after each step as the
+     * integrator advances them. Returns the steps whose hands' force differs from the integrator's, and per step
+     * whether its intent was on and whether the striker's face pair closed in it.
      */
-    function replay(track: PreparedTrack, start: HeadState, snapshots: readonly ImpactSnapshot[], fromBalls = true) {
+    function replay(track: PreparedTrack, start: HeadState, snapshots: readonly ImpactSnapshot[], ids: string[]) {
         const grip = newGripState();
-        const response = 1 - exp(0 - IMPACT_DT / track.hands.pushResponseTime);
         let state = start;
         let t = 0;
         let differ = 0;
-        let largest = 0;
-        let sensed = 0;
+        const steps: { intent: Vec3 | undefined; closed: boolean }[] = [];
         for (const s of snapshots) {
             const load = handLoad(track, state, TEST_HEAD, t, grip, IMPACT_DT);
             const hand = s.hand as NonNullable<ImpactSnapshot["hand"]>;
             if (!same(load.force, hand.force) || !same(load.feedForward, hand.feedForward)) {
                 differ++;
             }
-            let onHead = ZERO;
-            for (const c of s.contacts) {
-                if (c.key.startsWith("face/")) {
-                    onHead = sub(onHead, add(scale(c.normal, c.normalForce), c.tangentialForce));
-                }
-            }
-            const resistance = fromBalls ? Math.max(0, 0 - dot(track.arc.aim, onHead)) : 0;
-            grip.resistance = grip.resistance + (resistance - grip.resistance) * response;
+            const faces = s.contacts.filter((c) => c.key.startsWith("face/")).map((c) => ids.indexOf(c.key.slice(5)));
+            grip.striker ??= faces[0] ?? null;
+            const closed = grip.striker !== null && faces.includes(grip.striker);
+            grip.onBall = closed;
+            steps.push({ intent: hand.intent, closed });
             advanceChains(grip, track.hands.chain, IMPACT_DT);
-            largest = Math.max(largest, resistance);
-            sensed = Math.max(sensed, grip.resistance);
             state = s.head;
             t = s.t;
         }
-        return { differ, largest, sensed };
+        return { differ, steps };
     }
     const same = (a: Vec3, b: Vec3): boolean => Object.is(a.x, b.x) && Object.is(a.y, b.y) && Object.is(a.z, b.z);
 
-    it("follows the balls' push on the head through the lag", () => {
-        // A 3 m/s carry, gravity off, into a free ball: every step's hands match a replay whose R̃ follows the steps'
-        // head–ball contacts through the lag; the ball resists past the cap, R̃ far less (the blow is over in about
-        // 1.3 ms against τ 30 ms); with R̃ held at 0 the hands would differ.
+    /** A 3 m/s level carry, gravity off, its face `gap` (m) short of a ball at (0, 0, 1). */
+    const carry = (gap: number): { track: PreparedTrack; head: HeadState; ball: Vec3 } => {
         const ball = vec3(0, 0, 1);
-        const start = vec3(ball.x - R - 1e-6 - TEST_HEAD.length / 2, 0, ball.z);
-        const omega0 = 3 / (0.8 + TEST_HEAD.socket.z);
-        const arc = levelArc(start, { slopeHold: 1, handReach: 0.1, pendulumAt: 1, omega0 });
-        const track = prepareAt(arc, 0);
-        const probe = recorder();
-        const head = headOnPath(track, TEST_HEAD, 0);
-        integrate(isolated({ start: head, drive: track, balls: [freeBall("blue", ball)] }), { probe, cap: 3e-3 });
-        const { differ, largest, sensed } = replay(track, head, probe.snapshots);
-        expect(differ).toBe(0);
-        expect(largest).toBeGreaterThan(TEST_PUSH_FORCE);
-        expect(sensed).toBeGreaterThan(0);
-        expect(sensed).toBeLessThan(0.1 * largest);
-        expect(replay(track, head, probe.snapshots, false).differ).toBeGreaterThan(0);
-    });
-
-    it("relaxes in the follow-through, where the push never reaches the pendulum phase", () => {
-        // With the balls removed, each follow-through step relaxes R̃ towards 0 at the muscles' pace (round-1 review,
-        // 894aa76). On a still carry, whose push never reaches its pendulum phase, the intent stays on, so it falls by
-        // (1 − response) per step from the impact's last R̃: P_k = R̃₀·(1 − response)^k, R̃₀ the impact's last step's
-        // update, R̃ + (R − R̃)·response, of the R̃ that step's intent read. Each step's P is its feed-forward less
-        // that of a grip state sensing nothing, at the step's start.
-        const ball = vec3(0, 0, 1);
-        const begin = vec3(ball.x - R - 1e-6 - TEST_HEAD.length / 2, 0, ball.z);
+        const begin = vec3(ball.x - R - gap - TEST_HEAD.length / 2, 0, ball.z);
         const omega0 = 3 / (0.8 + TEST_HEAD.socket.z);
         const track = prepareAt(levelArc(begin, { slopeHold: 1, handReach: 0.1, pendulumAt: 1, omega0 }), 0);
-        expect((track.push as Push).pendulum).toBeNull();
-        const response = pushResponse(TEST_HANDS, IMPACT_DT);
-        const aim = track.arc.aim;
-        const intent = (before: HeadState, t: number, feedForward: Vec3): number =>
-            dot(sub(feedForward, handLoad(track, before, TEST_HEAD, t, newGripState(), IMPACT_DT).feedForward), aim);
-        const impact: ImpactSnapshot[] = [];
-        const follow: number[] = [];
-        let before: HeadState | null = null;
-        const probe: ImpactProbe = {
-            step(s) {
-                impact.push(s);
-            },
-            follow(s) {
-                if (follow.length < 400) {
-                    follow.push(
-                        intent(
-                            before ?? (impact[impact.length - 1] as ImpactSnapshot).head,
-                            s.t - IMPACT_DT,
-                            s.feedForward,
-                        ),
-                    );
-                }
-                before = s.head;
-            },
-        };
-        const head = headOnPath(track, TEST_HEAD, 0);
-        const setup = isolated({ start: head, drive: track, balls: [freeBall("blue", ball)] });
-        integrateStroke(setup, { probe, cap: 3e-3 }, true);
-        const last = impact[impact.length - 1] as ImpactSnapshot;
-        const lastHand = last.hand as NonNullable<ImpactSnapshot["hand"]>;
-        const read = intent(
-            (impact[impact.length - 2] as ImpactSnapshot).head,
-            last.t - IMPACT_DT,
-            lastHand.feedForward,
-        );
-        let onHead = ZERO;
-        for (const c of last.contacts) {
-            if (c.key.startsWith("face/")) {
-                onHead = sub(onHead, add(scale(c.normal, c.normalForce), c.tangentialForce));
+        return { track, head: headOnPath(track, TEST_HEAD, 0), ball };
+    };
+
+    it("presses at F_push from the step after the face first meets the ball, not from the plan's contact", () => {
+        // A lead: the plan's contact (relaxAt 0) comes 2 mm, about 0.7 ms, before the face reaches the ball, and the
+        // hands do not press across it (design §2.1). From the first contact step on, every step's hands match a
+        // replay whose press follows the striker's face pair; the replay runs to the departure, after which the hands
+        // re-anchor to the head.
+        expect(TEST_COUPLING.relaxAt).toBe(0);
+        const { track, head, ball } = carry(2e-3);
+        const probe = recorder();
+        const run = integrate(isolated({ start: head, drive: track, balls: [freeBall("blue", ball)] }), {
+            probe,
+            cap: 4e-3,
+        });
+        const departure = run.departure as number;
+        const pushed = probe.snapshots.filter((s) => s.t <= departure);
+        const { differ, steps } = replay(track, head, pushed, ["blue"]);
+        expect(differ).toBe(0);
+        const first = steps.findIndex((s) => s.closed);
+        expect(first * IMPACT_DT).toBeGreaterThan(5e-4);
+        expect(steps.slice(0, first + 1).every((s) => s.intent === undefined)).toBe(true);
+        for (let i = first + 1; i < steps.length; i++) {
+            const on = (steps[i - 1] as (typeof steps)[number]).closed;
+            const intent = (steps[i] as (typeof steps)[number]).intent;
+            expect(intent !== undefined, `step ${i}`).toBe(on);
+            if (intent !== undefined) {
+                expect(dist(intent, scale(track.arc.aim, TEST_PUSH_FORCE))).toBeLessThan(1e-12);
             }
         }
-        const sensed = senseResistance(read, Math.max(0, 0 - dot(aim, onHead)), response);
-        // R̃ stays under the arm's push, so P is R̃ itself.
-        expect(sensed).toBeGreaterThan(1);
-        expect(sensed).toBeLessThan(TEST_PUSH_FORCE);
-        expect(follow.length).toBe(400);
-        follow.forEach((P, k) => {
-            expect(Math.abs(P - sensed * (1 - response) ** k), `step ${k}`).toBeLessThan(1e-9 * sensed);
-        });
+        expect(steps.filter((s) => s.intent !== undefined).length).toBeGreaterThan(0);
     });
 
-    it("takes no resistance from the turf", () => {
+    it("presses only while the face is on the striker's ball, the first it meets, on a croquet stroke", () => {
+        // The striker's ball touching the croqueted ball ahead of it: the face meets the striker's alone, and the
+        // press follows that pair.
+        const { track, head, ball } = carry(1e-6);
+        const ahead = vec3(ball.x + 2 * R + 1e-6, 0, ball.z);
+        const probe = recorder();
+        const run = integrate(
+            isolated({ start: head, drive: track, balls: [freeBall("blue", ball), freeBall("red", ahead)] }),
+            { probe, cap: 4e-3 },
+        );
+        const departure = run.departure as number;
+        const pushed = probe.snapshots.filter((s) => s.t <= departure);
+        expect(pushed.some((s) => s.contacts.some((c) => c.key === "blue/red"))).toBe(true);
+        expect(pushed.some((s) => s.contacts.some((c) => c.key === "face/red"))).toBe(false);
+        const { differ, steps } = replay(track, head, pushed, ["blue", "red"]);
+        expect(differ).toBe(0);
+        for (let i = 1; i < steps.length; i++) {
+            const on = (steps[i - 1] as (typeof steps)[number]).closed;
+            expect((steps[i] as (typeof steps)[number]).intent !== undefined, `step ${i}`).toBe(on);
+        }
+    });
+
+    it("never presses without a ball: a head sliding in the turf", () => {
         // A carry head pressed 1 mm into the turf and sliding forward: the turf's friction pushes it back along aim,
-        // yet the hands match a replay whose R stays 0.
+        // yet the hands never press.
         const arc = levelArc(vec3(0, 0, TEST_RHO - 1e-3), { slopeHold: 1, handReach: 0.1, pendulumAt: 1 });
         const track = prepareAt(arc, STANDARD_GRAVITY);
         const turf = testHeadTurf();
@@ -1060,10 +1029,7 @@ describe("the push intent (P2b.2b.2b.2b gate ruling 2026-10-11)", () => {
         integrate(isolated({ start, drive: track, gravity: STANDARD_GRAVITY, headTurf: turf }), { probe, cap: 5e-3 });
         const back = Math.min(...probe.snapshots.map((s) => dot(s.headTurf ?? ZERO, track.arc.aim)));
         expect(back).toBeLessThan(-1);
-        const { differ, largest, sensed } = replay(track, start, probe.snapshots);
-        expect(differ).toBe(0);
-        expect(largest).toBe(0);
-        expect(sensed).toBe(0);
+        expect(probe.snapshots.every((s) => s.hand?.intent === undefined)).toBe(true);
     });
 });
 
@@ -1644,11 +1610,13 @@ describe("one law after contact (P2b.2b.2c.3a A2 item 5)", () => {
         expect(grip.bottomChain).toBeNull();
     });
 
-    it("records a ball's first departure only with a push", () => {
+    it("records a ball's first departure on a stroke with no push", () => {
         // A2 item 5: the first-departure latch feeds the posture hold, which acts only with a push, so a swing arc
         // striking a free ball (gravity off) records none. The carry's case is the latch's own test above.
         // P2b.2b.2c.3a: a push wherever handReach > 0 (A2 item 8), so the arc without one has a handReach of 0 (was
-        // the fixture's 10 m reach, which never bound in swing mode).
+        // the fixture's 10 m reach, which never bound in swing mode). Roll launch design §3.1 (was none recorded
+        // without a push): every tracked stroke latches the departure, where its hands re-anchor, at the first face
+        // interval's end to within a step.
         const ball = vec3(0, 0, 1);
         const begin = vec3(ball.x - R - 1e-6 - TEST_HEAD.length / 2, 0, ball.z);
         const swing = prepareTrack(
@@ -1660,8 +1628,9 @@ describe("one law after contact (P2b.2b.2c.3a A2 item 5)", () => {
             isolated({ start: headOnPath(swing, TEST_HEAD, 0), drive: swing, balls: [freeBall("blue", ball)] }),
             { cap: 0.03 },
         );
-        expect(run.timeline["face/blue"] ?? []).not.toHaveLength(0);
-        expect(run.departure).toBeUndefined();
+        const first = (run.timeline["face/blue"] ?? [])[0] as { start: number; end: number };
+        expect(first).toBeDefined();
+        expect(Math.abs((run.departure as number) - first.end)).toBeLessThanOrEqual(IMPACT_DT * 1.000001);
     });
 });
 
@@ -1705,7 +1674,11 @@ describe("the level head's hold (P2b.2b.2c.3b.1 design §2; push-map spec A6)", 
     const FULL_ROLL = mapSetup("full-roll", textBook("full-roll"), canonicalPower("full-roll", openWorld(10)));
     const LAWN = openWorld(10);
 
-    /** Every hold weight the probe reports from contact, impact and follow-through, and the bottom hand's chains. */
+    /**
+     * Every hold weight the probe reports from contact, impact and follow-through, and the bottom hand's chains, on the
+     * practised stroke's last pass. Flat push design, amendment 5: unpractised, the stroke is off the face and its head
+     * catches the ball and rides it to the cap, leaving no follow-through to probe.
+     */
     function heldThrough(balls: BallStates): {
         readonly holds: readonly number[];
         readonly opened: number;
@@ -1713,7 +1686,7 @@ describe("the level head's hold (P2b.2b.2c.3b.1 design §2; push-map spec A6)", 
         readonly follows: number;
     } {
         const stroke = planStroke(FULL_ROLL, LAWN);
-        const holds: number[] = [];
+        let holds: number[] = [];
         let opened = 0;
         let follows = 0;
         const probe: ImpactProbe = {
@@ -1735,7 +1708,12 @@ describe("the level head's hold (P2b.2b.2c.3b.1 design §2; push-map spec A6)", 
                 }
             },
         };
-        const run = simulateStroke(stroke.contact, balls, LAWN, { probe });
+        const run = practiseStroke(stroke.contact, balls, LAWN, FULL_ROLL.striker, () => {
+            holds = [];
+            opened = 0;
+            follows = 0;
+            return probe;
+        });
         return { holds, opened, departed: run.result.departure !== undefined, follows };
     }
 
@@ -1747,7 +1725,7 @@ describe("the level head's hold (P2b.2b.2c.3b.1 design §2; push-map spec A6)", 
         expect(holds.length).toBeGreaterThan(follows);
         expect(holds.every((w) => w === 1)).toBe(true);
         expect(opened).toBe(0);
-    });
+    }, 60_000);
 
     it("holds the same on a push that strikes nothing (review focus 1)", () => {
         // Every ball moved 2 m across the aim, off the head's path.

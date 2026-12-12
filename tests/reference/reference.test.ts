@@ -74,7 +74,7 @@ describe("impact reference data", () => {
         expect(contactReference.bedRecovery.value).toBeGreaterThan(0);
         expect(contactReference.ballBallContactTime.value).toBeGreaterThan(0);
         expect(contactReference.faceBallContactTime.value).toBeGreaterThan(0);
-        expect(contactReference.tangentialStiffnessRatio.value).toBeCloseTo(2 / 7, 15);
+        expect(contactReference.tangentialStiffnessRatio.value).toBe(0.3528);
     });
 
     it("loads one face and one typical head", () => {
@@ -207,11 +207,33 @@ describe("obstacle and fault reference data", () => {
 describe("swing, coupling and head–turf reference data", () => {
     it("loads the provisional hand coupling", () => {
         expect(contactReference.handCouplingPeriod.value).toBe(0.08);
-        expect(contactReference.handCouplingDampingRatio.value).toBe(0.7);
+        expect(contactReference.handCouplingDampingRatio.value).toBe(0.6835);
+    });
+
+    it("loads the strike's grip factor, provisional (gap register G2, the hold's limit)", () => {
+        const entry = contactReference.strikeGripFactor;
+        expect(entry.value).toBe(1.25);
+        expect(entry.bounds).toEqual([1, 2]);
+        expect(entry.provisional).toBe("placeholder");
+    });
+
+    it("loads the strike's pitch hold period, provisionally the sweep's best (strike pitch hold design §2.1)", () => {
+        const entry = contactReference.strikePitchPeriod;
+        expect(entry.value).toBe(0.02);
+        expect(entry.unit).toBe("s");
+        expect(entry.bounds).toEqual([0.01, 0.08]);
+        expect(entry.provenance).toBe("derived");
+        expect(entry.provisional).toBe("placeholder");
+    });
+
+    it("loads the body behind the push by analogue (push body design §2.5)", () => {
+        expect(contactReference.pushBodyMass.value).toBe(2.9);
+        expect(contactReference.pushBodyMass.unit).toBe("kg");
+        expect(contactReference.pushBodyMass.provenance).toBe("analogue");
     });
 
     it("loads the default body's arm mass and reach slack", () => {
-        expect(contactReference.armMass.value).toBe(0.8);
+        expect(contactReference.armMass.value).toBe(1.081);
         expect(contactReference.armMass.unit).toBe("kg");
         expect(contactReference.reachSlack.value).toBe(0.03);
         expect(contactReference.reachSlack.unit).toBe("m");
@@ -227,7 +249,7 @@ describe("swing, coupling and head–turf reference data", () => {
             armHoldDamping: "N·s/m",
             pendulumForce: "N",
             pushForce: "N",
-            pushResponseTime: "s",
+            pushBodyMass: "kg",
             forearmMass: "kg",
             handMass: "kg",
             fingerMass: "kg",

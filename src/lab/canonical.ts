@@ -7,7 +7,15 @@ import { faceHalfHeight } from "../engine/impact/shape";
 import { vec3 } from "../engine/math/vec3";
 import { CROQUET_GAP_LIMIT } from "../engine/shot";
 import { handsAheadFor, headShapeOf, stanceLean } from "../engine/swing/buildContact";
-import { DEFAULT_DRIVE, DEFAULT_TIMING, DEFAULT_WINDOW, defaultProfile } from "../engine/swing/profile";
+import { FIST, handsForLean } from "../engine/swing/hands";
+import {
+    DEFAULT_DRIVE,
+    DEFAULT_JAB,
+    DEFAULT_TIMING,
+    DEFAULT_WINDOW,
+    defaultProfile,
+    PLAIN_STOP,
+} from "../engine/swing/profile";
 import {
     CROQUET_STROKES,
     STROKE_TYPES,
@@ -68,9 +76,9 @@ export interface CanonicalOptions {
     readonly body?: Partial<SwingProfile["body"]>;
 }
 
-/** A preset's canonical contact height `up` (m): the AC stop's −0.0225 m, 0 otherwise. */
+/** A preset's canonical contact height `up` (m): the AC stop's stance's (PLAIN_STOP), 0 otherwise. */
 export function canonicalUp(type: StrokeType): number {
-    return type === "stop-ac" ? -0.0225 : 0;
+    return type === "stop-ac" ? PLAIN_STOP.up : 0;
 }
 
 /**
@@ -82,7 +90,7 @@ export const PASS_SPLIT = 4;
 /**
  * A preset's canonical setup (design §5.5): the striker at CANONICAL_STRIKER, aim +y, the default backswing
  * (reference/swing.json: 3 m/s planned at intensity 0, exit criterion 5), no intensity, the preset's default
- * drive, every action on time, the preset's reach, `side` 0, `up` 0 except the AC stop's −0.0225 m. A croquet stroke's
+ * drive, every action on time, the preset's reach, `side` 0, `up` canonicalUp's. A croquet stroke's
  * croqueted ball lies `croquetGap` (default DEFAULT_CROQUET_GAP, 0 ≤ gap < CROQUET_GAP_LIMIT) from the striker ahead
  * along aim, PASS_SPLIT to the left of it for the pass roll, and `live` is empty. A single-ball stroke's target, red, sits on
  * the aim line `targetGap` ahead (the GC stop's GC_STOP_GAP by default), and `live` holds every other ball: the
@@ -129,7 +137,9 @@ export function canonicalSetup(type: StrokeType, over: CanonicalOptions = {}): S
     const relean = (t: StrokeType, s: SwingStance): SwingStance => {
         const up = canonicalUp(t);
         const lean = stanceLean(s.handsAhead, s.top, up, geometryOf(defaultProfile.mallet));
-        return { ...s, handsAhead: handsAheadFor(lean, s.top, up, geometryOf(mallet)) };
+        // A stance that follows the lean takes the law's hands on this mallet (hands-from-lean design §3).
+        const hands = s.followsLean === true ? handsForLean(lean, mallet, FIST[t]) : { top: s.top, bottom: s.bottom };
+        return { ...s, ...hands, handsAhead: handsAheadFor(lean, hands.top, up, geometryOf(mallet)) };
     };
     const stances =
         over.mallet === undefined
@@ -158,6 +168,7 @@ export function canonicalSetup(type: StrokeType, over: CanonicalOptions = {}): S
             ...(DEFAULT_WINDOW[type] === undefined ? {} : { window: DEFAULT_WINDOW[type] }),
             contact: { up: canonicalUp(type), side: 0 },
             timing: DEFAULT_TIMING[type],
+            ...(DEFAULT_JAB[type] === undefined ? {} : { jab: DEFAULT_JAB[type] }),
             ...over.stroke,
         },
         live,

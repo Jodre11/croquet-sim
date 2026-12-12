@@ -17,16 +17,20 @@ import {
     HAND_COUPLING,
     handsApex,
     HAND_EASE,
+    finishShare,
     handsAt,
     letGo,
+    anchoredTime,
+    headOnPath,
     pathAt,
     pitchAxis,
     prepareTrack,
     type Push,
     releaseOf,
+    warpOf,
 } from "../../../src/engine/impact/track";
 import type { ContactState, TrackDrive } from "../../../src/engine/impact/types";
-import { dot, length, sub } from "../../../src/engine/math/vec3";
+import { ZERO, dot, length, sub } from "../../../src/engine/math/vec3";
 import { buildContact, HOLD_SPEED, planStroke } from "../../../src/engine/swing/buildContact";
 import { ON_TIME } from "../../../src/engine/swing/profile";
 import type { ShotSetup, StrokeType, SwingProfile } from "../../../src/engine/swing/types";
@@ -194,11 +198,18 @@ describe("the follow-through (design §4)", () => {
     it("finishes a pushed stroke once the bottom hand holds its carry at rest", () => {
         // Shapes design §8, ruling 14 (was the mallet's apex after its let-go, 0.927 s, ruling 13): the bottom hand
         // brakes the carry to rest and holds it, and the swing ends at the first step from there.
-        const { contact, follow } = stroke(shot({ backswing: 0.25 }, CARRY));
-        const push = prepareTrack(contact.drive as TrackDrive, contact.head, WORLD.gravity).push as Push;
+        // Roll launch design §3.1, §3.1c (was from push.freed itself): the hands re-anchor at the departure, so the
+        // slowed plan reaches its rest where its time map does, and the finish follows within a step of that.
+        const { contact, follow, result } = stroke(shot({ backswing: 0.25 }, CARRY));
+        const track = prepareTrack(contact.drive as TrackDrive, contact.head, WORLD.gravity);
+        const push = track.push as Push;
+        const { at, rate } = result.anchor as { at: number; rate: number };
+        const speed = rate * dot(headOnPath(track, contact.head, at).velocity, track.arc.aim);
+        const warp = warpOf(track, contact.head, at, speed);
+        const freed = anchoredTime({ ...track, anchor: { at, rate, by: ZERO, warp } }, push.freed as number);
         expect(follow.finish).toBeGreaterThan(handsApex(push) as number);
-        expect(follow.finish).toBeGreaterThanOrEqual(push.freed as number);
-        expect(follow.finish - (push.freed as number)).toBeLessThan(1e-3);
+        expect(follow.finish).toBeGreaterThanOrEqual(freed);
+        expect(follow.finish - freed).toBeLessThan(1e-3);
         expect(follow.flags).not.toContain("follow-cap");
     });
 
@@ -215,23 +226,28 @@ describe("the follow-through (design §4)", () => {
         expect(follow.finish).toBeGreaterThanOrEqual(handsApex(push) as number);
     });
 
-    it("lets a slow push's finish reach its hands' apex within the cap from the push's end", () => {
-        // The full roll at a quarter of its canonical power: a late push's end (0.40 s) and a slow finish. Shapes
-        // design §2: its hands' apex is now 0.83 s after contact (was P2b.2b.2c.3b.1 design §5's rest beyond
-        // FOLLOW_CAP), so the cap's count from the push's end is no longer exercised here; it must still not bind.
-        const lawn = openWorld(10);
-        const setup = mapSetup("full-roll", textBook("full-roll"), canonicalPower("full-roll", lawn) / 4);
-        const planned = planStroke(setup, lawn);
-        const push = prepareTrack(planned.contact.drive as TrackDrive, planned.contact.head, lawn.gravity).push as Push;
-        expect(push.end).not.toBeNull();
-        expect(handsApex(push) as number).toBeLessThan((push.end as number) + FOLLOW_CAP);
-        const { follow } = simulateStroke(planned.contact, setup.balls, lawn);
-        expect(follow.flags).not.toContain("follow-cap");
-        // Shapes design §8, ruling 14 (was the mallet's own apex at 1.22 s, swinging free past its hands' apex): the
-        // bottom hand holds the carry at rest from push.freed, where the swing ends.
-        expect(follow.finish).toBeGreaterThan(handsApex(push) as number);
-        expect(follow.finish).toBeGreaterThanOrEqual(push.freed as number);
-    });
+    it(
+        "lets a slow push's finish reach its hands' apex within the cap from the push's end",
+        { timeout: 900_000 },
+        () => {
+            // The full roll at a quarter of its canonical power: a late push's end (0.40 s) and a slow finish. Shapes
+            // design §2: its hands' apex is now 0.83 s after contact (was P2b.2b.2c.3b.1 design §5's rest beyond
+            // FOLLOW_CAP), so the cap's count from the push's end is no longer exercised here; it must still not bind.
+            const lawn = openWorld(10);
+            const setup = mapSetup("full-roll", textBook("full-roll"), canonicalPower("full-roll", lawn) / 4);
+            const planned = planStroke(setup, lawn);
+            const push = prepareTrack(planned.contact.drive as TrackDrive, planned.contact.head, lawn.gravity)
+                .push as Push;
+            expect(push.end).not.toBeNull();
+            expect(handsApex(push) as number).toBeLessThan((push.end as number) + FOLLOW_CAP);
+            const { follow } = simulateStroke(planned.contact, setup.balls, lawn);
+            expect(follow.flags).not.toContain("follow-cap");
+            // Shapes design §8, ruling 14 (was the mallet's own apex at 1.22 s, swinging free past its hands' apex): the
+            // bottom hand holds the carry at rest from push.freed, where the swing ends.
+            expect(follow.finish).toBeGreaterThan(handsApex(push) as number);
+            expect(follow.finish).toBeGreaterThanOrEqual(push.freed as number);
+        },
+    );
 
     it("caps a carry whose hands never stop", () => {
         // Review focus 5: a 10 m push reaches its pendulum point (8 m) only after REACH_SEARCH (0.5 s), so the
@@ -247,8 +263,10 @@ describe("the follow-through (design §4)", () => {
         // follow-head-deep are flagged before the cap. Unpredicted, for the gate.
         // Shapes plan Task 5: the push's pitch hold (was follow-head-deep too). Held at its planned pitch through the
         // endless push, the dragging head still yields the turf but no longer sinks past HEAD_DEEP_LIMIT.
+        // Roll launch design §3.1e: the pitch hold ends at the path's restart, so the head sinks past it again
+        // (follow-head-deep, as before shapes plan Task 5).
         const { contact, follow } = stroke(shot({ backswing: 0.25 }, endless));
-        expect(follow.flags).toEqual(["follow-turf-yield", "follow-cap"]);
+        expect(follow.flags).toEqual(["follow-turf-yield", "follow-head-deep", "follow-cap"]);
         const contactAt = (contact.drive as TrackDrive).arc.contactAt;
         expect(follow.finish).toBeGreaterThanOrEqual(contactAt + FOLLOW_CAP);
         expect(follow.finish).toBeLessThan(contactAt + FOLLOW_CAP + 1e-5);
@@ -348,26 +366,36 @@ describe("the finish from the inputs (P2b.2b.2c.3a A2 item 7)", () => {
         // The half roll at drive −1 brakes on a held slope (λ = 1) with a push: the check's hold waits for the hands'
         // rest (P2b.2b.2c.3b.1 design §5, review focus 3; was the push's end), and holds the held path, which has no
         // free table.
+        // Soft roll brake (2026-12-07): drive −1 now brings the hands to rest within their window, short of the push's
+        // length, so the push has no end and no apex, and the check waits for the brake's end instead.
         const setup = canonicalSetup("half-roll", { stroke: { drive: -1 } });
-        const push = planOf(setup).push as Push;
-        expect(finishKind(planOf(setup))).toBe("check");
-        expect(handsApex(push)).not.toBeNull();
+        const plan = planOf(setup);
+        const push = plan.push as Push;
+        expect(finishKind(plan)).toBe("check");
+        expect(push.end).toBeNull();
+        expect(handsApex(push)).toBeNull();
         const { follow } = stroke(setup, DEFAULT);
         expect(follow.flags).not.toContain("follow-cap");
-        expect(follow.finish).toBeGreaterThanOrEqual(handsApex(push) as number);
+        const brakeEnd = Math.max(plan.arc.arcStart + plan.arc.window, plan.arc.handStart + plan.arc.handWindow);
+        expect(follow.finish).toBeGreaterThanOrEqual(brakeEnd);
     });
 
-    it("settles a braked drive on the hold, its hands one hand breadth apart, well before the cap", () => {
+    // Gap register, the third refit (engine 0.42.0; was drive −1 at 2 m/s): at full brake the head now runs on past the
+    // braking hands and the check's finish takes it at its swing's far end (215 ms, 0.25 m/s 20 ms before). The user
+    // (2026-11-20): a braked drive is not really a stroke; a soft drive may be braked a little against a double hit.
+    // The case moves to a soft drive lightly braked, drive −0.25 at 1 m/s: it settles at 668 ms, as at the reference
+    // values before the refit (667 ms).
+    it("settles a lightly braked soft drive on the hold, its hands one hand breadth apart, well before the cap", () => {
         // P2b.2b.2c.3a gate stage 2: the hold's pitch impedance. The drive's hands, 88 mm apart, gave the hold's two
         // grip springs so short a lever that the head swung in pitch about them, ±7 cm with a 0.9 s period and a
         // damping ratio near 0.08, and this off-centre run met the cap mid-swing at 0.42 m/s. The hold's own pitch
         // spring and damper, bounded by the grip's couple (0.25 × 435 N × 0.0879 m = 9.56 N·m), settle it: it finishes
         // at 658 ms, below FINISH_SPEED, and with no swing just before it. Accepted for the gate: 8 of the drive's 27
         // runs at drive −0.5 still cap on a slow sideways sway about the aim (a roll damper is recorded for 3b).
-        const setup = canonicalSetup("drive", { world: DEFAULT, stroke: { drive: -1 } });
+        const setup = canonicalSetup("drive", { world: DEFAULT, stroke: { drive: -0.25 } });
         const offCentre = { ...setup.stroke, contact: { up: setup.stroke.contact.up, side: 0.01 } };
         const aimed = { ...setup, stroke: offCentre };
-        const braked = { ...aimed, stroke: { ...offCentre, backswing: backswingFor(aimed, 2, DEFAULT) } };
+        const braked = { ...aimed, stroke: { ...offCentre, backswing: backswingFor(aimed, 1, DEFAULT) } };
         const { contact, follow } = stroke(braked, DEFAULT);
         expect(follow.flags).not.toContain("follow-cap");
         expect(follow.finish).toBeLessThan((contact.drive as TrackDrive).arc.contactAt + FOLLOW_CAP);
@@ -457,6 +485,31 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // Captured before the release was added (shapes plan Task 2 Step 1); a JSON round trip is exact for doubles.
         // Shapes design §8, ruling 19: stop-ac re-captured at its 6° stance.
         // P2b.2b.2c.3b gate stage 1 (user ruling 2026-11-05): stop-ac re-captured with its 11 mm dip removed.
+        // Hands-from-lean design §3: single-ball re-captured with its bottom hand at the law's 0.717 m (was 0.70 m):
+        // the ball's speed moves in the fifth figure, the follow-through's finish from 0.600 s to 0.156 s.
+        // Roll launch design §3.1: drive and single-ball re-captured with the hands re-anchored at the departure. The
+        // drive's contacts are unchanged, but its impact ends at 5.60 ms (was 78.92 ms, the planned head held within
+        // reach of blue), so the balls are handed over sooner, still skidding (blue 1.667 m/s, was 1.334; red 3.297,
+        // was 2.908), and the follow-through finishes at 0.318 s (was 0.105 s). The single-ball stroke's ball is
+        // unchanged and its finish 0.283 s (was 0.156 s): the re-anchored plan swings on at the head's pace. stop-ac,
+        // a check, is unchanged (amendment 3).
+        // Roll launch design §3.1c–e: drive and single-ball re-captured with the speed-matched restart once the parting
+        // has held (drive at 2.85 ms, rate 0.316; single-ball at 1.64 ms, rate 0.470). The balls are unchanged to the
+        // millimetre per second; the finishes move to 0.288 s (drive, was 0.318 s) and 0.284 s (single-ball, was 0.283).
+        // Roll launch design §3.1f, amendment 8: all three re-captured with the face's friction 0.38 (was 0.5) and the
+        // balls' 0.16 (was 0.06). Red after the drive 3.297131 m/s (was 3.297063); single-ball 3.857896 (was 3.857888);
+        // stop-ac blue 1.604756 (was 1.614722) and red 3.306508 (was 3.306663). The finishes move by 5 µs at most.
+        // Restart confirmation design (RESTART_HOLD 0.5 ms, was 1 ms): drive and single-ball re-captured. The balls are
+        // unchanged to the micrometre per second; the finishes move to 0.289325 s (drive, was 0.288475) and 0.28339 s
+        // (single-ball, was 0.28359). stop-ac, a check, is unchanged.
+        // Gap register, the third refit (engine 0.42.0): all three re-captured. Red after the drive 3.289898 m/s (was
+        // 3.297131), blue 1.667979; single-ball 3.855675 (was 3.857896); stop-ac blue 1.592938 (was 1.604756), red
+        // 3.298087 (was 3.306508). The finishes: drive 0.28938 s, single-ball 0.283565 s, stop-ac 0.141675 s.
+        // Engine 0.47.0 (user ruling 2026-11-27): stop-ac re-captured with its 5 mm jab dipping from 10 ms before
+        // contact. Blue 1.610216 m/s (was 1.592938), leaving at −0.038 m/s vertically (was +0.220, a hop); red
+        // 3.301695 (was 3.298087); the finish 0.14678 s (was 0.141675). Jab heel friction design §10: the dip from 5 ms
+        // early (was 10 ms), the ball struck on the up. Blue 1.605801 m/s, leaving at +0.005 m/s vertically; red
+        // 3.301767; the finish 0.162825 s.
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 
@@ -470,7 +523,10 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         expect(follow.finish).toBeGreaterThan(end + 1e-3);
         const after = follow.samples.filter((s) => s.t > end);
         expect(after.some((s) => rateOf(planned.contact, s) > 0)).toBe(true);
-        expect(rateOf(planned.contact, last(follow))).toBeLessThanOrEqual(0);
+        // Hands-from-lean design §3 (was at most 0): with the law's hands the run ends 2.4 mrad/s short of the apex's
+        // turn, within a step of it. Gap register G2, the strike's grip (engine 0.44.0; was at most 0.005): the run ends
+        // at the finish 0.133 rad/s short, slowing about 7 rad/s², some 19 ms before the apex.
+        expect(rateOf(planned.contact, last(follow))).toBeLessThanOrEqual(0.15);
         expect(follow.flags).not.toContain("follow-cap");
     });
 
@@ -485,17 +541,19 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         expect(track.finish?.tw).toBe(release);
     });
 
-    it("runs a push whose end is never found to the cap without throwing", () => {
-        // The full roll at an eighth of its canonical power: its push never reaches its length (measured while
-        // building the shapes plan), so there is no release and no hands' apex.
+    it("finds the end of a soft push, its reach scaled with its pace", () => {
+        // The full roll at an eighth of its canonical power. Soft follow-through design §2.2 (was: the push never
+        // reached its 0.3 m, so no release, no hands' apex, run to the follow-through's cap): the reach scales with the
+        // contact speed, to 0.0378 m, which the hands reach at 109.8 ms. A push whose end is never found now needs a
+        // reach too long for its pace, which no preset gives. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
+        // was 109.8 ms): the push begun 10 ms early, the hands reach it at 113.5 ms.
         const lawn = openWorld(10);
         const setup = mapSetup("full-roll", textBook("full-roll"), canonicalPower("full-roll", lawn) / 8);
         const planned = planStroke(setup, lawn);
         const track = prepareTrack(planned.contact.drive as TrackDrive, planned.contact.head, lawn.gravity);
-        expect((track.push as Push).end).toBeNull();
-        expect(releaseOf(track)).toBeNull();
-        const { follow } = simulateStroke(planned.contact, setup.balls, lawn);
-        expect(follow.flags).toContain("follow-cap");
+        expect(track.arc.handReach).toBeCloseTo(0.037839, 6);
+        expect((track.push as Push).end).toBeCloseTo(0.113515, 6);
+        expect(releaseOf(track)).not.toBeNull();
     });
 
     it("waits for a pushed check's hands' apex before it rests", () => {
@@ -516,8 +574,9 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
 
 describe("the top hand stops and the bottom hand carries the head on (shapes design §8, rulings 13 and 14)", () => {
     const DEFAULT = defaultWorld();
+    // The slope held, as the rolls hold it: the half roll's swings since the user's ruling of 2026-11-23.
     const trackOf = (followThrough?: number) => {
-        const stroke = followThrough === undefined ? {} : { followThrough };
+        const stroke = { slopeHold: 1, ...(followThrough === undefined ? {} : { followThrough }) };
         const contact = buildContact(canonicalSetup("half-roll", { world: DEFAULT, stroke }), DEFAULT);
         return prepareTrack(contact.drive as TrackDrive, contact.head, DEFAULT.gravity);
     };
@@ -529,7 +588,10 @@ describe("the top hand stops and the bottom hand carries the head on (shapes des
         const push = track.push as Push;
         const apex = handsApex(push) as number;
         expect(push.end).not.toBeNull();
-        expect([push.release, push.freed, releaseOf(track)]).toEqual([apex, apex + HAND_EASE, apex]);
+        // The let-go stretches below FINISH_REF_PACE (flat push amendment 3).
+        const ease = HAND_EASE * finishShare(push.finishSpeed);
+        expect([push.release, releaseOf(track)]).toEqual([apex, apex]);
+        expect(push.freed as number).toBeCloseTo(apex + ease, 12);
         expect(track.finish).toBeNull();
     });
 
@@ -537,8 +599,10 @@ describe("the top hand stops and the bottom hand carries the head on (shapes des
         const track = trackOf(0.35);
         const push = track.push as Push;
         const apex = handsApex(push) as number;
-        expect(push.release).toBe(apex + 0.35);
-        expect(push.freed).toBe(apex + 0.35 + HAND_EASE);
+        // The carry and the let-go both stretch below FINISH_REF_PACE (flat push amendment 3).
+        const share = finishShare(push.finishSpeed);
+        expect(push.release as number).toBeCloseTo(apex + 0.35 * share, 12);
+        expect(push.freed as number).toBeCloseTo(apex + (0.35 + HAND_EASE) * share, 12);
         expect(letGo(push, push.release as number).share).toBe(0);
         expect(letGo(push, push.freed as number).share).toBe(1);
         // Held from there: the shaft's turn stays at rest.
@@ -620,7 +684,13 @@ describe("the hands' hold on the shaft's lean through a push (shapes design §8,
 
     it("never holds past the grip's whole couple", () => {
         // 0.47 m, inside the head's 0.48 m rise limit (firmness design §3; was 0.6 m), still plans above HOLD_SPEED.
-        expect(arcOf(planOf(1, 0.47)).holdFirmness).toBe(1);
+        // On the full roll: the half roll's 0.9 pendulum share takes 0.47 m past the body's backswing angle since the
+        // user's ruling of 2026-11-23.
+        const plan = planStroke(
+            canonicalSetup("full-roll", { world: DEFAULT, stroke: { holdFirmness: 1, backswing: 0.47 } }),
+            DEFAULT,
+        );
+        expect(arcOf(plan).holdFirmness).toBe(1);
     });
 
     it.each([

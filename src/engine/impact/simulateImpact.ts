@@ -10,8 +10,10 @@
  * contact time. Integrates the impact and hands the balls over to phase 2.
  */
 import { CONTACT_TOLERANCE } from "../detect";
-import { dot, horizontal, length, sub, vec3, type Vec3 } from "../math/vec3";
-import { BALL_IDS, type BallId, type BallState, type BallStates, type World } from "../types";
+import { add, dot, horizontal, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
+import { stateAtTime } from "../sample";
+import { simulateFreeMotion } from "../simulate";
+import { BALL_IDS, type BallId, type BallState, type BallStates, type ShotResult, type World } from "../types";
 import { obstaclesOf, validateWorld } from "../world";
 import { lawFromContactTime } from "./contactLaw";
 import { headBottom, headLowestPoint, outsideObstacle } from "./contacts";
@@ -205,7 +207,7 @@ function validateDownswing(down: Downswing, n: Vec3): void {
  * through the push and its finish to the hands' rest (P2b.2b.2c.3b.1 design §5); a flex whose values (its hold's too,
  * if any) are
  * positive, its damping ratio at most 1; a positive pendulumForce (P2b.2b.2b.2b design §6), pushForce,
- * pushResponseTime, a positive gripLimit (P2b.2b.2b.3 design §5) and every hand–arm chain value (its gate rulings,
+ * a positive gripLimit (P2b.2b.2b.3 design §5) and every hand–arm chain value (its gate rulings,
  * 2026-10-11); the pivot's
  * velocity and acceleration in the swing plane, their component along the pitch axis within UNIT_TOLERANCE of their
  * size; and a downswing, if given, well formed (validateDownswing). The head need not start on the path.
@@ -249,6 +251,7 @@ function validateTrack(drive: TrackDrive): void {
     positive(coupling.period, "coupling.period");
     friction(coupling.dampingRatio, "coupling.dampingRatio");
     notBefore(coupling.relaxAt, "coupling.relaxAt");
+    positive(coupling.strikePeriod, "coupling.strikePeriod");
     if (!(hands.bottom > 0 && hands.bottom < arc.radius)) {
         fail(`hands.bottom must lie in (0, arc.radius) (got ${hands.bottom})`);
     }
@@ -311,8 +314,7 @@ function validateTrack(drive: TrackDrive): void {
     positive(hands.pendulumForce, "hands.pendulumForce");
     finiteNumber(hands.pushForce, "hands.pushForce");
     positive(hands.pushForce, "hands.pushForce");
-    finiteNumber(hands.pushResponseTime, "hands.pushResponseTime");
-    positive(hands.pushResponseTime, "hands.pushResponseTime");
+    positive(hands.pushBodyMass, "hands.pushBodyMass");
     finiteNumber(hands.gripLimit, "hands.gripLimit");
     positive(hands.gripLimit, "hands.gripLimit");
     for (const [key, value] of Object.entries(hands.chain)) {
@@ -606,6 +608,43 @@ function handedOver(
     return { ...run, handover: handed.balls, overlapCorrection: handed.overlapCorrection };
 }
 
+/** The halt margin (m) of followProjection's phase 2: far past any lawn, so that no ball halts in a follow-through. */
+export const PROJECTION_HALT_MARGIN = 1e3;
+
+/**
+ * The follow-through's catch projection on `world` (soft follow-through design §2.1): the balls `dt` after the impact's
+ * end, placed by the handover and carried on by phase 2 with no head. Phase 2 is run once per set of balls. Where the
+ * handover or phase 2 rejects them, the balls are carried on in a straight line at their velocity. The boundary does
+ * not halt them (PROJECTION_HALT_MARGIN): a halted ball would stand where it crossed, for the head to catch.
+ */
+export function followProjection(world: World): (balls: BallStates, dt: number) => BallStates {
+    const runs = new WeakMap<BallStates, ShotResult | null>();
+    const R = world.ball.radius;
+    const unbounded: World = { ...world, haltMargin: PROJECTION_HALT_MARGIN };
+    return (balls, dt) => {
+        let result = runs.get(balls);
+        if (result === undefined) {
+            try {
+                result = simulateFreeMotion(handover(balls, R, obstaclesOf(world)).balls, unbounded);
+            } catch {
+                result = null;
+            }
+            runs.set(balls, result);
+        }
+        const out: Partial<Record<BallId, BallState>> = {};
+        for (const id of BALL_IDS) {
+            const b = balls[id];
+            if (b !== undefined) {
+                out[id] =
+                    result === null
+                        ? { ...b, position: add(b.position, scale(b.velocity, dt)) }
+                        : stateAtTime(result, id, dt);
+            }
+        }
+        return out;
+    };
+}
+
 /**
  * Simulates the impact of `contact` on the balls at rest (design §3): validates, prepares, integrates and hands over.
  * Throws a RangeError on invalid input (validateImpact). Wiring into a whole shot is P2b.2's `simulateShot`.
@@ -619,7 +658,13 @@ export function simulateImpact(
     validateWorld(world);
     const sink = sinkSolver(world);
     validateImpact(contact, balls, world, sink);
-    return handedOver(integrate(prepareImpact(contact, balls, world, sink), options), world, contact, balls, sink);
+    return handedOver(
+        integrate({ ...prepareImpact(contact, balls, world, sink), project: followProjection(world) }, options),
+        world,
+        contact,
+        balls,
+        sink,
+    );
 }
 
 /**
@@ -638,6 +683,10 @@ export function simulateStroke(
     validateWorld(world);
     const sink = sinkSolver(world);
     validateImpact(contact, balls, world, sink);
-    const { run, follow } = integrateStroke(prepareImpact(contact, balls, world, sink), options, true);
+    const { run, follow } = integrateStroke(
+        { ...prepareImpact(contact, balls, world, sink), project: followProjection(world) },
+        options,
+        true,
+    );
     return { result: handedOver(run, world, contact, balls, sink), follow: follow as FollowThrough };
 }
