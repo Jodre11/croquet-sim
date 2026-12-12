@@ -1568,3 +1568,21 @@ Objective 6.52 → 37.50, pass 129 → 109, miss 31 → 49. Not adopted: the pac
 and a held, lossy contact at that pace keeps the two together, so the press carries the ball. C1F's Ω₁ stays open;
 what Gugan films (one push of about 5 ms, then no further impulse) needs the contact to end by the ball's run, not the
 hands'.
+
+## The check's hold steps the path (2026-12-12, engine 0.54.0, open)
+
+Since engine 0.52.0 the impact holds a check's pendulum from its window's end, as the follow-through always did
+(`holdPendulum`), and the hold freezes θ at once: where the pendulum still turns there (gravity's residual on a full
+check, the remaining rate on a part check), the path's pitch rate steps to 0. The hands test "converges on a full
+check" was narrowed to the window for it (PR #57). Probed (throwaway, reverted):
+
+- **The step is real.** With the test's probe reading the played (held) path rather than the plan, over the original
+  60 ms: the abrupt hold does not converge (socket error 2.54e-4 m at both steps); the rate eased to rest by the
+  smoothstep over 10 ms (θ running on 0.5·ω·10 ms) converges, and the card is unchanged.
+- **Not adopted:** the same ease in the follow-through's hold moves the stops' settling. Stop-ac's finish 0.163 →
+  0.240 s (balls bit-identical), a lightly braked drive passes FINISH_SPEED mid-swing and finishes unsettled, and two
+  tests that hold the pendulum "where it was" fail by design. The impact's and the follow-through's holds share one
+  track, so they cannot ease apart without a seam.
+
+**Open:** ease the hold in at both, with the follow-through's settling (FINISH_SPEED read against the held hands, not
+the plan's) and its tests reworked together; in the viewer, watch part-braked checks for a jerk at the window's end.
