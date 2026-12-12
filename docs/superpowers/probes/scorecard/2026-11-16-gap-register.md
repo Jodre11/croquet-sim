@@ -1660,3 +1660,16 @@ catches it, and the third contact lifts w₁ to 0.83 and drops the roll to 63 %,
 the third contact Ω₁ would read about 110 % but w₁/U about 0.53 (Gugan 0.667). The model reaches Gugan's w₁ by a
 late, sliding re-strike where Gugan films one push that leaves the ball rolling: the push must carry the ball longer
 in one contact, not catch it again. Earlier tries (the held re-catch above) made the head carry every roll's ball.
+- **Forces (2026-12-12):** the face, pitched down (its normal 0.86 along aim), drives the ball about 1.6 mm into the
+  bed, the turf bearing up to 104 N; its friction there (about −10 N along aim) slows the ball from 0.69 to 0.63 m/s
+  and spins it past rolling. The ball springs back out of the bed (vz +0.34 m/s) into the third contact, whose face
+  friction (−18 to −25 N along aim) takes the spin down as the ball rises along the face: the spin is lost to the
+  rebound against the face, not to the push. The user (2026-12-12): a smooth push of many micro-hits, felt as one long
+  contact, is the desirable shot; judge it by the ball's departure.
+
+## The pass roll's lean, 35° against 36°, re-run (2026-12-12, engine 0.56.0; kept at 36°)
+
+The user left the choice to "whichever works best". At 35° C25P is within reach and played, but badly: its striker's
+ball runs 48.5 m against the croqueted ball's 26.3 m (L2/L1 0.54, Gugan 1.15), w₁/U 0.892 against 0.557 (z +14.2),
+and C3P's v₂/U and C10P's w₁/U worsen slightly. Objective 6.52 → 6.61; pass 127 → 129, miss 31 → 28 only because
+C25P's unplayed rows each scored z 5. Kept at 36°: C25P stays out of the text book's reach (8.82 against 8.85 m/s).
