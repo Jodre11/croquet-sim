@@ -1652,3 +1652,12 @@ hands stop and draw the head back. The user ruled the late brake a playable tech
 - **Card:** objective 6.52, unchanged; pass 127, near 31, miss 31. The guard's baseline stays `2026-12-12-impact-drag`.
 - **The pass roll's dips (soft brake design §5, open) are gone:** drive −0.5 runs 0.01, 0.02, 0.03, 0.04, 0.06 m at
   p 0.05–0.175, and every type and drive in the sweep now carries further with power.
+
+## C1F's Ω₁ traced on engine 0.57.0 (2026-12-12, open)
+
+C1F (U 1.19 m/s) takes three face contacts: 9.99–10.79 ms (the strike), 12.11–13.19 ms and 17.35–18.59 ms, the read
+at 19.59 ms. Before the third the striker's ball runs at 0.63 m/s rolling at 113 %; the head, steady at 0.68 m/s,
+catches it, and the third contact lifts w₁ to 0.83 and drops the roll to 63 %, recovering to 74 % by the read. Without
+the third contact Ω₁ would read about 110 % but w₁/U about 0.53 (Gugan 0.667). The model reaches Gugan's w₁ by a
+late, sliding re-strike where Gugan films one push that leaves the ball rolling: the push must carry the ball longer
+in one contact, not catch it again. Earlier tries (the held re-catch above) made the head carry every roll's ball.
