@@ -1640,3 +1640,13 @@ check's departure-stage brake (soft brake design §5) gives way to it.
   −1.03).
 - **Re-pinned:** the pinned plays, the no-push baselines (balls within 0.5 mm/s), the push map's ratios and found-hold
   sample, the firmness test's least hold, and the drive's read-out w1 (1.39155).
+
+## The late brake eases back (2026-12-12, engine 0.57.0)
+
+Closes the last late hit above (impact drag design §4). Where the late brake's catch is immediate, the plan is already
+inside where the ball will lie, so the clock now eases it back to 5 mm short of the ball over 50 ms (assumptions): the
+hands stop and draw the head back. The user ruled the late brake a playable technique (2026-12-12).
+
+- **Sweep:** 180 of 180 clean (was 179). Drive −0.5 at p 0.05 draws its head back about 5 mm, at 0.23 m/s at most; the
+  only other change is full roll drive −0.5 at p 0.2, ratio 1.208 (was 1.209).
+- **Card:** objective 6.52, unchanged; pass 127, near 31, miss 31. The guard's baseline stays `2026-12-12-impact-drag`.
