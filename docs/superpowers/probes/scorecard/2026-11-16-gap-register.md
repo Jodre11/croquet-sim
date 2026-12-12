@@ -1740,3 +1740,29 @@ c·N_c × depth × chord width (c·N_c from the mat strength and the plough fact
   mat's own and only with the full rolls and the pass roll given up. A further try would hold coach.pass-roll and
   the full rolls' w₁/U as constraints in the fit, or put the wall's loss in the bed fit (A4R) and the drop tests
   first, so its strength is not a free scale.
+
+## The bed's wall at the mat's lower bound, refitted under the pass-roll ruling (2026-12-12, engine 0.57.0, reverted)
+
+The wall's strength cannot come from the bed fit: A4R and the drop tests meet the bed vertically, where a drag
+against horizontal travel never acts. The one source bounding it is the mat strength's, Mascitti et al.'s 73–138 kPa
+(reference `turfMatStrength`). The wall was pinned at its lower bound, c 73 kPa (×0.695 of the default 105 kPa,
+which left every shot short in E5), on the plastic unloading, and refitted. The lower bound is the weakest wall the
+sources allow and so the kindest to the fit: a fit there is not a measure of the wall. The source's vane shears the
+root mat; a ball pressing its own dent may meet less.
+
+- **The fit now holds the user's rulings** (`RULINGS` in `scripts/scorecardFit.ts`, kept): each ruling's z² is added
+  to the fit's cost at weight 25. The first is coach.pass-roll, which the plough refit had given up.
+- **Refit** (66 evaluations, converged; `2026-12-12-wall-fit.jsonl`, card `2026-12-12-wall-fit-best`): objective
+  4.69 (springy bed 6.52), coach.pass-roll 0.972 (pass), at faceFriction 0.257, ballBallFriction 0.169,
+  tangentialStiffnessRatio 0.406, handCouplingPeriod 0.0591, handCouplingDampingRatio 0.750, armMass 0.900,
+  ballTurfSliding 0.803. Pass 122, near 39, miss 28 (was 127, 32, 30); 31 rows better, 36 worse.
+  - Better: the half rolls' distances and spin (C3H L1 4.36 → 3.05 m against 3.12, Ω₁ 135 → 65 %; C10H L1 11.5 →
+    7.69 m against 7.83, Ω₁ 113 → 86 %); C3P v₂/U, C10P w₁/U; C25P played clean (its unplayed rows' z 5 gone, much
+    of the objective's gain).
+  - Worse: the full rolls (C10F w₁/U z −0.60 → −2.32, C25F −0.44 → −1.84, C3F lawn L1 z 0.09 → −1.07); C1F
+    (v₂/U z −3.03, lawn L1 0.68 m against 1.21, rise 1.6 mm); C3H w₁/U 0.50 (z 7.4, the striker's ball keeps its
+    speed); C25P w₁/U 0.878 (z 13.6, L2/L1 0.72, the striker's ball outrunning the croqueted one as at 35°).
+- **Not adopted:** the half rolls come right only with the full rolls and C1F given up, and five more rows leave
+  pass than the springy bed. The wall slows every roll's balls alike, where only the half rolls need it. Every
+  variant of the bed tried (plastic, faster unloading, plough at 0.3 and 0.695) trades the half rolls against the
+  full rolls: the difference between them looks like the stroke's, not the turf's.
