@@ -58,3 +58,30 @@ and within 0.1 z on every row; objective 6.52, pass 129, near 29, miss 31.
 
 **Still open.** The pass roll at drive −0.5, p 0.125 (29.1.6.1); the soft pass roll does not pass (ratio above 1
 below p 0.3); C1F's Ω₁.
+
+## 5. Amendment: the check's brake (engine 0.54.0)
+
+The last fault, the pass roll at drive −0.5, p 0.125 (29.1.6.1), was caught during the push, not the finish: a part
+brake's hands carry the held head on through the push at about 0.15 m/s while the ball, slowed by its hop, runs at
+0.13 m/s, and at the push's end the face is already 26 mm past where the ball will rest. The finish-stage brake never
+sees it.
+
+- **The brake reads the engine's head–ball contact** (`headBallContact`) against the projected rest centre, not a face
+  estimate along aim: the pass roll's tilted head put its face 36 mm off.
+- **A check brakes from its departure** (`retimeFinish`'s departure stage, given the rest): a check presses nothing, so
+  the ball's projection at departure stands. A roll's departure stage does not read the rest: there the push drives the
+  ball on, and braking on the departure's projection shortened soft rolls erratically (full roll p 0.125: 0.02 m).
+- **Where the margin cannot be kept** (the ball will rest within BRAKE_MARGIN of the face as it departs), the head
+  stops halfway to where it would first touch the ball; where it would touch it at once, over one RETIME_STEP.
+- **A braked finish of any kind** ends once stopped and at rest with the hands, and its follow-through cap counts from
+  the brake's stop, as a plan that never reaches its release would otherwise run on without end.
+
+**Assumption B4.** The departure-stage brake for checks only.
+
+**Results.** The soft sweep (`2026-12-12-sweep-check-brake.txt`): every play clean. Only drive −0.5 plays changed
+beyond a hundredth: soft part-brake checks run shorter (full roll p 0.05–0.15: 0.01, 0.04, 0.06, 0.07 m, were 0.03,
+0.07, 0.10, 0.13), and the pass roll's dips once (p 0.125: 0.04 m, p 0.15: 0.03). Card `2026-12-12-check-brake`, the
+guard's baseline: identical (objective 6.52; pass 129, near 29, miss 31).
+
+**Open.** The part-brake check's dip: a player watching the ball would brake when it is about to be caught, not from
+the departure's projection; re-reading the ball through the push would follow that.

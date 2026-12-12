@@ -1549,3 +1549,10 @@ and scales with the contact speed below it (scaling from 3 m/s, as the reach doe
 Gugan's 0.667). The soft sweep: one play not clean, as before; at each type's own drive the distances now rise with
 power (the full roll at p 0.05 runs 0.03 m, was 0.91). Card `2026-12-12-soft-brake`, the guard's baseline: identical
 to `2026-12-12-hands-after-strike` within 0.1 z.
+
+## The check's brake (2026-12-12, engine 0.54.0)
+
+Soft brake design §5. The pass roll at drive −0.5, p 0.125, the soft sweep's last fault, was caught during the push:
+a check now brakes from its departure where its held head would reach the ball at rest, read by the head–ball contact.
+Every soft-sweep play is clean. Open: soft part-brake checks run shorter, and the pass roll's dips once (p 0.125
+0.04 m, p 0.15 0.03). Card `2026-12-12-check-brake`, the guard's baseline: identical.

@@ -27,6 +27,7 @@
  */
 import { contactReference } from "../../reference/index";
 import { atan2, exp, sinCos } from "../math/elementary";
+import { headBallContact } from "./contacts";
 import { ZERO, add, cross, dot, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
 import { flexForce, flexGains, gripGains } from "./flex";
 import { liftAt, type Lowering } from "./lift";
@@ -1468,7 +1469,7 @@ export function retimeFinish(
     head: MalletHead,
     ballPace: (t: number) => number,
     start?: number,
-    ballBack?: (t: number) => number,
+    ballRest?: RestingBall,
 ): PreparedTrack {
     const { anchor, push } = track;
     if (
@@ -1499,6 +1500,17 @@ export function retimeFinish(
     if (!Number.isFinite(span.from) || !Number.isFinite(span.to) || !(span.to > span.from)) {
         return track;
     }
+    // The soft-shot brake: where the head would come up to the striker's ball at rest within the span, its clock
+    // eases from the rate it runs at to rest, the plan advancing half that rate over the ease; such a clock is final.
+    const brake = ballRest === undefined ? null : stopShort(bare, head, span, ballRest);
+    if (brake !== null) {
+        const k0 = prior === undefined ? 1 : finishClockAt(prior, from).ds;
+        const ease = (2 * Math.max(brake - span.from, 0)) / k0;
+        if (ease > 0) {
+            const stop: FinishClock = prior === undefined ? { at: from, k: 0, ease } : { at: from, k: 0, ease, prior };
+            return { ...track, anchor: { ...anchor, finish: stop } };
+        }
+    }
     const along = (t: number): number => dot(headOnPath(bare, head, t).position, aim);
     const travel = along(span.to) - along(span.from);
     let fastest = 0;
@@ -1522,16 +1534,6 @@ export function retimeFinish(
     }
     c = Math.max(c, 0.5 * first);
     const k = Math.min(1, c / fastest);
-    const brake = early || ballBack === undefined ? null : stopShort(bare, head, span, ballBack);
-    if (brake !== null) {
-        // The rate eases from the one it runs at to rest, the plan advancing half that rate over the ease.
-        const k0 = prior === undefined ? 1 : finishClockAt(prior, from).ds;
-        const ease = (2 * Math.max(brake - span.from, 0)) / k0;
-        if (ease > 0) {
-            const stop: FinishClock = prior === undefined ? { at: from, k: 0, ease } : { at: from, k: 0, ease, prior };
-            return { ...track, anchor: { ...anchor, finish: stop } };
-        }
-    }
     if (prior !== undefined) {
         // The finish eases from the departure's rate to its own, back towards the plan's where the ball allows.
         return { ...track, anchor: { ...anchor, finish: { at: from, k, ease: push.finish.ease, prior } } };
@@ -1554,41 +1556,60 @@ export function brakedAt(track: PreparedTrack): number | null {
 /** The gap (m) the soft-shot brake leaves between the face and the striker's ball at rest (assumption). */
 export const BRAKE_MARGIN = 0.01;
 
-/** How far ahead (s) the striker's ball is projected to find where it rests. */
-const REST_HORIZON = 10;
+/** The striker's ball at rest, as the soft-shot brake reads it: its centre (m) and radius (m). */
+export interface RestingBall {
+    readonly centre: Vec3;
+    readonly radius: number;
+}
 
 /**
  * The soft-shot brake (soft brake design; the user's account of 2026-11-20, very soft shots braked against a double
- * hit): the plan time (s, on `bare`'s clock) at which the face, travelling the finish over `span`, would come within
- * BRAKE_MARGIN of the back of the striker's ball at rest (`ballBack`, along aim, read REST_HORIZON on), or null where
- * the finish stays short of it. The face is read as the head's centre plus half its length along aim.
+ * hit): the plan time (s, on `bare`'s clock) by which the head, travelling its path over `span`, is to stop short of
+ * the striker's ball at rest (`rest`), or null where it never reaches it. It stops where it would first touch the ball
+ * drawn BRAKE_MARGIN back along aim; where it already would at the span's start, halfway to where it would first touch
+ * the ball itself; where it touches that at the start, at once.
  */
 function stopShort(
     bare: PreparedTrack,
     head: MalletHead,
     span: { readonly from: number; readonly to: number },
-    ballBack: (t: number) => number,
+    rest: RestingBall,
 ): number | null {
-    const { aim } = bare.arc;
-    const limit = ballBack(span.from + REST_HORIZON) - BRAKE_MARGIN;
-    const face = (t: number): number => dot(headOnPath(bare, head, t).position, aim) + head.length / 2;
-    if (face(span.to) < limit) {
-        return null;
-    }
-    if (face(span.from) >= limit) {
-        return span.from;
-    }
-    let lo = span.from;
-    let hi = span.to;
-    for (let i = 0; i < 60 && hi - lo > 1e-6; i++) {
-        const mid = (lo + hi) / 2;
-        if (face(mid) < limit) {
-            lo = mid;
-        } else {
-            hi = mid;
+    const firstTouch = (margin: number): number | null => {
+        const centre = sub(rest.centre, scale(bare.arc.aim, margin));
+        const touches = (t: number): boolean =>
+            headBallContact(headOnPath(bare, head, t), head, centre, rest.radius) !== null;
+        if (touches(span.from)) {
+            return span.from;
         }
+        let lo = span.from;
+        let hi = span.from;
+        for (let t = span.from + RETIME_STEP; hi === span.from; t += RETIME_STEP) {
+            const at = Math.min(t, span.to);
+            if (touches(at)) {
+                hi = at;
+            } else if (at >= span.to) {
+                return null;
+            } else {
+                lo = at;
+            }
+        }
+        for (let i = 0; i < 40 && hi - lo > 1e-6; i++) {
+            const mid = (lo + hi) / 2;
+            if (touches(mid)) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        return lo;
+    };
+    const short = firstTouch(BRAKE_MARGIN);
+    if (short === null || short > span.from) {
+        return short;
     }
-    return lo;
+    const touch = firstTouch(0);
+    return touch === null ? null : span.from + Math.max((touch - span.from) / 2, RETIME_STEP);
 }
 
 /**

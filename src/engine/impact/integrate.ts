@@ -123,6 +123,7 @@ import {
     releaseLift,
     retimeFinish,
     brakedAt,
+    type RestingBall,
     releaseOf,
     newGripState,
     pathAt,
@@ -451,6 +452,11 @@ function finished(
     watch: SwingWatch,
 ): boolean {
     const { push } = plan;
+    const braked = brakedAt(plan);
+    if (braked !== null && t >= braked) {
+        // The soft-shot brake's clock has stopped the plan short of the ball (soft brake design).
+        return length(sub(state.velocity, handsAt(plan, t).velocity)) < FINISH_SPEED;
+    }
     if (kind === "check") {
         // Moving hands carry a held head with them, at rest relative to them at once: wait for the hands' apex, or,
         // where a full brake stops them short of the push's length (soft roll brake, 2026-12-07), their brake's end.
@@ -466,10 +472,6 @@ function finished(
         return push === null && rate <= 0;
     }
     if (push !== null) {
-        const braked = brakedAt(plan);
-        if (braked !== null && t >= braked) {
-            return length(sub(state.velocity, handsAt(plan, t).velocity)) < FINISH_SPEED;
-        }
         return planned >= (push.freed as number);
     }
     if (planned < release) {
@@ -1325,7 +1327,7 @@ function strokeOnce(
                     head,
                     strikerPace(setup, balls, grip.striker, played.arc.aim, t),
                     undefined,
-                    strikerBack(setup, balls, grip.striker, played.arc.aim, t),
+                    strikerRest(setup, balls, grip.striker),
                 );
             }
             hand = handLoad(played ?? plan, state, head, t, grip, dt);
@@ -1430,6 +1432,7 @@ function strokeOnce(
                             head,
                             strikerPace(setup, balls, grip.striker, played.arc.aim, t),
                             t,
+                            strikerRest(setup, balls, grip.striker),
                         );
                         if (paced !== neutral) {
                             played = paced;
@@ -1438,6 +1441,7 @@ function strokeOnce(
                         played = reanchor(played, head, state, t);
                         // The head never outpaces the ball it has sent, from the departure on, not only through the
                         // finish (hands after the strike design §2); the finish's own re-time follows at the push's end.
+                        // The ball's rest is not read here: the push that follows drives it on (soft brake design §2).
                         played = retimeFinish(
                             played,
                             head,
@@ -1642,7 +1646,7 @@ function strokeOnce(
             head,
             strikerPace(setup, balls, grip.striker, played.arc.aim, steps * dt),
             undefined,
-            strikerBack(setup, balls, grip.striker, played.arc.aim, steps * dt),
+            strikerRest(setup, balls, grip.striker),
         );
     }
     return {
@@ -1682,35 +1686,25 @@ function strikerPace(
     };
 }
 
+/** How far ahead (s) the striker's ball is projected to find where it rests. */
+const REST_HORIZON = 10;
+
 /**
- * The back of the striker's ball along `aim` (m) at real time t, its centre less R, carried on as strikerPace carries
- * its pace (the soft-shot brake's rest point; soft brake design).
+ * The centre of the striker's ball at rest, carried on by `setup.project` (the soft-shot brake's rest point; soft brake
+ * design), or undefined where there is no projection or no striker's ball.
  */
-function strikerBack(
-    setup: ImpactSetup,
-    balls: readonly BallState[],
-    striker: number | null,
-    aim: Vec3,
-    now: number,
-): (t: number) => number {
+function strikerRest(setup: ImpactSetup, balls: readonly BallState[], striker: number | null): RestingBall | undefined {
     const ball = striker === null ? undefined : balls[striker];
-    const R = setup.ball.radius;
-    if (striker === null || ball === undefined) {
-        return () => Infinity;
-    }
     const { project } = setup;
-    if (project === undefined) {
-        return () => dot(ball.position, aim) - R;
+    if (striker === null || ball === undefined || project === undefined) {
+        return undefined;
     }
     const states: BallStates = {};
     balls.forEach((b, i) => {
         states[(setup.balls[i] as ImpactBall).id] = b;
     });
-    const id = (setup.balls[striker] as ImpactBall).id;
-    return (t) => {
-        const projected = project(states, Math.max(t - now, 0))[id];
-        return projected === undefined ? Infinity : dot(projected.position, aim) - R;
-    };
+    const rest = project(states, REST_HORIZON)[(setup.balls[striker] as ImpactBall).id];
+    return rest === undefined ? undefined : { centre: rest.position, radius: setup.ball.radius };
 }
 
 /** Integrates the impact from `setup` until it ends (see the file header). */
@@ -1756,7 +1750,7 @@ function continueStroke(
     // The plan's instants are read through the re-anchor's warp, where the warped plan reaches them (roll launch design
     // §3.1): a slowed plan reaches its release, its push's end and its finish later.
     const capFrom = plan.push !== null && plan.push.release !== null ? plan.push.release : plan.arc.contactAt;
-    const cap = anchoredTime(plan, capFrom) + FOLLOW_CAP;
+    const cap = Math.min(anchoredTime(plan, capFrom), brakedAt(plan) ?? Infinity) + FOLLOW_CAP;
     const releaseAt = anchoredTime(plan, releaseTime(plan));
     const headWeight = vec3(0, 0, 0 - head.mass * setup.gravity);
     const shaft = shaftWeightOf(head, setup.gravity);
