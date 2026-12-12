@@ -1556,3 +1556,59 @@ Soft brake design §5. The pass roll at drive −0.5, p 0.125, the soft sweep's 
 a check now brakes from its departure where its held head would reach the ball at rest, read by the head–ball contact.
 Every soft-sweep play is clean. Open: soft part-brake checks run shorter, and the pass roll's dips once (p 0.125
 0.04 m, p 0.15 0.03). Card `2026-12-12-check-brake`, the guard's baseline: identical.
+
+## The held re-catch, re-run with the hands after the strike (2026-12-12, engine 0.54.0, throwaway, reverted)
+
+The second contact design (§8) put C1F's Ω₁ down to the hands, which had no law to yield to a ball running at the
+head's pace; the hands after the strike gave them one (the head never outpaces the ball from the departure on). Its
+candidate (a) re-run on the full card: a face re-closure below 1 m/s takes restitution 0.3. C1F's Ω₁ 74 → 101 %
+(z −2.59 → +0.12), but the head carries the ball again: w₁/U C10F 0.997 (Gugan 0.569), C10P 0.941 (0.520), C3H 1.08
+(0.380); Table 5's stops' w₁/W 1.2–1.25 against 1.6–1.85; Gugan 5's drive 6.16 against 4.23; C3H no longer clean.
+Objective 6.52 → 37.50, pass 129 → 109, miss 31 → 49. Not adopted: the pace cap slows the head to the ball's pace,
+and a held, lossy contact at that pace keeps the two together, so the press carries the ball. C1F's Ω₁ stays open;
+what Gugan films (one push of about 5 ms, then no further impulse) needs the contact to end by the ball's run, not the
+hands'.
+
+## The check's hold steps the path (2026-12-12, engine 0.54.0, open)
+
+Since engine 0.52.0 the impact holds a check's pendulum from its window's end, as the follow-through always did
+(`holdPendulum`), and the hold freezes θ at once: where the pendulum still turns there (gravity's residual on a full
+check, the remaining rate on a part check), the path's pitch rate steps to 0. The hands test "converges on a full
+check" was narrowed to the window for it (PR #57). Probed (throwaway, reverted):
+
+- **The step is real.** With the test's probe reading the played (held) path rather than the plan, over the original
+  60 ms: the abrupt hold does not converge (socket error 2.54e-4 m at both steps); the rate eased to rest by the
+  smoothstep over 10 ms (θ running on 0.5·ω·10 ms) converges, and the card is unchanged.
+- **Not adopted:** the same ease in the follow-through's hold moves the stops' settling. Stop-ac's finish 0.163 →
+  0.240 s (balls bit-identical), a lightly braked drive passes FINISH_SPEED mid-swing and finishes unsettled, and two
+  tests that hold the pendulum "where it was" fail by design. The impact's and the follow-through's holds share one
+  track, so they cannot ease apart without a seam.
+
+- **Re-tried with the settling read against the held hands** (the follow-through's finish and the settle test reading `handsAt` on the held path): no change. The lightly braked drive at −0.25 finishes at about 0.14 s, not 0.66 s, its head passing FINISH_SPEED mid-swing (0.24 m/s against the hands 20 ms before its finish): the eased hold breaks the head away from the grip. Traced (the follow-through, head against the held hands): with the abrupt hold the head slows from 0.31 m/s and settles by 35 ms; with the ease (ω 1.14 rad/s at the hold) the impact ends later (the hold from 9.4 ms, not 5.0), the head re-accelerates to 0.75 m/s at 60 ms with the hands still, and `follow-grip-limit` is raised. Not a damping matter: the hold's `from` is given in real time but read against the plan's time in `pendulumAt`, harmless for a constant θ and not for an eased one; check that first.
+
+**Open:** ease the hold in at both, with the follow-through's settling (FINISH_SPEED read against the held hands, not
+the plan's) and its tests reworked together; in the viewer, watch part-braked checks for a jerk at the window's end.
+
+## The impact's ball rolls without the lawn's resistance (2026-12-12, engine 0.54.0, open)
+
+The impact phase has no rolling resistance: a ball on the bed keeps its pace however long the impact runs (phase 2's
+law, `rollingDecelAt`, acts only after it). Over a strike's few milliseconds that is nothing; in a soft shot the impact
+is held open for hundreds of milliseconds while the head stays near the ball. The pass roll at drive −0.5, p 0.125 (the
+fault the check's brake removes): its ball holds 0.127 m/s through 240 ms of impact while phase 2 projects it to rest
+within 20 mm, and the head rides 2–5 mm behind it. Two throwaway trials, reverted:
+
+- **A late brake** (a check reading the ball every 2 ms through its push and braking only when a brake over 20 ms at
+  the next look would not stop it short): never fires. The ball's projected rest stays 20 mm ahead as the ball runs
+  on, and the catch comes from the real head, which lags its planned path by up to 6 mm on the hands' flex and then
+  closes up at 0.05 m/s; every brake here reads the planned path.
+- **The lawn's rolling resistance in the impact** (a couple about the axis across the ball's travel, (7/5)·m·R·a(u),
+  scaled by the bed's share of the weight, so that a rolling ball slows at phase 2's rate): with the departure brake,
+  two new faults at the rolls' own drive (full roll p 0.1, pass roll at drive 0.5, p 0.1; caught at 183 ms in the
+  push); with the late brake, for checks or for every kind, four and still the full roll's. Most rows move by a
+  hundredth or less.
+
+- **With the couple, re-run:** the departure brake for every kind (the projection at the departure now agrees with the impact's ball): every play clean, but the full roll at p 0.125 runs 0.01 m (p 0.1: 0.05) and the pass roll at drive 0.5, p 0.125, 0.03 m (p 0.1: 0.05). The late brake for every kind instead: the same four faults as above, and the same p 0.125 dips, which come with the couple, not the brake.
+
+**Open, one design:** the impact's ball given the lawn's resistance, with the brake reading the real head's gap to the
+ball, not the planned path's; then the departure-stage brake for checks (§5 of the soft brake design) and the part-
+brake checks' short runs re-judged.
