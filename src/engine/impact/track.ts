@@ -1468,6 +1468,7 @@ export function retimeFinish(
     head: MalletHead,
     ballPace: (t: number) => number,
     start?: number,
+    ballBack?: (t: number) => number,
 ): PreparedTrack {
     const { anchor, push } = track;
     if (
@@ -1521,6 +1522,16 @@ export function retimeFinish(
     }
     c = Math.max(c, 0.5 * first);
     const k = Math.min(1, c / fastest);
+    const brake = early || ballBack === undefined ? null : stopShort(bare, head, span, ballBack);
+    if (brake !== null) {
+        // The rate eases from the one it runs at to rest, the plan advancing half that rate over the ease.
+        const k0 = prior === undefined ? 1 : finishClockAt(prior, from).ds;
+        const ease = (2 * Math.max(brake - span.from, 0)) / k0;
+        if (ease > 0) {
+            const stop: FinishClock = prior === undefined ? { at: from, k: 0, ease } : { at: from, k: 0, ease, prior };
+            return { ...track, anchor: { ...anchor, finish: stop } };
+        }
+    }
     if (prior !== undefined) {
         // The finish eases from the departure's rate to its own, back towards the plan's where the ball allows.
         return { ...track, anchor: { ...anchor, finish: { at: from, k, ease: push.finish.ease, prior } } };
@@ -1532,6 +1543,52 @@ export function retimeFinish(
         ? { at: from, k, ease: push.finish.ease, departure: true }
         : { at: from, k, ease: push.finish.ease };
     return { ...track, anchor: { ...anchor, finish: clock } };
+}
+
+/** The real time (s) at which `track`'s braked finish (a clock eased to rest) has stopped, or null for none. */
+export function brakedAt(track: PreparedTrack): number | null {
+    const clock = track.anchor?.finish;
+    return clock !== undefined && clock.k === 0 ? clock.at + clock.ease : null;
+}
+
+/** The gap (m) the soft-shot brake leaves between the face and the striker's ball at rest (assumption). */
+export const BRAKE_MARGIN = 0.01;
+
+/** How far ahead (s) the striker's ball is projected to find where it rests. */
+const REST_HORIZON = 10;
+
+/**
+ * The soft-shot brake (soft brake design; the user's account of 2026-11-20, very soft shots braked against a double
+ * hit): the plan time (s, on `bare`'s clock) at which the face, travelling the finish over `span`, would come within
+ * BRAKE_MARGIN of the back of the striker's ball at rest (`ballBack`, along aim, read REST_HORIZON on), or null where
+ * the finish stays short of it. The face is read as the head's centre plus half its length along aim.
+ */
+function stopShort(
+    bare: PreparedTrack,
+    head: MalletHead,
+    span: { readonly from: number; readonly to: number },
+    ballBack: (t: number) => number,
+): number | null {
+    const { aim } = bare.arc;
+    const limit = ballBack(span.from + REST_HORIZON) - BRAKE_MARGIN;
+    const face = (t: number): number => dot(headOnPath(bare, head, t).position, aim) + head.length / 2;
+    if (face(span.to) < limit) {
+        return null;
+    }
+    if (face(span.from) >= limit) {
+        return span.from;
+    }
+    let lo = span.from;
+    let hi = span.to;
+    for (let i = 0; i < 60 && hi - lo > 1e-6; i++) {
+        const mid = (lo + hi) / 2;
+        if (face(mid) < limit) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
 }
 
 /**
@@ -1628,7 +1685,7 @@ function finishClockInverse(clock: FinishClock, sigma: number): number {
         }
         const end = finishClockAt(clock, at + ease).s;
         if (sigma >= end) {
-            return at + ease + (sigma - end) / k;
+            return k > 0 ? at + ease + (sigma - end) / k : sigma > end ? Infinity : at + ease;
         }
         let lo = at;
         let hi = at + ease;
@@ -1647,7 +1704,7 @@ function finishClockInverse(clock: FinishClock, sigma: number): number {
     }
     const top = at + ease * (1 - 0.5 * (1 - k));
     if (sigma >= top) {
-        return at + ease + (sigma - top) / k;
+        return k > 0 ? at + ease + (sigma - top) / k : sigma > top ? Infinity : at + ease;
     }
     let lo = at;
     let hi = at + ease;

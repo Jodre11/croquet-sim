@@ -1539,3 +1539,13 @@ projected catch of the stopped ball holds the impact open to 3.3 s, and inside t
 striker's ball will stop within the head's remaining finish, the hands stop the head short of it, rather than the
 re-time's floor. Then the press scaled as above. The patch is not kept; the change is the one line in `buildContact`'s
 drive (`pushForce` × min(1, U/REACH_REF_SPEED)).
+
+## The soft-shot brake and the soft press (2026-12-12, engine 0.53.0)
+
+Design `docs/superpowers/specs/2026-12-12-soft-brake-design.md`, on working assumptions. Where the head's finish would
+reach within 10 mm of the striker's ball at rest, the finish's clock eases to rest and the head stops short (the user's
+very soft shots, braked against a double hit, 2026-11-20). A roll's press is held in full down to 1.2 m/s, C1F's U,
+and scales with the contact speed below it (scaling from 3 m/s, as the reach does, took C1F's w₁/U to 0.621 against
+Gugan's 0.667). The soft sweep: one play not clean, as before; at each type's own drive the distances now rise with
+power (the full roll at p 0.05 runs 0.03 m, was 0.91). Card `2026-12-12-soft-brake`, the guard's baseline: identical
+to `2026-12-12-hands-after-strike` within 0.1 z.

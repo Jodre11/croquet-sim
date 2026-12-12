@@ -122,6 +122,7 @@ import {
     reanchor,
     releaseLift,
     retimeFinish,
+    brakedAt,
     releaseOf,
     newGripState,
     pathAt,
@@ -465,6 +466,10 @@ function finished(
         return push === null && rate <= 0;
     }
     if (push !== null) {
+        const braked = brakedAt(plan);
+        if (braked !== null && t >= braked) {
+            return length(sub(state.velocity, handsAt(plan, t).velocity)) < FINISH_SPEED;
+        }
         return planned >= (push.freed as number);
     }
     if (planned < release) {
@@ -1315,7 +1320,13 @@ function strokeOnce(
                 plannedTime(played, t) >= played.push.end
             ) {
                 timed = true;
-                played = retimeFinish(played, head, strikerPace(setup, balls, grip.striker, played.arc.aim, t));
+                played = retimeFinish(
+                    played,
+                    head,
+                    strikerPace(setup, balls, grip.striker, played.arc.aim, t),
+                    undefined,
+                    strikerBack(setup, balls, grip.striker, played.arc.aim, t),
+                );
             }
             hand = handLoad(played ?? plan, state, head, t, grip, dt);
             drive = hand.force;
@@ -1626,7 +1637,13 @@ function strokeOnce(
         return { run: done, follow: null };
     }
     if (!timed && played?.anchor !== undefined) {
-        played = retimeFinish(played, head, strikerPace(setup, balls, grip.striker, played.arc.aim, steps * dt));
+        played = retimeFinish(
+            played,
+            head,
+            strikerPace(setup, balls, grip.striker, played.arc.aim, steps * dt),
+            undefined,
+            strikerBack(setup, balls, grip.striker, played.arc.aim, steps * dt),
+        );
     }
     return {
         run: done,
@@ -1662,6 +1679,37 @@ function strikerPace(
     return (t) => {
         const projected = project(states, Math.max(t - now, 0))[id];
         return projected === undefined ? 0 : dot(projected.velocity, aim);
+    };
+}
+
+/**
+ * The back of the striker's ball along `aim` (m) at real time t, its centre less R, carried on as strikerPace carries
+ * its pace (the soft-shot brake's rest point; soft brake design).
+ */
+function strikerBack(
+    setup: ImpactSetup,
+    balls: readonly BallState[],
+    striker: number | null,
+    aim: Vec3,
+    now: number,
+): (t: number) => number {
+    const ball = striker === null ? undefined : balls[striker];
+    const R = setup.ball.radius;
+    if (striker === null || ball === undefined) {
+        return () => Infinity;
+    }
+    const { project } = setup;
+    if (project === undefined) {
+        return () => dot(ball.position, aim) - R;
+    }
+    const states: BallStates = {};
+    balls.forEach((b, i) => {
+        states[(setup.balls[i] as ImpactBall).id] = b;
+    });
+    const id = (setup.balls[striker] as ImpactBall).id;
+    return (t) => {
+        const projected = project(states, Math.max(t - now, 0))[id];
+        return projected === undefined ? Infinity : dot(projected.position, aim) - R;
     };
 }
 
