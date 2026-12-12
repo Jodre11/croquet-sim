@@ -304,14 +304,14 @@ describe("the map's found firmness (firmness design §5, A7 item 4)", () => {
         // shrinks to its floor share, and its head no longer holds the impact open; admissible at firmness 0, one
         // pass, ratio 1.175. Gap register, the third refit (engine 0.42.0; was 1.1745): 1.2430. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
         // was 1.2430): 1.0200. Hands after the strike design §4 (engine 0.52.0; was 1.0200): 1.0261. Soft brake design
-        // §4 (engine 0.53.0; was 1.0261): the press scaled below 1.2 m/s, 1.1466, inside the band 1.0–1.2.
+        // §4 (engine 0.53.0; was 1.0261): the press scaled below 1.2 m/s, 1.1466, inside the band 1.0–1.2. Soft brake design §5 (engine 0.54.0; was 1.1466): 1.1309.
         const sample = playSample("full-roll", textBook("full-roll"), 0.1, [10]);
         expect(sample.klass).toBeNull();
         expect(sample.reason).toBeNull();
         expect(sample.passes).toBe(1);
         expect(sample.firmness).toBe(0);
         expect(sample.sigma).toBe(0);
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1466, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1309, 4);
         expect(sample.followCap).toBe(false);
     });
 
