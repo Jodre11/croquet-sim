@@ -46,7 +46,7 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             faceHalfHeight: faceHalfHeight(headShapeOf(mallet.head)),
         });
         expect(Math.abs(plan.lean - lean)).toBeLessThanOrEqual(1e-12);
-        expect([plan.drive, plan.handReach, plan.window, plan.onset, plan.split]).toEqual([1, 0.025, 0.02, 0, 0]);
+        expect([plan.drive, plan.handReach, plan.window, plan.onset, plan.split]).toEqual([0.25, 0.025, 0.02, 0, 0]);
         expect(textBook("pass-roll").split).toBe((PASS_SPLIT * Math.PI) / 180);
     });
 
