@@ -1612,3 +1612,14 @@ within 20 mm, and the head rides 2–5 mm behind it. Two throwaway trials, rever
 **Open, one design:** the impact's ball given the lawn's resistance, with the brake reading the real head's gap to the
 ball, not the planned path's; then the departure-stage brake for checks (§5 of the soft brake design) and the part-
 brake checks' short runs re-judged.
+
+## The check's hold eased in (2026-12-12, engine 0.55.0)
+
+Closes "the check's hold steps the path" above. The follow-through held a check afresh from the impact's end, a real
+time read as the plan's, so the pendulum ran on between the impact's hold and its own: harmless while the hold froze
+θ at once, and the cause of the eased hold's breakaway (PR #61 keeps the impact's hold through the follow-through).
+With that seam closed, the hold's rate now eases to rest by the smoothstep over HOLD_EASE, 10 ms (assumption), θ
+running on half the rate times the ease, so the path's pitch rate never steps. The hands test "converges on a full
+check" runs over its full 60 ms again, its probe reading the path the impact plays. Stop-ac's baseline re-captured:
+balls unchanged, the finish 0.16287 → 0.16294 s. The card is identical to `2026-12-12-check-brake`, the guard's
+baseline.

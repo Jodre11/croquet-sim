@@ -580,11 +580,11 @@ export interface PreparedTrack {
      */
     readonly finish: FreePendulum | null;
     /**
-     * A stop's hold (holdPendulum): the pendulum held at θ (rad) from `from` (s) on; null otherwise. It lives on the
-     * track, not the free table, so a check on a fully held slope, which has no table, holds too (P2b.2b.2c.3a A2
-     * item 7).
+     * A stop's hold (holdPendulum): from `from` (s) the pendulum's rate eases from `omega` (rad/s) to rest over
+     * HOLD_EASE, from θ `theta` (rad); null otherwise. It lives on the track, not the free table, so a check on a fully
+     * held slope, which has no table, holds too (P2b.2b.2c.3a A2 item 7).
      */
-    readonly held: { readonly from: number; readonly theta: number } | null;
+    readonly held: { readonly from: number; readonly theta: number; readonly omega: number } | null;
     /** The swung body: the mallet with both hands' skin at their grips (carryBody; P2b.2b.2c.3a A2 item 4). */
     readonly body: SwungBody;
     /** The swung body once the bottom hand has let go, with the top hand's skin alone. */
@@ -2062,7 +2062,7 @@ function pendulumAt(track: PreparedTrack, t: number): Swing {
     }
     const tw = arc.arcStart + arc.window;
     if (held !== null && t > tw && t >= held.from) {
-        return { theta: held.theta, omega: 0, alpha: 0 };
+        return heldSwing(held, t);
     }
     // From the release the finish's free swing (shapes design §2), on a stroke with no push; before it, and throughout
     // a push, as planned and carried by the bottom hand (ruling 14).
@@ -2168,8 +2168,31 @@ function heldPath(track: PreparedTrack, t: number, tw: number, thetaEnd: number,
  * (λ = 1) θ is the held path's (P2b.2b.2c.3a A2 item 7).
  */
 export function holdPendulum(track: PreparedTrack, from: number): PreparedTrack {
-    const { theta } = pendulumAt(track, from);
-    return { ...track, held: { from, theta } };
+    const { theta, omega } = pendulumAt(track, from);
+    return { ...track, held: { from, theta, omega } };
+}
+
+/**
+ * The time (s) over which a stop's hold brings a still-turning pendulum to rest (hands after the strike follow-up,
+ * 2026-12-12; assumption): its rate falls by the smoothstep, so the path's pitch rate never steps. A pendulum already
+ * at rest, a full check's at its window's end, holds at once, its acceleration stepping to 0 as planned.
+ */
+export const HOLD_EASE = 0.01;
+
+/** The held pendulum at time t ≥ held.from: its rate eased to rest over HOLD_EASE (holdPendulum). */
+function heldSwing(held: { readonly from: number; readonly theta: number; readonly omega: number }, t: number): Swing {
+    const x = Math.min((t - held.from) / HOLD_EASE, 1);
+    if (held.omega === 0 || x >= 1) {
+        return { theta: held.theta + 0.5 * held.omega * HOLD_EASE, omega: 0, alpha: 0 };
+    }
+    const x3 = x * x * x;
+    const ease = x3 * (10 - 15 * x + 6 * x * x);
+    const area = x3 * x * (2.5 - 3 * x + x * x);
+    return {
+        theta: held.theta + held.omega * HOLD_EASE * (x - area),
+        omega: held.omega * (1 - ease),
+        alpha: (0 - held.omega * 30 * x * x * (1 - x) * (1 - x)) / HOLD_EASE,
+    };
 }
 
 /**

@@ -14,6 +14,7 @@ import {
     handsAt,
     headOnPath,
     holdPendulum,
+    HOLD_EASE,
     inCheck,
     pathAt,
     pendulumOf,
@@ -389,9 +390,11 @@ describe("the swing path", () => {
             /past the window's end, but prepareTrack tabulated it through the pulse/,
         );
         // P2b.2b.2c.3a: the hold on the track (was a throw: the hold lived on the free table and read it past the
-        // window). A hold from the window's end reads the table only there, and holds θ past it without the table.
+        // window). A hold from the window's end reads the table only there, and holds θ past it without the table:
+        // since engine 0.55.0 its rate eased to rest over HOLD_EASE, θ running on half the rate times the ease.
         const held = holdPendulum(bare, tw);
-        expect(pathAt(held, tw + 0.01).theta).toBe(pathAt(full, tw).theta);
+        const omega = (held.held as { readonly omega: number }).omega;
+        expect(pathAt(held, tw + HOLD_EASE).theta).toBeCloseTo(pathAt(full, tw).theta + 0.5 * omega * HOLD_EASE, 12);
     });
 
     it("gives each grip its gains: firm, the top hand's γ_T and the bottom hand's g_B", () => {
@@ -1210,14 +1213,20 @@ describe("the swung body on every stroke (P2b.2b.2c.3a A2 item 4)", () => {
         expect(pathAt(held, from + 0.05).theta).toBe(theta);
     });
 
-    it("holds a free table's pendulum where it was", () => {
-        // At λ = 0 the hold returns the table's θ where it starts, as the free table's own hold did.
+    it("holds a free table's pendulum, its rate eased to rest", () => {
+        // At λ = 0 the hold starts from the table's θ and rate, as the free table's own hold did, and (engine 0.55.0)
+        // eases the rate to rest over HOLD_EASE, so the path's pitch rate never steps: θ comes to rest half the rate
+        // times the ease further on, and stays there.
         const track = prepare(levelArc(vec3(0, 0, 1), { slopeHold: 0, omega0: 3, alpha: -300 }));
         const from = track.arc.arcStart + track.arc.window;
         const held = holdPendulum(track, from);
-        const theta = pathAt(track, from).theta;
-        expect(pathAt(held, from + 0.01).theta).toBe(theta);
-        expect(pathAt(held, from + 0.05).theta).toBe(theta);
+        const start = pathAt(track, from);
+        const omega = (held.held as { readonly omega: number }).omega;
+        const rest = start.theta + 0.5 * omega * HOLD_EASE;
+        expect(dot(pathAt(held, from).angularVelocity, track.axis)).toBeCloseTo(omega, 9);
+        expect(pathAt(held, from + HOLD_EASE).theta).toBeCloseTo(rest, 12);
+        expect(pathAt(held, from + 0.05).theta).toBeCloseTo(rest, 12);
+        expect(dot(pathAt(held, from + 0.05).angularVelocity, track.axis)).toBe(0);
     });
 });
 
