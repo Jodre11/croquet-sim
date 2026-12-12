@@ -132,6 +132,14 @@ const SHAPE_NUMBERS: readonly "pendulumShare"[] = ["pendulumShare"];
 export const HOLD_SPEED = 3;
 
 /**
+ * The contact speed (m/s) at or above which a roll presses with the full F_push (soft brake design §2): Gugan 4 Table
+ * 6's slowest filmed roll, C1F at U 1.2 m/s, whose striker's ball the mallet's second contact drives on ("almost
+ * immediately accelerated by the second contact with the mallet", §10.2), and whose w₁/U the full press reaches. Below
+ * it, where nothing is filmed, the press scales in proportion to the contact speed (assumption).
+ */
+export const PRESS_REF_SPEED = 1.2;
+
+/**
  * The contact speed (m/s) at or above which a preset's handReach is travelled whole (soft follow-through design §2.2),
  * null where the preset has no reach: each roll text book's canonical contactSpeed (scripts/scratchReachRef.ts,
  * 2026-11-20: 3.000 m/s each, the half roll's an ulp under, the pass roll's too at 36°, 2026-11-23), rounded down to
@@ -1023,7 +1031,12 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
             relaxAt: lead,
             strikePeriod: HAND_COUPLING.strikePeriod,
         },
-        hands,
+        // A roll's press scales with the contact speed below PRESS_REF_SPEED: the full press drove a 0.17 m/s full
+        // roll's ball to 0.89 m/s (soft brake design §2).
+        hands:
+            reachRef === null
+                ? hands
+                : { ...hands, pushForce: hands.pushForce * Math.min(1, contactSpeed / PRESS_REF_SPEED) },
     };
     // t = 0 is at or before the pendulum's window (arcStart = L + the arc's timing ≥ 0), so no free table is read.
     const start = headOnPath(prepareTrack(drive, head, world.gravity, false), head, 0);
