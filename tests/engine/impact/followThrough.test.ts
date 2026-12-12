@@ -511,7 +511,8 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // early (was 10 ms), the ball struck on the up. Blue 1.605801 m/s, leaving at +0.005 m/s vertically; red
         // 3.301767; the finish 0.162825 s. Hands after the strike design §4 (engine 0.52.0): stop-ac re-captured with a
         // check's pendulum held from its window's end through the impact. The balls are unchanged; the head at the
-        // finish moves 0.13 mm and the finish to 0.16287 s.
+        // finish moves 0.13 mm and the finish to 0.16287 s. Engine 0.55.0: the hold's rate eased to rest over HOLD_EASE
+        // (10 ms), and kept from the impact through the follow-through: the balls are unchanged, the finish 0.16294 s.
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 

@@ -155,11 +155,16 @@ interface TrackingOptions {
 /** The largest socket (m) and orientation (rad) errors from the path over an isolated run with no ball. */
 function tracking(arc: SwingArc, o: TrackingOptions = {}) {
     const track = prepare(arc, o.coupling ?? BEFORE, o.hands ?? ARMED);
+    // The path the impact plays: a check's pendulum held from its window's end, or contact if later (integrate).
+    const played =
+        finishKind(track) === "check"
+            ? holdPendulum(track, Math.max(track.arc.arcStart + track.arc.window, track.arc.contactAt))
+            : track;
     let socket = 0;
     let angle = 0;
     const probe: ImpactProbe = {
         step(s) {
-            const p = pathAt(track, s.t);
+            const p = pathAt(played, s.t);
             socket = Math.max(socket, dist(socketAt(s.head, TEST_HEAD), p.socket));
             angle = Math.max(angle, angleBetween(p.orientation, s.head.orientation));
         },
@@ -203,11 +208,11 @@ describe("a tracked head with no ball", () => {
 
     it("converges on a full check as the step shrinks: the residual is the integrator's", () => {
         const check: SwingArc = { ...COAST, alpha: -COAST.omega0 / COAST.window };
-        // Before contact over 60 ms. Drafting measured a ratio of 0.504: semi-implicit Euler's O(dt·a) lag. Hands after
-        // the strike design §4 (engine 0.52.0): over the check's window only, as the impact now holds a check's
-        // pendulum from the window's end, a deliberate step in the path's pitch rate (gravity's residual) as the
-        // follow-through's hold always had.
-        const o = { coupling: BEFORE, cap: COAST.window };
+        // Before contact over 60 ms. Drafting measured a ratio of 0.504: semi-implicit Euler's O(dt·a) lag. Engine
+        // 0.55.0: the impact holds a check's pendulum from the window's end, its rate eased to rest (HOLD_EASE), and
+        // the probe reads the path the impact plays (0.52.0–0.54.0 held it at once, a step in the path's pitch rate
+        // that does not converge, and the test ran over the window only).
+        const o = { coupling: BEFORE, cap: 0.06 };
         const coarse = tracking(check, { ...o, dt: 1e-5 });
         const fine = tracking(check, { ...o, dt: 5e-6 });
         expect(fine.socket).toBeLessThan(0.6 * coarse.socket);
