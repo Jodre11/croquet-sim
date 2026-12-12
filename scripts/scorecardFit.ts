@@ -1,13 +1,16 @@
 /**
  * The joint fit (reality scorecard design §5): Nelder–Mead over the free parameters the sensitivity map shows matter,
- * in their bounds normalised to [0, 1], minimising the card's objective (§3.2). Every evaluation is appended to
- * docs/superpowers/probes/scorecard/<date>-<label>.jsonl, and a re-run replays the log before running anything new, so
+ * in their bounds normalised to [0, 1], minimising the card's objective (§3.2) plus the user's rulings (RULINGS).
+ * Every evaluation is appended to docs/superpowers/probes/scorecard/<date>-<label>.jsonl, and a re-run replays the
+ * log before running anything new, so
  * an interrupted fit resumes. The best set is written as a record (label <label>-best); reference/ is never changed.
  * Not part of the engine. Run with
  * `npx --no-install tsx scripts/scorecardFit.ts <base record.json> [--budget N] [--label L]` (label default fit).
  */
 import { FREE_PARAMS } from "./scorecard/params";
 import { RECORD_DIR, readRecord, recordOf, runCard, writeRecord, type CardRecord } from "./scorecard/run";
+import { zOf } from "./scorecard/score";
+import { TARGETS } from "./scorecard/targets";
 
 declare const process: { readonly argv: readonly string[] };
 
@@ -29,6 +32,24 @@ export const FIT_PARAMS: readonly string[] = [
     "armMass",
     "ballTurfSliding",
 ];
+
+/**
+ * The user's rulings the fit may not trade away (gap register, 2026-12-12: the plough refit gave up the pass roll's
+ * 36° ruling for the objective). Check rows, outside the objective; each one's z² is added to the fit's cost at
+ * RULING_WEIGHT, so a fit leaves its band only for a large gain elsewhere.
+ */
+export const RULINGS: readonly string[] = ["coach.pass-roll"];
+const RULING_WEIGHT = 25;
+
+/** The fit's cost of `record`: its objective plus RULING_WEIGHT·z² for each ruling outside its band. */
+export function costOf(record: CardRecord): number {
+    return RULINGS.reduce((sum, id) => {
+        const target = TARGETS.find((t) => t.id === id);
+        if (target === undefined) throw new Error(`unknown ruling ${id}`);
+        const z = zOf(target, record.measured[id] ?? null);
+        return sum + RULING_WEIGHT * z * z;
+    }, record.objective);
+}
 
 const args = process.argv.slice(2);
 const basePath = args[0];
@@ -77,9 +98,13 @@ async function evaluate(x: readonly number[]): Promise<number> {
         fs.appendFileSync(LOG, `${JSON.stringify({ x, record })}\n`);
     }
     evaluations += 1;
-    if (best === null || record.objective < best.record.objective) best = { x: [...x], record };
-    console.log(`#${evaluations} ${record.objective.toFixed(3)} best ${best.record.objective.toFixed(3)} ${k}`);
-    return record.objective;
+    const cost = costOf(record);
+    if (best === null || cost < costOf(best.record)) best = { x: [...x], record };
+    console.log(
+        `#${evaluations} ${cost.toFixed(3)} (objective ${record.objective.toFixed(3)}) ` +
+            `best ${costOf(best.record).toFixed(3)} ${k}`,
+    );
+    return cost;
 }
 
 /** Nelder–Mead in [0, 1]ⁿ (points clamped at evaluation), standard coefficients, from `start` with step `step`. */
@@ -138,7 +163,10 @@ const found = best as { x: number[]; record: CardRecord } | null;
 if (found !== null) {
     const record = { ...found.record, label: `${LABEL}-best` };
     const path = await writeRecord(record, base);
-    console.log(`best objective ${record.objective.toFixed(3)} (base ${base.objective.toFixed(3)}) at`);
+    console.log(
+        `best cost ${costOf(record).toFixed(3)}, objective ${record.objective.toFixed(3)} ` +
+            `(base ${costOf(base).toFixed(3)}, ${base.objective.toFixed(3)}) at`,
+    );
     for (const p of params) {
         const v = record.values[p.name] as number;
         const u = (v - p.bounds[0]) / (p.bounds[1] - p.bounds[0]);
