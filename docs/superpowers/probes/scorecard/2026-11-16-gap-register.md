@@ -1697,3 +1697,24 @@ its fourth adding 0.24 m/s before the read.
   2026-11-22) left the striker's ball unmoved.
 - **The guard's baseline** is now `2026-12-12-half-roll-little-push`.
 ||||||| 67df4b0
+
+## The half rolls' spin: the turf's tangential spring (2026-12-12, engine 0.57.0, throwaway, reverted)
+
+C3H's overspin is not the turf's sliding friction. At ballTurfSliding 0.48 (fit 0.665) its spin barely moves
+(R·ω 1.87 against 1.90 m/s), since the bed mostly sticks. It is the bed's tangential spring (Cundall–Strack, on the
+bed's soft tangent stiffness). Loaded to about 150 N, it holds a long stretch. Once the spin passes rolling and the
+ball's foot slides back, the spring keeps pulling the foot back, handing its stretch to the ball as topspin (R·ω
+2.0 m/s against a pace of 1.06 m/s at 4 ms).
+
+- **Plastic unloading** (the spring dropped once the foot slides back against it): the spin family comes right.
+  C3H Ω₁ 134 → 75 % (Gugan 92), C10H 113 → 90 % (94), C10P 106 → 88 % (87), C3H L1 4.36 → 3.97 m, C10H L1 11.5 →
+  10.3 m. But the ball keeps the speed the spring took: C3H w₁/U 0.42 → 0.47 (Gugan 0.38, z 5.8), C10P 0.59 → 0.61.
+  C1F Ω₁ 74 → 67 %. Pass 130, near 31, miss 28 (was 127, 32, 30); objective 6.58 (6.52).
+- **Refit on it** (35 evaluations): best 6.553 (faceFriction 0.277, ballBallFriction 0.116, tangentialStiffnessRatio
+  0.357, handCouplingPeriod 0.108, handCouplingDampingRatio 0.700, armMass 1.11, ballTurfSliding 0.676), still behind
+  the springy bed.
+- **Unloading four times as fast** as it loaded: C3H leaves at 87 % but 1.65 m/s (springy 1.49, Gugan 1.27).
+- **Reading:** every variant trades spin for speed. Gugan's half rolls lose speed without overspinning, which needs a
+  loss through the ball's centre (the dent's leading wall, ploughing) rather than at its foot. The bed's ramp exists
+  but tilts its resultant only about 1° back (n·a −0.02) at 3.4 mm deep. The next lever is the bed's leading wall, a
+  design change, bounded by the Table 4(b) bed fit (A4R) and the drop tests.
