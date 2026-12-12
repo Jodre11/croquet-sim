@@ -1650,3 +1650,5 @@ hands stop and draw the head back. The user ruled the late brake a playable tech
 - **Sweep:** 180 of 180 clean (was 179). Drive −0.5 at p 0.05 draws its head back about 5 mm, at 0.23 m/s at most; the
   only other change is full roll drive −0.5 at p 0.2, ratio 1.208 (was 1.209).
 - **Card:** objective 6.52, unchanged; pass 127, near 31, miss 31. The guard's baseline stays `2026-12-12-impact-drag`.
+- **The pass roll's dips (soft brake design §5, open) are gone:** drive −0.5 runs 0.01, 0.02, 0.03, 0.04, 0.06 m at
+  p 0.05–0.175, and every type and drive in the sweep now carries further with power.
