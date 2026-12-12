@@ -513,6 +513,10 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // check's pendulum held from its window's end through the impact. The balls are unchanged; the head at the
         // finish moves 0.13 mm and the finish to 0.16287 s. Engine 0.55.0: the hold's rate eased to rest over HOLD_EASE
         // (10 ms), and kept from the impact through the follow-through: the balls are unchanged, the finish 0.16294 s.
+        // Impact drag design (engine 0.56.0): all three re-captured with the lawn's resistance on the balls through the
+        // impact. Red after the drive 3.290104 m/s (was 3.289943), blue 1.668305 (was 1.668334); single-ball blue
+        // 3.855944 (was 3.855937); stop-ac blue 1.605835 (was 1.605807), red 3.301777 (was 3.302288). The finishes:
+        // drive 0.289385 s, single-ball 0.283555 s, stop-ac 0.163545 s.
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 

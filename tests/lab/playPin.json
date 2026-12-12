@@ -20,8 +20,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.8657138689860417,
-                    "ratio": 3.4555238493057185,
+                    "range": 0.8652347541461438,
+                    "ratio": 3.4492377164934234,
                     "splitAtRest": 0
                 }
             },
@@ -50,8 +50,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.8657138689860417,
-                    "ratio": 3.4555238493057185,
+                    "range": 0.8652347541461438,
+                    "ratio": 3.4492377164934234,
                     "splitAtRest": 0
                 }
             },
@@ -80,8 +80,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.531911489568408,
-                    "ratio": 3.375888507504742,
+                    "range": 1.530560844067658,
+                    "ratio": 3.3745097143716754,
                     "splitAtRest": 0
                 }
             },
@@ -110,8 +110,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.531911489568408,
-                    "ratio": 3.375888507504742,
+                    "range": 1.530560844067658,
+                    "ratio": 3.3745097143716754,
                     "splitAtRest": 0
                 }
             },
@@ -140,8 +140,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.6546134338725551,
-                    "ratio": 4.801538946084537,
+                    "range": 0.6506507512794215,
+                    "ratio": 4.804622829471624,
                     "splitAtRest": 0
                 }
             },
@@ -170,8 +170,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.6546134338725551,
-                    "ratio": 4.801538946084537,
+                    "range": 0.6506507512794215,
+                    "ratio": 4.804622829471624,
                     "splitAtRest": 0
                 }
             },
@@ -200,8 +200,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.1338002373602762,
-                    "ratio": 4.808495991425988,
+                    "range": 1.1338732225606947,
+                    "ratio": 4.8039201296117024,
                     "splitAtRest": 0
                 }
             },
@@ -230,8 +230,8 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.1338002373602762,
-                    "ratio": 4.808495991425988,
+                    "range": 1.1338732225606947,
+                    "ratio": 4.8039201296117024,
                     "splitAtRest": 0
                 }
             },
@@ -260,9 +260,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.2576027090823416,
-                    "ratio": 1.5852431922420627,
-                    "splitAtRest": 2.2599911104790004e-14
+                    "range": 1.2507812521820512,
+                    "ratio": 1.579478348852612,
+                    "splitAtRest": 2.2723165526202843e-14
                 }
             },
             "firmness": 0,
@@ -280,7 +280,7 @@
             "strokeEffort": 24.931722230801487,
             "pushEffort": 100,
             "coupleShare": 0,
-            "pushImpulse": 0.2604650000000021,
+            "pushImpulse": 0.2609260000000021,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -290,9 +290,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.402103663273813,
-                    "ratio": 1.4481462435014671,
-                    "splitAtRest": 2.0270761837995145e-14
+                    "range": 1.3950570012243801,
+                    "ratio": 1.4419587220692307,
+                    "splitAtRest": 2.0373152785484407e-14
                 }
             },
             "firmness": 0.5,
@@ -320,9 +320,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.1951352924795984,
-                    "ratio": 1.6352158313210265,
-                    "splitAtRest": 2.5895177876074498e-14
+                    "range": 2.185468569850201,
+                    "ratio": 1.6312464314557054,
+                    "splitAtRest": 2.6009716929813475e-14
                 }
             },
             "firmness": 0,
@@ -350,9 +350,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.8211606811805083,
-                    "ratio": 1.2942930367752206,
-                    "splitAtRest": 2.5186184555173058e-14
+                    "range": 2.8094664423347027,
+                    "ratio": 1.2905346672679516,
+                    "splitAtRest": 2.529102056722308e-14
                 }
             },
             "firmness": 0.5,
@@ -370,7 +370,7 @@
             "strokeEffort": 19.45931734914206,
             "pushEffort": 100,
             "coupleShare": 0.01442335063162485,
-            "pushImpulse": 0.45454600000000245,
+            "pushImpulse": 0.4513190000000022,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -380,9 +380,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.9712822961897132,
-                    "ratio": 1.2100549677311863,
-                    "splitAtRest": 1.463102413268563e-14
+                    "range": 0.9662691270883741,
+                    "ratio": 1.1706763374573737,
+                    "splitAtRest": 1.4706932382309562e-14
                 }
             },
             "firmness": 0,
@@ -400,7 +400,7 @@
             "strokeEffort": 19.45931734914206,
             "pushEffort": 100,
             "coupleShare": 0.01442335063162485,
-            "pushImpulse": 0.2775219999999994,
+            "pushImpulse": 0.27798299999999954,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -410,9 +410,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.086088573993628,
-                    "ratio": 1.1031676298792554,
-                    "splitAtRest": 1.3084434414909311e-14
+                    "range": 1.078544239513576,
+                    "ratio": 1.0702310714606569,
+                    "splitAtRest": 1.3175959033086214e-14
                 }
             },
             "firmness": 0.5,
@@ -430,7 +430,7 @@
             "strokeEffort": 34.320010526314455,
             "pushEffort": 100,
             "coupleShare": 0.014592124048859274,
-            "pushImpulse": 0.39323300000000355,
+            "pushImpulse": 0.39369400000000354,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -440,9 +440,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.423558604189374,
-                    "ratio": 1.2812069133047637,
-                    "splitAtRest": 2.3454526233674828e-14
+                    "range": 2.4141118295186956,
+                    "ratio": 1.2670338787297348,
+                    "splitAtRest": 2.943288405582114e-14
                 }
             },
             "firmness": 0,
@@ -460,7 +460,7 @@
             "strokeEffort": 34.320010526314455,
             "pushEffort": 100,
             "coupleShare": 0.014592124048859274,
-            "pushImpulse": 0.3761760000000033,
+            "pushImpulse": 0.3770980000000031,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -470,9 +470,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.729930039210217,
-                    "ratio": 1.1569478943652607,
-                    "splitAtRest": 2.082229875651067e-14
+                    "range": 2.7198296586555415,
+                    "ratio": 1.143782752613873,
+                    "splitAtRest": 2.0899624606971416e-14
                 }
             },
             "firmness": 0.5,
@@ -490,7 +490,7 @@
             "strokeEffort": 18.767821647215918,
             "pushEffort": 100,
             "coupleShare": 0.014580006945428622,
-            "pushImpulse": 0.6182010000000066,
+            "pushImpulse": 0.6154350000000067,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -500,9 +500,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.0164365622091476,
-                    "ratio": 1.0661186576034052,
-                    "splitAtRest": 0.09367128165098082
+                    "range": 0.9967649874904888,
+                    "ratio": 1.0415305423000463,
+                    "splitAtRest": 0.09406010117022123
                 }
             },
             "firmness": 0,
@@ -520,7 +520,7 @@
             "strokeEffort": 18.767821647215918,
             "pushEffort": 100,
             "coupleShare": 0.014580006945428622,
-            "pushImpulse": 0.4241200000000032,
+            "pushImpulse": 0.42365900000000306,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -530,9 +530,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.139630605811829,
-                    "ratio": 0.9681648155277404,
-                    "splitAtRest": 0.09227502858923026
+                    "range": 1.1191458848700018,
+                    "ratio": 0.9433938927035189,
+                    "splitAtRest": 0.09264796725006916
                 }
             },
             "firmness": 0.5,
@@ -550,7 +550,7 @@
             "strokeEffort": 33.996711387776855,
             "pushEffort": 100,
             "coupleShare": 0.013181363846884467,
-            "pushImpulse": 0.8454740000000123,
+            "pushImpulse": 0.8436300000000126,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -560,9 +560,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.6102704192839936,
-                    "ratio": 1.147339846909719,
-                    "splitAtRest": 0.09956196194318752
+                    "range": 2.597581804777707,
+                    "ratio": 1.1354485107559373,
+                    "splitAtRest": 0.0997557209090849
                 }
             },
             "firmness": 0,
@@ -580,7 +580,7 @@
             "strokeEffort": 33.996711387776855,
             "pushEffort": 100,
             "coupleShare": 0.013181363846884467,
-            "pushImpulse": 0.584087000000007,
+            "pushImpulse": 0.5859310000000073,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -590,9 +590,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.9115689170676964,
-                    "ratio": 1.0399126061001345,
-                    "splitAtRest": 0.09822311523879483
+                    "range": 2.8974422102892334,
+                    "ratio": 1.0293803388739027,
+                    "splitAtRest": 0.09842963806617465
                 }
             },
             "firmness": 0.5,
@@ -620,7 +620,7 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 4.182657243015875,
+                    "range": 4.179606088122988,
                     "ratio": {
                         "$num": "NaN"
                     },
@@ -654,7 +654,7 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 4.182657243015875,
+                    "range": 4.179606088122988,
                     "ratio": {
                         "$num": "NaN"
                     },
@@ -688,7 +688,7 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 6.889956589803219,
+                    "range": 6.882288420415797,
                     "ratio": {
                         "$num": "NaN"
                     },
@@ -722,7 +722,7 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 6.889956589803219,
+                    "range": 6.882288420415797,
                     "ratio": {
                         "$num": "NaN"
                     },

@@ -112,7 +112,8 @@ describe("the search's preference for a hold that doesn't slip (design A8 item 5
         // (engine 0.51.0, gap register 2026-12-07; was 1.075): drive −1 now brings the hands to rest and presses
         // nothing, so this braked roll plays as a stop shot: σ 0, the ratio 9.18.
         expect(sample.sigma).toBe(0);
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(9.183, 3);
+        // Impact drag design (engine 0.56.0): 9.428 (was 9.183), the lawn's resistance on the balls through the impact.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(9.4285, 3);
     }, 120_000);
 });
 

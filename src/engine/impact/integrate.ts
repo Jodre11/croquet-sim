@@ -58,7 +58,9 @@
  * (P2b.2b.2b.3 design §5).
  */
 import { contactReference } from "../../reference/index";
+import { MERGE_SEPARATION } from "../faults";
 import { ZERO, add, cross, dot, horizontal, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
+import { rollingDecelAt, type RollingLaw } from "../rollingLaw";
 import type { BallId, BallParams, BallState, BallStates } from "../types";
 import {
     carrySpring,
@@ -123,6 +125,7 @@ import {
     releaseLift,
     retimeFinish,
     brakedAt,
+    brakeLate,
     type RestingBall,
     releaseOf,
     newGripState,
@@ -253,6 +256,11 @@ export interface ImpactBall {
     readonly id: BallId;
     readonly state: BallState;
     readonly turf: BedLaw | null;
+    /**
+     * The lawn's rolling law under the ball, phase 2's (impact drag design §1): its couple slows a ball on the bed
+     * through the impact as the lawn slows it after; absent (isolated set-ups), none.
+     */
+    readonly rolling?: RollingLaw;
 }
 
 /** A fixed obstacle in the impact: its geometry and its ball–obstacle law (P2b.2a design §4). */
@@ -1233,6 +1241,7 @@ function strokeOnce(
     // Whether the finish has been re-timed against the striker's ball (soft follow-through design §2.4): once, at the
     // first step the re-anchored plan reaches its push's end, or at the impact's end if that comes first.
     let timed = false;
+    let looked = -Infinity;
     const cap = options.cap ?? (plan.kind === "force" ? IMPACT_CAP : plan.arc.contactAt + TRACK_IMPACT_CAP);
     const R = ball.radius;
     const ballInertia = 0.4 * ball.mass * R * R;
@@ -1330,6 +1339,45 @@ function strokeOnce(
                     strikerRest(setup, balls, grip.striker),
                 );
             }
+            // The late brake: from the departure on, while a soft head is off the ball, the ball is watched at each
+            // look along its projected path (impact drag design §3). A harder head follows through.
+            if (
+                restarted &&
+                !grip.onBall &&
+                played !== null &&
+                t - looked >= BRAKE_LOOK - dt / 2 &&
+                ballsParted(pairs, grip.striker) &&
+                dot(state.velocity, played.arc.aim) < SOFT_BRAKE_SPEED
+            ) {
+                looked = t;
+                const anchored: PreparedTrack =
+                    played.anchor === undefined
+                        ? { ...played, anchor: { at: t, rate: 1, by: ZERO, warp: null } }
+                        : played;
+                const striker = grip.striker === null ? undefined : balls[grip.striker];
+                // The face is clearly apart beyond the judge's merge separation (29.2.5), its gap no push's, and
+                // gaining on the ball: a ball still running away from it is caught by no lagging head.
+                const apart =
+                    striker !== undefined &&
+                    dot(sub(state.velocity, striker.velocity), anchored.arc.aim) > 0 &&
+                    headBallContact(
+                        state,
+                        head,
+                        sub(striker.position, scale(anchored.arc.aim, MERGE_SEPARATION)),
+                        R,
+                    ) === null;
+                const braked = brakeLate(
+                    anchored,
+                    head,
+                    strikerAhead(setup, balls, grip.striker),
+                    t,
+                    BRAKE_LOOK,
+                    apart,
+                );
+                if (braked !== null) {
+                    played = braked;
+                }
+            }
             hand = handLoad(played ?? plan, state, head, t, grip, dt);
             drive = hand.force;
             headTorque = hand.torque;
@@ -1366,7 +1414,10 @@ function strokeOnce(
                 }
                 p.peak = Math.max(p.peak, R - sb.position.z);
                 loads.forces[pair.b] = add(loads.forces[pair.b] as Vec3, load.force);
-                loads.torques[pair.b] = add(loads.torques[pair.b] as Vec3, load.torque);
+                loads.torques[pair.b] = add(
+                    add(loads.torques[pair.b] as Vec3, load.torque),
+                    rollingCouple(setup, pair.b, sb, load.normalForce, dt),
+                );
                 if (options.probe) {
                     samples.push({
                         key: pair.key,
@@ -1427,12 +1478,12 @@ function strokeOnce(
                             ...played,
                             anchor: { at: t, rate: 1, by: ZERO, warp: null },
                         };
+                        // Its brake is late, read through the push (brakeLate below), not at the departure.
                         const paced = retimeFinish(
                             neutral,
                             head,
                             strikerPace(setup, balls, grip.striker, played.arc.aim, t),
                             t,
-                            strikerRest(setup, balls, grip.striker),
                         );
                         if (paced !== neutral) {
                             played = paced;
@@ -1686,6 +1737,84 @@ function strikerPace(
     };
 }
 
+/** How often (s) the late brake reads the striker's ball (impact drag design §3). */
+const BRAKE_LOOK = 0.002;
+
+/**
+ * Whether the striker's ball has parted from the balls it met (impact drag design §3): it has touched at least one, and
+ * every such pair is now open; a single-ball stroke's striker, touching none, from its departure. Before it, the face's
+ * re-catches are the strike's own (29.1.6.1 judges the contacts after the parting).
+ */
+function ballsParted(pairs: readonly PairState[], striker: number | null): boolean {
+    if (striker === null) {
+        return false;
+    }
+    let met = false;
+    for (const p of pairs) {
+        const { pair } = p;
+        if (pair.kind !== "ball-ball" || (pair.a !== striker && pair.b !== striker) || p.line.intervals.length === 0) {
+            if (pair.kind === "ball-ball" && (pair.a === striker || pair.b === striker) && p.line.start !== null) {
+                return false;
+            }
+            continue;
+        }
+        if (p.line.start !== null) {
+            return false;
+        }
+        met = true;
+    }
+    return met || !pairs.some((p) => p.pair.kind === "ball-ball");
+}
+
+/**
+ * The head's speed (m/s) along the aim below which the late brake reads the ball (impact drag design §3; assumption):
+ * the soft press's reference speed (buildContact's PRESS_REF_SPEED), the soft shots a player brakes. A harder head
+ * follows through: stopping it at once reached the grip's limit, and a braked swing's free pendulum never settled.
+ */
+const SOFT_BRAKE_SPEED = 1.2;
+
+/** The step (s) at which strikerAhead reads the striker's ball's projected path, interpolating between. */
+const AHEAD_STEP = 0.005;
+
+/**
+ * The striker's ball `dt` s on, carried on by `setup.project` (the late brake's ball; impact drag design §3), read
+ * every AHEAD_STEP and interpolated, at most REST_HORIZON on; undefined without a projection or a striker's ball.
+ */
+function strikerAhead(
+    setup: ImpactSetup,
+    balls: readonly BallState[],
+    striker: number | null,
+): (dt: number) => RestingBall | undefined {
+    const ball = striker === null ? undefined : balls[striker];
+    const { project } = setup;
+    if (striker === null || ball === undefined || project === undefined) {
+        return () => undefined;
+    }
+    const states: BallStates = {};
+    balls.forEach((b, i) => {
+        states[(setup.balls[i] as ImpactBall).id] = b;
+    });
+    const id = (setup.balls[striker] as ImpactBall).id;
+    const radius = setup.ball.radius;
+    const cache = new Map<number, Vec3 | undefined>();
+    const at = (k: number): Vec3 | undefined => {
+        if (!cache.has(k)) {
+            cache.set(k, k === 0 ? ball.position : project(states, k * AHEAD_STEP)[id]?.position);
+        }
+        return cache.get(k);
+    };
+    return (dt) => {
+        const x = Math.min(Math.max(dt, 0), REST_HORIZON) / AHEAD_STEP;
+        const k = Math.floor(x);
+        const a = at(k);
+        const b = at(k + 1);
+        if (a === undefined || b === undefined) {
+            return undefined;
+        }
+        return { centre: add(a, scale(sub(b, a), x - k)), radius };
+    };
+}
+
 /** How far ahead (s) the striker's ball is projected to find where it rests. */
 const REST_HORIZON = 10;
 
@@ -1705,6 +1834,27 @@ function strikerRest(setup: ImpactSetup, balls: readonly BallState[], striker: n
     });
     const rest = project(states, REST_HORIZON)[(setup.balls[striker] as ImpactBall).id];
     return rest === undefined ? undefined : { centre: rest.position, radius: setup.ball.radius };
+}
+
+/**
+ * The lawn's rolling resistance on a ball borne by the bed (impact drag design §1): a couple about the
+ * horizontal axis across its travel, sized so that a rolling ball slows at phase 2's rate, a(u) of its lawn's law at
+ * its horizontal speed u: M = a·(I + m·R²)/R = (7/5)·m·R·a, scaled by the bed's share of the ball's weight (at most 1)
+ * and never more than stops it in one step. Without the couple a ball the head held on the bed for long (a soft shot's
+ * impact) ran on at its departure's pace.
+ */
+function rollingCouple(setup: ImpactSetup, index: number, s: BallState, normalForce: number, dt: number): Vec3 {
+    const law = (setup.balls[index] as ImpactBall).rolling;
+    const flat = horizontal(s.velocity);
+    const u = length(flat);
+    if (law === undefined || !(u > 0)) {
+        return ZERO;
+    }
+    const { mass, radius } = setup.ball;
+    const share = Math.min(1, normalForce / (mass * setup.gravity));
+    const a = Math.min(rollingDecelAt(law, u) * share, u / dt);
+    const across = scale(cross(vec3(0, 0, 1), flat), 1 / u);
+    return scale(across, 0 - 1.4 * mass * radius * a);
 }
 
 /** Integrates the impact from `setup` until it ends (see the file header). */

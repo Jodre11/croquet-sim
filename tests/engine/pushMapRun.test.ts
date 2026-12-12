@@ -201,14 +201,15 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Gap register G2, the strike's grip (engine 0.44.0; was 1.2527): the push's pitch hold at 20 ms and 1.25 times
         // its couple, lawful in one pass, ratio 1.1098, in the band. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
         // was 1.1098): lawful in one pass, ratio 1.0340, in the band. Hands after the strike design §4 (engine 0.52.0;
-        // was 1.0340): the head kept from outpacing the ball from its departure, ratio 1.0346.
+        // was 1.0340): the head kept from outpacing the ball from its departure, ratio 1.0346. Impact drag design (engine 0.56.0): the lawn's
+        // resistance on the balls through the impact, ratio 1.0413.
         const base = mapSetup("full-roll", textBook("full-roll"), 1);
         const p = swingReference["full-roll"].defaultBackswing.value / bodyBackswing(base, WORLD);
         const sample = playSample("full-roll", textBook("full-roll"), p, [10], "preset");
         expect(sample.klass).toBeNull();
         expect(sample.reason).toBeNull();
         expect(sample.passes).toBe(1);
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0346, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0413, 4);
     });
 
     it("plays the half roll's text book at its canonical power at ratio 1.604", () => {
@@ -227,7 +228,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         const p = swingReference["half-roll"].defaultBackswing.value / bodyBackswing(base, WORLD);
         const sample = playSample("half-roll", textBook("half-roll"), p, [10], "preset");
         expect(sample.klass).toBeNull();
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.604, 3);
+        // Impact drag design (engine 0.56.0): 1.600 (was 1.604), the lawn's resistance on the balls through the impact.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.6, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, passing", () => {
@@ -254,14 +256,14 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // coaches' 0.99 (register G2). Gap register G2, the strike's grip (engine 0.44.0; was 1.1937): lawful in one
         // pass, 1.0518, nearer the coaches' 0.99. Gap register, "The pass roll doesn't pass" (engine 0.46.0; was 1.0518):
         // the hands push from 10 ms before contact over 30 ms at 36°; lawful in one pass, 0.9642, inside the coaches'.
-        // Hands after the strike design §4 (engine 0.52.0; was 0.9642): 0.9662, still inside.
+        // Hands after the strike design §4 (engine 0.52.0; was 0.9642): 0.9662, still inside. Impact drag design (engine 0.56.0): 0.9560.
         const base = mapSetup("pass-roll", textBook("pass-roll"), 1);
         const p = swingReference["pass-roll"].defaultBackswing.value / bodyBackswing(base, WORLD);
         const sample = playSample("pass-roll", textBook("pass-roll"), p, [10], "preset");
         expect(sample.klass).toBeNull();
         expect(sample.reason).toBeNull();
         expect(sample.passes).toBe(1);
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9662, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.956, 4);
     });
 
     it(
@@ -277,10 +279,10 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             // full roll's band (1.619 at the found hold). Primed push design, amendment 1 (was 1.447): 1.426.
             // Gap register, the third refit (engine 0.42.0; was 1.426): 1.307. Gap register G2, the strike's grip
             // (engine 0.44.0; was 1.307): 1.271. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
-            // was 1.271): 1.256.
+            // was 1.271): 1.256. Impact drag design (engine 0.56.0): 1.254.
             const sample = playSample("full-roll", textBook("full-roll"), 2, [10], "preset");
             expect(sample.klass).toBeNull();
-            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.256, 3);
+            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.254, 3);
             expect(sample.firmness).toBe(defaultProfile.shape["full-roll"].holdFirmness);
         },
     );
@@ -305,13 +307,14 @@ describe("the map's found firmness (firmness design §5, A7 item 4)", () => {
         // pass, ratio 1.175. Gap register, the third refit (engine 0.42.0; was 1.1745): 1.2430. Second contact design §9 (engine 0.50.0; the full roll's push from 10 ms before contact at drive 1,
         // was 1.2430): 1.0200. Hands after the strike design §4 (engine 0.52.0; was 1.0200): 1.0261. Soft brake design
         // §4 (engine 0.53.0; was 1.0261): the press scaled below 1.2 m/s, 1.1466, inside the band 1.0–1.2. Soft brake design §5 (engine 0.54.0; was 1.1466): 1.1309.
+        // Impact drag design (engine 0.56.0): 1.0927, the lawn's resistance on the balls through the impact, still inside the band.
         const sample = playSample("full-roll", textBook("full-roll"), 0.1, [10]);
         expect(sample.klass).toBeNull();
         expect(sample.reason).toBeNull();
         expect(sample.passes).toBe(1);
         expect(sample.firmness).toBe(0);
         expect(sample.sigma).toBe(0);
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1309, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0927, 4);
         expect(sample.followCap).toBe(false);
     });
 
@@ -375,6 +378,7 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
             // ratio 1.377 on the 10 s lawn, impulse 0.395 N·s): the push from 10 ms before contact at drive 1, lawful in
             // one pass at firmness 0, ratio 1.309, impulse 0.391 N·s. Hands after the strike design §4 (engine 0.52.0):
             // re-pinned (was ratio 1.3088 on the 10 s lawn, impulse 0.3914 N·s): ratio 1.3100, impulse 0.3909 N·s.
+            // Impact drag design (engine 0.56.0): re-pinned (was ratio 1.3100 on the 10 s lawn): ratio 1.2978, the impulse unchanged.
             vi.mocked(simulateFreeMotion).mockClear();
             const sample = playSample("full-roll", textBook("full-roll"), 1, MAP_LAWNS);
             const rolled = vi
@@ -386,9 +390,9 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
                 klass: null,
                 reason: null,
                 byLawn: {
-                    6: { range: 1.5974884762731705, ratio: 1.1539268600944668, splitAtRest: 8.895747873158333e-15 },
-                    10: { range: 2.9252854473201637, ratio: 1.3100309136656312, splitAtRest: 2.428968893996393e-14 },
-                    14: { range: 4.73375412560155, ratio: 1.3786069208637803, splitAtRest: 3.002026370221782e-14 },
+                    6: { range: 1.5906326872498795, ratio: 1.1447648446915106, splitAtRest: 8.934089453280271e-15 },
+                    10: { range: 2.9128926535991297, ratio: 1.2978312544378283, splitAtRest: 2.4393028520366635e-14 },
+                    14: { range: 4.713905189207921, ratio: 1.3651509951894847, splitAtRest: 3.0146670636771675e-14 },
                 },
                 strokeEffort: 38.721193381815134,
                 pushEffort: 100,

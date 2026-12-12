@@ -1589,7 +1589,7 @@ check" was narrowed to the window for it (PR #57). Probed (throwaway, reverted):
 **Open:** ease the hold in at both, with the follow-through's settling (FINISH_SPEED read against the held hands, not
 the plan's) and its tests reworked together; in the viewer, watch part-braked checks for a jerk at the window's end.
 
-## The impact's ball rolls without the lawn's resistance (2026-12-12, engine 0.54.0, open)
+## The impact's ball rolls without the lawn's resistance (2026-12-12, engine 0.54.0; closed by engine 0.56.0)
 
 The impact phase has no rolling resistance: a ball on the bed keeps its pace however long the impact runs (phase 2's
 law, `rollingDecelAt`, acts only after it). Over a strike's few milliseconds that is nothing; in a soft shot the impact
@@ -1623,3 +1623,20 @@ running on half the rate times the ease, so the path's pitch rate never steps. T
 check" runs over its full 60 ms again, its probe reading the path the impact plays. Stop-ac's baseline re-captured:
 balls unchanged, the finish 0.16287 → 0.16294 s. The card is identical to `2026-12-12-check-brake`, the guard's
 baseline.
+
+## The lawn's resistance through the impact (2026-12-12, engine 0.56.0)
+
+Closes "The impact's ball rolls without the lawn's resistance" above (impact drag design,
+`docs/superpowers/specs/2026-12-12-impact-drag-design.md`). Each impact ball on the bed now takes its lawn's rolling
+couple. The soft brakes' cover went with it: the planned head ran into the slowing ball after the parting, so a late
+brake now reads the ball along its projected way every 2 ms. It brakes soft heads only (below 1.2 m/s, assumption),
+and stops a plan already at the ball at once only while the face is more than 2 mm off it and gaining on it. The
+check's departure-stage brake (soft brake design §5) gives way to it.
+
+- **Sweep:** 179 of 180 clean (was 180). The softest full roll, drive −0.5 at p 0.05, its ball running 1 cm, hits late:
+  the plan is already inside the ball's rest when the brake fires, and a finish clock cannot take it back (open).
+- **Card `2026-12-12-impact-drag`, the guard's baseline:** objective 6.52, unchanged. Pass 127, near 31, miss 31 (was
+  129, 29, 31). C1F's L1 0.954 m (was 1.00) and L2 0.967 (was 1.01), both near as before; C1F's o2 −1.21 z (was
+  −1.03).
+- **Re-pinned:** the pinned plays, the no-push baselines (balls within 0.5 mm/s), the push map's ratios and found-hold
+  sample, the firmness test's least hold, and the drive's read-out w1 (1.39155).
