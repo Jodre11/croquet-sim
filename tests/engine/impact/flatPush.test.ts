@@ -440,10 +440,7 @@ describe("the speed-matched restart (roll launch design §3.1c, amendment 5)", (
 });
 
 describe("the held slope braked within the grip (flat push design, amendment 7)", () => {
-    function halfRoll(
-        power: number,
-        gripShare = 1,
-    ): { track: PreparedTrack; drive: TrackDrive; head: MalletHead } {
+    function halfRoll(power: number, gripShare = 1): { track: PreparedTrack; drive: TrackDrive; head: MalletHead } {
         // The slope held, as the rolls hold it: the half roll's swings since the user's ruling of 2026-11-23. With the
         // arms swinging (pendulum share 0.1, 2026-12-13) its held fall needs far less than F_max at any reachable
         // power, so the lengthened fall is reached by a weaker grip: `gripShare` of the body's F_max.
