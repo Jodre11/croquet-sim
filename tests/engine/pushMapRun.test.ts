@@ -229,7 +229,9 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         const sample = playSample("half-roll", textBook("half-roll"), p, [10], "preset");
         expect(sample.klass).toBeNull();
         // Impact drag design (engine 0.56.0): 1.600 (was 1.604), the lawn's resistance on the balls through the impact.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.6, 3);
+        // User ruling 2026-12-13 (engine 0.58.0; was 1.600): the arms swing (pendulum share 0.1), the head arriving
+        // almost level rather than 19° down, so the striker's ball no longer overspins in the bed: 1.691.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.691, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, passing", () => {

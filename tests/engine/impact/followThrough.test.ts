@@ -366,18 +366,19 @@ describe("the finish from the inputs (P2b.2b.2c.3a A2 item 7)", () => {
         // The half roll at drive −1 brakes on a held slope (λ = 1) with a push: the check's hold waits for the hands'
         // rest (P2b.2b.2c.3b.1 design §5, review focus 3; was the push's end), and holds the held path, which has no
         // free table.
-        // Soft roll brake (2026-12-07): drive −1 now brings the hands to rest within their window, short of the push's
-        // length, so the push has no end and no apex, and the check waits for the brake's end instead.
+        // Soft roll brake (2026-12-07): drive −1 brought the hands to rest within their window, short of the push's
+        // length, so the push had no end. With the arms swinging (pendulum share 0.1, 2026-12-13) the hands carry the
+        // head's pace, so at full power they cover the half roll's 25 mm push before the brake stops them: the push
+        // ends, and the check waits for its end and the brake's.
         const setup = canonicalSetup("half-roll", { stroke: { drive: -1 } });
         const plan = planOf(setup);
         const push = plan.push as Push;
         expect(finishKind(plan)).toBe("check");
-        expect(push.end).toBeNull();
-        expect(handsApex(push)).toBeNull();
+        expect(push.end).not.toBeNull();
         const { follow } = stroke(setup, DEFAULT);
         expect(follow.flags).not.toContain("follow-cap");
         const brakeEnd = Math.max(plan.arc.arcStart + plan.arc.window, plan.arc.handStart + plan.arc.handWindow);
-        expect(follow.finish).toBeGreaterThanOrEqual(brakeEnd);
+        expect(follow.finish).toBeGreaterThanOrEqual(Math.max(brakeEnd, push.end as number));
     });
 
     // Gap register, the third refit (engine 0.42.0; was drive −1 at 2 m/s): at full brake the head now runs on past the
