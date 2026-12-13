@@ -1091,8 +1091,16 @@ function kinematicPitch(track: PreparedTrack, t: number): Swing {
 const RISE_CHECKS = 64;
 
 /**
+ * The fall (rad) checkRiseMonotone lets the finish's pitch take from its greatest: R then dips by d′·δθ, under 1 mm
+ * at most. A braked stroke led by the hands eases back by up to 0.15 mrad in its finish (the half roll's check with the
+ * arms swinging, pendulum share 0.1, 2026-12-13), which the closed form carries within a hair of its rise.
+ */
+const RISE_FALL_TOLERANCE = 1e-3;
+
+/**
  * Throws where `track`'s rise reads a pitch that falls anywhere in its finish (flat push design §3.1): R's closed form
- * holds only while the kinematic pitch with the carry never decreases from the finish's start to the turn's rest.
+ * holds only while the kinematic pitch with the carry never decreases from the finish's start to the turn's rest, here
+ * by more than RISE_FALL_TOLERANCE from its greatest.
  */
 function checkRiseMonotone(track: PreparedTrack): void {
     const push = track.push;
@@ -1105,13 +1113,13 @@ function checkRiseMonotone(track: PreparedTrack): void {
     for (let i = 1; i <= RISE_CHECKS; i++) {
         const t = from + (span * i) / RISE_CHECKS;
         const theta = kinematicPitch(track, t).theta + carryAt(track, t).theta;
-        if (theta < last - 1e-12) {
+        if (theta < last - RISE_FALL_TOLERANCE) {
             throw new RangeError(
                 `the finish's pitch falls from ${last} to ${theta} rad at ${t} s, so the top hand's rise (flat push ` +
                     `design §3.1) has no closed form`,
             );
         }
-        last = theta;
+        last = Math.max(last, theta);
     }
 }
 

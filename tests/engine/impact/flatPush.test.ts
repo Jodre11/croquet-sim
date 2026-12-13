@@ -420,8 +420,9 @@ describe("the speed-matched restart (roll launch design §3.1c, amendment 5)", (
     });
 
     it("plays the plan at a fixed rate once it has peaked", () => {
-        // Past the plan's peak the divisor is held: τ advances at s over the peak, as §3.1's warp does.
-        const late = at + 0.2;
+        // Past the plan's peak the divisor is held: τ advances at s over the peak, as §3.1's warp does. 0.3 s on (was
+        // 0.2 s): with the arms swinging (pendulum share 0.1, 2026-12-13) the half roll's plan peaks later.
+        const late = at + 0.3;
         const k = (plannedTime(anchored, late + 0.01) - plannedTime(anchored, late)) / 0.01;
         expect(k).toBeGreaterThan(0);
         expect(k).toBeLessThan(s / (pace(track, at) + 0.1));
@@ -439,23 +440,28 @@ describe("the speed-matched restart (roll launch design §3.1c, amendment 5)", (
 });
 
 describe("the held slope braked within the grip (flat push design, amendment 7)", () => {
-    function halfRoll(power: number): { track: PreparedTrack; drive: TrackDrive; head: MalletHead } {
-        // The slope held, as the rolls hold it: the half roll's swings since the user's ruling of 2026-11-23.
+    function halfRoll(
+        power: number,
+        gripShare = 1,
+    ): { track: PreparedTrack; drive: TrackDrive; head: MalletHead } {
+        // The slope held, as the rolls hold it: the half roll's swings since the user's ruling of 2026-11-23. With the
+        // arms swinging (pendulum share 0.1, 2026-12-13) its held fall needs far less than F_max at any reachable
+        // power, so the lengthened fall is reached by a weaker grip: `gripShare` of the body's F_max.
         const base = mapSetup("half-roll", textBook("half-roll"), power);
-        const setup = { ...base, stroke: { ...base.stroke, slopeHold: 1 } };
+        const body = { ...base.profile.body, gripLimit: gripShare * base.profile.body.gripLimit };
+        const setup = { ...base, profile: { ...base.profile, body }, stroke: { ...base.stroke, slopeHold: 1 } };
         const { contact } = planStroke(setup, lawn);
         const drive = contact.drive as TrackDrive;
         return { track: prepareTrack(drive, contact.head, lawn.gravity), drive, head: contact.head };
     }
 
     it("keeps the planned fall where the bottom hand can brake it within F_max", () => {
-        // Power 0.8 (was 1): since the user's ruling of 2026-11-23 the held half roll at 1 just exceeds F_max.
         const { track, drive } = halfRoll(0.8);
         expect(track.arc.holdWindow).toBe(drive.arc.holdWindow);
     });
 
     it("lengthens the fall so the bottom hand's planned force is F_max where the planned window would exceed it", () => {
-        const { track, drive, head } = halfRoll(1.2);
+        const { track, drive, head } = halfRoll(0.9, 0.1);
         const W = track.arc.holdWindow as number;
         expect(W).toBeGreaterThan(drive.arc.holdWindow ?? drive.arc.window);
         const inertia = pendulumOf(head, track.body, track.arc.radius, lawn.gravity).inertia;

@@ -1766,3 +1766,38 @@ root mat; a ball pressing its own dent may meet less.
   pass than the springy bed. The wall slows every roll's balls alike, where only the half rolls need it. Every
   variant of the bed tried (plastic, faster unloading, plough at 0.3 and 0.695) trades the half rolls against the
   full rolls: the difference between them looks like the stroke's, not the turf's.
+
+## The half roll's swing: the arms swing (2026-12-13, engine 0.58.0)
+
+The half rolls' spin is the stroke's, not the turf's. C3H traced beside C3F: the half roll's head arrived 19° down
+(v·a 3.35, vz −1.17 m/s), its shaft still turning at 3.4 rad/s; the full roll's arrived 10° down and rose through its
+push (shaft 0.5 rad/s). Both drive the ball about 3.3 mm into the bed, but C3H's grip spins it to 215 % of rolling at
+the bed's bottom against C3F's 134 %. The cause is the half roll's pendulum share, 0.9 (user ruling 2026-11-23, a
+near-still top hand): the shaft swings about the top hand, so at the half roll's 24° lean (Gugan's filmed face
+angles) the head strikes downwards at nearly the lean. The slope hold does not change the arrival (19–21° at λ 0 to
+1); it acts only after contact.
+
+| share | head | C3H Ω₁ (92) | C3H v₂/U (0.944) | C3H L1 (3.12) | C10H Ω₁ (94) | C10H L1 (7.83) |
+|---|---|---|---|---|---|---|
+| 0.9 | 19° down | 135 % | 0.993 | 4.36 m | 113 % | 11.5 m |
+| 0.6 | 10° | 110 % | 0.978 | 4.26 m | 111 % | 11.0 m |
+| 0.4 | 6° (card `2026-12-13-share04`) | 99 % | 0.965 | 4.14 m | 111 % | 10.6 m |
+| 0.1 | 2° | 90 % | 0.945 | 3.93 m | 99 % | 10.2 m |
+
+- **Ruled (the user, 2026-12-13):** pendulum share 0.1, the arms swinging as the full roll's, over the near-still top
+  hand. Its default backswing refitted to 3 m/s at intensity 0: 0.43395 m (was 0.42686).
+- **Card `2026-12-13-half-roll-arms`:** objective 6.52 → 6.43; pass 129, near 32, miss 28 (was 127, 32, 30). Only the
+  half rolls move: C3H Ω₁ 135 → 90 % (z 4.26 → −0.25), v₂/U 0.993 → 0.945 (z 0.02), L1 4.36 → 3.93 m; C10H Ω₁ 113 →
+  99 % (z 0.53), w₁/U z 1.89 → 1.39, L1 11.5 → 10.2 m. Worse: C3H w₁/U 0.420 → 0.457 (z 4.76; Gugan 0.38), C10H
+  v₂/U 1.02 → 0.970 (z −0.61 → −1.71, pass → near), C3H L2 7.24 → 6.66 m (still pass).
+- **The finish's pitch check** (`checkRiseMonotone`): with the hands carrying the pace, a fully braked half roll's
+  shaft eases back in its finish, by 5–20 µrad at soft powers and up to 0.15 mrad near power 1, and the check (which
+  allowed 1e-12 rad) rejected every drive −1 play. It now allows RISE_FALL_TOLERANCE, 1 mrad from the pitch's greatest
+  (the top hand's rise dips by under 1 mm). Plays whose pitch never falls are unchanged to the bit.
+- **Sweep:** 179 of 180 clean, as before (the 1 cm full roll, out of play).
+- **Tests moved:** the half roll's canonical ratio 1.600 → 1.691 and power 0.942 → 0.904 (pins re-pinned); its check
+  at drive −1 now reaches the push's end (the hands cover the 25 mm before the brake stops them); the held-fall case
+  (flat push amendment 7) is reached by a weaker grip, since the arms-swinging half roll never needs F_max; the
+  follow-through case uses the pass roll, as the half roll's push now ends inside the impact (16 of 23 ms).
+- **Still open:** C3H w₁/U (the striker's ball leaving fast) and the half rolls' distances (L1 z 1.30 and 1.52).
+- **The guard's baseline** is now `2026-12-13-half-roll-arms`.
