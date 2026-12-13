@@ -6,7 +6,7 @@
  * an interrupted fit resumes. The best set is written as a record (label <label>-best); reference/ is never changed.
  * Not part of the engine. Run with
  * `npx --no-install tsx scripts/scorecardFit.ts <base record.json> [--budget N] [--label L] [--params a,b,…]
- * [--from u1,u2,…] [--step s]` (label default fit; params default FIT_PARAMS, any of FREE_PARAMS).
+ * [--from u1,u2,…] [--step s] [--aim id,…]` (label default fit; params default FIT_PARAMS, any of FREE_PARAMS).
  */
 import { FREE_PARAMS } from "./scorecard/params";
 import { RECORD_DIR, readRecord, recordOf, runCard, writeRecord, type CardRecord } from "./scorecard/run";
@@ -42,9 +42,12 @@ export const FIT_PARAMS: readonly string[] = [
 export const RULINGS: readonly string[] = ["coach.pass-roll"];
 const RULING_WEIGHT = 25;
 
-/** The fit's cost of `record`: its objective plus RULING_WEIGHT·z² for each ruling outside its band. */
-export function costOf(record: CardRecord): number {
-    return RULINGS.reduce((sum, id) => {
+/**
+ * The fit's cost of `record`: its objective plus RULING_WEIGHT·z² for each ruling outside its band and each of
+ * `aims`, rows (usually held out) that a search is aimed at.
+ */
+export function costOf(record: CardRecord, aims: readonly string[] = []): number {
+    return [...RULINGS, ...aims].reduce((sum, id) => {
         const target = TARGETS.find((t) => t.id === id);
         if (target === undefined) throw new Error(`unknown ruling ${id}`);
         const z = zOf(target, record.measured[id] ?? null);
@@ -69,6 +72,9 @@ const day = new Date().toISOString().slice(0, 10);
 const labelAt = args.indexOf("--label");
 const LABEL = labelAt < 0 ? "fit" : (args[labelAt + 1] as string);
 const LOG = `${RECORD_DIR}/${day}-${LABEL}.jsonl`;
+const aimAt = args.indexOf("--aim");
+const AIMS: readonly string[] = aimAt < 0 ? [] : (args[aimAt + 1] as string).split(",");
+for (const id of AIMS) if (TARGETS.find((t) => t.id === id) === undefined) throw new Error(`unknown aim ${id}`);
 
 const toValues = (x: readonly number[]): Record<string, number> =>
     Object.fromEntries(
@@ -101,11 +107,11 @@ async function evaluate(x: readonly number[]): Promise<number> {
         fs.appendFileSync(LOG, `${JSON.stringify({ x, record })}\n`);
     }
     evaluations += 1;
-    const cost = costOf(record);
-    if (best === null || cost < costOf(best.record)) best = { x: [...x], record };
+    const cost = costOf(record, AIMS);
+    if (best === null || cost < costOf(best.record, AIMS)) best = { x: [...x], record };
     console.log(
         `#${evaluations} ${cost.toFixed(3)} (objective ${record.objective.toFixed(3)}) ` +
-            `best ${costOf(best.record).toFixed(3)} ${k}`,
+            `best ${costOf(best.record, AIMS).toFixed(3)} ${k}`,
     );
     return cost;
 }
@@ -177,8 +183,8 @@ if (found !== null) {
     const record = { ...found.record, label: `${LABEL}-best` };
     const path = await writeRecord(record, base);
     console.log(
-        `best cost ${costOf(record).toFixed(3)}, objective ${record.objective.toFixed(3)} ` +
-            `(base ${costOf(base).toFixed(3)}, ${base.objective.toFixed(3)}) at`,
+        `best cost ${costOf(record, AIMS).toFixed(3)}, objective ${record.objective.toFixed(3)} ` +
+            `(base ${costOf(base, AIMS).toFixed(3)}, ${base.objective.toFixed(3)}) at`,
     );
     for (const p of params) {
         const v = record.values[p.name] as number;
