@@ -1866,3 +1866,21 @@ Gugan 0.38).
 - **The user's view:** the turf is something to fine-tune, not the cure for the shots' problems; real turf varies
   from lawn to lawn and day to day. The half roll's fix is sought in the stroke.
 - **Records:** `2026-12-13-turf-wide.jsonl` and `2026-12-13-turf-wide-best.{json,txt}`.
+
+## The turf aimed at the half roll's catch (2026-12-13, engine 0.59.0, not adopted)
+
+The previous search was not aimed at C3H, so this one adds C3H w₁/U to the cost at the rulings' weight (25·z²;
+`--aim t6.C3H.w1U`, a new option to `scripts/scorecardFit.ts`). It used the same six values, started from the adopted
+set with a first step of 0.4, ran 66 evaluations and kept the pass-roll ruling. The user judges Gugan's lawn, which the
+turf is fitted to, ideal: better than most lawns.
+
+- **The turf can reach the figure:** C3H w₁/U 0.457 → 0.394 (Gugan 0.38; z 4.76 → 0.85). This was at faceFriction
+  0.215 (near its floor), ballBallFriction 0.384, the tangential ratio at its floor (0.286), turfYield 2.74e5,
+  turfMatStrength 1.32e5 and ballTurfSliding at its ceiling (1.0).
+- **The rest of the card pays for it:** objective 6.39 → 10.54; pass 132 → 116, miss 28 → 43; 14 rows better, 48
+  worse. The croqueted ball slows in every roll: v₂/U C1F 0.755 → 0.535 (z −6.2), C3F 0.901 → 0.680, C3P
+  0.883 → 0.616, C10P 0.900 → 0.728, C3H 0.940 → 0.815. C1F Ω₂ reaches 109 % (Gugan 39 %). The half and full rolls
+  lift the ball 10.5 and 9.6 mm (limit 5).
+- **Conclusion:** only a turf that ruins every roll's croqueted ball gives the half roll's speed. This supports the
+  user's view: the turf is a fine-tune, and the half roll's fix is in the stroke.
+- **Records:** `2026-12-13-turf-aim-c3h.jsonl` and `2026-12-13-turf-aim-c3h-best.{json,txt}`.
