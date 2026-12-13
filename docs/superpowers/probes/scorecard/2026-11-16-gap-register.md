@@ -1860,6 +1860,9 @@ Gugan 0.38).
 - **Best:** objective 6.884, against 6.394 for the adopted values. It is at faceFriction 0.365, ballBallFriction
   0.145, tangential ratio 0.577, turfYield 2.71e5, turfMatStrength 1.24e5 and ballTurfSliding 0.56. Not adopted.
 - **C3H w₁/U across all 66 runs:** 0.414–0.482. Every run below 0.439 breaks the pass-roll ruling: the lowest, 0.414,
-  has coach.pass-roll 44. Of the 38 runs that keep the ruling, the lowest is 0.439, at objective 7.54. The turf
-  can take about 0.02 off the 0.077 gap, at a cost to the card. It is not the half roll's lever.
+  has coach.pass-roll 44. Of the 38 runs that keep the ruling, the lowest is 0.439, at objective 7.54. The search
+  aimed at the objective, not at C3H, a held-out row. It shows only that the turf does not reach 0.38 on the way to a
+  better card; a search aimed at C3H was not run.
+- **The user's view:** the turf is something to fine-tune, not the cure for the shots' problems; real turf varies
+  from lawn to lawn and day to day. The half roll's fix is sought in the stroke.
 - **Records:** `2026-12-13-turf-wide.jsonl` and `2026-12-13-turf-wide-best.{json,txt}`.
