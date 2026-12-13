@@ -244,9 +244,10 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         const leaving = r.samples.find((s) => s.t > end);
         expect(face).toHaveLength(1);
         // Impact drag design (engine 0.56.0): 1.39155 (was 1.3916), the lawn's resistance on the striker's ball through the impact.
-        expect(leaving?.w1).toBeCloseTo(1.39155, 4);
-        expect(leaving?.v2).toBeCloseTo(3.7619, 4);
-        expect(leaving?.head).toBeCloseTo(0.884, 4);
+        // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): w₁ 1.39131, v₂ 3.7615 (was 3.7619), the head 0.8839.
+        expect(leaving?.w1).toBeCloseTo(1.39131, 4);
+        expect(leaving?.v2).toBeCloseTo(3.7615, 4);
+        expect(leaving?.head).toBeCloseTo(0.8839, 4);
         // The read-out's own, 1 ms after the last contact (2.5 ms): the croqueted ball skids on the turf with no
         // forward roll yet, and the turf's sliding friction on it (about 3.5–3.9 N against aim, under a normal force
         // of about 7.2–8.1 N) slows it by about 0.008 m/s; the striker's ball and the mallet barely change. The
@@ -270,10 +271,11 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         // Gap register, the third refit (engine 0.42.0; was 2.045 ms, w₁ 1.3897, v₂ 3.7562, W 0.8853): the face lets go
         // at 1.050 ms, so the read is at 2.050 ms; w₁ 1.3889, v₂ 3.7522, W 0.8860 m/s.
         expect(r.time).toBeCloseTo(2.05e-3, 12);
-        expect(r.w1).toBeCloseTo(1.3889, 4);
-        expect(r.v2).toBeCloseTo(3.7522, 4);
+        // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): w₁ 1.3884, v₂ 3.7509, W 0.88586.
+        expect(r.w1).toBeCloseTo(1.3884, 4);
+        expect(r.v2).toBeCloseTo(3.7509, 4);
         // Impact drag design (engine 0.56.0): 0.88595 (was 0.886), the lawn's resistance through the impact.
-        expect(r.W).toBeCloseTo(0.88595, 4);
+        expect(r.W).toBeCloseTo(0.88586, 4);
     });
 
     it("samples each ball's rolling fraction and the hands' force along aim (roll launch design §3.3)", () => {

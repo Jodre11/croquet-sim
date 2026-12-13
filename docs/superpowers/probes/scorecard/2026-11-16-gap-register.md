@@ -1831,3 +1831,20 @@ contact, so the catch counts.
   is every shot's.
 - **Where it lies:** the bed's hold on the pressed ball (it slows and overspins it until the head catches up), the
   ground the plough refit (#69) and the wall refit (#70) already tried. Open.
+
+## The turf refit after the arms swing (2026-12-13, engine 0.59.0)
+
+The wall refit (#70) was fitted while the half roll still swung from a near-still top hand, its 19° downward blow
+pressing the ball into the bed; the arms swing (0.58.0) removed that blow. Refitted afresh, the turf and the contact
+friction together (`scripts/scorecardFit.ts --params faceFriction,ballBallFriction,tangentialStiffnessRatio,turfYield,
+turfMatStrength,ballTurfSliding`), the pass-roll ruling in the cost, from the merged values.
+
+- **Result:** the simplex settled in 24 evaluations (spread under 0.05), objective 6.427 → 6.394, with one value moved:
+  ballTurfSliding 0.6654 → 0.7304. Every other value stayed at its reference; the moves away (face friction up, the
+  ball–ball friction or the tangential spring down, the yield and mat strength either way) cost 6.403–24.8 against 6.394, the objective alone up to 22.1.
+- **Card `2026-12-13-turf-fit-best`:** pass 132, near 29, miss 28 (was 129, 32, 28); three rows better, none worse:
+  C1F v₂/U 0.774 → 0.755 (z 1.61 → 0.98), C1F Ω₂ 27 → 34 % (Gugan 39 %; z −1.21 → −0.50), C10D L1 9.66 → 9.62 m.
+- **The half rolls do not move:** C3H w₁/U stays 0.457. The late catch (previous section) is not reached by the turf's
+  free values near the merged set.
+- **Adopted:** ballTurfSliding 0.7304, inside Hall's 0.48 and Gugan's 1.0.
+- **The guard's baseline** is now `2026-12-13-turf-sliding` (the adopted value played: objective 6.39, pass 132, near 29, miss 28; equal to the fit's best row for row). Sweep: 179 of 180 clean, as before.

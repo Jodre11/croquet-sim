@@ -113,7 +113,8 @@ describe("the search's preference for a hold that doesn't slip (design A8 item 5
         // nothing, so this braked roll plays as a stop shot: σ 0, the ratio 9.18.
         expect(sample.sigma).toBe(0);
         // Impact drag design (engine 0.56.0): 9.428 (was 9.183), the lawn's resistance on the balls through the impact.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(9.4285, 3);
+        // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): 9.442.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(9.442, 3);
     }, 120_000);
 });
 

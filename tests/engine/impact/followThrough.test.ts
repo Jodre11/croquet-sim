@@ -517,7 +517,9 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // Impact drag design (engine 0.56.0): all three re-captured with the lawn's resistance on the balls through the
         // impact. Red after the drive 3.290104 m/s (was 3.289943), blue 1.668305 (was 1.668334); single-ball blue
         // 3.855944 (was 3.855937); stop-ac blue 1.605835 (was 1.605807), red 3.301777 (was 3.302288). The finishes:
-        // drive 0.289385 s, single-ball 0.283555 s, stop-ac 0.163545 s.
+        // drive 0.289385 s, single-ball 0.283555 s, stop-ac 0.163545 s. Turf refit (engine 0.59.0; ball–turf sliding
+        // 0.7304, was 0.6654): all three re-captured; the finishes drive 0.289395 s, single-ball 0.28355 s, stop-ac
+        // 0.16326 s.
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 
