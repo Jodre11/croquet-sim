@@ -1845,6 +1845,21 @@ turfMatStrength,ballTurfSliding`), the pass-roll ruling in the cost, from the me
 - **Card `2026-12-13-turf-fit-best`:** pass 132, near 29, miss 28 (was 129, 32, 28); three rows better, none worse:
   C1F v₂/U 0.774 → 0.755 (z 1.61 → 0.98), C1F Ω₂ 27 → 34 % (Gugan 39 %; z −1.21 → −0.50), C10D L1 9.66 → 9.62 m.
 - **The half rolls do not move:** C3H w₁/U stays 0.457. The late catch (previous section) is not reached by the turf's
-  free values near the merged set.
+  free values near the merged set. The next section searches further out.
 - **Adopted:** ballTurfSliding 0.7304, inside Hall's 0.48 and Gugan's 1.0.
 - **The guard's baseline** is now `2026-12-13-turf-sliding` (the adopted value played: objective 6.39, pass 132, near 29, miss 28; equal to the fit's best row for row). Sweep: 179 of 180 clean, as before.
+
+## The turf searched wide for the half roll's catch (2026-12-13, engine 0.59.0, not adopted)
+
+The refit above stopped after 24 evaluations because its first simplex was small, so it searched only near the merged
+values. This search tried the same six values from the middle of each value's range, with a first step of 0.4 of
+the range (`--from 0.5,… --step 0.4`, new options to `scripts/scorecardFit.ts`), for 66 evaluations, with the
+pass-roll ruling in the cost. The question was whether any turf setting slows C3H's striker's ball (w₁/U 0.457;
+Gugan 0.38).
+
+- **Best:** objective 6.884, against 6.394 for the adopted values. It is at faceFriction 0.365, ballBallFriction
+  0.145, tangential ratio 0.577, turfYield 2.71e5, turfMatStrength 1.24e5 and ballTurfSliding 0.56. Not adopted.
+- **C3H w₁/U across all 66 runs:** 0.414–0.482. Every run below 0.439 breaks the pass-roll ruling: the lowest, 0.414,
+  has coach.pass-roll 44. Of the 38 runs that keep the ruling, the lowest is 0.439, at objective 7.54. The turf
+  can take about 0.02 off the 0.077 gap, at a cost to the card. It is not the half roll's lever.
+- **Records:** `2026-12-13-turf-wide.jsonl` and `2026-12-13-turf-wide-best.{json,txt}`.

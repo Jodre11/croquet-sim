@@ -5,8 +5,8 @@
  * log before running anything new, so
  * an interrupted fit resumes. The best set is written as a record (label <label>-best); reference/ is never changed.
  * Not part of the engine. Run with
- * `npx --no-install tsx scripts/scorecardFit.ts <base record.json> [--budget N] [--label L] [--params a,b,…]` (label
- * default fit; params default FIT_PARAMS, any of FREE_PARAMS).
+ * `npx --no-install tsx scripts/scorecardFit.ts <base record.json> [--budget N] [--label L] [--params a,b,…]
+ * [--from u1,u2,…] [--step s]` (label default fit; params default FIT_PARAMS, any of FREE_PARAMS).
  */
 import { FREE_PARAMS } from "./scorecard/params";
 import { RECORD_DIR, readRecord, recordOf, runCard, writeRecord, type CardRecord } from "./scorecard/run";
@@ -160,8 +160,18 @@ async function nelderMead(start: readonly number[], step: number): Promise<void>
     }
 }
 
-const start = params.map((p) => (p.entry.value - p.bounds[0]) / (p.bounds[1] - p.bounds[0]));
-await nelderMead(start, 0.25);
+// --from u1,u2,… starts the simplex there (each in [0, 1] of its bounds) instead of at the reference values; --step s
+// sizes its first simplex (default 0.25), so a wider search can leave the reference's neighbourhood.
+const fromAt = args.indexOf("--from");
+const stepAt = args.indexOf("--step");
+const start =
+    fromAt < 0
+        ? params.map((p) => (p.entry.value - p.bounds[0]) / (p.bounds[1] - p.bounds[0]))
+        : (args[fromAt + 1] as string).split(",").map(Number);
+if (start.length !== params.length || start.some((u) => !(u >= 0 && u <= 1))) {
+    throw new Error(`--from needs ${params.length} values in [0, 1]`);
+}
+await nelderMead(start, stepAt < 0 ? 0.25 : Number(args[stepAt + 1]));
 const found = best as { x: number[]; record: CardRecord } | null;
 if (found !== null) {
     const record = { ...found.record, label: `${LABEL}-best` };
