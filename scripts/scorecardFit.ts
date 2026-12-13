@@ -5,7 +5,8 @@
  * log before running anything new, so
  * an interrupted fit resumes. The best set is written as a record (label <label>-best); reference/ is never changed.
  * Not part of the engine. Run with
- * `npx --no-install tsx scripts/scorecardFit.ts <base record.json> [--budget N] [--label L]` (label default fit).
+ * `npx --no-install tsx scripts/scorecardFit.ts <base record.json> [--budget N] [--label L] [--params a,b,…]` (label
+ * default fit; params default FIT_PARAMS, any of FREE_PARAMS).
  */
 import { FREE_PARAMS } from "./scorecard/params";
 import { RECORD_DIR, readRecord, recordOf, runCard, writeRecord, type CardRecord } from "./scorecard/run";
@@ -57,7 +58,9 @@ if (basePath === undefined) throw new Error("usage: scorecardFit.ts <base record
 const budgetAt = args.indexOf("--budget");
 const BUDGET = budgetAt < 0 ? 150 : Number(args[budgetAt + 1]);
 const base = await readRecord(basePath);
-const params = FIT_PARAMS.map((name) => {
+const paramsAt = args.indexOf("--params");
+const names = paramsAt < 0 ? FIT_PARAMS : (args[paramsAt + 1] as string).split(",");
+const params = names.map((name) => {
     const p = FREE_PARAMS.find((q) => q.name === name);
     if (p === undefined) throw new Error(`unknown parameter ${name}`);
     return p;
