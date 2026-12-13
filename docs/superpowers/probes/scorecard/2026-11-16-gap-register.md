@@ -1801,3 +1801,33 @@ angles) the head strikes downwards at nearly the lean. The slope hold does not c
   follow-through case uses the pass roll, as the half roll's push now ends inside the impact (16 of 23 ms).
 - **Still open:** C3H w₁/U (the striker's ball leaving fast) and the half rolls' distances (L1 z 1.30 and 1.52).
 - **The guard's baseline** is now `2026-12-13-half-roll-arms`.
+
+## The half roll's fast striker's ball: a late catch (2026-12-13, engine 0.58.0, throwaway, reverted)
+
+C3H's striker's ball leaves at 0.457 U (Gugan 0.38), and its L1 follows (3.93 m against 3.12; C3F, whose w₁/U is
+Gugan's, lands its L1). The trace (grip firmness 0.02, the same contacts as 0.1): the first contact sends the ball to
+3.80 m/s, the croqueted ball takes it to 0.55, a second face contact at 1.5 ms lifts it to 1.44, and the bed, the face's
+24° pressing the ball 2.9 mm in, slows it to 1.20 while overspinning it. The head, kicked upwards by the face (+0.57
+m/s) and coasting at 1.52 m/s, catches the hopping ball again at 6.5–7.5 ms and lifts it from 1.31 to 1.58 m/s. Before
+that catch the ball's pace, 1.31/3.55 = 0.37 U, is Gugan's. Gugan's w₁ and the model's are both read after every
+contact, so the catch counts.
+
+| change (C3H, C10H) | C3H w₁/U (0.380) | C3H v₂/U (0.944) | C3H Ω₁ (92) | C10H w₁/U (0.400) | C10H v₂/U (1.05) |
+|---|---|---|---|---|---|
+| as merged | 0.457 | 0.945 | 90 | 0.424 | 0.970 |
+| drive 0 … 0.5 | 0.457–0.458 | 0.945 | 89–90 | 0.423–0.424 | 0.970 |
+| follow-through 0 … 0.4 s | 0.457 | 0.945 | 90 | 0.424 | 0.970 |
+| drive −0.5 / −1 (a check) | 0.444 / 0.419 | 0.942 | 92 / 100 | 0.418 / 0.415 | 0.968 |
+| grip firmness 0.02 / 0.05 / 0.3 / 1 | 0.446 / 0.450 / 0.483 / 0.549 | 0.942–0.959 | 89–95 | 0.416 / 0.418 / 0.443 / 0.458 | 0.968–0.979 |
+| lean 18 / 20 / 21 / 22 / 23 / 28° | 0.446 / 0.417 / 0.427 / 0.438 / 0.449 / 0.477 | 1.00 / 0.986 / 0.975 / 0.965 / 0.956 / 0.917 | 82 / 114 / 108 / 100 / 93 / 74 | 0.396 / 0.413 / 0.423 / 0.425 / 0.425 / 0.439 | 1.03 / 1.01 / 1.00 / 0.992 / 0.982 / 0.941 |
+| head 0.899 kg (Gugan's stop mallet) | 0.421 | 0.916 | 90 | 0.388 | 0.941 |
+
+- **Cards:** grip firmness 0.05 (`2026-12-13-hr-hold05`) objective 6.43 → 6.40, two rows better, none worse, the
+  coaching ratio 1.96 → 1.71. Lean 20° with firmness 0.05 (`2026-12-13-hr-lean20-hold05`) 6.30; pass 131, near 30, miss
+  28; C3H w₁/U z 4.76 → 1.93, C10H v₂/U z −1.71 → −0.80, but C3H Ω₁ 90 → 115 % (z 2.30, a miss).
+- **Not adopted.** The push and the follow-through do not reach the catch. The lean's effect is not monotone (it moves
+  the catch's timing), and 20° leaves Gugan's filmed face angles (23.5°, 25°) by 4°. A slacker grip than 0.1 contradicts
+  Riches's "the grip needs to be firm" for a gain of 0.03. A check lowers w₁ but is not the half roll. The head's mass
+  is every shot's.
+- **Where it lies:** the bed's hold on the pressed ball (it slows and overspins it until the head catches up), the
+  ground the plough refit (#69) and the wall refit (#70) already tried. Open.
