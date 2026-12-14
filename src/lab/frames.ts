@@ -129,7 +129,9 @@ export function turned(frames: readonly Frame[]): Frame[] {
         angles =
             before === undefined
                 ? f.spin.map(() => 0)
-                : f.spin.map((rate, i) => (angles[i] ?? 0) + ((rate + (before.spin[i] ?? rate)) / 2) * (f.t - before.t));
+                : f.spin.map(
+                      (rate, i) => (angles[i] ?? 0) + ((rate + (before.spin[i] ?? rate)) / 2) * (f.t - before.t),
+                  );
         return { ...f, spin: angles };
     });
 }

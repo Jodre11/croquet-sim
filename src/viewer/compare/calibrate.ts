@@ -84,3 +84,9 @@ export function frameAtTime(t: number, contactFrame: number, capture: number): n
 export function windowWidth(widthPx: number, metresPerPixel: number): number {
     return widthPx * metresPerPixel;
 }
+
+/** A mark as the clip draws it: a point in intrinsic pixels and its colour. */
+export interface Drawn {
+    readonly p: Point;
+    readonly colour: string;
+}
