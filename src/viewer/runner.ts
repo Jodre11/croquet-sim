@@ -4,7 +4,9 @@
  */
 import { playFrames, type FramedPlay } from "../lab/frames";
 import { type MapPlan, type MapSample, type MapType } from "../lab/index";
+import { openWorld } from "../lab/lawn";
 import { playJudged, type StrokeExtras } from "../lab/play";
+import { powerFor } from "../lab/powerFor";
 
 /**
  * A Run's grip: the found hold, its firmness known where the record played this set-up (an unchanged default) and
@@ -22,6 +24,11 @@ export interface RunRequest {
     readonly lawn: number;
     readonly grip: RunGrip;
     readonly extras?: StrokeExtras;
+    /**
+     * A head speed (m/s) to play in place of `power` (comparison mode plan, task 11): the power is found in the worker
+     * (powerFor, on `lawn`), an Error where the speed is beyond the stroke's reach.
+     */
+    readonly target?: number;
 }
 
 /** A Run's play: its frames at `firmness`, and whether the search found that grip. */
@@ -29,6 +36,8 @@ export interface RunResult {
     readonly framed: FramedPlay;
     readonly firmness: number;
     readonly searched: boolean;
+    /** The power played, where the request gave a `target` speed. */
+    readonly power?: number;
 }
 
 /** The plays a Run makes (the lab's, or a test's). */
@@ -56,17 +65,27 @@ const LAB: RunPlays = {
  * none plays. A play at the found firmness is the search's own play (both set `stroke.holdFirmness`).
  */
 export function runPlay(request: RunRequest, onSearch: () => void = () => {}, plays: RunPlays = LAB): RunResult {
-    const { type, plan, power, lawn, grip, extras = {} } = request;
+    const { type, plan, lawn, grip, extras = {}, target } = request;
+    let power = request.power;
+    if (target !== undefined) {
+        const found = powerFor(type, target, openWorld(lawn), plan, extras);
+        if (found === null) {
+            throw new Error(`${target.toFixed(2)} m/s is beyond this stroke's reach`);
+        }
+        power = found;
+    }
+    const played = target === undefined ? {} : { power };
     if (grip.firmness !== null) {
         return {
             framed: plays.frames(type, plan, power, grip.firmness, lawn, extras),
             firmness: grip.firmness,
             searched: false,
+            ...played,
         };
     }
     onSearch();
     const firmness = plays.found(type, plan, power, lawn, extras).firmness ?? 1;
-    return { framed: plays.frames(type, plan, power, firmness, lawn, extras), firmness, searched: true };
+    return { framed: plays.frames(type, plan, power, firmness, lawn, extras), firmness, searched: true, ...played };
 }
 
 /** A worker as the runner uses it (a Web Worker, or a test's fake). */

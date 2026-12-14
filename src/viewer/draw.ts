@@ -75,6 +75,17 @@ export interface SideView {
     readonly head: { readonly length: number; readonly halfHeight: number; readonly shaft: number };
     /** The feet's reading (m along aim from the striker's ball's centre): the hands' arc's lowest point. */
     readonly feet: number;
+    /**
+     * A fixed transform in place of the fit (comparison mode plan, task 5): the world point `origin` drawn at canvas
+     * pixel `at`, `scale` pixels per metre.
+     */
+    readonly transform?: {
+        readonly origin: SidePoint;
+        readonly at: readonly [number, number];
+        readonly scale: number;
+    };
+    /** The frame to draw in place of the play's frame at `t` (Compare's, interpolated). */
+    readonly shown?: Frame | null;
 }
 
 /** The plumb line from the top hand `top` (design §5.5): its x, and its distance ahead of the ball's centre `ball`. */
@@ -115,10 +126,14 @@ export function drawSideOn(
     const margin = 0.06;
     const [x0, x1] = [Math.min(...xs) - margin, Math.max(...xs) + margin];
     const [z0, z1] = [Math.min(-0.03, ...zs) - margin, Math.max(...zs) + margin];
-    const scale = Math.min(width / (x1 - x0), height / (z1 - z0));
+    const fixed = view.transform;
+    const scale = fixed?.scale ?? Math.min(width / (x1 - x0), height / (z1 - z0));
     const left = (width - (x1 - x0) * scale) / 2;
     const bottom = height - (height - (z1 - z0) * scale) / 2;
-    const px = (p: SidePoint): [number, number] => [left + (p.x - x0) * scale, bottom - (p.z - z0) * scale];
+    const px = (p: SidePoint): [number, number] =>
+        fixed === undefined
+            ? [left + (p.x - x0) * scale, bottom - (p.z - z0) * scale]
+            : [fixed.at[0] + (p.x - fixed.origin.x) * scale, fixed.at[1] - (p.z - fixed.origin.z) * scale];
 
     // The turf line.
     ctx.strokeStyle = c.turf;
@@ -163,7 +178,7 @@ export function drawSideOn(
     }
 
     const framed = view.framed;
-    const frame = framed === null ? null : frameAt(framed.frames, view.t);
+    const frame = framed === null ? null : view.shown !== undefined ? view.shown : frameAt(framed.frames, view.t);
     // The played path up to now: the top hand's and the face's.
     if (framed !== null && frame !== null) {
         ctx.strokeStyle = c.played;
@@ -183,6 +198,19 @@ export function drawSideOn(
         ctx.beginPath();
         ctx.arc(...px(b), view.radius * scale, 0, 2 * Math.PI);
         ctx.fill();
+        // Two crossed diameters, turned by the ball's spin: forward roll turns the top along aim, clockwise on screen.
+        const [cx, cy] = px(b);
+        const r = view.radius * scale;
+        const turn = frame?.spin[i] ?? 0;
+        ctx.strokeStyle = c.background;
+        ctx.lineWidth = 1.5;
+        for (const quarter of [0, Math.PI / 2]) {
+            const [dx, dy] = [Math.cos(turn + quarter) * r, Math.sin(turn + quarter) * r];
+            ctx.beginPath();
+            ctx.moveTo(cx - dx, cy - dy);
+            ctx.lineTo(cx + dx, cy + dy);
+            ctx.stroke();
+        }
     });
 
     // The mallet: before a Run, along the planned path at the play time (decision 1; hands-from-lean design §5.2), else

@@ -164,3 +164,37 @@ describe("createRunner (spec §3.2)", () => {
         expect(workers.length).toBe(1);
     });
 });
+
+describe("runPlay's target speed (comparison mode plan, task 11)", () => {
+    it("plays the power whose planned speed is the target, and says so", () => {
+        let played = NaN;
+        const plays: RunPlays = {
+            frames(_type, _plan, power) {
+                played = power;
+                return { sample: {}, rejected: null } as unknown as FramedPlay;
+            },
+            found: () => ({}) as MapSample,
+        };
+        const result = runPlay(
+            {
+                ...REQUEST,
+                type: "drive",
+                plan: textBook("drive"),
+                grip: { firmness: 0.5, source: "player" },
+                target: 2.5,
+            },
+            () => {},
+            plays,
+        );
+        expect(result.power).toBe(played);
+        expect(played).toBeGreaterThan(0);
+        expect(
+            runPlay({ ...REQUEST, grip: { firmness: 0.5, source: "player" } }, () => {}, plays).power,
+        ).toBeUndefined();
+    }, 60_000);
+
+    it("refuses a target beyond the stroke's reach", () => {
+        const plays = fakePlays(0.5);
+        expect(() => runPlay({ ...REQUEST, target: 50 }, () => {}, plays)).toThrow(/beyond this stroke's reach/);
+    }, 60_000);
+});

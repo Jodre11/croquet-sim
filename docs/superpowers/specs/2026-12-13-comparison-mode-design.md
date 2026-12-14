@@ -42,11 +42,12 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
    screen states "assumes a side-on camera". The stroke's direction comes from the marks (the face's side of the
    striker's ball): a clip played right to left is mirrored, so it reads as the canvas does (to the right, `draw.ts`'s
    `px`), and α's sign follows.
-3. **Time from distinct frames.** A screen recording repeats each film frame several times. The user marks the slow
-   motion's first and last frames; within them the mode steps only distinct frames (a frame whose pixels differ from the
-   previous one's beyond a small threshold, compared on a canvas: no vision library) and counts each as one film frame,
-   1/capture seconds of the stroke. The capture rate is entered (8,000 for Series C) and never fitted from the motion.
-   Frame step moves by one distinct frame. The count is checked by hand on C1D: 13 frames from contact to parting.
+3. **Time from the recording's clock** (amended in the build, 2026-12-14; was distinct frames found by pixel
+   difference, which would merge real film frames that move the picture by under a pixel at 480p). The user enters
+   the capture rate (8,000 for Series C), the YouTube video's frame rate F (its "Stats for nerds") and the playback
+   speed s they recorded at (e.g. 0.25). One film frame is one video frame, so recording time τ after the section's
+   start τ₀ is film frame (τ − τ₀)·s·F, 1/capture seconds of the stroke each; frame step moves the recording by
+   1/(s·F). None is fitted from the motion. The count is checked by hand on C1D: 13 frames from contact to parting.
 4. **Marks, not tracking.** On paused frames the user clicks, in the video's intrinsic pixels (not the display's):
    - **section:** the slow motion's first and last frames (item 3);
    - **scale:** the striker's ball's two edges on one frame before contact; the ball's diameter (the engine's, 92 mm,
@@ -70,28 +71,35 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
    - **a stroke type**, any of the viewer's map types, at the marked U and α (default lean where α is not marked).
    Everything else is the type's text book. The power is bisected on the planned contact speed (`powerFor`, moved into
    `src/lab` and widened from the rolls to every map type, with the plan as an argument so α is played at its own
-   power). Where U is beyond the type's reach, the screen says so and plays nothing. The play is the viewer's: the
-   found hold, on the lawn chosen in the viewer's inputs (default Gugan's 13 s).
+   power; it is found in the worker). Where U is beyond the type's reach, the screen says so and plays nothing. The
+   play is the viewer's default: the type's preset hold (as the viewer and the scorecard play a stroke's defaults), on
+   the lawn chosen in the viewer's inputs, with the balls' gap from the preset (`StrokeExtras.gap`). C25P reaches its U
+   at its own 32° lean, though not at the text book's 36°.
 6. **The marks are saved as a small JSON file** the user downloads and can re-open with the clip:
-   `{ capture, preset or type, marks }`, each mark a point in intrinsic pixels and its frame's media time. Nothing is
-   committed.
-7. **Side by side.** The clip on the left, the side-on canvas on the right, both scaled to the same metres per pixel and
-   aligned on the striker's ball's centre at contact. The canvas is cropped to the clip's window (its height and reach
+   `{ rates, choice, flip, marks }`, each mark a point in intrinsic pixels or a media time of the recording. Nothing
+   is committed.
+7. **Side by side, one above the other.** The clip above, the side-on canvas below at the same width (the close-up
+   is a 5:1 strip, too small for marks at half the width), both scaled to the same metres per pixel and aligned on the
+   striker's ball's centre at contact. The canvas is cropped to the clip's window (its height and reach
    about the striker's ball), so both show the same piece of the stroke. A note says the filmed mallet (brass face,
    carbon tube) is not the model's, so its shape is not read as a difference.
 8. **One clock.** t = 0 is the model's `impactStart` (the face's first contact) and the clip's contact mark. The time
-   bar spans the clip's section (about 40 ms). The model shows its frame at or before each instant (its frames are 4 ms
-   apart in the swing and 0.1 ms through the impact, so before contact one pose holds for several film frames). The
-   viewer's "Slow at contact" toggle is set off in this mode: the clip is already slow, and both run at its rate.
+   bar spans the clip's section (about 40 ms). The model is drawn interpolated linearly between its two neighbouring
+   frames (its frames are 4 ms apart in the swing, 0.1 ms through the impact and 2 ms after it, against the clip's
+   0.125 ms). The viewer's slow-down does not apply: Compare plays at the clip's pace in the recording, ¼ or 1/16.
 9. **Readout.** U and α from the clip's marks, the model's, and Gugan's where a preset is picked, with his ball speeds
-   and spins for the stroke (w₁, v₂, and Ω for the rolls) beside the model's; and the model's flags (re-contacts) at
+   and spins for the stroke (w₁, v₂, and Ω for the rolls) beside the model's (its departures' speeds, and Ω from its
+   balls' turned angles over 2 ms after the impact); and the model's flags (re-contacts) at
    their times, from the viewer's `followFlags`, so a catch like C3H's (6.5–7.5 ms at engine 0.58.0; re-checked at the
    current engine before quoting) can be looked for in the clip's frames.
+10. **The model's balls show their spin** (added in the build): each frame carries each ball's angle turned about the
+    axis across aim, and the side-on drawing draws two crossed diameters on each ball, in the viewer too, so the model's
+    spin reads as the clip's crossed lines do.
 
 ## The screen
 
 A *Compare* toggle in the viewer's header switches the screen; the viewer's shot inputs are hidden in Compare (the lawn
-is kept), and its auto-replay does not run there. Open clip; the capture rate; the mark tools in the order of item 4,
+is kept), and its auto-replay does not run there. Open clip; the three rates; the mark tools in the order of item 4,
 each showing its result (mm/px, U, α); the preset or stroke type; Run; then the two panes, the shared time bar with
 frame step, and the readout. Until the section, scale and contact marks are placed (and, without a preset, the mallet
 speed), Run is disabled and the screen says which mark is missing.
@@ -100,7 +108,9 @@ speed), Run is disabled and the screen says which mark is missing.
 
 - `src/viewer/compare/calibrate.ts`: pure functions from marks and the capture rate to the clip's scale, direction,
   t = 0, U and α; and the mapping between model time and film frames.
-- `src/viewer/compare/frames.ts`: the distinct-frame index of a section (pixel difference against a threshold).
+- `src/viewer/compare/clock.ts`: film frames from the recording's media time (decision 3).
+- `src/viewer/compare/between.ts`: the model's frame interpolated at a time (decision 8).
+- `src/viewer/compare/presets.ts` and `figures.ts`: the presets, and the model's figures for the readout.
 - `src/viewer/compare/Clip.svelte`: the video element, frame stepping, the mark layer (a canvas over the video).
 - `src/viewer/compare/Compare.svelte`: the screen; the side-on pane is the viewer's drawing at the clip's scale.
 - `src/lab/powerFor.ts`: `powerFor` moved from `scripts/table6.ts` (the script imports it back), taking any map type
@@ -115,11 +125,11 @@ The worker, the play and the drawing are the viewer's; the engine is untouched.
 
 - `calibrate.ts` on constructed marks: known scale, speed, angle, direction and time mapping, to floating-point
   tolerance; marks out of order, too close in time, or degenerate (two identical points) rejected with a message.
-- `frames.ts` on a constructed clip with repeated frames: the distinct frames counted exactly.
+- `clock.ts`, `between.ts`, `presets.ts` and the drawing's transform and spin lines, on constructed cases.
 - `powerFor` in `src/lab` gives the scorecard's powers bit for bit with the default plan (the scorecard still passes
   unchanged); with a changed lean it meets U. The moved data leaves the scorecard unchanged.
-- A smoke test by hand, recorded: a screen recording of C1D's close-up, the marks, the C1D preset beside it, 13 distinct
-  frames from contact to parting, frames stepped through contact.
+- A browser check on a synthetic clip (`scripts/compareTestClip.ts`) and the user's smoke test on C1D, recorded in
+  `docs/superpowers/probes/compare/2026-12-14-smoke.md`: 13 film frames from contact to parting.
 
 ## Sources
 

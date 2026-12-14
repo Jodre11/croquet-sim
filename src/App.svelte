@@ -14,6 +14,7 @@
     import { headShapeOf } from "./engine/swing/buildContact";
     import { DEFAULT_CROQUET_GAP } from "./lab/canonical";
     import Badges from "./viewer/Badges.svelte";
+    import Compare from "./viewer/compare/Compare.svelte";
     import Grip from "./viewer/Grip.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Readout from "./viewer/Readout.svelte";
@@ -44,6 +45,8 @@
     let loadError = $state("");
 
     let lawn = $state(10);
+    /** The screen shown: the viewer, or the comparison mode beside a filmed clip (comparison mode design). */
+    let mode = $state<"viewer" | "compare">("viewer");
     let power = $state(canonicalPower("drive", openWorld(10)));
 
     let type = $state<MapType>("drive");
@@ -272,107 +275,119 @@
     <header>
         <h1>Croquet Shot Lab</h1>
         <p class="note">The stroke side on, played by the engine in your browser.</p>
+        <label class="mode">
+            <input
+                type="checkbox"
+                checked={mode === "compare"}
+                onchange={(e) => (mode = e.currentTarget.checked ? "compare" : "viewer")}
+            />
+            Compare with a filmed clip
+        </label>
     </header>
     {#if loadError !== ""}
         <p class="error">{loadError}</p>
     {/if}
-    <div class="layout">
-        <aside>
-            <ShotPicker strokes={STROKES} {type} onpick={pickStroke} />
-            <Inputs
-                {plan}
-                {spans}
-                {extras}
-                defaults={typeDefaults}
-                {power}
-                {lawn}
-                onchange={(next) => {
-                    plan = next;
-                    replay();
-                }}
-                onextras={(next) => {
-                    extras = next;
-                    replay();
-                }}
-                onpower={(next) => {
-                    power = next;
-                    replay();
-                }}
-                onlawn={(next) => {
-                    lawn = next;
-                    replay();
-                }}
-            />
-            <Grip
-                {firmness}
-                source={playerGrip === null ? "found" : "player"}
-                {bounds}
-                {swept}
-                distance={nearest?.distance ?? null}
-                searched={(played?.searched ?? false) && foundFirmness !== null}
-                onstep={(dir) => {
-                    if (bounds !== null) {
-                        // Stepping starts from the grip shown, else the nearest swept plan's reliable grip.
-                        const from = firmness ?? nearest?.grip.reliable ?? (bounds.least + bounds.firmest) / 2;
-                        playerGrip = stepGrip(from, bounds, dir);
+    {#if mode === "compare"}
+        <Compare {lawn} />
+    {:else}
+        <div class="layout">
+            <aside>
+                <ShotPicker strokes={STROKES} {type} onpick={pickStroke} />
+                <Inputs
+                    {plan}
+                    {spans}
+                    {extras}
+                    defaults={typeDefaults}
+                    {power}
+                    {lawn}
+                    onchange={(next) => {
+                        plan = next;
                         replay();
-                    }
-                }}
-            />
-            <div class="row">
-                <button
-                    type="button"
-                    class="run"
-                    onclick={run}
-                    disabled={runBlocked !== "" && runBlocked !== "running"}
-                >
-                    Run
-                </button>
-                <span class="note" data-testid="run-status">
-                    {#if searching}
-                        The chosen grip does not play: searching for one that does…
-                    {:else if running}
-                        Playing…
-                    {:else if runBlocked !== "" && runBlocked !== "loading"}
-                        Run is disabled: {runBlocked}
-                    {:else if runError !== ""}
-                        {runError}
-                    {/if}
-                </span>
-            </div>
-        </aside>
-        <section class="stage">
-            <Badges
-                outcome={framed === null ? null : { klass: framed.sample.klass, reason: framed.sample.reason }}
-                {departures}
-                timing={nearest?.grip ?? null}
-            />
-            <div class="canvases">
-                <SideOn {view} />
-                <TopDown split={plan.split} departures={framed?.departures ?? null} {framed} {t} />
-            </div>
-            <TimeBar
-                {t}
-                start={frameSpan.start}
-                end={frameSpan.end}
-                {playing}
-                {speed}
-                {slow}
-                disabled={frameSpan.end <= frameSpan.start}
-                onseek={(next) => {
-                    t = next;
-                    playing = false;
-                }}
-                ontoggle={() => {
-                    if (!playing && t >= frameSpan.end) {
-                        t = frameSpan.start;
-                    }
-                    playing = !playing;
-                }}
-                onspeed={(next) => (speed = next)}
-                onslow={(next) => (slow = next)}
-            />
-            <Readout {lawn} {power} {framed} firmness={played?.firmness ?? null} />
-        </section>
-    </div>
+                    }}
+                    onextras={(next) => {
+                        extras = next;
+                        replay();
+                    }}
+                    onpower={(next) => {
+                        power = next;
+                        replay();
+                    }}
+                    onlawn={(next) => {
+                        lawn = next;
+                        replay();
+                    }}
+                />
+                <Grip
+                    {firmness}
+                    source={playerGrip === null ? "found" : "player"}
+                    {bounds}
+                    {swept}
+                    distance={nearest?.distance ?? null}
+                    searched={(played?.searched ?? false) && foundFirmness !== null}
+                    onstep={(dir) => {
+                        if (bounds !== null) {
+                            // Stepping starts from the grip shown, else the nearest swept plan's reliable grip.
+                            const from = firmness ?? nearest?.grip.reliable ?? (bounds.least + bounds.firmest) / 2;
+                            playerGrip = stepGrip(from, bounds, dir);
+                            replay();
+                        }
+                    }}
+                />
+                <div class="row">
+                    <button
+                        type="button"
+                        class="run"
+                        onclick={run}
+                        disabled={runBlocked !== "" && runBlocked !== "running"}
+                    >
+                        Run
+                    </button>
+                    <span class="note" data-testid="run-status">
+                        {#if searching}
+                            The chosen grip does not play: searching for one that does…
+                        {:else if running}
+                            Playing…
+                        {:else if runBlocked !== "" && runBlocked !== "loading"}
+                            Run is disabled: {runBlocked}
+                        {:else if runError !== ""}
+                            {runError}
+                        {/if}
+                    </span>
+                </div>
+            </aside>
+            <section class="stage">
+                <Badges
+                    outcome={framed === null ? null : { klass: framed.sample.klass, reason: framed.sample.reason }}
+                    {departures}
+                    timing={nearest?.grip ?? null}
+                />
+                <div class="canvases">
+                    <SideOn {view} />
+                    <TopDown split={plan.split} departures={framed?.departures ?? null} {framed} {t} />
+                </div>
+                <TimeBar
+                    {t}
+                    start={frameSpan.start}
+                    end={frameSpan.end}
+                    {playing}
+                    {speed}
+                    {slow}
+                    disabled={frameSpan.end <= frameSpan.start}
+                    onseek={(next) => {
+                        t = next;
+                        playing = false;
+                    }}
+                    ontoggle={() => {
+                        if (!playing && t >= frameSpan.end) {
+                            t = frameSpan.start;
+                        }
+                        playing = !playing;
+                    }}
+                    onspeed={(next) => (speed = next)}
+                    onslow={(next) => (slow = next)}
+                />
+                <Readout {lawn} {power} {framed} firmness={played?.firmness ?? null} />
+            </section>
+        </div>
+    {/if}
 </main>
