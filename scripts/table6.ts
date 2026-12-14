@@ -8,7 +8,6 @@ import type { ContactState, ImpactResult, TrackDrive } from "../src/engine/impac
 import type { ShotSetup } from "../src/engine/swing/types";
 import type { World } from "../src/engine/types";
 import { playJudged, textBook, type PlayWatch } from "../src/lab/play";
-import { mapSetup, type RollType } from "./pushMapRun";
 import { READ_DELAY, readOut, type ReadSample } from "./ratioFit";
 
 import { ROLLS, type GuganRoll } from "../src/lab/filmed";
