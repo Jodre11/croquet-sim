@@ -51,15 +51,17 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
    - **section:** the slow motion's first and last frames (item 3);
    - **scale:** the striker's ball's two edges on one frame before contact; the ball's diameter (the engine's, 92 mm,
      taken as regulation) sets metres per pixel, and their midpoint is the ball's centre and its height in the window;
-   - **card (optional):** two ruled lines on the card and their spacing, a check on the scale. The card is behind the
-     balls, so its lines read closer together than the same length at the balls; the screen shows both scales and
-     their ratio;
+   - **window (check):** the close-up's frame is "about 200 x 40 millimetre (mm) when expanded to life-size" (Gugan 4);
+     the screen shows the window's width at the ball's scale beside 200 mm. The card's ruled lines are not used:
+     the user cannot read their spacing, and Gugan does not state it;
    - **contact:** the frame the face first meets the ball, t = 0 on both clocks;
    - **face:** two points on the brass face's edge at contact, giving the face angle α from vertical, as Gugan
      defines it; optional with a preset;
    - **mallet speed:** the face's edge on two frames before contact, as far apart as the clip allows; U is their
      distance over their time (an average over the span, shown as such); optional with a preset.
-   There is no turf mark: the turf is not in the window. Marks are exact enough at 1–2 px and need no dependency.
+   There is no turf mark: the turf is not in the window. A ball's rise or fall shows, as Gugan read it, in "the change
+   in length of the chord intercepted by the upper edge of the image"; the model's pane is cropped to the same window,
+   so its chord shows the same. Marks are exact enough at 1–2 px and need no dependency.
 5. **The model plays the clip's stroke.** The user picks a preset or a stroke type:
    - **a preset**, one of Gugan's filmed strokes the repo holds: Table 5's drives, stops and single-ball strokes
      (`scripts/filmedStrokes.ts`) and Table 6's rolls (`scripts/table6.ts`). It sets the type, U, the balls' gap
