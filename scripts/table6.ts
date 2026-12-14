@@ -5,78 +5,23 @@
  */
 import { ballPairKey, faceKey } from "../src/engine/impact/contacts";
 import type { ContactState, ImpactResult, TrackDrive } from "../src/engine/impact/types";
-import { plannedSpeed } from "../src/engine/swing/buildContact";
 import type { ShotSetup } from "../src/engine/swing/types";
 import type { World } from "../src/engine/types";
 import { playJudged, textBook, type PlayWatch } from "../src/lab/play";
 import { mapSetup, type RollType } from "./pushMapRun";
 import { READ_DELAY, readOut, type ReadSample } from "./ratioFit";
 
-/**
- * One Table 6 row: U, w₁, Ω₁ (%), L₁ (m), v₂, Ω₂ (%), L₂ (m), as the speed-dependent lawn design §6 quotes them; and,
- * where Gugan read the croqueted ball only once the ground had worked on it, the time from the strike (the face's first
- * contact, s) at which his read begins (`settled`).
- */
-export interface GuganRoll {
-    readonly name: string;
-    readonly type: RollType;
-    readonly U: number;
-    readonly w1: number;
-    readonly o1: number;
-    readonly l1: number;
-    readonly v2: number;
-    readonly o2: number;
-    readonly l2: number;
-    readonly settled?: number;
-}
+import { ROLLS, type GuganRoll } from "../src/lab/filmed";
+import { powerFor } from "../src/lab/powerFor";
 
-// Gugan 4, Table 6: https://oxfordcroquet.org/tech/gugan4/. C1F's croqueted ball is read after the ground's friction,
-// Table 6 n.b. (ii): "For this very gentle stroke, the initial negative spin was rapidly overcome by the strong
-// frictional torque acting during the early parts of the video record, see figure 6"; §10.2: the deceleration lasts
-// "up to about 15 ms", and the spin "appears to remain constant after about 15 ms, at a rate corresponding to Ω 2 ≈
-// 0.4" (gap register, C1F's croqueted ball, 2026-12-06).
-export const ROLLS: readonly GuganRoll[] = [
-    { name: "C3H", type: "half-roll", U: 3.55, w1: 1.35, o1: 92, l1: 3.12, v2: 3.35, o2: 0, l2: 7.67 },
-    { name: "C10H", type: "half-roll", U: 6.5, w1: 2.6, o1: 94, l1: 7.83, v2: 6.8, o2: -35, l2: 18.0 },
-    { name: "C1F", type: "full-roll", U: 1.2, w1: 0.8, o1: 100, l1: 1.21, v2: 0.87, o2: 39, l2: 1.21, settled: 0.015 },
-    { name: "C3F", type: "full-roll", U: 2.71, w1: 1.61, o1: 93, l1: 3.66, v2: 2.4, o2: 0, l2: 4.39 },
-    { name: "C10F", type: "full-roll", U: 5.1, w1: 2.9, o1: 90, l1: 8.49, v2: 5.2, o2: -25, l2: 10.5 },
-    { name: "C25F", type: "full-roll", U: 8.01, w1: 4.01, o1: 90, l1: 20.27, v2: 7.1, o2: -23, l2: 25.1 },
-    { name: "C3P", type: "pass-roll", U: 3.07, w1: 1.78, o1: 97, l1: 3.73, v2: 2.41, o2: 0, l2: 4.51 },
-    { name: "C10P", type: "pass-roll", U: 4.9, w1: 2.55, o1: 87, l1: 10.35, v2: 4.6, o2: -30, l2: 9.76 },
-    { name: "C25P", type: "pass-roll", U: 8.85, w1: 4.93, o1: 78, l1: 26, v2: 7.44, o2: -29, l2: 30.0 },
-];
+// Table 6's rolls live in src/lab/filmed.ts so the browser can read them (comparison mode plan, task 1).
+export { ROLLS, type GuganRoll };
 
 /** Gugan's lawn (s), his court (speed-dependent lawn design §5.1). */
 export const LAWN = 13;
 
-/** The power below the type's top whose planned head speed is `U`, or null beyond the top. */
-export function powerFor(type: RollType, U: number, world: World): number | null {
-    const plan = textBook(type);
-    const speed = (p: number): number => {
-        try {
-            return plannedSpeed(mapSetup(type, plan, p), world);
-        } catch {
-            return Infinity;
-        }
-    };
-    let lo = 0.01;
-    let hi = 4;
-    for (let i = 0; i < 50; i++) {
-        const m = (lo + hi) / 2;
-        if (Number.isFinite(speed(m))) lo = m;
-        else hi = m;
-    }
-    if (speed(lo) < U) return null;
-    hi = lo;
-    lo = 0.01;
-    for (let i = 0; i < 50; i++) {
-        const m = (lo + hi) / 2;
-        if (speed(m) < U) lo = m;
-        else hi = m;
-    }
-    return (lo + hi) / 2;
-}
+// powerFor lives in src/lab/powerFor.ts so the browser can use it (comparison mode plan, task 2).
+export { powerFor };
 
 /** A roll's play: the setup and contact of its last practice pass, its handover, and its judged sample. */
 export interface RollPlay {

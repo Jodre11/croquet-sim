@@ -76,6 +76,8 @@ export interface StrokeExtras {
     readonly fist?: boolean;
     /** The jab (m), the stroke's `jab`: the hands' dip deepened by it. */
     readonly jab?: number;
+    /** The croquet gap (m) between the balls, replacing DEFAULT_CROQUET_GAP (a filmed stroke's, Table 5 row 2). */
+    readonly gap?: number;
     /** The dip's timing from the pendulum's pulse (s), the stroke's `timing.dip`. */
     readonly dip?: number;
 }
@@ -232,7 +234,7 @@ export function mapSetup(
     const base = canonicalSetup(type, over);
     const R = IMPACT_WORLD.ball.radius;
     const line = base.stroke.aim + plan.split;
-    const reach = 2 * R + (over.croquetGap ?? DEFAULT_CROQUET_GAP);
+    const reach = 2 * R + (extras.gap ?? over.croquetGap ?? DEFAULT_CROQUET_GAP);
     const { croqueted } = base;
     const { x, y } = CANONICAL_STRIKER;
     const placed: ShotSetup = {

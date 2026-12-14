@@ -58,6 +58,11 @@ export interface Frame {
     /** The striker's ball, then the croqueted ball where there is one; and the same balls on the lawn, seen from above. */
     readonly balls: readonly SidePoint[];
     readonly lawn: readonly LawnPoint[];
+    /**
+     * Each ball's angle turned (rad) about the axis across aim since the first frame, in `balls`' order: positive is
+     * forward roll, the top moving along aim (comparison mode plan, task 4).
+     */
+    readonly spin: readonly number[];
     /** The turf's force on the head and the face's normal force on the striker's ball (N); 0 outside the impact. */
     readonly turf: number;
     readonly face: number;
@@ -111,6 +116,22 @@ interface Watched {
     readonly run: Parameters<PlayWatch["played"]>[0];
     readonly stroke: Parameters<PlayWatch["played"]>[1];
     readonly setup: Parameters<PlayWatch["played"]>[2];
+}
+
+/**
+ * `frames` with each `spin` read as a rate (rad/s) replaced by the angle turned since the first frame, by the
+ * trapezium rule over the frames' steps.
+ */
+export function turned(frames: readonly Frame[]): Frame[] {
+    let angles: number[] = [];
+    return frames.map((f, k) => {
+        const before = frames[k - 1];
+        angles =
+            before === undefined
+                ? f.spin.map(() => 0)
+                : f.spin.map((rate, i) => (angles[i] ?? 0) + ((rate + (before.spin[i] ?? rate)) / 2) * (f.t - before.t));
+        return { ...f, spin: angles };
+    });
 }
 
 /** A watch recording each pass's impact steps every IMPACT_STEP, and the first slip; the last pass's are kept. */
@@ -200,7 +221,7 @@ export function playFrames(
     const other = setup.croqueted === undefined ? -1 : ids.indexOf(setup.croqueted);
     const { head } = contact;
 
-    const pose = (state: HeadState): Omit<Frame, "t" | "balls" | "lawn" | "turf" | "face"> => {
+    const pose = (state: HeadState): Omit<Frame, "t" | "balls" | "lawn" | "spin" | "turf" | "face"> => {
         const axis = rotate(state.orientation, vec3(1, 0, 0));
         const shaft = rotate(state.orientation, UP);
         const socket = add(state.position, rotate(state.orientation, head.socket));
@@ -217,9 +238,12 @@ export function playFrames(
         b === undefined ? [] : [{ x: along(b.position), z: fine(b.position.z) }];
     const lawnAt = (b: BallState | undefined): LawnPoint[] =>
         b === undefined ? [] : [{ along: along(b.position), across: fine(dot(sub(b.position, start), left)) }];
-    const both = (balls: readonly (BallState | undefined)[]): Pick<Frame, "balls" | "lawn"> => ({
+    // Each ball's spin rate (rad/s) about the axis across aim, held in `spin` until the frames are integrated below.
+    const rateAt = (b: BallState | undefined): number[] => (b === undefined ? [] : [dot(b.angularVelocity, left)]);
+    const both = (balls: readonly (BallState | undefined)[]): Pick<Frame, "balls" | "lawn" | "spin"> => ({
         balls: [...ballAt(balls[striker]), ...(other < 0 ? [] : ballAt(balls[other]))],
         lawn: [...lawnAt(balls[striker]), ...(other < 0 ? [] : lawnAt(balls[other]))],
+        spin: [...rateAt(balls[striker]), ...(other < 0 ? [] : rateAt(balls[other]))],
     });
 
     const practised =
@@ -248,7 +272,7 @@ export function playFrames(
     // The balls from the handover on the lawn read, as the sample reads them (lawnReads), every ball to rest.
     const rolled = simulateFreeMotion(handover, openWorld(lawn));
     const rolledIds = ids.filter((id) => handover[id] !== undefined);
-    const rollAt = (dt: number): Pick<Frame, "balls" | "lawn"> =>
+    const rollAt = (dt: number): Pick<Frame, "balls" | "lawn" | "spin"> =>
         both(ids.map((id) => (rolledIds.includes(id) ? stateAtTime(rolled, id, dt) : undefined)));
     const after = whole.samples.filter((s) => s.t > end);
     last = end;
@@ -277,6 +301,7 @@ export function playFrames(
             frames.push({ t: at, ...still, ...rollAt(at - end), turf: 0, face: 0 });
         }
     }
+    const spun = turned(frames);
     const departure = (b: BallState): Departure => ({
         along: dot(b.velocity, aim),
         across: dot(b.velocity, left),
@@ -285,7 +310,7 @@ export function playFrames(
     return {
         sample,
         rejected: null,
-        frames,
+        frames: spun,
         head: { length: head.length, halfHeight: faceHalfHeight(head.shape), shaft: head.shaft.length },
         radius: WORLD.ball.radius,
         flags: whole.flags,
