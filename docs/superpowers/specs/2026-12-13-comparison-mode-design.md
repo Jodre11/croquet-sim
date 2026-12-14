@@ -1,8 +1,8 @@
 # The viewer's comparison mode: design
 
-**Status:** design, 2026-12-13; reviewed 2026-12-14 (three-lens panel), first cut chosen by the user. **Follows:** the
-side-on viewer (`2026-11-11-side-on-viewer-design.md`) and the reality scorecard. **Engine:** unchanged (0.59.0 at
-review).
+**Status:** design, 2026-12-13; reviewed 2026-12-14 (three-lens panel), first cut chosen by the user; amended
+2026-12-14 after the user looked at the footage (Step 0), presets restored by the user. **Follows:** the side-on viewer
+(`2026-11-11-side-on-viewer-design.md`) and the reality scorecard. **Engine:** unchanged (0.59.0 at review).
 
 ## Intent
 
@@ -10,76 +10,102 @@ The user (2026-12-13): "Ultimately, I think I'm going to have to see an animatio
 side by side with real shots in some way. And then we can decide if they look real." The scorecard holds the model to
 Gugan's numbers; the user judges the look (validation by outcome: the right-looking shot, the expected balls, a
 playable stroke). The comparison mode puts a real filmed stroke and the model's play of the same stroke side by side,
-on one clock, so the user can see where they differ: the hop, the head's path, the turf's reaction, the follow-through,
-the balls parting.
+on one clock, so the user can see where they differ: the face meeting the ball, the balls parting, their spin, the
+striker's ball's first lift.
 
-The user will source the video from the internet; no clip comes with Gugan's measurements. So the mode reads what it
-needs to set up the model's play from the clip itself, by marks the user places on its frames.
+## Step 0: the footage (the user, 2026-12-14)
 
-## Step 0: look at the footage first
+Bob Kroeger's Series C, "Croquet Shots" (https://www.youtube.com/watch?v=qJITkPx7kDI), 4:3, 480p. Its strokes carry
+Gugan 4's names (it opens with C25F; C1D is followed by C3D), so they are taken to be the CA's 8,000 fps footage that
+Gugan measured. Each stroke is shown as:
 
-Before the build, the user fetches one or two clips (Sources, below) and notes, for each: the camera's angle to the
-stroke, the stated capture rate, any speed ramps, cuts or slowed sections, and the strokes shown. Decisions 2 and 3 are
-revisited against what is found; if no clip is near side-on with a stated, constant capture rate, the mode waits.
+1. **An overview**, twice: real time, about 45° from the line of the stroke, from behind the side line at shoulder
+   height. Not usable for the comparison.
+2. **A close-up**, twice: side on, square to the striker's ball, 8,000 fps. A wide, shallow window about 4 cm tall,
+   its lower edge at or just below the balls' widest point, so the upper part of the balls is seen and the turf is
+   not. The mallet's face (a brass end plate on a carbon-fibre tube) at the left, the striker's ball whole, the
+   croqueted ball's back. The balls carry crossed lines, so their spin shows. A white card behind the balls carries
+   ruled lines. It begins shortly before contact.
+
+C1D, by the user's frame count: contact at about frame 43, parting at about 56 (13 frames, 1.6 ms), the croqueted
+ball's back leaves the window at about 218, the slow motion ends at about 320 (40 ms in all) with the striker's ball
+still whole in the window.
+
+YouTube's player has no frame step the user can rely on, and the mode plays a file from disk, so the clip is taken as
+the user's own screen recording of the close-up (played slowed, so no frame is dropped).
 
 ## Decisions
 
 1. **The clip stays on the user's machine.** It is opened from disk (a file input, played from an object URL), never
    uploaded, fetched by the app or committed.
-2. **Side-on clips only.** The camera is taken as square to the stroke's plane; perspective is not corrected. The screen
-   states "assumes a side-on camera and a constant capture rate". The stroke's direction comes from the marks (the
-   contact point's side of the striker's ball): a clip played right to left is mirrored, so it reads as the canvas does
-   (to the right, `draw.ts`'s `px`), and α's sign follows.
-3. **Time from two rates.** The capture rate (frames per second filmed, e.g. 1,000 or 8,000) is entered by the user;
-   the mode refuses to run without it and never fits it from the motion. The file's playback rate is filled in from the
-   media times `requestVideoFrameCallback` reports between frames, and can be edited. One file frame is 1/capture
-   seconds of the stroke.
+2. **Side-on close-ups only.** The camera is taken as square to the stroke's plane; perspective is not corrected. The
+   screen states "assumes a side-on camera". The stroke's direction comes from the marks (the face's side of the
+   striker's ball): a clip played right to left is mirrored, so it reads as the canvas does (to the right, `draw.ts`'s
+   `px`), and α's sign follows.
+3. **Time from distinct frames.** A screen recording repeats each film frame several times. The user marks the slow
+   motion's first and last frames; within them the mode steps only distinct frames (a frame whose pixels differ from the
+   previous one's beyond a small threshold, compared on a canvas: no vision library) and counts each as one film frame,
+   1/capture seconds of the stroke. The capture rate is entered (8,000 for Series C) and never fitted from the motion.
+   Frame step moves by one distinct frame. The count is checked by hand on C1D: 13 frames from contact to parting.
 4. **Marks, not tracking.** On paused frames the user clicks, in the video's intrinsic pixels (not the display's):
+   - **section:** the slow motion's first and last frames (item 3);
    - **scale:** the striker's ball's two edges on one frame before contact; the ball's diameter (the engine's, 92 mm,
-     taken as regulation) sets metres per pixel, and their midpoint is the ball's centre;
-   - **turf:** two points on the turf line, giving the horizontal and the ground's height;
+     taken as regulation) sets metres per pixel, and their midpoint is the ball's centre and its height in the window;
+   - **card (optional):** two ruled lines on the card and their spacing, a check on the scale. The card is behind the
+     balls, so its lines read closer together than the same length at the balls; the screen shows both scales and
+     their ratio;
    - **contact:** the frame the face first meets the ball, t = 0 on both clocks;
-   - **mallet speed:** the face's leading edge on two frames before contact, at least 1 ms of stroke time apart and
-     the later within 2 ms of contact; U is their distance over their time (an average over the span, shown as such);
-   - **lean (optional):** two points on the shaft at contact; the shaft's angle from vertical is the face angle α, as
-     Gugan defines it.
-   No computer vision: marks are cheap, exact enough at 1–2 px, and need no dependency.
-5. **The model plays the clip's stroke.** The user picks the stroke type, any of the viewer's map types (drive,
-   stop-ac, the three rolls, single-ball). The model plays it at the clip's U, at the clip's α where marked, else the
-   type's default lean; everything else is the type's text book. The power is bisected on the planned contact speed
-   (`powerFor`, moved into `src/lab` and widened from the rolls to every map type, with the plan as an argument so a
-   marked α is played at its own power). Where U is beyond the type's reach, the screen says so and plays nothing. The
-   play is the viewer's: the found hold, on the lawn chosen in the viewer's inputs (default Gugan's 13 s).
+   - **face:** two points on the brass face's edge at contact, giving the face angle α from vertical, as Gugan
+     defines it; optional with a preset;
+   - **mallet speed:** the face's edge on two frames before contact, as far apart as the clip allows; U is their
+     distance over their time (an average over the span, shown as such); optional with a preset.
+   There is no turf mark: the turf is not in the window. Marks are exact enough at 1–2 px and need no dependency.
+5. **The model plays the clip's stroke.** The user picks a preset or a stroke type:
+   - **a preset**, one of Gugan's filmed strokes the repo holds: Table 5's drives, stops and single-ball strokes
+     (`scripts/filmedStrokes.ts`) and Table 6's rolls (`scripts/table6.ts`). It sets the type, U, the balls' gap
+     (Table 5) and α where the repo holds it (Table 6's face angles), else the type's default lean; a marked face angle
+     or speed overrides it;
+   - **a stroke type**, any of the viewer's map types, at the marked U and α (default lean where α is not marked).
+   Everything else is the type's text book. The power is bisected on the planned contact speed (`powerFor`, moved into
+   `src/lab` and widened from the rolls to every map type, with the plan as an argument so α is played at its own
+   power). Where U is beyond the type's reach, the screen says so and plays nothing. The play is the viewer's: the
+   found hold, on the lawn chosen in the viewer's inputs (default Gugan's 13 s).
 6. **The marks are saved as a small JSON file** the user downloads and can re-open with the clip:
-   `{ capture, playback, type, marks }`, each mark a point in intrinsic pixels and its frame's media time. Nothing is
+   `{ capture, preset or type, marks }`, each mark a point in intrinsic pixels and its frame's media time. Nothing is
    committed.
 7. **Side by side.** The clip on the left, the side-on canvas on the right, both scaled to the same metres per pixel and
-   aligned on the striker's ball's centre at contact.
+   aligned on the striker's ball's centre at contact. The canvas is cropped to the clip's window (its height and reach
+   about the striker's ball), so both show the same piece of the stroke. A note says the filmed mallet (brass face,
+   carbon tube) is not the model's, so its shape is not read as a difference.
 8. **One clock.** t = 0 is the model's `impactStart` (the face's first contact) and the clip's contact mark. The time
-   bar spans the clip's frames: video time = contact's media time + t·capture/playback. Frame step moves by one clip
-   frame (1/capture s of stroke time); the model shows its frame at or before that instant (its frames are 4 ms apart in
-   the swing and 0.1 ms through the impact, so before contact one pose holds for several clip frames). The viewer's
-   "Slow at contact" toggle is set off in this mode: the clip is already slow, and both run at the clip's rate.
-9. **Readout.** U and α for the clip (from its marks) and the model; and the model's flags (re-contacts, turf) at their
-   times, from the viewer's `followFlags`, so a catch like C3H's (6.5–7.5 ms at engine 0.58.0; re-checked at the
+   bar spans the clip's section (about 40 ms). The model shows its frame at or before each instant (its frames are 4 ms
+   apart in the swing and 0.1 ms through the impact, so before contact one pose holds for several film frames). The
+   viewer's "Slow at contact" toggle is set off in this mode: the clip is already slow, and both run at its rate.
+9. **Readout.** U and α from the clip's marks, the model's, and Gugan's where a preset is picked, with his ball speeds
+   and spins for the stroke (w₁, v₂, and Ω for the rolls) beside the model's; and the model's flags (re-contacts) at
+   their times, from the viewer's `followFlags`, so a catch like C3H's (6.5–7.5 ms at engine 0.58.0; re-checked at the
    current engine before quoting) can be looked for in the clip's frames.
 
 ## The screen
 
 A *Compare* toggle in the viewer's header switches the screen; the viewer's shot inputs are hidden in Compare (the lawn
-is kept), and its auto-replay does not run there. Open clip; the rates; the mark tools in the order of item 4, each
-showing its result (mm/px, U, α); the stroke type; Run; then the two panes, the shared time bar with frame step, and the
-readout. Until the scale, turf, contact and mallet-speed marks are placed, Run is disabled and the screen says which
-mark is missing.
+is kept), and its auto-replay does not run there. Open clip; the capture rate; the mark tools in the order of item 4,
+each showing its result (mm/px, U, α); the preset or stroke type; Run; then the two panes, the shared time bar with
+frame step, and the readout. Until the section, scale and contact marks are placed (and, without a preset, the mallet
+speed), Run is disabled and the screen says which mark is missing.
 
 ## The parts
 
-- `src/viewer/compare/calibrate.ts`: pure functions from marks and rates to the clip's scale, ground, direction, t = 0,
-  U and α; and the mapping between model time and media time.
+- `src/viewer/compare/calibrate.ts`: pure functions from marks and the capture rate to the clip's scale, direction,
+  t = 0, U and α; and the mapping between model time and film frames.
+- `src/viewer/compare/frames.ts`: the distinct-frame index of a section (pixel difference against a threshold).
 - `src/viewer/compare/Clip.svelte`: the video element, frame stepping, the mark layer (a canvas over the video).
 - `src/viewer/compare/Compare.svelte`: the screen; the side-on pane is the viewer's drawing at the clip's scale.
 - `src/lab/powerFor.ts`: `powerFor` moved from `scripts/table6.ts` (the script imports it back), taking any map type
   and a plan (default the text book).
+- `src/lab/filmed.ts`: Table 5's and Table 6's strokes as data, moved from `scripts/filmedStrokes.ts` and
+  `scripts/table6.ts` (both import them back), with Table 6's face angles as data rather than comments
+  (`src/engine/swing/profile.ts`); no script or test code reaches the browser.
 
 The worker, the play and the drawing are the viewer's; the engine is untouched.
 
@@ -87,32 +113,29 @@ The worker, the play and the drawing are the viewer's; the engine is untouched.
 
 - `calibrate.ts` on constructed marks: known scale, speed, angle, direction and time mapping, to floating-point
   tolerance; marks out of order, too close in time, or degenerate (two identical points) rejected with a message.
+- `frames.ts` on a constructed clip with repeated frames: the distinct frames counted exactly.
 - `powerFor` in `src/lab` gives the scorecard's powers bit for bit with the default plan (the scorecard still passes
-  unchanged); with a changed lean it meets U.
-- A smoke test by hand, recorded: open a public side-on clip, place the marks, play the clip's own stroke at its marked
-  U and α beside it, step frames through contact.
+  unchanged); with a changed lean it meets U. The moved data leaves the scorecard unchanged.
+- A smoke test by hand, recorded: a screen recording of C1D's close-up, the marks, the C1D preset beside it, 13 distinct
+  frames from contact to parting, frames stepped through contact.
 
-## Sources to try first
+## Sources
 
-Fetched by the user; none checked frame by frame yet.
-
-- Bob Kroeger's YouTube series, linked from Gugan 4; Series C, "Croquet Shots": https://www.youtube.com/watch?v=qJITkPx7kDI
-  (Series A–F cover other material). Capture rate to be read from the video's own captions or notes.
-- The Croquet Association's equipment committee report on high-speed filming of roll and stop shots at 8,000 fps, with
-  a DVD of the clips, probably the footage Gugan 4 analysed: https://croquet.org.uk/?d=1475 (the site refused automated
-  fetching, 2026-12-13). Whether the DVD can still be had is for the CA's office.
+- Bob Kroeger's YouTube series, linked from Gugan 4. Series C, "Croquet Shots": https://www.youtube.com/watch?v=qJITkPx7kDI
+  (Step 0). Series A, B, D, E and F cover other material.
+- The Croquet Association's equipment committee report on high-speed filming at 8,000 fps, with a DVD of the clips:
+  https://croquet.org.uk/?d=1475 (the site refused automated fetching, 2026-12-13). The DVD's files would replace a
+  screen recording.
 
 ## Later, not in this cut
 
 - An overlay of the model's outlines on the video (the user chose side by side first; an overlay mixes in the filmed
-  player's mallet, stance and ball placement).
-- Gugan's Table 6 rolls as presets with his figures beside the clip's, once his footage is in hand; this needs `ROLLS`
-  moved into `src/lab` with each roll's α.
-- Marks for the balls after contact (w₁, v₂), committed clip records under `reference/clips/` cited by URL, date and
-  SHA-256, and clip figures as scorecard rows: each by the user's ruling.
+  mallet and ball placement).
+- Marks for the balls after contact (the clip's own w₁, v₂), committed clip records under `reference/clips/` cited by
+  URL, date and SHA-256, and clip figures as scorecard rows: each by the user's ruling.
 
 ## Non-goals
 
-- No automatic tracking, perspective correction or top-down comparison.
+- No automatic tracking, perspective correction, overview angle or top-down comparison.
 - No hosting, fetching or committing of footage.
 - No engine change, no new scorecard rows.
