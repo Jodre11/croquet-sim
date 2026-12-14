@@ -53,7 +53,7 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
      taken as regulation) sets metres per pixel, and their midpoint is the ball's centre and its height in the window;
    - **window (check):** the close-up's frame is "about 200 x 40 millimetre (mm) when expanded to life-size" (Gugan 4);
      the screen shows the window's width at the ball's scale beside 200 mm. The card's ruled lines are not used:
-     the user cannot read their spacing, and Gugan does not state it;
+     the user cannot read their spacing, and Gugan does not state it. The user finds Gugan's size about right (2026-12-14);
    - **contact:** the frame the face first meets the ball, t = 0 on both clocks;
    - **face:** two points on the brass face's edge at contact, giving the face angle α from vertical, as Gugan
      defines it; optional with a preset;
