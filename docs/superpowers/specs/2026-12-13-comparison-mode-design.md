@@ -27,12 +27,14 @@ Gugan measured. Each stroke is shown as:
    croqueted ball's back. The balls carry crossed lines, so their spin shows. A white card behind the balls carries
    ruled lines. It begins shortly before contact.
 
-C1D, by the user's frame count: contact at about frame 43, parting at about 56 (13 frames, 1.6 ms), the croqueted
+C1D, by the frame counter the original footage carries in its picture (the user, 2026-12-15): contact at about frame 43, parting at about 56 (13 frames, 1.6 ms), the croqueted
 ball's back leaves the window at about 218, the slow motion ends at about 320 (40 ms in all) with the striker's ball
 still whole in the window.
 
-YouTube's player has no frame step the user can rely on, and the mode plays a file from disk, so the clip is taken as
-the user's own screen recording of the close-up (played slowed, so no frame is dropped).
+YouTube's player has no frame step the user can rely on, and the mode plays a file from disk, so the clip is the
+user's own screen recording of the close-up, or a copy of YouTube's stream. Either way YouTube is lossy and shows only
+some of the 8,000 film frames (about 25:1 playback: one YouTube frame in about 12.8 film frames), so the impact's 13
+frames fall within one or two of YouTube's.
 
 ## Decisions
 
@@ -42,20 +44,21 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
    screen states "assumes a side-on camera". The stroke's direction comes from the marks (the face's side of the
    striker's ball): a clip played right to left is mirrored, so it reads as the canvas does (to the right, `draw.ts`'s
    `px`), and α's sign follows.
-3. **Time from the recording's clock** (amended in the build, 2026-12-14; was distinct frames found by pixel
-   difference, which would merge real film frames that move the picture by under a pixel at 480p). The user enters
-   the capture rate (8,000 for Series C), the YouTube video's frame rate F (its "Stats for nerds") and the playback
-   speed s they recorded at (e.g. 0.25). One film frame is one video frame, so recording time τ after the section's
-   start τ₀ is film frame (τ − τ₀)·s·F, 1/capture seconds of the stroke each; frame step moves the recording by
-   1/(s·F). None is fitted from the motion. The count is checked by hand on C1D: 13 frames from contact to parting.
+3. **Time from the film's frame counter** (amended 2026-12-15; first distinct frames found by pixel difference,
+   then one film frame per YouTube frame, both wrong once YouTube drops film frames). The user types the counter's
+   reading on two or more frames of the recording; a least-squares line through them gives the film frame at any
+   recording time, whatever YouTube, the playback speed or the screen recorder did, with the readings' largest miss
+   shown as a check. Film frames are 1/capture seconds (8,000 for Series C, entered). Contact is typed as a film
+   frame (the counter's, e.g. 43 for C1D), since it may fall between YouTube's frames. Frame step moves the recording
+   by one of its own frames, at its frame rate (entered).
 4. **Marks, not tracking.** On paused frames the user clicks, in the video's intrinsic pixels (not the display's):
-   - **section:** the slow motion's first and last frames (item 3);
+   - **counter:** the frame counter's reading on two or more frames (item 3);
    - **scale:** the striker's ball's two edges on one frame before contact; the ball's diameter (the engine's, 92 mm,
      taken as regulation) sets metres per pixel, and their midpoint is the ball's centre and its height in the window;
    - **window (check):** the close-up's frame is "about 200 x 40 millimetre (mm) when expanded to life-size" (Gugan 4);
      the screen shows the window's width at the ball's scale beside 200 mm. The card's ruled lines are not used:
      the user cannot read their spacing, and Gugan does not state it. The user finds Gugan's size about right (2026-12-14);
-   - **contact:** the frame the face first meets the ball, t = 0 on both clocks;
+   - **contact:** the film frame the face first meets the ball, t = 0 on both clocks;
    - **face:** two points on the brass face's edge at contact, giving the face angle α from vertical, as Gugan
      defines it; optional with a preset;
    - **mallet speed:** the face's edge on two frames before contact, as far apart as the clip allows; U is their
@@ -76,8 +79,8 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
    the lawn chosen in the viewer's inputs, with the balls' gap from the preset (`StrokeExtras.gap`). C25P reaches its U
    at its own 32° lean, though not at the text book's 36°.
 6. **The marks are saved as a small JSON file** the user downloads and can re-open with the clip:
-   `{ rates, choice, flip, marks }`, each mark a point in intrinsic pixels or a media time of the recording. Nothing
-   is committed.
+   `{ rates, choice, flip, marks }`: the counter's readings, contact's film frame, and points in intrinsic pixels.
+   Nothing is committed.
 7. **Side by side, one above the other.** The clip above, the side-on canvas below at the same width (the close-up
    is a 5:1 strip, too small for marks at half the width), both scaled to the same metres per pixel and aligned on the
    striker's ball's centre at contact. The canvas is cropped to the clip's window (its height and reach
@@ -86,7 +89,7 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
 8. **One clock.** t = 0 is the model's `impactStart` (the face's first contact) and the clip's contact mark. The time
    bar spans the clip's section (about 40 ms). The model is drawn interpolated linearly between its two neighbouring
    frames (its frames are 4 ms apart in the swing, 0.1 ms through the impact and 2 ms after it, against the clip's
-   0.125 ms). The viewer's slow-down does not apply: Compare plays at the clip's pace in the recording, ¼ or 1/16.
+   1.6 ms or so). The viewer's slow-down does not apply: Compare plays at the clip's pace in the recording, ¼ or 1/16.
 9. **Readout.** U and α from the clip's marks, the model's, and Gugan's where a preset is picked, with his ball speeds
    and spins for the stroke (w₁, v₂, and Ω for the rolls) beside the model's (its departures' speeds, and Ω from its
    balls' turned angles over 2 ms after the impact); and the model's flags (re-contacts) at
@@ -99,9 +102,9 @@ the user's own screen recording of the close-up (played slowed, so no frame is d
 ## The screen
 
 A *Compare* toggle in the viewer's header switches the screen; the viewer's shot inputs are hidden in Compare (the lawn
-is kept), and its auto-replay does not run there. Open clip; the three rates; the mark tools in the order of item 4,
+is kept), and its auto-replay does not run there. Open clip; the two rates; the counter's readings; the mark tools in the order of item 4,
 each showing its result (mm/px, U, α); the preset or stroke type; Run; then the two panes, the shared time bar with
-frame step, and the readout. Until the section, scale and contact marks are placed (and, without a preset, the mallet
+frame step, and the readout. Until the counter's readings, scale and contact are given (and, without a preset, the mallet
 speed), Run is disabled and the screen says which mark is missing.
 
 ## The parts
@@ -129,7 +132,7 @@ The worker, the play and the drawing are the viewer's; the engine is untouched.
 - `powerFor` in `src/lab` gives the scorecard's powers bit for bit with the default plan (the scorecard still passes
   unchanged); with a changed lean it meets U. The moved data leaves the scorecard unchanged.
 - A browser check on a synthetic clip (`scripts/compareTestClip.ts`) and the user's smoke test on C1D, recorded in
-  `docs/superpowers/probes/compare/2026-12-14-smoke.md`: 13 film frames from contact to parting.
+  `docs/superpowers/probes/compare/2026-12-14-smoke.md`: contact and parting about 13 film frames apart.
 
 ## Sources
 

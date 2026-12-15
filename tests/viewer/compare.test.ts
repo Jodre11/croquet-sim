@@ -13,7 +13,7 @@ import {
     strokeTime,
     windowWidth,
 } from "../../src/viewer/compare/calibrate";
-import { filmFrame, frameStep, framesBetween, mediaTimeOf } from "../../src/viewer/compare/clock";
+import { clockOf, filmFrame, mediaTimeOf } from "../../src/viewer/compare/clock";
 import { PRESETS, presetPlan } from "../../src/viewer/compare/presets";
 
 const DEG = Math.PI / 180;
@@ -57,24 +57,47 @@ describe("calibrate (task 6)", () => {
     });
 });
 
-describe("the recording's clock (task 7)", () => {
-    const rates = { capture: 8000, video: 25, speed: 0.25 };
+describe("the counter's clock (decision 3, amended 2026-12-15)", () => {
+    // C1D on YouTube at 25:1 and 25 fps, recorded at 0.25×: 12.8 film frames per video frame, 0.16 s each.
+    const at = (time: number): number => 30 + 80 * (time - 4);
 
-    it("steps 0.16 s of recording per film frame for a 25 fps video recorded at 0.25×", () => {
-        expect(frameStep(rates)).toBeCloseTo(0.16, 12);
-        expect(filmFrame(2 + 13 * 0.16, 2, rates)).toBeCloseTo(13, 12);
-        expect(framesBetween(3, 3 + 13 * 0.16, rates)).toBeCloseTo(13, 12);
-    });
-
-    it("round-trips", () => {
-        for (const frame of [0, 1, 43.5, 320]) {
-            expect(filmFrame(mediaTimeOf(frame, 7.25, rates), 7.25, rates)).toBeCloseTo(frame, 12);
+    it("fits film frames to recording time through two counter readings", () => {
+        const clock = clockOf([
+            { time: 4, frame: at(4) },
+            { time: 7.5, frame: at(7.5) },
+        ]);
+        expect(clock.rate).toBeCloseTo(80, 12);
+        expect(filmFrame(4.16, clock)).toBeCloseTo(42.8, 9);
+        expect(clock.residual).toBeCloseTo(0, 9);
+        for (const frame of [0, 43, 56.4, 320]) {
+            expect(filmFrame(mediaTimeOf(frame, clock), clock)).toBeCloseTo(frame, 9);
         }
     });
 
-    it("rejects rates of zero or below", () => {
-        expect(() => frameStep({ ...rates, speed: 0 })).toThrow(/speed/);
-        expect(() => filmFrame(1, 0, { ...rates, video: -25 })).toThrow(/video/);
+    it("takes more readings by least squares and reports their largest miss", () => {
+        const clock = clockOf([
+            { time: 4, frame: 30 },
+            { time: 5, frame: 111 },
+            { time: 6, frame: 190 },
+        ]);
+        expect(clock.rate).toBeCloseTo(80, 12);
+        expect(clock.residual).toBeCloseTo(2 / 3, 9);
+    });
+
+    it("rejects too few, simultaneous or falling readings", () => {
+        expect(() => clockOf([{ time: 1, frame: 43 }])).toThrow(/two frames/);
+        expect(() =>
+            clockOf([
+                { time: 1, frame: 43 },
+                { time: 1, frame: 56 },
+            ]),
+        ).toThrow(/different frames/);
+        expect(() =>
+            clockOf([
+                { time: 1, frame: 56 },
+                { time: 2, frame: 43 },
+            ]),
+        ).toThrow(/rise/);
     });
 });
 
