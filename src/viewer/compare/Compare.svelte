@@ -1,6 +1,6 @@
 <!--
     The comparison mode (comparison mode design): the user's recording of a filmed close-up beside the model's play of
-    the same stroke, on one clock stepped film frame by film frame, with Gugan's figures where the clip is one of his.
+    the same stroke, on one clock read from the film's frame counter, with Gugan's figures where the clip is his.
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
@@ -26,7 +26,7 @@
         type Point,
     } from "./calibrate";
     import Clip from "./Clip.svelte";
-    import { filmFrame, frameStep, mediaTimeOf, type Rates } from "./clock";
+    import { clockOf, filmFrame, type Reading } from "./clock";
     import { modelFigures } from "./figures";
     import { PRESETS, presetPlan } from "./presets";
 
@@ -43,23 +43,27 @@
         shaft: defaultProfile.mallet.shaftLength,
     };
 
-    /** The user's marks: media times (s) of the recording and points in the video's intrinsic pixels. */
+    /**
+     * The user's marks: the counter's readings, contact's film frame, and points in the video's intrinsic pixels, the
+     * mallet speed's each at a recording time (s).
+     */
     interface Marks {
-        start: number | null;
-        end: number | null;
+        readings: Reading[];
         contact: number | null;
         edges: Point[];
         face: Point[];
         speed: { p: Point; time: number }[];
     }
-    const NO_MARKS: Marks = { start: null, end: null, contact: null, edges: [], face: [], speed: [] };
+    const NO_MARKS: Marks = { readings: [], contact: null, edges: [], face: [], speed: [] };
 
     let src = $state<string | null>(null);
     let fileName = $state("");
     let size = $state({ width: 0, height: 0, duration: 0 });
     let displayed = $state({ width: 0, height: 0 });
     let now = $state(0);
-    let rates = $state<Rates>({ capture: 8000, video: 25, speed: 0.25 });
+    /** Film frames per second filmed, and the recording's own frame rate (its frame step only). */
+    let rates = $state({ capture: 8000, video: 60 });
+    let counter = $state<number | null>(null);
     let marks = $state<Marks>(structuredClone(NO_MARKS));
     let tool = $state<"edges" | "face" | "speed" | null>(null);
     let choice = $state("C1D");
@@ -88,9 +92,11 @@
             ? attempt(() => scaleOf(marks.edges[0] as Point, marks.edges[1] as Point, 2 * R))
             : { value: null, error: "" },
     );
-    const frameOf = (time: number): number | null =>
-        marks.start === null ? null : filmFrame(time, marks.start, rates);
-    const contactFrame = $derived(marks.contact === null ? null : frameOf(marks.contact));
+    const clock = $derived(
+        marks.readings.length < 2 ? { value: null, error: "" } : attempt(() => clockOf(marks.readings)),
+    );
+    const frameOf = (time: number): number | null => (clock.value === null ? null : filmFrame(time, clock.value));
+    const contactFrame = $derived(marks.contact);
     const facePoint = $derived(marks.face[0] ?? marks.speed[0]?.p ?? null);
     const direction = $derived<1 | -1>(
         scale.value !== null && facePoint !== null
@@ -125,25 +131,27 @@
     const missing = $derived(
         [
             src === null ? "open a clip" : "",
-            marks.start === null ? "mark the slow motion's start" : "",
-            marks.end === null ? "mark its end" : "",
+            clock.value === null ? "read the counter on two frames" : "",
             scale.value === null ? "mark the striker's ball's two edges" : "",
             marks.contact === null ? "mark contact" : "",
             U === null ? "mark the mallet speed (or pick a preset)" : "",
         ].filter((m) => m !== ""),
     );
-    const markErrors = $derived([scale.error, clipAlpha.error, clipU.error].filter((e) => e !== ""));
+    const markErrors = $derived([clock.error, scale.error, clipAlpha.error, clipU.error].filter((e) => e !== ""));
 
-    // The film frames of the section, and the frame shown.
-    const lastFrame = $derived(Math.floor(frameOf(marks.end ?? size.duration) ?? 0));
-    const shownFrame = $derived(marks.start === null ? null : Math.round(frameOf(now) ?? 0));
+    // The film frame shown (fractional: YouTube shows only some of them), and steps of one recording frame.
+    const shownFrame = $derived(frameOf(now));
     const tStroke = $derived(
         shownFrame === null || contactFrame === null ? null : strokeTime(shownFrame, contactFrame, rates.capture),
     );
-    function showFrame(k: number): void {
-        if (marks.start === null) return;
-        const top = lastFrame;
-        now = mediaTimeOf(Math.min(Math.max(0, k), top), marks.start, rates);
+    function step(frames: number): void {
+        now = Math.min(Math.max(0, now + frames / rates.video), size.duration);
+    }
+    function read(): void {
+        if (counter === null || !Number.isFinite(counter)) return;
+        marks.readings = [...marks.readings.filter((r) => r.time !== now), { time: now, frame: counter }].sort(
+            (a, b) => a.time - b.time,
+        );
     }
 
     // The model's pane: drawn at the clip's scale, the striker's ball at contact on its clip pixel.
@@ -245,19 +253,13 @@
         }
     }
 
-    // Play: film frames at the clip's own pace in the recording, or slower.
+    // Play: the recording at its own pace, or slower.
     let last: number | null = null;
-    let carry = 0;
     function tick(stamp: number): void {
-        if (playing && shownFrame !== null) {
+        if (playing) {
             const wall = last === null ? 0 : (stamp - last) / 1000;
-            carry += (wall * pace) / frameStep(rates);
-            const step = Math.floor(carry);
-            if (step > 0) {
-                carry -= step;
-                if (shownFrame + step > lastFrame) playing = false;
-                showFrame(shownFrame + step);
-            }
+            now = Math.min(now + wall * pace, size.duration);
+            if (now >= size.duration) playing = false;
         }
         last = stamp;
         raf = requestAnimationFrame(tick);
@@ -280,16 +282,17 @@
         if (file === undefined) return;
         try {
             const record = JSON.parse(await file.text()) as {
-                rates: Rates;
+                rates: typeof rates;
                 choice: string;
                 flip: boolean;
                 marks: Marks;
             };
-            rates = record.rates;
+            rates = { ...rates, ...record.rates };
             choice = record.choice;
             flip = record.flip;
             marks = { ...structuredClone(NO_MARKS), ...record.marks };
-            if (marks.start !== null) now = marks.contact ?? marks.start;
+            if (!Array.isArray(marks.readings)) throw new Error("it holds no counter readings");
+            now = marks.readings[0]?.time ?? 0;
         } catch (error) {
             runError = `the marks file could not be read: ${error instanceof Error ? error.message : String(error)}`;
         }
@@ -312,15 +315,30 @@
         <fieldset>
             <legend>Rates</legend>
             <label>Filmed at (fps) <input type="number" min="1" bind:value={rates.capture} /></label>
-            <label>Video frame rate (fps) <input type="number" min="1" bind:value={rates.video} /></label>
-            <label>Recorded at speed <input type="number" min="0.01" step="0.05" bind:value={rates.speed} /></label>
+            <label
+                >The recording's frame rate (fps, for the frame step)
+                <input type="number" min="1" bind:value={rates.video} /></label
+            >
+        </fieldset>
+        <fieldset disabled={src === null}>
+            <legend>The film's frame counter</legend>
+            <div class="row">
+                <label>This frame reads <input type="number" class="counter" bind:value={counter} /></label>
+                <button type="button" onclick={read} disabled={counter === null}>Add reading</button>
+            </div>
+            <span class="note">
+                {marks.readings.map((r) => `${r.frame} at ${r.time.toFixed(2)} s`).join("; ") || "No readings yet."}
+                {#if clock.value !== null}
+                    <br />{(clock.value.rate / rates.video).toFixed(1)} film frames per recording frame; worst miss
+                    {clock.value.residual.toFixed(1)} frames
+                {/if}
+            </span>
+            <button type="button" onclick={() => (marks.readings = [])} disabled={marks.readings.length === 0}>
+                Clear readings
+            </button>
         </fieldset>
         <fieldset disabled={src === null}>
             <legend>Marks</legend>
-            <div class="row">
-                <button type="button" onclick={() => (marks.start = now)}>Slow motion starts here</button>
-                <button type="button" onclick={() => (marks.end = now)}>…ends here</button>
-            </div>
             <button
                 type="button"
                 class:active={tool === "edges"}
@@ -335,7 +353,14 @@
                           windowWidth(size.width, scale.value.metresPerPixel),
                       )} (Gugan: about 200 mm)`}
             </span>
-            <button type="button" onclick={() => (marks.contact = now)}>Contact is this frame</button>
+            <div class="row">
+                <label>Contact at film frame <input type="number" class="counter" bind:value={marks.contact} /></label>
+                <button
+                    type="button"
+                    onclick={() => (marks.contact = shownFrame === null ? null : Math.round(shownFrame))}
+                    disabled={shownFrame === null}>this frame</button
+                >
+            </div>
             <button type="button" class:active={tool === "face"} onclick={() => ((tool = "face"), (marks.face = []))}>
                 Face edge at contact (two points)
             </button>
@@ -414,19 +439,11 @@
             </div>
         </div>
         <div class="row clock">
-            <button type="button" onclick={() => showFrame((shownFrame ?? 0) - 10)} disabled={shownFrame === null}>
-                −10
-            </button>
-            <button type="button" onclick={() => showFrame((shownFrame ?? 0) - 1)} disabled={shownFrame === null}>
-                ◀ frame
-            </button>
-            <button type="button" onclick={() => showFrame((shownFrame ?? 0) + 1)} disabled={shownFrame === null}>
-                frame ▶
-            </button>
-            <button type="button" onclick={() => showFrame((shownFrame ?? 0) + 10)} disabled={shownFrame === null}>
-                +10
-            </button>
-            <button type="button" onclick={() => (playing = !playing)} disabled={shownFrame === null}>
+            <button type="button" onclick={() => step(-10)} disabled={src === null}>−10</button>
+            <button type="button" onclick={() => step(-1)} disabled={src === null}>◀ frame</button>
+            <button type="button" onclick={() => step(1)} disabled={src === null}>frame ▶</button>
+            <button type="button" onclick={() => step(10)} disabled={src === null}>+10</button>
+            <button type="button" onclick={() => (playing = !playing)} disabled={src === null}>
                 {playing ? "Pause" : "Play"}
             </button>
             <select bind:value={pace}>
@@ -434,37 +451,21 @@
                 <option value={0.25}>¼</option>
                 <option value={0.0625}>1/16</option>
             </select>
-            {#if marks.start === null}
-                <input
-                    type="range"
-                    min="0"
-                    max={size.duration}
-                    step="0.01"
-                    bind:value={now}
-                    disabled={src === null}
-                    aria-label="Find the slow motion"
-                />
-            {:else}
-                <input
-                    type="range"
-                    min="0"
-                    max={lastFrame}
-                    step="1"
-                    value={shownFrame ?? 0}
-                    oninput={(e) => showFrame(Number(e.currentTarget.value))}
-                    aria-label="Film frame"
-                />
-            {/if}
+            <input
+                type="range"
+                min="0"
+                max={size.duration}
+                step={1 / rates.video}
+                bind:value={now}
+                disabled={src === null}
+                aria-label="Recording time"
+            />
             <span class="note" data-testid="compare-frame">
-                {#if shownFrame !== null}
-                    film frame {shownFrame}{contactFrame === null
+                {now.toFixed(2)} s{#if shownFrame !== null}; film frame {shownFrame.toFixed(1)}{contactFrame === null
                         ? ""
-                        : ` (contact ${shownFrame - Math.round(contactFrame) >= 0 ? "+" : ""}${
-                              shownFrame - Math.round(contactFrame)
-                          }, ${((tStroke ?? 0) * 1000).toFixed(3)} ms)`}
-                {:else}
-                    {now.toFixed(2)} s
-                {/if}
+                        : ` (contact ${shownFrame - contactFrame >= 0 ? "+" : ""}${(shownFrame - contactFrame).toFixed(
+                              1,
+                          )}, ${((tStroke ?? 0) * 1000).toFixed(3)} ms)`}{/if}
             </span>
         </div>
         <table class="figures">
@@ -527,6 +528,9 @@
     }
     .model :global(canvas.side-on) {
         height: var(--h);
+    }
+    input.counter {
+        width: 6em;
     }
     .clock input[type="range"] {
         flex: 1;
