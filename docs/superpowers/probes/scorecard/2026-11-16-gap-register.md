@@ -1884,3 +1884,23 @@ turf is fitted to, ideal: better than most lawns.
 - **Conclusion:** only a turf that ruins every roll's croqueted ball gives the half roll's speed. This supports the
   user's view: the turf is a fine-tune, and the half roll's fix is in the stroke.
 - **Records:** `2026-12-13-turf-aim-c3h.jsonl` and `2026-12-13-turf-aim-c3h-best.{json,txt}`.
+
+## The hands from the film (2026-12-23, engine 0.60.0)
+
+The user's ruling on Series C's hands record: the half roll's bottom hand at 0.57 of the shaft (was 0.44), and the full
+and pass rolls' top hand climbing with the shot's power (hands-from-lean design §2, amended). The hands are measured, so
+they were not tuned to the card. The full and pass rolls' default backswings were refitted to 3 m/s (0.42467 and 0.43668
+m).
+
+- **Card `2026-12-23-hands-from-film`:** objective 6.39 → 6.55, pass 133, near 28, miss 28 (was 132, 29, 28). Better:
+  C3H w₁/U 0.457 → 0.447 (z 4.76 → 4.15), C10H w₁/U (z 1.40 → 1.00), C10F w₁/U (z −0.56 → −0.19). Worse: C25F v₂/U (z
+  1.23 → 1.72), C10P w₁/U (z 3.27 → 3.78), and C1F v₂/U, which crosses from pass to near by 0.03 of a σ (z 0.98 → 1.01).
+- **The guard's baseline** is now this card, for that one row.
+- **Ratios:** the half roll's text book 1.677 → 1.737, the full roll's 1.033 (unchanged), the pass roll's 0.956 → 0.953;
+  the full roll at full power 1.244 → 1.314, and at a tap (power 0.1, found hold) 1.091 → 0.987, just under its band.
+- **Soft sweep (the three rolls):** 105 of 108 clean. The full roll's late hit at drive −0.5, power 0.05 is as before.
+  New: the half roll checked fully (drive −1) at powers 0.6 and 0.9 passes the grip's limit. The hands are closer
+  together, so the likely cause is less leverage to stop the head. A half roll is not played checked, so this is recorded, not
+  fixed.
+- **The push map's record** (the viewer's bands and defaults) was swept on the old hands and was not re-run.
+- **The descent stays:** C3H's head still comes down at 1.9° against the film's 11.9° (the Series C record).

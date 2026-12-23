@@ -39,9 +39,24 @@ import {
     swingApproach,
 } from "../../../src/engine/swing/buildContact";
 import { simulateShot } from "../../../src/engine/shot";
-import { FINGER_REACH, FIST, RING_HEIGHT, handsForLean } from "../../../src/engine/swing/hands";
+import {
+    FINGER_REACH,
+    FIST,
+    HALF_ROLL_BOTTOM,
+    RING_HEIGHT,
+    ROLL_TOP,
+    handsForLean,
+    powerOf,
+} from "../../../src/engine/swing/hands";
 import { MAX_BACK_ANGLE, planDownswing, scanDownswing } from "../../../src/engine/swing/downswing";
-import { HAND_BREADTH, ON_TIME, SLOPE_HOLD, defaultProfile, shapeOf } from "../../../src/engine/swing/profile";
+import {
+    HAND_BREADTH,
+    ON_TIME,
+    SLOPE_HOLD,
+    defaultPower,
+    defaultProfile,
+    shapeOf,
+} from "../../../src/engine/swing/profile";
 import {
     CROQUET_STROKES,
     STROKE_TYPES,
@@ -781,17 +796,20 @@ describe("defaultProfile", () => {
         // grips (was 0.45, 0.09). Hands-from-lean design §3: every preset but the GC stop's takes the law at its lean
         // (was single-ball [0.805, 0.7], half roll [0.805, 0.42], full and pass rolls [0.61, 0.3]); the GC stop the
         // half roll's hands held at lean 0 (user ruling 2026-11-14; was [0.805, 0.45]). User ruling 2026-11-23: the
-        // half roll's bottom hand halfway between the top hand and the head (was 0.4572, half the shaft).
+        // half roll's bottom hand halfway between the top hand and the head (was 0.4572, half the shaft). User ruling
+        // 2026-12-23: as filmed, the half roll's bottom hand at 0.57 of the shaft and the full and pass rolls' top hand
+        // climbing with the power, here the default backswing's (was a fixed 0.348 m above the bottom hand).
         const finger = RING_HEIGHT + FINGER_REACH + HAND_BREADTH / 2;
-        const gap = 0.805 - 0.4572;
+        const half = HALF_ROLL_BOTTOM * 0.9144;
+        const top = (type: StrokeType) => (ROLL_TOP.still + ROLL_TOP.climb * defaultPower(type)) * 0.9144;
         const want = [
             [0.805, 0.805 - HAND_BREADTH],
             [0.805, 0.805 - HAND_BREADTH],
             [0.805, 0.805 - HAND_BREADTH],
-            [0.805, 0.805 / 2],
-            [0.805, 0.805 / 2],
-            [finger + gap, finger],
-            [finger - FINGER_REACH + gap, finger - FINGER_REACH],
+            [0.805, half],
+            [0.805, half],
+            [top("full-roll"), finger],
+            [top("pass-roll") - ROLL_TOP.fist * 0.9144, finger - FINGER_REACH],
         ];
         hands.forEach(([top, bottom], i) => {
             const [wantTop, wantBottom] = want[i] as [number, number];
@@ -1647,13 +1665,14 @@ describe("the hands from the lean (hands-from-lean design §3)", () => {
         ...setup,
         stroke: { ...setup.stroke, ...stroke },
     });
-    const { mallet } = defaultProfile;
+    const { mallet, body } = defaultProfile;
+    const shotOf = (setup: ShotSetup, fist: boolean) => ({ fist, power: powerOf(setup.stroke, body) });
 
     it("follows the lean on every preset but the GC stop's, at the preset's own lean and fist", () => {
         const following = STROKE_TYPES.filter((type) => defaultProfile.stance[type].followsLean === true);
         expect(following).toEqual(STROKE_TYPES.filter((type) => type !== "stop-gc"));
         expect(STROKE_TYPES.filter((type) => FIST[type])).toEqual(["pass-roll"]);
-        const pass = handsForLean((32 * Math.PI) / 180, mallet, true);
+        const pass = handsForLean((36 * Math.PI) / 180, mallet, shotOf(canonicalSetup("pass-roll"), true));
         expect(defaultProfile.stance["pass-roll"]).toMatchObject(pass);
     });
 
@@ -1661,17 +1680,25 @@ describe("the hands from the lean (hands-from-lean design §3)", () => {
         const setup = withStroke(canonicalSetup("half-roll"), { lean: 0.3 });
         const stance = setup.profile.stance["half-roll"];
         expect(handsOf(setup)).toEqual({
-            ...handsForLean(0.3, mallet, false),
+            ...handsForLean(0.3, mallet, shotOf(setup, false)),
             gripTension: stance.gripTension,
             bottomGrip: stance.bottomGrip,
         });
     });
 
     it("resolves field by field: a shot's bottom hand alone keeps the law's top", () => {
-        const setup = withStroke(canonicalSetup("full-roll"), { lean: 0.5, grip: { bottom: 0.2 } });
+        const setup = withStroke(canonicalSetup("full-roll"), { lean: 0.55, grip: { bottom: 0.2 } });
         const hands = handsOf(setup);
         expect(hands.bottom).toBe(0.2);
-        expect(hands.top).toBe(handsForLean(0.5, mallet, false).top);
+        expect(hands.top).toBe(handsForLean(0.55, mallet, shotOf(setup, false)).top);
+    });
+
+    it("raises a full roll's top hand with the shot's backswing and intensity where it gives a lean", () => {
+        const at = (stroke: Partial<Stroke>) =>
+            handsOf(withStroke(canonicalSetup("full-roll"), { lean: 0.55, ...stroke }));
+        const [soft, hard] = [at({ backswing: 0.15 }), at({ backswing: 0.45, intensity: 0.5 })];
+        expect(hard.top).toBeGreaterThan(soft.top + 0.05);
+        expect(hard.bottom).toBe(soft.bottom);
     });
 
     it("keeps a stance's typed hands where it does not follow the lean", () => {
@@ -1682,11 +1709,11 @@ describe("the hands from the lean (hands-from-lean design §3)", () => {
 
     it("lowers or raises both hands by a finger's reach with the shot's fist", () => {
         const half = withStroke(canonicalSetup("half-roll"), { lean: 0.3, fist: true });
-        expect(handsOf(half)).toMatchObject(handsForLean(0.3, mallet, true));
+        expect(handsOf(half)).toMatchObject(handsForLean(0.3, mallet, shotOf(half, true)));
         const pass = canonicalSetup("pass-roll");
         const stance = pass.profile.stance["pass-roll"];
         const open = handsOf(withStroke(pass, { fist: false }));
-        expect(open.top).toBeCloseTo(stance.top + FINGER_REACH, 12);
+        expect(open.top).toBeCloseTo(stance.top + ROLL_TOP.fist * mallet.shaftLength, 12);
         expect(open.bottom).toBeCloseTo(stance.bottom + FINGER_REACH, 12);
     });
 
@@ -1721,7 +1748,7 @@ describe("the reach scales with pace (soft follow-through design §2.2)", () => 
         for (const type of ROLLS) {
             const u = plannedSpeed(at(type, canonicalPower(type, world)), world);
             expect(u).toBeGreaterThanOrEqual(ref(type));
-            expect(u).toBeLessThan(ref(type) + 1e-3);
+            expect(u).toBeLessThanOrEqual(ref(type) + 1e-3);
         }
         expect(REACH_REF_SPEED["single-ball"]).toBeNull();
     });

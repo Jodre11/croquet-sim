@@ -38,7 +38,7 @@ import {
 import { faceHalfHeight } from "../impact/shape";
 import { ARM_FLEX, GRIP_LIMIT, HAND_CHAIN, PENDULUM_FORCE, PUSH_BODY_MASS, PUSH_FORCE } from "../impact/track";
 import { handsAheadFor, headShapeOf } from "./buildContact";
-import { FIST, HAND_BREADTH, handsForLean } from "./hands";
+import { FIST, HAND_BREADTH, handsForLean, powerOf } from "./hands";
 import {
     STROKE_TYPES,
     type StrokeTiming,
@@ -112,9 +112,17 @@ export function stopStance(stance: StopStance): SwingStance {
     return leaningStance("stop-ac", stance.lean, stance.up, { gripTension: 1, bottomGrip: 0.1 });
 }
 
+/** `type`'s power at its default backswing, by gravity alone. */
+export function defaultPower(type: StrokeType): number {
+    return powerOf(
+        { backswing: swingReference[type].defaultBackswing.value },
+        { headRiseLimit: swingBodyReference.headRiseLimit.value },
+    );
+}
+
 /**
  * A stance whose hands follow the lean (hands-from-lean design §3): the law (handsForLean) at `lean` on the default
- * mallet with the type's fist, and the type's grips.
+ * mallet with the type's fist, at its default backswing's power, and the type's grips.
  */
 function leaningStance(
     type: StrokeType,
@@ -122,7 +130,11 @@ function leaningStance(
     up: number,
     grips: Pick<SwingStance, "gripTension" | "bottomGrip">,
 ): SwingStance {
-    return stanceFromLean(lean, up, { ...handsForLean(lean, MALLET, FIST[type]), ...grips, followsLean: true });
+    return stanceFromLean(lean, up, {
+        ...handsForLean(lean, MALLET, { fist: FIST[type], power: defaultPower(type) }),
+        ...grips,
+        followsLean: true,
+    });
 }
 
 /**
@@ -407,7 +419,7 @@ export const defaultProfile: SwingProfile = {
         // ruling (2026-11-14, hands-from-lean gate): "Hands for GC stop are like half roll, without the lean": the
         // half roll's hands, held at its own lean 0 whatever the shot's lean (was bottom 0.45 m).
         "stop-gc": stanceFromLean(0, 0, {
-            ...handsForLean(24 * DEG, MALLET, false),
+            ...handsForLean(24 * DEG, MALLET, { fist: false, power: defaultPower("stop-gc") }),
             gripTension: 1,
             bottomGrip: 1,
         }),
@@ -416,7 +428,7 @@ export const defaultProfile: SwingProfile = {
         // hand at the top". His handle "making an angle of about 75 degrees with the ground" (a 15° lean) is a cue,
         // superseded by Gugan 4 Table 6's face angles, 23.5° and 25° (C3H, C10H): 24°, their mean to the table's 1°.
         // Hands-from-lean design §2: the user's account (2026-11-12), "top hand in the drive position, middle hand
-        // around half way", half the shaft (bottom was 0.42).
+        // around half way"; as filmed, 0.57 of the shaft (user ruling 2026-12-23; was half the handle, 0.44).
         "half-roll": leaningStance("half-roll", 24 * DEG, 0, { gripTension: 1, bottomGrip: 1 }),
         // Riches: "Your lower hand should be placed at least two-thirds of the way down the handle, and your top hand
         // will also need to be moved, to about one-third of the way down the handle"; and, to send the striker's ball
@@ -425,7 +437,7 @@ export const defaultProfile: SwingProfile = {
         // mallet handle and the ground" is a cue, superseded by Gugan 4 Table 6: 31°, 29°, 33° and 30° (C1F, C3F,
         // C10F, C25F), mean 31°.
         // Hands-from-lean design §2: the bottom hand "a finger's length + a brass ring from the base of the mallet
-        // head", the top the half roll's gap above it (was top 0.61, bottom 0.3).
+        // head" (was 0.3); the top as filmed, higher the harder the shot (user ruling 2026-12-23).
         "full-roll": leaningStance("full-roll", 31 * DEG, 0, { gripTension: 1, bottomGrip: 1 }),
         // Riches: "The bottom hand should be placed at the very bottom of the mallet shaft for this shot", the handle
         // sloping "at least as much as for a full roll" (48° until P2b.2b.2b.1), a cue superseded by Gugan 4 Table 6:

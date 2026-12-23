@@ -561,8 +561,9 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         const setup = mapSetup("full-roll", textBook("full-roll"), canonicalPower("full-roll", lawn) / 8);
         const planned = planStroke(setup, lawn);
         const track = prepareTrack(planned.contact.drive as TrackDrive, planned.contact.head, lawn.gravity);
-        expect(track.arc.handReach).toBeCloseTo(0.037839, 6);
-        expect((track.push as Push).end).toBeCloseTo(0.113515, 6);
+        // Hands from the film (engine 0.60.0; was 0.037839 m at 113.5 ms).
+        expect(track.arc.handReach).toBeCloseTo(0.037937, 6);
+        expect((track.push as Push).end).toBeCloseTo(0.113827, 6);
         expect(releaseOf(track)).not.toBeNull();
     });
 

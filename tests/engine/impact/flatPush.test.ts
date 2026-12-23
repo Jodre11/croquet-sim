@@ -573,8 +573,10 @@ describe("the re-timed finish: no faster than the ball (soft follow-through desi
         }
         // retimeFinish reads the plan's fastest pace every RETIME_STEP (1 ms), so a peak between samples may pass c by
         // a few μm/s (11.6 on the full roll's push begun 10 ms early, second contact design §9, engine 0.50.0).
+        // Hands from the film (engine 0.60.0): the plan's pace now peaks at the finish's start, inside the ease this
+        // loop skips, so what is left after it comes 3.6 mm/s short of c.
         expect(fastest).toBeLessThanOrEqual(c + 2e-5);
-        expect(fastest).toBeGreaterThan(c - 1e-3);
+        expect(fastest).toBeGreaterThan(c - 5e-3);
     });
 
     it("floors the pace at half the ball's where the ball stops first", () => {

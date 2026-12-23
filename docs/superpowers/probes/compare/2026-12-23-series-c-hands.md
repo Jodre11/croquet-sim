@@ -2,7 +2,7 @@
 
 Read from the wide view before each close-up of the CA's film, for all 15 strokes, and set against the model's hands
 (`src/engine/swing/hands.ts`, at each preset's lean). One player, one mallet: evidence for the user's ruling, not a
-ruling. No hand has been changed.
+ruling. The user ruled the same day; see the last section. The model's hands below are those before it (engine 0.59.0).
 
 ## Findings
 
@@ -54,7 +54,23 @@ about 9 mm.
 - The two ways of seeing one stroke, at address and after it, agree within 3%, so the hands do not slide.
 - The model's top hand is a point 0.109 m below the shaft's end, which the film's drives match.
 
-## For the user to rule on
+## Ruled (the user, 2026-12-23) and built, engine 0.60.0
 
-Whether the half roll's bottom hand goes back to about 56%, and whether the full and pass rolls' hands should rise with
-strength. Either moves the rolls' ratios and pins, so neither is changed here.
+The half roll's bottom hand and the full and pass rolls' climbing top hand go into the model (hands-from-lean design §2,
+amended). At each filmed stroke's lean and speed the model now has:
+
+| Stroke | Top hand, film (model) | Bottom hand, film (model) |
+|---|---|---|
+| C3H | 91 (88) | 56 (57) |
+| C10H | 92 (88) | 58 (57) |
+| C1F | 53 (54) | 11 (16) |
+| C3F | 58 (58) | 14 (16) |
+| C10F | 63 (62) | 17 (16) |
+| C25F | 67 (67) | 17 (16) |
+| C3P | 53 (54) | 11 (8) |
+| C10P | 58 (56) | 9 (8) |
+| C25P | 63 (64) | 15 (8) |
+
+The full and pass rolls' bottom hands were not part of the ruling. The film's rise a little with strength too, by 6% of
+the shaft over the full rolls and 4% over the pass rolls; the model's stay on the user's account (a finger above the
+brass ring, or the fist on it).

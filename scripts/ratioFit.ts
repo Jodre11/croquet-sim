@@ -40,7 +40,7 @@ import {
     planStroke,
     stanceLean,
 } from "../src/engine/swing/buildContact";
-import { FIST, handsForLean } from "../src/engine/swing/hands";
+import { FIST, handsForLean, powerOf } from "../src/engine/swing/hands";
 import { ON_TIME, PLAIN_STOP, defaultProfile } from "../src/engine/swing/profile";
 import {
     CROQUET_STROKES,
@@ -801,7 +801,10 @@ function stanced(
     if (o.lean !== undefined) {
         const { mallet } = setup.profile;
         // A stance that follows the lean takes the law's hands at it (hands-from-lean design §3), keeping borrowed grips.
-        const law = stance.followsLean === true ? handsForLean(o.lean, mallet, FIST[type]) : stance;
+        const law =
+            stance.followsLean === true
+                ? handsForLean(o.lean, mallet, { fist: FIST[type], power: powerOf(stroke, setup.profile.body) })
+                : stance;
         const bottom = o.grips === undefined ? law.bottom : stance.bottom;
         const handsAhead = handsAheadFor(o.lean, law.top, stroke.contact.up, {
             ballRadius: world.ball.radius,

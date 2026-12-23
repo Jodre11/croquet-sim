@@ -13,6 +13,7 @@ import {
     DEFAULT_JAB,
     DEFAULT_TIMING,
     DEFAULT_WINDOW,
+    defaultPower,
     defaultProfile,
     PLAIN_STOP,
 } from "../engine/swing/profile";
@@ -138,7 +139,10 @@ export function canonicalSetup(type: StrokeType, over: CanonicalOptions = {}): S
         const up = canonicalUp(t);
         const lean = stanceLean(s.handsAhead, s.top, up, geometryOf(defaultProfile.mallet));
         // A stance that follows the lean takes the law's hands on this mallet (hands-from-lean design §3).
-        const hands = s.followsLean === true ? handsForLean(lean, mallet, FIST[t]) : { top: s.top, bottom: s.bottom };
+        const hands =
+            s.followsLean === true
+                ? handsForLean(lean, mallet, { fist: FIST[t], power: defaultPower(t) })
+                : { top: s.top, bottom: s.bottom };
         return { ...s, ...hands, handsAhead: handsAheadFor(lean, hands.top, up, geometryOf(mallet)) };
     };
     const stances =
