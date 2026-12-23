@@ -1917,3 +1917,8 @@ m).
   is 0.874 in film and model alike over seven rolls. Played at the filmed closing speed, v₂ late goes from 0.920 to
   1.003 of the film's. The striker's ball is then 14% fast (9% with the filmed angle too) and higher still: the next
   gap.
+- **The bed's modulus and recovery, tried for the first time** (card `2026-12-23-bed-half-triple`, modulus × 0.5,
+  recovery × 3; not adopted): the striker's ball's depth and height come right in the filmed rolls and the drives and
+  stops hardly move, but A4R's return falls from 0.5 to 0.28 (objective 6.55 → 70.8, nearly all of it that row's cost),
+  the coaches' pass roll stops passing (1.04), and pass, near, miss go from 133, 28, 28 to 126, 32, 31. The Series C
+  record has the rest.
