@@ -1904,3 +1904,7 @@ m).
   fixed.
 - **The push map's record** (the viewer's bands and defaults) was swept on the old hands and was not re-run.
 - **The descent stays:** C3H's head still comes down at 1.9° against the film's 11.9° (the Series C record).
+- **Accepted for now** (the user, 2026-12-23): "This is acceptable but subject to future analysis".
+- **The descent test** (Series C record): with the pendulum share at 0.9 C3H's head comes down at the film's 11.9°, but
+  only about 30% of the croqueted ball's shortfall goes, C3H overspins (122%) and the face still parts at 1.9 ms. The
+  share stays at 0.1.
