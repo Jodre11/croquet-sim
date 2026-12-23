@@ -6,7 +6,7 @@ import { simulateShot } from "../../../src/engine/shot";
 import { ENGINE_VERSION, simulateFreeMotion } from "../../../src/engine/simulate";
 import { buildContact } from "../../../src/engine/swing/buildContact";
 import type { BallState, BallStates, SurfaceProps, World } from "../../../src/engine/types";
-import { obstaclesOf } from "../../../src/engine/world";
+import { defaultWorld, obstaclesOf } from "../../../src/engine/world";
 import { obstacleContact } from "../../../src/engine/impact/contacts";
 import { IMPACT_DT, type ImpactBall } from "../../../src/engine/impact/integrate";
 import {
@@ -53,8 +53,8 @@ const SUNK = vec3(
 );
 
 describe("simulateImpact", () => {
-    it("is version 0.59.0", () => {
-        expect(ENGINE_VERSION).toBe("0.59.0");
+    it("is version 0.60.0", () => {
+        expect(ENGINE_VERSION).toBe("0.60.0");
     });
 
     it("starts a centre-struck ball rolling at 5/7 of its launch speed in phase 2", () => {
@@ -690,10 +690,18 @@ describe("the roll's impact (P2b.2b.2b.2b design §4.2)", () => {
 
     it("runs a roll with no push to a normal finish", () => {
         // Review focus 1: a push of 0 puts the arc's low point at contact and starts the pendulum phase there.
-        const setup = canonicalSetup("half-roll", { world: WORLD, stroke: { handReach: 0 } });
-        const outcome = simulateShot(setup, WORLD, { trajectory: true });
-        expect(outcome.impact.events.map((e) => e.kind)).not.toContain("impact-cap");
-        expect(Number.isFinite(outcome.impact.duration)).toBe(true);
+        // Hands from the film (engine 0.60.0): on the test lawn the filmed bottom hand leaves the head and the ball at
+        // 1.28 and 1.30 m/s, grazing for 0.28 s (a normal finish, but 15 to 60 s to run), so that lawn keeps the hand
+        // it was written for and the filmed hand is played on the default lawn, where the impact ends at 20 ms.
+        const played = [
+            { world: WORLD, stroke: { handReach: 0, grip: { bottom: 0.4025 } } },
+            { world: defaultWorld(), stroke: { handReach: 0 } },
+        ];
+        for (const { world, stroke } of played) {
+            const outcome = simulateShot(canonicalSetup("half-roll", { world, stroke }), world, { trajectory: true });
+            expect(outcome.impact.events.map((e) => e.kind)).not.toContain("impact-cap");
+            expect(outcome.impact.duration).toBeLessThan(0.05);
+        }
     });
 
     it("gives the striker's face intervals the impulse that sets its ball moving", () => {

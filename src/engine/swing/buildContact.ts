@@ -40,7 +40,7 @@ import { atan2, sinCos } from "../math/elementary";
 import { add, cross, dot, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
 import type { BallState, World } from "../types";
 import { planDownswing, scanDownswing, type DownswingInput, type PlannedDownswing } from "./downswing";
-import { FINGER_REACH, FIST, HAND_BREADTH, handsForLean } from "./hands";
+import { FIST, HAND_BREADTH, fistDrop, handsForLean, powerOf } from "./hands";
 import {
     type MalletHeadProfile,
     type ShotSetup,
@@ -264,9 +264,9 @@ function headInertia(mallet: SwingProfile["mallet"]): Vec3 {
 
 /**
  * The hands of `setup` (P2b.2b.2c.3a design §2; hands-from-lean design §3), field by field: the shot's `stroke.grip`
- * where it gives that field; else, on a stance that follows the lean, the law (handsForLean) at the shot's lean and
- * fist, or, with no lean, the stance's hands moved by FINGER_REACH where the shot's fist differs from the type's; else
- * the stance's.
+ * where it gives that field; else, on a stance that follows the lean, the law (handsForLean) at the shot's lean,
+ * fist and power, or, with no lean, the stance's hands, moved by the fist's drop where the shot's fist differs from the
+ * type's; else the stance's.
  */
 export function handsOf(setup: ShotSetup): Grip {
     const { stroke, profile } = setup;
@@ -276,12 +276,13 @@ export function handsOf(setup: ShotSetup): Grip {
     if (stance.followsLean === true) {
         const fist = stroke.fist ?? FIST[stroke.type];
         if (stroke.lean !== undefined) {
-            ({ top, bottom } = handsForLean(stroke.lean, profile.mallet, fist));
+            const power = powerOf(stroke, profile.body);
+            ({ top, bottom } = handsForLean(stroke.lean, profile.mallet, { fist, power }));
         } else if (fist !== FIST[stroke.type]) {
             // The stance's hands are the law at its own lean and the type's fist, and the fist only shifts the law.
-            const shift = fist ? -FINGER_REACH : FINGER_REACH;
-            top += shift;
-            bottom += shift;
+            const drop = fistDrop(profile.mallet, true);
+            top += fist ? -drop.top : drop.top;
+            bottom += fist ? -drop.bottom : drop.bottom;
         }
     }
     return {

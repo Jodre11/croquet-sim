@@ -923,9 +923,9 @@ export function travelOf(setup: ShotSetup, motion: ShotResult, id: keyof ShotRes
 export interface FeetReading {
     /** x_c (m): the top hand at contact, along aim from the striker's ball's centre. */
     readonly handsAt: number;
-    /** The hands' arc's lowest point (m) along aim from the ball's centre, x_c + handArcLow·handReach. */
+    /** The hands' arc's lowest point (m) along aim from the ball's centre: feet, or x_c + handArcLow·handReach. */
     readonly lowPoint: number;
-    /** The arc's slope dz/ds at contact (arcArrival at the preset's values). */
+    /** The arc's slope dz/ds at contact (arcArrival). */
     readonly arrival: number;
     /** The head's planned velocity's angle above horizontal at contact (rad): V_c + ω₀·n × (c − P_c). */
     readonly attack: number;
@@ -950,12 +950,13 @@ export function feetReading(setup: ShotSetup, world: World): FeetReading {
         throw new Error("feetReading needs a tracked stroke");
     }
     const { arc } = drive;
+    const low = arc.lowPoint ?? push.handArcLow * reach;
     const lever = cross(pitchAxis(pose.aim), sub(pose.headCentre, pose.pivot));
     const velocity: Vec3 = add(arc.pivotVelocity, scale(lever, arc.omega0));
     return {
         handsAt,
-        lowPoint: handsAt + push.handArcLow * reach,
-        arrival: arcArrival(push.handArcRadius, push.handArcLow * reach),
+        lowPoint: handsAt + low,
+        arrival: arcArrival(push.handArcRadius, low),
         attack: atan2(velocity.z, dot(velocity, pose.aim)),
         lean: 0 - pose.thetaContact,
     };

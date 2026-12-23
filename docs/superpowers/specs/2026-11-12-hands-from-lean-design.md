@@ -20,6 +20,20 @@ type's name. That is intended.
 
 ## 2. The hands' progression
 
+> **Amended 2026-12-23 (engine 0.60.0), from the filmed hands** (`../probes/compare/2026-12-23-series-c-hands.md`; the
+> user's ruling: "We need to incorporate" both of these). The rest of this section stands as the first version's record.
+>
+> - **The half roll's bottom hand** is at 0.57 of the shaft (was halfway between the top hand and the head, 0.44; ruling
+>   of 2026-11-23). It holds from 23.5° to 25°, the two filmed half rolls' leans.
+> - **The full and pass rolls' top hand** is at 0.505 + 0.098 · power of the shaft, less 0.055 with the fist, fitted to
+>   the seven filmed rolls (each within 0.024). Power is the push map's: the backswing over the head's 0.48 m rise, plus
+>   the intensity. So the two hands no longer move in lock-step. A stroke that gives no lean keeps its stance's hands,
+>   set at its default backswing's power.
+> - **The full roll's hands** hold from 29° (was 31°), the least lean filmed. From 25° to 29° nothing is filmed, and
+>   each hand moves in a straight line between the two.
+> - **Unchanged:** the drive's hands, the full and pass rolls' bottom hands, and the GC stop's, which are the half
+>   roll's by the ruling of 2026-11-14, so its bottom hand rises too.
+
 The user's account, verbatim where quoted:
 
 - Lean at or behind 0: the drive's hands, "correct" ("For leans behind 0 (backward) e.g. stop shots, the hands are
