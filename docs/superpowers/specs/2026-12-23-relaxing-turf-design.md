@@ -103,6 +103,18 @@ before.
 
 Its drive (0.5 to 1) and window (0.03 to 0.06 s) leave the ratio at 1.04 or 1.05.
 
+**The turf under the mallet head** (§5's assumption, tested): with the balls on 0.5 and 2 ms, the head was given the
+same turf's stiffness for a quick press (2.483e8 N/m³) and then at rest (1.242e8), both with τ 0.306 ms. These bracket a
+relaxing head turf; the head's own law was not made to relax.
+
+- The scorecard's shot figures are identical in both.
+- So are the AC stop's ratio and distances with jabs of 0, 5, 8 and 12 mm at three powers (to 3 decimals). At 12 mm the
+  striker's ball's velocity is the same to the bit: the head first yields the turf at 12.5 to 13.4 ms, once the ball has
+  gone.
+- How deep the head digs does change: 3.31 mm in the impact today, 3.35 mm quick, 3.86 mm at rest. A stroke near the
+  2 mm limit that calls the head too deep could be judged differently.
+- Not tested: a mallet that meets the turf before the ball. The model already calls that a fault.
+
 ## 8. Recommendation
 
 Adopt φ 0.5 and T 2 ms: the best tried that brings no late hit. The pass roll's lean is the user's to rule on. No turf
