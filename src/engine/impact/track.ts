@@ -1543,8 +1543,9 @@ export function retimeFinish(
     c = Math.max(c, 0.5 * first);
     const k = Math.min(1, c / fastest);
     // A ball that has all but stopped leaves nothing to follow: the finish comes to rest, or its clock would crawl on.
-    if (prior !== undefined && k < CRAWL) {
-        return { ...track, anchor: { ...anchor, finish: { at: from, k: 0, ease: push.finish.ease, prior } } };
+    if (!early && k < CRAWL) {
+        const rest: FinishClock = { at: from, k: 0, ease: push.finish.ease };
+        return { ...track, anchor: { ...anchor, finish: prior === undefined ? rest : { ...rest, prior } } };
     }
     if (prior !== undefined) {
         // The finish eases from the departure's rate to its own, back towards the plan's where the ball allows.
