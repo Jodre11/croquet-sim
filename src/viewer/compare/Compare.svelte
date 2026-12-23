@@ -139,7 +139,7 @@
     );
     const markErrors = $derived([clock.error, scale.error, clipAlpha.error, clipU.error].filter((e) => e !== ""));
 
-    // The film frame shown (fractional: YouTube shows only some of them), and steps of one recording frame.
+    // The film frame shown (fractional: the recording's frames are not film frames), and steps of one recording frame.
     const shownFrame = $derived(frameOf(now));
     const tStroke = $derived(
         shownFrame === null || contactFrame === null ? null : strokeTime(shownFrame, contactFrame, rates.capture),

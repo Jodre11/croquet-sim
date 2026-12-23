@@ -16,25 +16,31 @@ striker's ball's first lift.
 ## Step 0: the footage (the user, 2026-12-14)
 
 Bob Kroeger's Series C, "Croquet Shots" (https://www.youtube.com/watch?v=qJITkPx7kDI), 4:3, 480p. Its strokes carry
-Gugan 4's names (it opens with C25F; C1D is followed by C3D), so they are taken to be the CA's 8,000 fps footage that
+Gugan 4's names (C1D, C3D, C10D, C3H, C10H, C1F, C3F, C10F, C25F, C3P, C10P, C25P, C3S, C10S, C20S, in that
+order), so they are taken to be the CA's 8,000 fps footage that
 Gugan measured. Each stroke is shown as:
 
 1. **An overview**, twice: real time, about 45° from the line of the stroke, from behind the side line at shoulder
    height. Not usable for the comparison.
-2. **A close-up**, twice: side on, square to the striker's ball, 8,000 fps. A wide, shallow window about 4 cm tall,
+2. **A close-up**, twice: side on, square to the striker's ball, 8,000 fps. A wide, shallow window, 183 to 240 mm wide by 23 to 30 mm tall
+   (measured 2026-12-23; the zoom differs between strokes),
    its lower edge at or just below the balls' widest point, so the upper part of the balls is seen and the turf is
-   not. The mallet's face (a brass end plate on a carbon-fibre tube) at the left, the striker's ball whole, the
-   croqueted ball's back. The balls carry crossed lines, so their spin shows. A white card behind the balls carries
+   not. The mallet's face (a brass end plate on a carbon-fibre tube) at the right, the striker's ball whole, the
+   croqueted ball's back at the left: the strokes run right to left. The balls carry crossed lines, so their spin shows. A white card behind the balls carries
    ruled lines. It begins shortly before contact.
 
-C1D, by the frame counter the original footage carries in its picture (the user, 2026-12-15): contact at about frame 43, parting at about 56 (13 frames, 1.6 ms), the croqueted
-ball's back leaves the window at about 218, the slow motion ends at about 320 (40 ms in all) with the striker's ball
+C1D, by the frame counter the original footage carries in its picture (the user, 2026-12-15): contact at about frame
+43, parting at about 56 (13 frames, 1.6 ms), the croqueted ball's back leaves the window at about 218, the slow motion ends at about 320 (40 ms in all) with the striker's ball
 still whole in the window.
 
 YouTube's player has no frame step the user can rely on, and the mode plays a file from disk, so the clip is the
-user's own screen recording of the close-up, or a copy of YouTube's stream. Either way YouTube is lossy and shows only
-some of the 8,000 film frames (about 25:1 playback: one YouTube frame in about 12.8 film frames), so the impact's 13
-frames fall within one or two of YouTube's.
+user's own screen recording of the close-up, or a copy of YouTube's stream.
+
+**The stream, read frame by frame** (2026-12-23; this corrects the amendment of 2026-12-15, which said without checking
+that YouTube shows one film frame in 12.8). The counter climbs 25 film frames a second of video, 320 times slower than
+life, and shows every film frame: C1D's approach was read number by number. The stream is 30 fps, converted from 25, so
+each film frame lasts 1.2 video frames and some video frames blend two neighbours (the counter's last digit doubled).
+The impact's 13 film frames span about 16 video frames. What YouTube loses is picture quality: 640 × 480 and compressed.
 
 ## Decisions
 
@@ -45,11 +51,13 @@ frames fall within one or two of YouTube's.
    striker's ball): a clip played right to left is mirrored, so it reads as the canvas does (to the right, `draw.ts`'s
    `px`), and α's sign follows.
 3. **Time from the film's frame counter** (amended 2026-12-15; first distinct frames found by pixel difference,
-   then one film frame per YouTube frame, both wrong once YouTube drops film frames). The user types the counter's
+   then one film frame per YouTube frame at a frame rate entered by hand; the counter needs neither the picture to
+   change nor YouTube's 25-to-30 fps conversion to be known). The user types the counter's
    reading on two or more frames of the recording; a least-squares line through them gives the film frame at any
    recording time, whatever YouTube, the playback speed or the screen recorder did, with the readings' largest miss
    shown as a check. Film frames are 1/capture seconds (8,000 for Series C, entered). Contact is typed as a film
-   frame (the counter's, e.g. 43 for C1D), since it may fall between YouTube's frames. Frame step moves the recording
+   frame (the counter's, e.g. 43 for C1D), since YouTube blends some film frames. Readings are taken where the
+   counter's last digit is clean. Frame step moves the recording
    by one of its own frames, at its frame rate (entered).
 4. **Marks, not tracking.** On paused frames the user clicks, in the video's intrinsic pixels (not the display's):
    - **counter:** the frame counter's reading on two or more frames (item 3);
@@ -89,7 +97,7 @@ frames fall within one or two of YouTube's.
 8. **One clock.** t = 0 is the model's `impactStart` (the face's first contact) and the clip's contact mark. The time
    bar spans the clip's section (about 40 ms). The model is drawn interpolated linearly between its two neighbouring
    frames (its frames are 4 ms apart in the swing, 0.1 ms through the impact and 2 ms after it, against the clip's
-   1.6 ms or so). The viewer's slow-down does not apply: Compare plays at the clip's pace in the recording, ¼ or 1/16.
+   0.125 ms). The viewer's slow-down does not apply: Compare plays at the clip's pace in the recording, ¼ or 1/16.
 9. **Readout.** U and α from the clip's marks, the model's, and Gugan's where a preset is picked, with his ball speeds
    and spins for the stroke (w₁, v₂, and Ω for the rolls) beside the model's (its departures' speeds, and Ω from its
    balls' turned angles over 2 ms after the impact); and the model's flags (re-contacts) at

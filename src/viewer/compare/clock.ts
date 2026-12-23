@@ -1,7 +1,7 @@
 /**
  * The recording's clock (comparison mode design, decision 3, amended 2026-12-15): film frames read from the frame
- * counter the original footage carries in its picture. YouTube shows only some of the 8,000 film frames, so its frames
- * are not film frames; two or more of the counter's readings, each at a recording time, fix a straight line from
+ * counter the original footage carries in its picture. YouTube's frames are not film frames (Series C's
+ * are converted from 25 to 30 a second, some blending two); two or more of the counter's readings, each at a recording time, fix a straight line from
  * recording time to film frame, whatever the upload, the playback speed or the screen recorder did between them.
  */
 
