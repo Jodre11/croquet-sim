@@ -211,6 +211,14 @@ function turfBed(): Record<string, Measured> {
         recovery: contactReference.bedRecovery.value,
         friction: frictionReference.ballTurfSliding.value,
         cell: BED_CELL,
+        ...(contactReference.bedRelaxShare.value === 0
+            ? {}
+            : {
+                  relaxation: {
+                      share: contactReference.bedRelaxShare.value,
+                      time: contactReference.bedRelaxTime.value,
+                  },
+              }),
     };
     const drop = (speed: number): { e: number; depth: number } => {
         const l = land(

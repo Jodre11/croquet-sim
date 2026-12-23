@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ZERO, add, length, scale, vec3, type Vec3 } from "../../../src/engine/math/vec3";
 import type { BallState } from "../../../src/engine/types";
-import { STANDARD_GRAVITY } from "../../../src/engine/world";
+import { STANDARD_GRAVITY, defaultWorld } from "../../../src/engine/world";
 import {
     BED_CELL,
     bedEnergy,
+    bedLawOf,
     bedLoad,
     bedRelax,
     freshBed,
@@ -13,12 +14,13 @@ import {
     heldDepth,
     isBouncing,
     newBallBed,
+    springEnergy,
     staticSink,
     type BallBed,
 } from "../../../src/engine/impact/turfBed";
 import type { BedLaw } from "../../../src/engine/impact/types";
 import { land } from "../../../src/engine/impact/landing";
-import { ballReference, contactReference } from "../../../src/reference/index";
+import { ballReference } from "../../../src/reference/index";
 import { TEST_BALL } from "../support/fixtures";
 
 const R = TEST_BALL.radius;
@@ -277,12 +279,7 @@ describe("determinism", () => {
 });
 
 describe("the fitted bed (scripts/turfFit.ts)", () => {
-    const FITTED: BedLaw = {
-        modulus: contactReference.bedModulus.value,
-        recovery: contactReference.bedRecovery.value,
-        friction: 0.48,
-        cell: BED_CELL,
-    };
+    const FITTED = bedLawOf(defaultWorld().lawn.surfaceAt(ZERO));
     // The reference ball, which the fit used (scripts/turfFit.ts).
     const BALL = { radius: ballReference.diameter.value / 2, mass: ballReference.mass.value };
     const vertical = (law: BedLaw, speed: number): { e: number; depth: number } => {
@@ -315,5 +312,99 @@ describe("the fitted bed (scripts/turfFit.ts)", () => {
         const b = vertical({ ...FITTED, cell: 1e-3 }, v);
         expect(Math.abs(b.e / a.e - 1)).toBeLessThan(1e-2);
         expect(Math.abs(b.depth / a.depth - 1)).toBeLessThan(1e-2);
+    });
+});
+
+describe("the relaxing bed (relaxing turf design §2)", () => {
+    const SHARE = 0.6;
+    const TIME = 2e-3;
+    const SOFT: BedLaw = { ...LAW, relaxation: { share: SHARE, time: TIME } };
+    /** Presses a ball straight down at `speed` to `depth`, then holds it there for `hold` s; the last load's N. */
+    const press = (bed: BallBed, depth: number, speed: number, hold: number): number => {
+        const down = Math.round(depth / speed / DT);
+        let force = 0;
+        for (let n = 0; n <= down; n++) {
+            force = bedLoad(bed, at(0, 0, R - (depth * n) / down, vec3(0, 0, -speed)), R, DT)?.normalForce ?? 0;
+            bedRelax(bed);
+        }
+        for (let n = 0; n < Math.round(hold / DT); n++) {
+            force = bedLoad(bed, at(0, 0, R - depth), R, DT)?.normalForce ?? 0;
+            bedRelax(bed);
+        }
+        return force;
+    };
+
+    it("carries a held ball at the stiffness at rest once relaxed, and a quick press at nearly the whole", () => {
+        const depth = 2e-3;
+        const whole = freshForce(0, 0, R, depth, LAW);
+        expect(freshForce(0, 0, R, depth, SOFT) / whole).toBeCloseTo(1 - SHARE, 12);
+        expect(press(newBallBed(SOFT, DT), depth, 1, 20 * TIME) / whole).toBeCloseTo(1 - SHARE, 6);
+        // Pressed in 40 µs, then held one step so that no rate is left: 2 % of the share's time has gone.
+        const quick = press(newBallBed(SOFT, DT), depth, 50, DT) / whole;
+        expect(quick).toBeGreaterThan(0.98);
+        expect(quick).toBeLessThan(1);
+    });
+
+    it("rests a ball where the stiffness at rest carries it, and keeps it there", () => {
+        const sink = staticSink(0, 0, R, W, SOFT);
+        expect(sink).toBeGreaterThan(staticSink(0, 0, R, W, LAW));
+        const states = run(newBallBed(SOFT, DT), at(0, 0, R - sink), 2000);
+        for (const s of states) {
+            expect(Math.abs(s.position.z - (R - sink))).toBeLessThan(1e-9);
+        }
+    });
+
+    it("recovers a released cell as its two springs and damper do, against a fine explicit step", () => {
+        const bed = newBallBed(SOFT, DT);
+        press(bed, 2e-3, 1, TIME);
+        const key = [...bed.cells.keys()].find((k) => (bed.cells.get(k)?.w ?? 0) > 1.9e-3) as number;
+        const cell = bed.cells.get(key) as { w: number; m: number };
+        let { w, m } = cell;
+        // Off the turf: the first load lets every cell go, and each bedRelax recovers it one step.
+        const STEPS = 100;
+        const FINE = 1000;
+        const held = { w, m };
+        for (const c of bed.cells.values()) {
+            c.held = false;
+        }
+        for (let n = 0; n < STEPS; n++) {
+            bedRelax(bed);
+        }
+        const dt = DT / FINE;
+        for (let n = 0; n < STEPS * FINE; n++) {
+            const rate = (0 - ((1 - SHARE) * w + m)) / LAW.recovery;
+            m += dt * (SHARE * rate - m / TIME);
+            w += dt * rate;
+        }
+        expect(cell.w).toBeLessThan(held.w);
+        expect(cell.w / w).toBeCloseTo(1, 5);
+        expect(cell.m / m).toBeCloseTo(1, 4);
+    });
+
+    it("gives a ball back less the longer it is held down", () => {
+        const rise = (hold: number): number => {
+            const bed = newBallBed(SOFT, DT);
+            press(bed, 4e-3, 4, hold);
+            const states = run(bed, at(0, 0, R - 4e-3), 6000);
+            return Math.max(...states.map((s) => s.velocity.z));
+        };
+        expect(rise(5e-3)).toBeLessThan(0.9 * rise(5e-4));
+        expect(rise(5e-4)).toBeLessThan(rise(DT));
+    });
+
+    it("counts the relaxing springs' energy, held cells' apart", () => {
+        const bed = newBallBed(SOFT, DT);
+        press(bed, 2e-3, 1, 0);
+        const spring = springEnergy(bed, true);
+        expect(spring).toBeGreaterThan(0);
+        expect(springEnergy(bed, false)).toBe(spring);
+        expect(bedEnergy(bed) - spring).toBeCloseTo(freshPotential(freshBed(0, 0, R, SOFT), 2e-3), 6);
+        expect(springEnergy(newBallBed(LAW, DT), false)).toBe(0);
+    });
+
+    it("is today's bed to the bit at a share of 0", () => {
+        const start = at(0, 0, R, vec3(1, 0, -2), vec3(0, 5, 0));
+        const none = run(newBallBed({ ...LAW, relaxation: { share: 0, time: TIME } }, DT), start, 2000);
+        expect(none).toEqual(run(newBallBed(LAW, DT), start, 2000));
     });
 });

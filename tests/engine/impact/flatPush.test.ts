@@ -15,6 +15,7 @@ import {
     plannedTime,
     prepareTrack,
     reanchor,
+    brakedAt,
     retimeFinish,
     swingOrientation,
     type PreparedTrack,
@@ -587,6 +588,21 @@ describe("the re-timed finish: no faster than the ball (soft follow-through desi
             fastest = Math.max(fastest, pace(retimed, t));
         }
         expect(fastest).toBeCloseTo(0.15, 3);
+    });
+
+    it("comes to rest behind a ball that has all but stopped, rather than crawling after it", () => {
+        // Relaxing turf design §6: at the ball's own 1 mm/s the finish would take minutes.
+        const fresh = retimeFinish(anchored, head, () => 1e-3);
+        expect(brakedAt(fresh)).toBeCloseTo(from + ease, 12);
+        expect(pace(fresh, from + ease + 0.01)).toBe(0);
+        // The same after a departure's clock, which is kept beneath the finish's.
+        const departed = retimeFinish(anchored, head, () => 0.5, from - 0.005);
+        expect(departed.anchor?.finish?.departure).toBe(true);
+        const rested = retimeFinish(departed, head, () => 1e-3);
+        expect(rested.anchor?.finish?.prior).toBe(departed.anchor?.finish);
+        expect(brakedAt(rested)).toBeCloseTo(anchoredTime(departed, push.end as number) + ease, 12);
+        // A slow ball that still rolls is followed, not abandoned.
+        expect(brakedAt(retimeFinish(anchored, head, () => 0.1))).toBeNull();
     });
 
     it("maps real to planned time and back across the finish's ease", () => {

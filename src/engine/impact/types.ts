@@ -57,6 +57,17 @@ export interface BedLaw {
     readonly recovery: number;
     readonly friction: number;
     readonly cell: number;
+    /** The part of each cell's spring that relaxes (relaxing turf design §2); absent, none does. */
+    readonly relaxation?: BedRelaxation;
+}
+
+/**
+ * The bed's relaxing spring (relaxing turf design §2): the share φ of k_w (0 < φ < 1) that lets go, and its time T (s).
+ * k_w is then the bed's stiffness under a quick press, and (1 − φ)·k_w its stiffness at rest.
+ */
+export interface BedRelaxation {
+    readonly share: number;
+    readonly time: number;
 }
 
 /**

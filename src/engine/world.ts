@@ -150,6 +150,15 @@ export function validateWorld(world: World): void {
     requireMaterial(world.peg.material, "peg.material");
     requirePositive(surface.bedModulus, "lawn.bedModulus");
     requirePositive(surface.bedRecovery, "lawn.bedRecovery");
+    if (surface.bedRelaxation !== undefined) {
+        requirePositive(surface.bedRelaxation.share, "lawn.bedRelaxation.share");
+        requirePositive(1 - surface.bedRelaxation.share, "1 - lawn.bedRelaxation.share");
+        requirePositive(surface.bedRelaxation.time, "lawn.bedRelaxation.time");
+    }
+    if (surface.headBed !== undefined) {
+        requirePositive(surface.headBed.modulus, "lawn.headBed.modulus");
+        requirePositive(surface.headBed.recovery, "lawn.headBed.recovery");
+    }
     requirePositive(surface.turfYield, "lawn.turfYield");
     requirePositive(surface.turfMatStrength, "lawn.turfMatStrength");
     requirePositive(world.ballBallContactTime, "ballBallContactTime");
@@ -207,6 +216,15 @@ export function defaultWorld(lawnSpeedSeconds: number = lawnReference.defaultSpe
         rollingSpeedSlope: slope,
         bedModulus: contactReference.bedModulus.value,
         bedRecovery: contactReference.bedRecovery.value,
+        ...(contactReference.bedRelaxShare.value === 0
+            ? {}
+            : {
+                  bedRelaxation: {
+                      share: contactReference.bedRelaxShare.value,
+                      time: contactReference.bedRelaxTime.value,
+                  },
+              }),
+        headBed: { modulus: contactReference.headBedModulus.value, recovery: contactReference.headBedRecovery.value },
         turfYield: contactReference.turfYield.value,
         turfMatStrength: contactReference.turfMatStrength.value,
     };

@@ -123,8 +123,9 @@ describe("the follow-through harness (P2b.2b.2c.2d design §3.4)", () => {
                 guganSetup("stop-ac", 3, 0.75e-3, { world: WORLD, up: -0.02, lean: (deg * Math.PI) / 180 }),
                 WORLD,
             );
-        expect(at(-6)).toBeCloseTo(3.35e-3, 4);
-        expect(at(-8)).toBeCloseTo(-7.79e-3, 4);
+        // Relaxing turf (engine 0.61.0): the ball sinks 0.06 mm deeper, so 3.29 (was 3.35) and 7.86 mm (was 7.79).
+        expect(at(-6)).toBeCloseTo(3.29e-3, 4);
+        expect(at(-8)).toBeCloseTo(-7.86e-3, 4);
     });
     it("solves Gugan's stroke for its contact speed on time", { timeout: 120_000 }, () => {
         // On time no pulse acts before contact, so the solved stroke meets the ball at the asked speed to the

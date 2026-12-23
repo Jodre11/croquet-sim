@@ -1922,3 +1922,24 @@ m).
   stops hardly move, but A4R's return falls from 0.5 to 0.28 (objective 6.55 → 70.8, nearly all of it that row's cost),
   the coaches' pass roll stops passing (1.04), and pass, near, miss go from 133, 28, 28 to 126, 32, 31. The Series C
   record has the rest.
+
+## The relaxing turf (2026-12-23, engine 0.61.0)
+
+The user's ruling on the trial (relaxing turf design §7, §8): half of the bed's spring under a ball lets go over 2 ms.
+The modulus and recovery were re-solved to A4R with it (2.48275e8 N/m³ and 0.305714 ms; were 1.62461e8 and 0.755047).
+The turf under the mallet head keeps the old pair.
+
+- **Why:** the film's striker's ball rises more slowly than the model's in most croquet rolls, yet the single-ball rolls
+  suit the lively bed. Over Series C as the app plays it, the rolls' height at 20 ms misses by 3.22 mm (was 4.27) and
+  w₁ by 13% (was 15%).
+- **Card `2026-12-23-relaxing-turf`:** objective 6.55 → 6.71; pass 127, near 32, miss 30 (was 133, 28, 28). Every
+  stroke that was clean stays clean.
+- **Worse by a band:** w₁/U in C10H (z 1.00 → 1.69), C3F (−0.57 → −1.48) and C10F (−0.19 → −1.38); the striker's spin
+  in C10F (0.57 → 1.60), C25F (0.98 → 1.31) and C10P (1.38 → 2.58, a miss); C10P v₂/U (−0.99 → −1.04); on the lawn,
+  C10D's striker (0.99 → 1.07) and C1F's croqueted ball (−0.98 → −1.18); C1F's striker's rise 1.24 mm against 2.70 (a
+  miss, though the film has that ball 0.05 mm up at 20 ms).
+- **The guard's baseline** is now this card, for those ten rows.
+- **The pass roll no longer passes at its default power:** the coaches' measure 0.95 → 1.05. It passes at 0.6 of that
+  power and from 1.2 times it. The user keeps the 36° lean; 40° would pass at the default and fail at 1.2.
+- **Soft sweep (five types):** 177 of 180 clean, the same three exceptions as before.
+- **Open:** the rolls' striker's ball's extra speed and spin, and the croqueted ball's backspin. No turf tried moves them.

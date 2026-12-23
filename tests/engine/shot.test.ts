@@ -769,11 +769,11 @@ describe("the mechanisms (design §8.1), on the canonical setups", () => {
         // face's friction 0.38 and the balls' 0.16; the head meets the turf from 12.76 ms, yields it at 13.86 ms and
         // reaches the depth limit at 14.225 ms.
         // Gap register, the third refit (engine 0.42.0; was the yield at 13.86 ms and the depth limit at 14.225 ms): the
-        // yield at 13.875 ms and the depth limit at 14.24 ms.
+        // yield at 13.875 ms and the depth limit at 14.24 ms. Relaxing turf (engine 0.61.0): 13.835 and 14.195 ms.
         expect(impact.events.map((e) => e.kind)).toEqual(["turf-lift", "turf-lift", "turf-yield", "impact-head-deep"]);
         const times = impact.events.map((e) => ("t" in e ? e.t : NaN));
-        expect(times[2]).toBeCloseTo(0.013875, 5);
-        expect(times[3]).toBeCloseTo(0.01424, 5);
+        expect(times[2]).toBeCloseTo(0.013835, 5);
+        expect(times[3]).toBeCloseTo(0.014195, 5);
     });
 
     // Spec exit criterion 2 (P2b.2b.2b.2b). On the bed (P2b.2b.2b.2a) the canonical pass roll's follow-through kept its

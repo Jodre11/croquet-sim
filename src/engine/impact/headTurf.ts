@@ -86,8 +86,8 @@ export function newHeadTurfBed(law: HeadTurfLaw): HeadTurfBed {
  */
 export function headTurfLawOf(surface: SurfaceProps): HeadTurfLaw {
     return {
-        modulus: surface.bedModulus,
-        recovery: surface.bedRecovery,
+        modulus: surface.headBed?.modulus ?? surface.bedModulus,
+        recovery: surface.headBed?.recovery ?? surface.bedRecovery,
         yieldPressure: surface.turfYield,
         matStrength: surface.turfMatStrength,
         ploughFactor: PLOUGH_FACTOR,

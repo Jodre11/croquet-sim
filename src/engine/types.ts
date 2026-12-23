@@ -74,6 +74,10 @@ export interface SurfaceProps {
     readonly rollingSpeedSlope?: number;
     readonly bedModulus: number;
     readonly bedRecovery: number;
+    /** The share of the bed's spring under a ball that relaxes, and its time (s; relaxing turf design §2); absent, none. */
+    readonly bedRelaxation?: { readonly share: number; readonly time: number };
+    /** The turf's modulus (N/m³) and recovery (s) under the mallet head, where not the ball's bed's (design §5). */
+    readonly headBed?: { readonly modulus: number; readonly recovery: number };
     readonly turfYield: number;
     readonly turfMatStrength: number;
 }

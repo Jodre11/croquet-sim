@@ -186,25 +186,26 @@ export const LEGACY_MALLET: SwingProfile["mallet"] = {
  * figures were re-measured at Gugan's leans (P2b.2b.2b.1). For a forward lean α at `up` 0 the lowest point is the
  * face's lower rim, at h₀ + (R + START_GAP)·sin α − ρ·cos α; level, it is h₀ − ρ. P2b.2b.2b.2c: the mallet, a box
  * with h_z = 28.575 mm, L = 279.4 mm and e = 3 mm in place of the barrel; each figure's formula is at its entry.
+ * Relaxing turf (engine 0.61.0): the settled bed is softer, so the sink is 0.0619 mm deeper and every figure lower.
  */
 export const CANONICAL_CLEARANCE: Readonly<Record<StrokeType, number>> = {
     // P2b.2b.2b.2c: the mallet (was 7.5009e-3): the box's flat underside, h₀ − h_z, 9.525 mm above the barrel's rim.
-    "single-ball": 17.0259e-3,
-    drive: 17.0259e-3,
+    "single-ball": 16.964e-3,
+    drive: 16.964e-3,
     // P2b.2b.2b.2c: the mallet (was 8.3872e-3): the head's back corner, lowest under the backward lean, rises by
     // (ρ − h_z)·cos α − (L − e − L₀)·|sin α| − e·(1 − cos α), L₀ the old 228.6 mm head.
     // P2b.2b.2c.2d: the stance, 5° back at 22.5 mm below the face's centre (was 14.5473e-3 at 4° and 20 mm): the back
     // corner, pitched further, lies lower, and the ball met lower on the face lifts the head.
     // Shapes design §8, ruling 19: the stance 6° back (was 11.4352e-3 at 5°).
-    "stop-ac": 5.8387e-3,
+    "stop-ac": 5.7768e-3,
     // P2b.2b.2b.2c: the mallet (was 7.5009e-3).
-    "stop-gc": 17.0259e-3,
+    "stop-gc": 16.964e-3,
     // P2b.2b.2b.2c: the mallet (was 29.5203e-3, 36.6544e-3 and 39.7589e-3): the face's rounded lower edge,
     // h₀ + (R + START_GAP)·sin α + e·sin α − (h_z − e)·cos α − e.
-    "half-roll": 39.1827e-3,
-    "full-roll": 45.9355e-3,
+    "half-roll": 39.1208e-3,
+    "full-roll": 45.8736e-3,
     // Shapes design §8, ruling 14's approval: the pass roll's lean 32° (was 48.8202e-3 at 34°).
-    "pass-roll": 46.8985e-3,
+    "pass-roll": 46.8366e-3,
 };
 
 const SOLVED = new Map<string, number>();

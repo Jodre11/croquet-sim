@@ -120,11 +120,16 @@ describe("impact reference data", () => {
 
     it("gives every impact value bounds, so the probe can sweep them, and every fit a range", () => {
         // The bed's fitted pair has no bounds: one court only, and lawn presets are P3's (P2b.2b.2b.2a design §4.4).
+        // Nor have its relaxing share and time, or the same pair kept under the head (relaxing turf design §3, §5).
         // The edge radius is an unsourced placeholder (P2b.2b.2b.2c design §6).
         // N_c is a labelled analogue: no open table against rake was found (P2b.2b.2b.3 design §6.2).
         const unbounded = [
             contactReference.bedModulus,
             contactReference.bedRecovery,
+            contactReference.bedRelaxShare,
+            contactReference.bedRelaxTime,
+            contactReference.headBedModulus,
+            contactReference.headBedRecovery,
             contactReference.turfPloughFactor,
             malletReference.edgeRadius,
         ];

@@ -7,13 +7,13 @@
  * - the bounce counts of drops from 0.05, 0.1 and 0.3 m (the low-speed gate);
  * - the explicit step's margin against the fitted bed's damping (§4.6);
  * - the grid check at 1 mm.
- * Run with `npx --yes tsx scripts/turfFit.ts`. Not part of the test suite.
+ * Run with `npx --yes tsx scripts/turfFit.ts [relaxing share] [its time, s]`. Not part of the test suite.
  */
 import { land } from "../src/engine/impact/landing";
 import { BED_CELL } from "../src/engine/impact/turfBed";
 import type { BedLaw } from "../src/engine/impact/types";
 import { vec3 } from "../src/engine/math/vec3";
-import { ballReference, frictionReference } from "../src/reference/index";
+import { ballReference, contactReference, frictionReference } from "../src/reference/index";
 import { STANDARD_GRAVITY } from "../src/engine/world";
 
 const BALL = { radius: ballReference.diameter.value / 2, mass: ballReference.mass.value };
@@ -23,12 +23,17 @@ const TARGET_E = 0.5;
 const TARGET_DEPTH = 7.2e-3;
 const SPEED = 5;
 const TOLERANCE = 1e-4;
+declare const process: { readonly argv: readonly string[] };
+/** The bed's relaxing share and time (relaxing turf design §3): the reference's, or the two arguments. */
+const SHARE = Number(process.argv[2] ?? contactReference.bedRelaxShare.value);
+const TIME = Number(process.argv[3] ?? contactReference.bedRelaxTime.value);
 
 const lawOf = (modulus: number, recovery: number, cell = BED_CELL): BedLaw => ({
     modulus,
     recovery,
     friction: MU,
     cell,
+    ...(SHARE === 0 ? {} : { relaxation: { share: SHARE, time: TIME } }),
 });
 
 /** A free vertical impact at `speed` on a fresh bed: its e (rebound over impact speed) and its peak depth. */

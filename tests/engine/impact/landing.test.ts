@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ZERO, horizontal, length, vec3 } from "../../../src/engine/math/vec3";
 import { LANDING_CAP, land } from "../../../src/engine/impact/landing";
-import { BED_CELL } from "../../../src/engine/impact/turfBed";
+import { BED_CELL, bedLawOf } from "../../../src/engine/impact/turfBed";
 import type { BedLaw } from "../../../src/engine/impact/types";
 import { SETTLE_SPEED } from "../../../src/engine/resolve";
 import type { BallState } from "../../../src/engine/types";
-import { STANDARD_GRAVITY } from "../../../src/engine/world";
-import { ballReference, contactReference } from "../../../src/reference/index";
+import { STANDARD_GRAVITY, defaultWorld } from "../../../src/engine/world";
+import { ballReference } from "../../../src/reference/index";
 import { TEST_BALL } from "../support/fixtures";
 import { rng } from "../support/rng";
 
@@ -41,12 +41,7 @@ describe("a landing on a fresh bed", () => {
     });
 
     it("leaves a vertical 5 m/s landing with no spin at e = 0.5 on the fitted bed", () => {
-        const fitted: BedLaw = {
-            modulus: contactReference.bedModulus.value,
-            recovery: contactReference.bedRecovery.value,
-            friction: 0.48,
-            cell: BED_CELL,
-        };
+        const fitted = bedLawOf(defaultWorld().lawn.surfaceAt(ZERO));
         const ball = { radius: ballReference.diameter.value / 2, mass: ballReference.mass.value };
         const l = land({ ...falling(vec3(0, 0, -5)), position: vec3(0.0007, 0.0011, ball.radius) }, ball, G, fitted);
         expect(Math.abs(l.state.velocity.z / 5 - 0.5)).toBeLessThan(5e-5);

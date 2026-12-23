@@ -14,7 +14,7 @@ import { add, horizontal, length, scale, sub, vec3 } from "../math/vec3";
 import { SETTLE_SPEED } from "../resolve";
 import type { BallParams, BallState } from "../types";
 import { IMPACT_DT } from "./integrate";
-import { bedLoad, bedRelax, freshBed, isBouncing, newBallBed } from "./turfBed";
+import { bedLoad, bedRelax, freshBed, isBouncing, newBallBed, springEnergy } from "./turfBed";
 import type { BedLaw } from "./types";
 
 /**
@@ -70,7 +70,8 @@ export function land(s: BallState, ball: BallParams, gravity: number, law: BedLa
             outcome = "left";
             break;
         }
-        if (load !== null && !isBouncing(fresh, ball.mass, gravity, velocity.z, R - state.position.z)) {
+        const spring = springEnergy(bed, true);
+        if (load !== null && !isBouncing(fresh, ball.mass, gravity, velocity.z, R - state.position.z, spring)) {
             outcome = "settled";
             break;
         }
