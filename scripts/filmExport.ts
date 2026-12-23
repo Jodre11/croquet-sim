@@ -6,7 +6,8 @@
  */
 import { defaultProfile } from "../src/engine/swing/profile";
 import { PRESETS, presetPlan } from "../src/viewer/compare/presets";
-import { modelFigures } from "../src/viewer/compare/figures";
+import { contactTime, modelFigures } from "../src/viewer/compare/figures";
+import { filmTimes } from "../src/viewer/compare/film";
 import { runPlay } from "../src/viewer/runner";
 
 declare const process: { readonly argv: readonly string[]; readonly stdout: { write(text: string): void } };
@@ -24,8 +25,9 @@ const { framed, power } = runPlay({
     grip: { source: "player", firmness: defaultProfile.shape[preset.type].holdFirmness },
     target: preset.U,
 });
-const { impactStart, impactEnd, radius } = framed;
-const ms = (t: number): number => (t - impactStart) * 1000;
+const { impactEnd, radius } = framed;
+const contact = contactTime(framed);
+const ms = (t: number): number => (t - contact) * 1000;
 const rows = framed.frames
     .filter((f) => ms(f.t) > -20 && ms(f.t) < 40)
     .map((f) => {
@@ -57,7 +59,7 @@ process.stdout.write(
         rejected: framed.rejected,
         impactEnd: ms(impactEnd),
         recontacts: framed.recontacts.map((r) => ({ start: ms(r.start), end: ms(r.end), fault: r.fault })),
-        figures: modelFigures(framed),
+        figures: modelFigures(framed, filmTimes(preset.type, preset.name)),
         up: framed.departures.map((d) => d.up),
         rows,
     })}\n`,
