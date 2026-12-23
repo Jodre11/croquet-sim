@@ -1904,7 +1904,12 @@ m).
   fixed.
 - **The push map's record** (the viewer's bands and defaults) was swept on the old hands and was not re-run.
 - **The descent stays:** C3H's head still comes down at 1.9° against the film's 11.9° (the Series C record).
-- **Accepted for now** (the user, 2026-12-23): "This is acceptable but subject to future analysis".
+- **The GC stop's hand:** its bottom hand rises with the half roll's, whose hands it shares. The user, 2026-12-23, of
+  this alone: "This is acceptable but subject to future analysis". Played both ways on the canonical set-up: the ball's
+  speed falls 0.1% and the target's travel 2.99 to 2.97 m, no fault either way; at 0.4 of the backswing the check now
+  reaches the grip's limit, as it did already at the full one. Neither the card nor the pinned plays holds a GC stop.
 - **The descent test** (Series C record): with the pendulum share at 0.9 C3H's head comes down at the film's 11.9°, but
   only about 30% of the croqueted ball's shortfall goes, C3H overspins (122%) and the face still parts at 1.9 ms. The
   share stays at 0.1.
+- **The same test on the full and pass rolls** recovers more: a quarter (C3F) to most (C3P) of the croqueted ball's
+  shortfall with little change in spin, but the striker's balls spring higher still. No share is changed.
