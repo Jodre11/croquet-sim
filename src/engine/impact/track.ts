@@ -1542,6 +1542,10 @@ export function retimeFinish(
     }
     c = Math.max(c, 0.5 * first);
     const k = Math.min(1, c / fastest);
+    // A ball that has all but stopped leaves nothing to follow: the finish comes to rest, or its clock would crawl on.
+    if (prior !== undefined && k < CRAWL) {
+        return { ...track, anchor: { ...anchor, finish: { at: from, k: 0, ease: push.finish.ease, prior } } };
+    }
     if (prior !== undefined) {
         // The finish eases from the departure's rate to its own, back towards the plan's where the ball allows.
         return { ...track, anchor: { ...anchor, finish: { at: from, k, ease: push.finish.ease, prior } } };
@@ -1560,6 +1564,12 @@ export function brakedAt(track: PreparedTrack): number | null {
     const clock = track.anchor?.finish;
     return clock !== undefined && clock.k === 0 ? clock.at + clock.ease : null;
 }
+
+/**
+ * The finish's clock rate below which it comes to rest instead (relaxing turf design §6): a finish of a few tenths of a
+ * second would take over ten. Numerical, not physical.
+ */
+const CRAWL = 0.02;
 
 /** The gap (m) the soft-shot brake leaves between the face and the striker's ball at rest (assumption). */
 export const BRAKE_MARGIN = 0.01;
