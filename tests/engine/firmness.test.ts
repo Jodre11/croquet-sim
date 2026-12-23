@@ -115,7 +115,8 @@ describe("the search's preference for a hold that doesn't slip (design A8 item 5
         // Impact drag design (engine 0.56.0): 9.428 (was 9.183), the lawn's resistance on the balls through the impact.
         // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): 9.442.
         // Hands from the film (engine 0.60.0): 9.632 (was 9.442).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(9.632, 3);
+        // Relaxing turf (engine 0.61.0): 12.496 (was 9.632).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(12.496, 3);
     }, 120_000);
 });
 

@@ -245,9 +245,10 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         expect(face).toHaveLength(1);
         // Impact drag design (engine 0.56.0): 1.39155 (was 1.3916), the lawn's resistance on the striker's ball through the impact.
         // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): w₁ 1.39131, v₂ 3.7615 (was 3.7619), the head 0.8839.
-        expect(leaving?.w1).toBeCloseTo(1.39131, 4);
-        expect(leaving?.v2).toBeCloseTo(3.7615, 4);
-        expect(leaving?.head).toBeCloseTo(0.8839, 4);
+        // Relaxing turf (engine 0.61.0): w₁ 1.39141 (was 1.39131), v₂ 3.7612 (was 3.7615), the head 0.88398.
+        expect(leaving?.w1).toBeCloseTo(1.39141, 4);
+        expect(leaving?.v2).toBeCloseTo(3.7612, 4);
+        expect(leaving?.head).toBeCloseTo(0.88398, 4);
         // The read-out's own, 1 ms after the last contact (2.5 ms): the croqueted ball skids on the turf with no
         // forward roll yet, and the turf's sliding friction on it (about 3.5–3.9 N against aim, under a normal force
         // of about 7.2–8.1 N) slows it by about 0.008 m/s; the striker's ball and the mallet barely change. The
@@ -273,7 +274,8 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         expect(r.time).toBeCloseTo(2.05e-3, 12);
         // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): w₁ 1.3884, v₂ 3.7509, W 0.88586.
         expect(r.w1).toBeCloseTo(1.3884, 4);
-        expect(r.v2).toBeCloseTo(3.7509, 4);
+        // Relaxing turf (engine 0.61.0): v₂ 3.7485 (was 3.7509).
+        expect(r.v2).toBeCloseTo(3.7485, 4);
         // Impact drag design (engine 0.56.0): 0.88595 (was 0.886), the lawn's resistance through the impact.
         expect(r.W).toBeCloseTo(0.88586, 4);
     });

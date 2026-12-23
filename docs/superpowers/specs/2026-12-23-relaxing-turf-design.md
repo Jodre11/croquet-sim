@@ -1,7 +1,7 @@
-# Relaxing turf design (trial)
+# Relaxing turf design
 
-2026-12-23. Status: a trial on the branch `relaxing-turf`. Not adopted until the user has seen the before-and-after
-figures. Evidence: `docs/superpowers/probes/compare/2026-12-23-series-c.md`, "Turf or face".
+2026-12-23. Status: adopted at engine 0.61.0 with φ 0.5 and T 2 ms, on the user's word (§8). "Today" below is the
+turf before it. Evidence: `docs/superpowers/probes/compare/2026-12-23-series-c.md`, "Turf or face".
 
 ## 1. Goal
 
@@ -60,8 +60,7 @@ its plan now comes to rest instead.
 
 ## 7. Trial results (2026-12-23)
 
-The constants in `reference/contact.json` keep φ at 0, so the shipped turf is unchanged. Turfs tried, k and τ solved for
-each as §3 says:
+Measured before adoption. Turfs tried, k and τ solved for each as §3 says:
 
 | φ | T (ms) | k (N/m³) | τ (ms) | Landings from 5, 10, 30 cm |
 |---|---|---|---|---|
@@ -115,7 +114,8 @@ relaxing head turf; the head's own law was not made to relax.
   2 mm limit that calls the head too deep could be judged differently.
 - Not tested: a mallet that meets the turf before the ball. The model already calls that a fault.
 
-## 8. Recommendation
+## 8. Decision
 
-Adopt φ 0.5 and T 2 ms: the best tried that brings no late hit. The pass roll's lean is the user's to rule on. No turf
+Adopted: φ 0.5 and T 2 ms, the best tried that brings no late hit (user, 2026-12-23: "Yes, switch"). The pass roll
+keeps its 36° lean and falls just short of passing at its default power. The turf under the mallet head stays as it was. No turf
 tried solves the striker's ball's extra speed and spin, or the croqueted ball's backspin.

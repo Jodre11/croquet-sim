@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ZERO, add, length, scale, vec3, type Vec3 } from "../../../src/engine/math/vec3";
 import type { BallState } from "../../../src/engine/types";
-import { STANDARD_GRAVITY } from "../../../src/engine/world";
+import { STANDARD_GRAVITY, defaultWorld } from "../../../src/engine/world";
 import {
     BED_CELL,
     bedEnergy,
+    bedLawOf,
     bedLoad,
     bedRelax,
     freshBed,
@@ -19,7 +20,7 @@ import {
 } from "../../../src/engine/impact/turfBed";
 import type { BedLaw } from "../../../src/engine/impact/types";
 import { land } from "../../../src/engine/impact/landing";
-import { ballReference, contactReference } from "../../../src/reference/index";
+import { ballReference } from "../../../src/reference/index";
 import { TEST_BALL } from "../support/fixtures";
 
 const R = TEST_BALL.radius;
@@ -278,12 +279,7 @@ describe("determinism", () => {
 });
 
 describe("the fitted bed (scripts/turfFit.ts)", () => {
-    const FITTED: BedLaw = {
-        modulus: contactReference.bedModulus.value,
-        recovery: contactReference.bedRecovery.value,
-        friction: 0.48,
-        cell: BED_CELL,
-    };
+    const FITTED = bedLawOf(defaultWorld().lawn.surfaceAt(ZERO));
     // The reference ball, which the fit used (scripts/turfFit.ts).
     const BALL = { radius: ballReference.diameter.value / 2, mass: ballReference.mass.value };
     const vertical = (law: BedLaw, speed: number): { e: number; depth: number } => {

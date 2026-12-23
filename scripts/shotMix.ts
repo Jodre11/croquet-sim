@@ -11,8 +11,7 @@ import { ZERO, add, length, scale, vec3, type Vec3 } from "../src/engine/math/ve
 import { rollingSpin } from "../src/engine/motion";
 import { SOLVE_BUDGET, simulateFreeMotion, type LandingRecord } from "../src/engine/simulate";
 import type { BallId, BallState, BallStates, World } from "../src/engine/types";
-import { obstaclesOf, uniformLawn, uprightsOf } from "../src/engine/world";
-import { contactReference } from "../src/reference/index";
+import { defaultWorld, obstaclesOf, uniformLawn, uprightsOf } from "../src/engine/world";
 import { testHoop, testWorld } from "../tests/engine/support/fixtures";
 import { rng } from "../tests/engine/support/rng";
 
@@ -37,12 +36,14 @@ const HOOPS = [
 ];
 // The default lawn's turf bed (P2b.2b.2b.2a decision 12), so that the landings meet the fitted bed.
 const SURFACE = testWorld().lawn.surfaceAt(vec3(0, 0, 0));
+const FITTED = defaultWorld().lawn.surfaceAt(vec3(0, 0, 0));
 const WORLD: World = testWorld({
     hoops: HOOPS,
     lawn: uniformLawn(30, 40, {
         ...SURFACE,
-        bedModulus: contactReference.bedModulus.value,
-        bedRecovery: contactReference.bedRecovery.value,
+        bedModulus: FITTED.bedModulus,
+        bedRecovery: FITTED.bedRecovery,
+        ...(FITTED.bedRelaxation === undefined ? {} : { bedRelaxation: FITTED.bedRelaxation }),
     }),
 });
 const OBSTACLES = obstaclesOf(WORLD);

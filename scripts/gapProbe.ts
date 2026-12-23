@@ -25,9 +25,9 @@ const { ballPairKey, faceKey } = await import("../src/engine/impact/contacts");
 type ReadSample = import("./ratioFit").ReadSample;
 const { BALL_IDS } = await import("../src/engine/types");
 const { land } = await import("../src/engine/impact/landing");
-const { BED_CELL } = await import("../src/engine/impact/turfBed");
+const { bedLawOf } = await import("../src/engine/impact/turfBed");
 const { vec3 } = await import("../src/engine/math/vec3");
-const { contactReference, frictionReference } = await import("../src/reference/index");
+const { contactReference } = await import("../src/reference/index");
 type ImpactProbe = import("../src/engine/impact/integrate").ImpactProbe;
 
 const DELAYS_MS = [1, 2, 3, 4, 5];
@@ -168,12 +168,7 @@ function hop(): void {
 function bed(): void {
     const world = openWorld(LAWN);
     const ball = { radius: world.ball.radius, mass: world.ball.mass };
-    const law = {
-        modulus: contactReference.bedModulus.value,
-        recovery: contactReference.bedRecovery.value,
-        friction: frictionReference.ballTurfSliding.value,
-        cell: BED_CELL,
-    };
+    const law = bedLawOf(world.lawn.surfaceAt(vec3(0, 0, 0)));
     console.log("v m/s   e model  e Penner  depth mm");
     for (const v of [0.2, 0.5, 1, 1.5, 2, 3, 4]) {
         const l = land(
@@ -246,12 +241,7 @@ function oblique(): void {
     const world = openWorld(LAWN);
     const ball = { radius: world.ball.radius, mass: world.ball.mass };
     const R = ball.radius;
-    const law = {
-        modulus: contactReference.bedModulus.value,
-        recovery: contactReference.bedRecovery.value,
-        friction: frictionReference.ballTurfSliding.value,
-        cell: BED_CELL,
-    };
+    const law = bedLawOf(world.lawn.surfaceAt(vec3(0, 0, 0)));
     const drop = (vx: number, vz: number, spin: number) =>
         land(
             {
