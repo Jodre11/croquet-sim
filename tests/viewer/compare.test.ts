@@ -58,7 +58,7 @@ describe("calibrate (task 6)", () => {
 });
 
 describe("the counter's clock (decision 3, amended 2026-12-15)", () => {
-    // C1D on YouTube at 25:1 and 25 fps, recorded at 0.25×: 12.8 film frames per video frame, 0.16 s each.
+    // A made-up clip showing 80 film frames a second (Series C's stream shows 25).
     const at = (time: number): number => 30 + 80 * (time - 4);
 
     it("fits film frames to recording time through two counter readings", () => {

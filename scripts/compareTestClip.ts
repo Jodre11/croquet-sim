@@ -2,8 +2,7 @@
  * A synthetic close-up for checking the comparison mode by hand (comparison mode plan, task 10): Gugan's 200 × 40 mm
  * window at 640 × 128 px, the striker's ball's upper half (its equator on the window's lower edge) with a turning
  * cross, a face edge driving it, and the film's frame counter in the corner. Filmed at 8,000 fps and shown as YouTube
- * shows Kroeger's close-ups: 25:1 at 25 fps, every 12.8th film frame, each held 0.16 s at 60 fps as a recording at 0.25×
- * holds it. Writes `<dir>/compare-test.mp4` with ffmpeg and prints the truth. Nothing it writes is committed. Run with
+ * shows Kroeger's close-ups: every film frame, 25 a second, in a 30 fps video. Writes `<dir>/compare-test.mp4` with ffmpeg and prints the truth. Nothing it writes is committed. Run with
  * `npx --no-install tsx scripts/compareTestClip.ts <dir>`.
  */
 export {};
@@ -35,8 +34,8 @@ const SPIN = (0.3 * V) / R;
 const BALL_X0 = 300;
 const FACE_X0 = BALL_X0 - R * PX_PER_M - CONTACT * (U / CAPTURE) * PX_PER_M;
 
-const STRIDE = CAPTURE / (25 * 25);
-const SHOWN = Math.floor(FRAMES / STRIDE) + 1;
+/** Film frames shown per second of video, as the counter in Series C's stream climbs. */
+const SHOWN_RATE = 25;
 
 // The counter's digits, 3 × 5, drawn at 4 px a dot.
 const DIGITS = ["111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001"].concat([
@@ -55,15 +54,14 @@ function inCounter(x: number, y: number, k: number): boolean {
     return DIGITS[Number(text[digit])]?.[cy * 3 + col] === "1";
 }
 
-const frames = new Uint8Array(W * H * 3 * SHOWN);
-for (let j = 0; j < SHOWN; j++) {
-    const k = Math.round(j * STRIDE);
+const frames = new Uint8Array(W * H * 3 * FRAMES);
+for (let k = 0; k < FRAMES; k++) {
     const t = (k - CONTACT) / CAPTURE;
     const face = FACE_X0 + (k <= CONTACT ? k * (U / CAPTURE) : CONTACT * (U / CAPTURE) + t * 0.4 * U) * PX_PER_M;
     const ballX = BALL_X0 + Math.max(0, t) * V * PX_PER_M;
     const turn = Math.max(0, t) * SPIN;
     const r = R * PX_PER_M;
-    const base = j * W * H * 3;
+    const base = k * W * H * 3;
     for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
             let grey = 245;
@@ -93,14 +91,12 @@ cp.execFileSync(
         "-y",
         "-loglevel",
         "error",
-        ...["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", "6.25", "-i", raw],
-        ...["-vf", "fps=60", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "12", out],
+        ...["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", String(SHOWN_RATE), "-i", raw],
+        ...["-vf", "fps=30", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "12", out],
     ],
     { stdio: "inherit" },
 );
 console.log(`wrote ${out}`);
 console.log(`truth: ${(1000 / PX_PER_M).toFixed(4)} mm/px (ball 92 mm = ${(2 * R * PX_PER_M).toFixed(1)} px)`);
 console.log(`truth: U ${U} m/s, contact at film frame ${CONTACT}, ${FRAMES} film frames, window 200 mm`);
-console.log(
-    `truth: every ${STRIDE} film frames shown, each 0.16 s of recording (${STRIDE / 0.16} film frames a second)`,
-);
+console.log(`truth: every film frame shown, ${SHOWN_RATE} a second, in a 30 fps video`);
