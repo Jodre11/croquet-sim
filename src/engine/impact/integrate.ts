@@ -111,6 +111,7 @@ import {
     heldDepth,
     isBouncing,
     newBallBed,
+    springEnergy,
     type BallBed,
     type FreshBed,
 } from "./turfBed";
@@ -934,7 +935,8 @@ function trackTurf(
         }
         track.inTurf[i] = holding;
         const base = fresh[i] as FreshBed;
-        if (holding && isBouncing(base, setup.ball.mass, setup.gravity, s.velocity.z, R - s.position.z)) {
+        const spring = springEnergy(bed, true);
+        if (holding && isBouncing(base, setup.ball.mass, setup.gravity, s.velocity.z, R - s.position.z, spring)) {
             turfMoving = true;
         }
     }

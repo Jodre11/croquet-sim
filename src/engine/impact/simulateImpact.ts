@@ -449,6 +449,8 @@ export function validateImpact(
         const surface = world.lawn.surfaceAt(headBottom(contact, head));
         positive(surface.bedModulus, "bedModulus under the head");
         positive(surface.bedRecovery, "bedRecovery under the head");
+        positive(surface.headBed?.modulus ?? surface.bedModulus, "headBed.modulus under the head");
+        positive(surface.headBed?.recovery ?? surface.bedRecovery, "headBed.recovery under the head");
         positive(surface.turfYield, "turfYield under the head");
         positive(surface.turfMatStrength, "turfMatStrength under the head");
     }
@@ -466,6 +468,11 @@ export function validateImpact(
         const surface = world.lawn.surfaceAt(p);
         positive(surface.bedModulus, `bedModulus at ball ${id}`);
         positive(surface.bedRecovery, `bedRecovery at ball ${id}`);
+        if (surface.bedRelaxation !== undefined) {
+            positive(surface.bedRelaxation.share, `bedRelaxation.share at ball ${id}`);
+            positive(1 - surface.bedRelaxation.share, `1 - bedRelaxation.share at ball ${id}`);
+            positive(surface.bedRelaxation.time, `bedRelaxation.time at ball ${id}`);
+        }
         friction(surface.slidingFriction, `slidingFriction at ball ${id}`);
         for (const o of obstacles) {
             if (length(horizontal(sub(p, o.centre))) - R - o.radius < 0 - CONTACT_TOLERANCE) {

@@ -197,6 +197,10 @@ export const frictionReference = {
 export const contactReference = {
     bedModulus: readValue(contactJson, "bedModulus", "contact"),
     bedRecovery: readValue(contactJson, "bedRecovery", "contact"),
+    bedRelaxShare: readValue(contactJson, "bedRelaxShare", "contact"),
+    bedRelaxTime: readValue(contactJson, "bedRelaxTime", "contact"),
+    headBedModulus: readValue(contactJson, "headBedModulus", "contact"),
+    headBedRecovery: readValue(contactJson, "headBedRecovery", "contact"),
     ballBallContactTime: readValue(contactJson, "ballBallContactTime", "contact"),
     ballObstacleContactTime: readValue(contactJson, "ballObstacleContactTime", "contact"),
     faceBallContactTime: readValue(contactJson, "faceBallContactTime", "contact"),

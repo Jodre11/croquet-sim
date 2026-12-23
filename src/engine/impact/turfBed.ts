@@ -12,6 +12,9 @@
  * reaches it, and dropped once released below BED_DROP. The pair's friction is one Cundall–Strack spring at µ, on the
  * bed's current tangent stiffness k_w·A·N over its N held cells (design §4.3).
  *
+ * Where the law relaxes (relaxing turf design §2), a share φ of each cell's spring lets go over a time T: a held cell
+ * pushes A·k_w·((1 − φ)·w + m + τ_r·w′), m′ = φ·w′ − m/T, and a released one recovers w and m together at no pressure.
+ *
  * Determinism (design §4.1). Every cell's update depends only on the cell and the ball, so the order of updates does
  * not matter. The resultant is summed over each mirror pair (j, −j − 1) first, then over the pairs in ascending
  * (i, p) order, p = max(j, −j − 1). A set-up mirrored across y = 0 therefore gives the mirrored resultant bit for bit,
@@ -49,6 +52,8 @@ const ROOT_RATIO = Math.sqrt(TANGENTIAL_STIFFNESS_RATIO);
 interface Cell {
     /** Surface depth (m), never negative: the cell's surface lies at z = −w. */
     w: number;
+    /** The relaxing spring's stretch (m), 0 where the law does not relax. */
+    m: number;
     held: boolean;
     /** The load (BallBed.step) that last updated it. */
     seen: number;
@@ -63,6 +68,8 @@ export interface BallBed {
     readonly law: BedLaw;
     /** exp(−dt/τ_r): a released cell's recovery over one step. */
     readonly decay: number;
+    /** The relaxing law's step (design §2), or null where the law does not relax. */
+    readonly relax: RelaxStep | null;
     readonly cells: Map<number, Cell>;
     spring: Vec3;
     tangent: number;
@@ -71,11 +78,55 @@ export interface BallBed {
     visits: number;
 }
 
-/** A ball's bed with no cell yet, stepping at `dt` (s). */
+/**
+ * The relaxing law over one step (relaxing turf design §2): the share φ; for a held cell, m's factors `keep` on itself
+ * and `gain` on w's change, exact for a steady w′; for a released one, the matrix that takes (w, m) to (w, m).
+ */
+interface RelaxStep {
+    readonly share: number;
+    readonly keep: number;
+    readonly gain: number;
+    readonly free: readonly [number, number, number, number];
+}
+
+/**
+ * The relaxing law's step at `dt`, or null where it does not relax. A released cell's (w, m)′ = A·(w, m) has two
+ * distinct real rates, the product of A's off-diagonal terms being positive, so exp(A·dt) is closed by them.
+ */
+function relaxStep(law: BedLaw, dt: number): RelaxStep | null {
+    if (law.relaxation === undefined || law.relaxation.share === 0) {
+        return null;
+    }
+    const { share, time } = law.relaxation;
+    const keep = exp(0 - dt / time);
+    const a = (0 - (1 - share) * dt) / law.recovery;
+    const b = (0 - dt) / law.recovery;
+    const c = share * a;
+    const d = share * b - dt / time;
+    const gap = Math.sqrt((a - d) * (a - d) + 4 * b * c);
+    const fast = (a + d - gap) / 2;
+    const slow = (a + d + gap) / 2;
+    const p = exp(slow) / gap;
+    const q = exp(fast) / gap;
+    return {
+        share,
+        keep,
+        gain: (share * (1 - keep) * time) / dt,
+        free: [p * (a - fast) - q * (a - slow), (p - q) * b, (p - q) * c, p * (d - fast) - q * (d - slow)],
+    };
+}
+
+/** The bed's stiffness at rest (N/m³): k_w less the share that relaxes. */
+function restModulus(law: BedLaw): number {
+    return law.relaxation === undefined ? law.modulus : law.modulus * (1 - law.relaxation.share);
+}
+
+/** A ball's bed with no cell yet, stepping at `dt` (s). Cells its first load creates are at rest, already relaxed. */
 export function newBallBed(law: BedLaw, dt: number): BallBed {
     return {
         law,
         decay: exp(0 - dt / law.recovery),
+        relax: relaxStep(law, dt),
         cells: new Map(),
         spring: ZERO,
         tangent: 0,
@@ -169,7 +220,7 @@ function column(bed: BallBed, i: number, j: number, s: BallState, radius: number
         if (!(zb < 0)) {
             return null;
         }
-        cell = { w: 0, held: true, seen: bed.step };
+        cell = { w: 0, m: 0, held: true, seen: bed.step };
         bed.cells.set(key, cell);
     }
     cell.seen = bed.step;
@@ -178,6 +229,7 @@ function column(bed: BallBed, i: number, j: number, s: BallState, radius: number
         if (cell.held) {
             cell.held = false;
             cell.w = 0;
+            cell.m = 0;
         }
         return null;
     }
@@ -187,7 +239,13 @@ function column(bed: BallBed, i: number, j: number, s: BallState, radius: number
     const w = 0 - zb;
     // w′ = −dz_b/dt at the cell's fixed centre, with z_b = c_z − √(R² − dx² − dy²) and dx, dy falling as c moves.
     const rate = (dx * s.velocity.x + dy * s.velocity.y) / root - s.velocity.z;
-    const force = h * h * law.modulus * (w + law.recovery * rate);
+    let press = w;
+    if (bed.relax !== null) {
+        const { share, keep, gain } = bed.relax;
+        cell.m = bed.step === 1 ? 0 : cell.m * keep + gain * (w - cell.w);
+        press = (1 - share) * w + cell.m;
+    }
+    const force = h * h * law.modulus * (press + law.recovery * rate);
     cell.w = w;
     if (force < 0) {
         cell.held = false;
@@ -228,6 +286,7 @@ export function bedLoad(bed: BallBed, s: BallState, radius: number, dt: number):
         if (cell.held && cell.seen !== bed.step) {
             cell.held = false;
             cell.w = 0;
+            cell.m = 0;
         }
     }
     bed.held = held;
@@ -275,20 +334,48 @@ export function bedRelax(bed: BallBed): void {
         if (cell.held) {
             continue;
         }
-        cell.w *= bed.decay;
+        if (bed.relax === null) {
+            cell.w *= bed.decay;
+        } else {
+            const [ww, wm, mw, mm] = bed.relax.free;
+            const { w, m } = cell;
+            cell.w = ww * w + wm * m;
+            cell.m = mw * w + mm * m;
+        }
         if (cell.w < BED_DROP) {
             bed.cells.delete(key);
         }
     }
 }
 
-/** The bed's stored energy (J): Σ ½·A·k_w·w² over its cells, held and released (design §5.2). */
+/**
+ * The bed's stored energy (J): Σ ½·A·k_w·w² over its cells, held and released (design §5.2), w at the stiffness at rest
+ * and the relaxing springs' own added where the law relaxes.
+ */
 export function bedEnergy(bed: BallBed): number {
     let sum = 0;
     for (const cell of bed.cells.values()) {
         sum += cell.w * cell.w;
     }
-    return 0.5 * bed.law.cell * bed.law.cell * bed.law.modulus * sum;
+    const { cell: h } = bed.law;
+    return 0.5 * h * h * restModulus(bed.law) * sum + springEnergy(bed, false);
+}
+
+/**
+ * The energy (J) in the relaxing springs, Σ ½·A·k_w·m²/φ, over every cell or the held ones only (relaxing turf design
+ * §2); 0 where the law does not relax.
+ */
+export function springEnergy(bed: BallBed, heldOnly: boolean): number {
+    if (bed.relax === null) {
+        return 0;
+    }
+    let sum = 0;
+    for (const cell of bed.cells.values()) {
+        if (cell.held || !heldOnly) {
+            sum += cell.m * cell.m;
+        }
+    }
+    return (0.5 * bed.law.cell * bed.law.cell * bed.law.modulus * sum) / bed.relax.share;
 }
 
 /** The deepest held cell's depth (m): how far the ball's surface lies below z = 0 over its held cells; 0 if none. */
@@ -323,7 +410,7 @@ export function freshForce(x: number, y: number, radius: number, depth: number, 
             return 0;
         }
         const zb = z - Math.sqrt(R2 - r2);
-        return zb < 0 ? h * h * law.modulus * (0 - zb) : 0;
+        return zb < 0 ? h * h * restModulus(law) * (0 - zb) : 0;
     };
     let total = 0;
     mirrorPairs(x, y, rho, h, (i, ja, jb) => {
@@ -398,25 +485,34 @@ export function freshPotential(fresh: FreshBed, depth: number): number {
         const w = depth - d;
         sum += w * w;
     }
-    return 0.5 * fresh.law.cell * fresh.law.cell * fresh.law.modulus * sum;
+    return 0.5 * fresh.law.cell * fresh.law.cell * restModulus(fresh.law) * sum;
 }
 
 /**
  * True while a ball in the turf at depth δ = R − z, moving vertically at v_z, still bounces (design §4.6; plan
  * decision 6). Its vertical oscillation energy E = ½·m·v_z² + U_f(δ) − U_f(δ₀) − m·g·(δ − δ₀) exceeds what it needs to
  * reach the surface from rest at δ₀, E(0) = m·g·δ₀ − U_f(δ₀). Expanded, E − E(0) = ½·m·v_z² + U_f(δ) − m·g·δ, which
- * no longer depends on δ₀.
+ * no longer depends on δ₀. `spring` (J) is what the relaxing springs under it still hold (springEnergy).
  */
-export function isBouncing(fresh: FreshBed, mass: number, gravity: number, vz: number, depth: number): boolean {
-    return 0.5 * mass * vz * vz + freshPotential(fresh, depth) - mass * gravity * depth > 0;
+export function isBouncing(
+    fresh: FreshBed,
+    mass: number,
+    gravity: number,
+    vz: number,
+    depth: number,
+    spring = 0,
+): boolean {
+    return 0.5 * mass * vz * vz + freshPotential(fresh, depth) + spring - mass * gravity * depth > 0;
 }
 
 /** The bed's law at a lawn surface (design §4.4): its modulus and recovery, its sliding friction, and BED_CELL. */
 export function bedLawOf(surface: SurfaceProps): BedLaw {
+    const { bedRelaxation: relaxation } = surface;
     return {
         modulus: surface.bedModulus,
         recovery: surface.bedRecovery,
         friction: surface.slidingFriction,
         cell: BED_CELL,
+        ...(relaxation === undefined ? {} : { relaxation }),
     };
 }
