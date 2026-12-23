@@ -94,15 +94,22 @@ The impact's 13 film frames span about 16 video frames. What YouTube loses is pi
    striker's ball's centre at contact. The canvas is cropped to the clip's window (its height and reach
    about the striker's ball), so both show the same piece of the stroke. A note says the filmed mallet (brass face,
    carbon tube) is not the model's, so its shape is not read as a difference.
-8. **One clock.** t = 0 is the model's `impactStart` (the face's first contact) and the clip's contact mark. The time
+8. **One clock.** t = 0 is the model's first touch (the frame before the first force on the face; amended 2026-12-23) and
+   the clip's contact mark. It was `impactStart`, the impact phase's start, which is 5 ms before the touch in the stops
+   and 10 ms in the full and pass rolls, so the two panes were out of step there. The time
    bar spans the clip's section (about 40 ms). The model is drawn interpolated linearly between its two neighbouring
    frames (its frames are 4 ms apart in the swing, 0.1 ms through the impact and 2 ms after it, against the clip's
    0.125 ms). The viewer's slow-down does not apply: Compare plays at the clip's pace in the recording, ¼ or 1/16.
 9. **Readout.** U and α from the clip's marks, the model's, and Gugan's where a preset is picked, with his ball speeds
-   and spins for the stroke (w₁, v₂, and Ω for the rolls) beside the model's (its departures' speeds, and Ω from its
-   balls' turned angles over 2 ms after the impact); and the model's flags (re-contacts) at
+   and spins for the stroke (w₁, v₂, and Ω for the rolls) beside the model's; and the model's flags (re-contacts) at
    their times, from the viewer's `followFlags`, so a catch like C3H's (6.5–7.5 ms at engine 0.58.0; re-checked at the
    current engine before quoting) can be looked for in the clip's frames.
+   **Read at the same time** (amended 2026-12-23). The model's figures were first read where its impact phase ended,
+   5 ms after contact in a drive but 80 ms or more in the full rolls and C3P, by when the turf had slowed the
+   croqueted ball. They are now slopes over stated times after contact, shown in the readout: w₁ and Ω₁ over 10–20 ms
+   in the rolls and 6–16 ms otherwise; v₂ over 2.5–6 ms, and again over 6–16 ms in the rolls and 6–12 ms otherwise;
+   Ω₂ over 3–10 ms. A *Film* column gives Series C's own figures over the same times, with their errors (`film.ts`, from
+   `docs/superpowers/probes/compare/2026-12-23-series-c.md`). Gugan's stay as he gives them, at his own times.
 10. **The model's balls show their spin** (added in the build): each frame carries each ball's angle turned about the
     axis across aim, and the side-on drawing draws two crossed diameters on each ball, in the viewer too, so the model's
     spin reads as the clip's crossed lines do.
@@ -121,7 +128,8 @@ speed), Run is disabled and the screen says which mark is missing.
   t = 0, U and α; and the mapping between model time and film frames.
 - `src/viewer/compare/clock.ts`: film frames from the recording's media time (decision 3).
 - `src/viewer/compare/between.ts`: the model's frame interpolated at a time (decision 8).
-- `src/viewer/compare/presets.ts` and `figures.ts`: the presets, and the model's figures for the readout.
+- `src/viewer/compare/presets.ts`, `figures.ts` and `film.ts`: the presets, the model's figures for the readout, and
+  Series C's measured ones.
 - `src/viewer/compare/Clip.svelte`: the video element, frame stepping, the mark layer (a canvas over the video).
 - `src/viewer/compare/Compare.svelte`: the screen; the side-on pane is the viewer's drawing at the clip's scale.
 - `src/lab/powerFor.ts`: `powerFor` moved from `scripts/table6.ts` (the script imports it back), taking any map type

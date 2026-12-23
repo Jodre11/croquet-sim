@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Frame } from "../../src/lab/frames";
+import type { Frame, FramedPlay } from "../../src/lab/frames";
 import { openWorld } from "../../src/lab/index";
 import { MAP_TYPES } from "../../src/lab/play";
 import { powerFor } from "../../src/lab/powerFor";
@@ -14,6 +14,8 @@ import {
     windowWidth,
 } from "../../src/viewer/compare/calibrate";
 import { clockOf, filmFrame, mediaTimeOf } from "../../src/viewer/compare/clock";
+import { contactTime, modelFigures, readTimes } from "../../src/viewer/compare/figures";
+import { FILM, filmTimes } from "../../src/viewer/compare/film";
 import { PRESETS, presetPlan } from "../../src/viewer/compare/presets";
 
 const DEG = Math.PI / 180;
@@ -154,4 +156,68 @@ describe("the presets (task 9)", () => {
         }).map((p) => p.name);
         expect(unreached).toEqual([]);
     }, 120_000);
+});
+
+describe("the figures at stated times (decision 9, amended 2026-12-23)", () => {
+    // Contact at 0.05 s; the croqueted ball slows steadily, 4 m/s at contact and 100 m/s² of drag, turning backward.
+    const START = 0.05;
+    const R = 0.046;
+    const frameAt = (ms: number, balls: number): Frame => {
+        const s = ms / 1000;
+        return {
+            t: START + s,
+            balls: [
+                { x: 1.5 * s, z: 0 },
+                { x: 4 * s - 50 * s * s, z: 0 },
+            ].slice(0, balls),
+            head: { x: 0, z: 0, pitch: 0 },
+            top: { x: 0, z: 0 },
+            bottom: { x: 0, z: 0 },
+            low: 0,
+            lawn: [],
+            spin: [(1.5 / R) * s, -10 * s].slice(0, balls),
+            turf: 0,
+            face: ms > 0 && ms < 2 ? 100 : 0,
+        };
+    };
+    // The impact phase starts 10 ms before the face meets the ball and ends 90 ms after, as in a full roll.
+    const play = (balls: number): FramedPlay =>
+        ({
+            frames: Array.from({ length: 1101 }, (_, k) => frameAt((k - 100) / 10, balls)),
+            radius: R,
+            impactStart: START - 0.01,
+            impactEnd: START + 0.09,
+        }) as unknown as FramedPlay;
+
+    it("times contact from the face's first touch, not the impact phase's start", () => {
+        expect(contactTime(play(2))).toBeCloseTo(START, 12);
+        expect(contactTime({ ...play(2), frames: [] })).toBeCloseTo(START - 0.01, 12);
+    });
+
+    it("reads each ball over its own time after contact, not at the impact's end", () => {
+        const f = modelFigures(play(2), readTimes("full-roll"));
+        expect(f.w1).toBeCloseTo(1.5, 6);
+        expect(f.o1).toBeCloseTo(100, 4);
+        // The mean speed over a span is the speed at its middle: 4.25 ms and 11 ms.
+        expect(f.v2Early).toBeCloseTo(4 - 0.425, 3);
+        expect(f.v2Late).toBeCloseTo(4 - 1.1, 3);
+        expect(f.o2).toBeCloseTo(((-10 * R) / 2.9) * 100, 1);
+    });
+
+    it("has no croqueted ball's figures in a single-ball stroke, and none at all without frames", () => {
+        const single = modelFigures(play(1), readTimes("single-ball"));
+        expect(single.w1).toBeCloseTo(1.5, 6);
+        expect([single.v2Early, single.v2Late, single.o2]).toEqual([null, null, null]);
+        const none = modelFigures({ ...play(2), frames: [] }, readTimes("drive"));
+        expect(Object.values(none)).toEqual([null, null, null, null, null]);
+    });
+
+    it("holds the film's figures for Series C's 15 strokes, each a preset, and shortens Ω₂'s time for two", () => {
+        const names = Object.keys(FILM);
+        expect(names.length).toBe(15);
+        for (const name of names) expect(PRESETS.map((p) => p.name)).toContain(name);
+        expect(filmTimes("half-roll", "C10H").spin).toEqual([1.7, 4.5]);
+        expect(filmTimes("full-roll", "C25F").spin).toEqual([3, 7.5]);
+        expect(filmTimes("half-roll", "C3H")).toEqual(readTimes("half-roll"));
+    });
 });

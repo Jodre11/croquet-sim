@@ -27,7 +27,8 @@
     } from "./calibrate";
     import Clip from "./Clip.svelte";
     import { clockOf, filmFrame, type Reading } from "./clock";
-    import { modelFigures } from "./figures";
+    import { contactTime, modelFigures, type Span } from "./figures";
+    import { FILM, filmTimes, type Measured } from "./film";
     import { PRESETS, presetPlan } from "./presets";
 
     interface Props {
@@ -155,9 +156,10 @@
     }
 
     // The model's pane: drawn at the clip's scale, the striker's ball at contact on its clip pixel.
-    const modelT = $derived(framed === null || tStroke === null ? 0 : framed.impactStart + tStroke);
+    const modelContact = $derived(framed === null ? 0 : contactTime(framed));
+    const modelT = $derived(tStroke === null ? 0 : modelContact + tStroke);
     const shownModel = $derived(framed === null ? null : frameBetween(framed.frames, modelT));
-    const atContact = $derived(framed === null ? null : frameBetween(framed.frames, framed.impactStart));
+    const atContact = $derived(framed === null ? null : frameBetween(framed.frames, modelContact));
     const view = $derived.by((): SideView | null => {
         if (framed === null || atContact === null || scale.value === null || size.width === 0) return null;
         const k = displayed.width / size.width;
@@ -177,7 +179,10 @@
         };
     });
 
-    const figures = $derived(framed === null ? null : modelFigures(framed));
+    // The balls' figures, all read at the same times after contact: the play shown, else the stroke picked.
+    const times = $derived(filmTimes(played?.type ?? type, played === null ? (preset?.name ?? null) : played.preset));
+    const figures = $derived(framed === null ? null : modelFigures(framed, times));
+    const film = $derived(FILM[(played === null ? preset?.name : played.preset) ?? ""]);
     const flags = $derived(
         framed === null
             ? []
@@ -187,7 +192,7 @@
                       text: r.fault ? "re-contact (fault)" : "re-contact",
                   })),
                   ...followFlags(framed),
-              ].map((f) => ({ ms: ((f.t - (framed as FramedPlay).impactStart) * 1000).toFixed(2), text: f.text })),
+              ].map((f) => ({ ms: ((f.t - modelContact) * 1000).toFixed(2), text: f.text })),
     );
 
     const drawn = $derived<Drawn[]>([
@@ -302,6 +307,10 @@
     const speed = (v: number | null | undefined): string => (v === null || v === undefined ? "—" : v.toFixed(2));
     const degrees = (a: number | null | undefined): string =>
         a === null || a === undefined ? "—" : `${(a / DEG).toFixed(1)}°`;
+    const percent = (v: number | null | undefined): string => v?.toFixed(0) ?? "—";
+    const measured = (m: Measured | undefined, digits: number): string =>
+        m === undefined ? "—" : `${m[0].toFixed(digits)} ± ${m[1].toFixed(digits)}`;
+    const at = ([from, to]: Span): string => `${from}–${to} ms`;
     const gugan = (label: string): string => {
         const f = played?.preset === undefined ? undefined : preset?.figures.find((g) => g.label === label);
         return f === undefined ? "—" : f.unit === "%" ? `${f.value}` : f.value.toFixed(2);
@@ -470,21 +479,46 @@
         </div>
         <table class="figures">
             <thead>
-                <tr><th></th><th>Clip</th><th>Model</th><th>Gugan</th></tr>
+                <tr><th></th><th>Read at</th><th>Clip's marks</th><th>Model</th><th>Film</th><th>Gugan</th></tr>
             </thead>
             <tbody>
-                <tr><th>U (m/s)</th><td>{speed(clipU.value)}</td><td>{speed(played?.U)}</td><td>{gugan("U")}</td></tr>
                 <tr>
-                    <th>α</th><td>{degrees(clipAlpha.value)}</td><td>{degrees(played?.lean)}</td><td
-                        >{preset?.alpha === undefined ? "—" : degrees(preset.alpha)}</td
+                    <th>U (m/s)</th><td>before contact</td><td>{speed(clipU.value)}</td><td>{speed(played?.U)}</td><td
+                        >—</td
                     >
+                    <td>{gugan("U")}</td>
                 </tr>
-                <tr><th>w₁ (m/s)</th><td>—</td><td>{speed(figures?.w1)}</td><td>{gugan("w₁")}</td></tr>
-                <tr><th>Ω₁ (%)</th><td>—</td><td>{figures?.o1?.toFixed(0) ?? "—"}</td><td>{gugan("Ω₁")}</td></tr>
-                <tr><th>v₂ (m/s)</th><td>—</td><td>{speed(figures?.v2)}</td><td>{gugan("v₂")}</td></tr>
-                <tr><th>Ω₂ (%)</th><td>—</td><td>{figures?.o2?.toFixed(0) ?? "—"}</td><td>{gugan("Ω₂")}</td></tr>
+                <tr>
+                    <th>α</th><td>contact</td><td>{degrees(clipAlpha.value)}</td><td>{degrees(played?.lean)}</td><td
+                        >—</td
+                    ><td>{preset?.alpha === undefined ? "—" : degrees(preset.alpha)}</td>
+                </tr>
+                <tr>
+                    <th>w₁ (m/s)</th><td>{at(times.striker)}</td><td>—</td><td>{speed(figures?.w1)}</td>
+                    <td>{measured(film?.w1, 2)}</td><td>{gugan("w₁")}</td>
+                </tr>
+                <tr>
+                    <th>Ω₁ (%)</th><td>{at(times.striker)}</td><td>—</td><td>{percent(figures?.o1)}</td>
+                    <td>{measured(film?.o1, 0)}</td><td>{gugan("Ω₁")}</td>
+                </tr>
+                <tr>
+                    <th>v₂ early (m/s)</th><td>{at(times.early)}</td><td>—</td><td>{speed(figures?.v2Early)}</td>
+                    <td>{measured(film?.v2Early, 2)}</td><td rowspan="2">{gugan("v₂")}</td>
+                </tr>
+                <tr>
+                    <th>v₂ late (m/s)</th><td>{at(times.late)}</td><td>—</td><td>{speed(figures?.v2Late)}</td>
+                    <td>{measured(film?.v2Late, 2)}</td>
+                </tr>
+                <tr>
+                    <th>Ω₂ (%)</th><td>{at(times.spin)}</td><td>—</td><td>{percent(figures?.o2)}</td>
+                    <td>{measured(film?.o2, 0)}</td><td>{gugan("Ω₂")}</td>
+                </tr>
             </tbody>
         </table>
+        <p class="note">
+            Times are after contact. Film: Series C, measured from its frames. Gugan's are read at his own times, which
+            may differ.
+        </p>
         {#if flags.length > 0}
             <ul class="flags">
                 {#each flags as f, i (i)}
