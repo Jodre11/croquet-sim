@@ -1913,3 +1913,7 @@ m).
   share stays at 0.1.
 - **The same test on the full and pass rolls** recovers more: a quarter (C3F) to most (C3P) of the croqueted ball's
   shortfall with little change in spin, but the striker's balls spring higher still. No share is changed.
+- **The slow croqueted ball is the head's closing speed, not the impact** (Series C record): v₂ over the closing speed
+  is 0.874 in film and model alike over seven rolls. Played at the filmed closing speed, v₂ late goes from 0.920 to
+  1.003 of the film's. The striker's ball is then 14% fast (9% with the filmed angle too) and higher still: the next
+  gap.
