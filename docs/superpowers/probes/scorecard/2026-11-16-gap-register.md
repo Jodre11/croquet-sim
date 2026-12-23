@@ -1904,3 +1904,21 @@ m).
   fixed.
 - **The push map's record** (the viewer's bands and defaults) was swept on the old hands and was not re-run.
 - **The descent stays:** C3H's head still comes down at 1.9° against the film's 11.9° (the Series C record).
+- **The GC stop's hand:** its bottom hand rises with the half roll's, whose hands it shares. The user, 2026-12-23, of
+  this alone: "This is acceptable but subject to future analysis". Played both ways on the canonical set-up: the ball's
+  speed falls 0.1% and the target's travel 2.99 to 2.97 m, no fault either way; at 0.4 of the backswing the check now
+  reaches the grip's limit, as it did already at the full one. Neither the card nor the pinned plays holds a GC stop.
+- **The descent test** (Series C record): with the pendulum share at 0.9 C3H's head comes down at the film's 11.9°, but
+  only about 30% of the croqueted ball's shortfall goes, C3H overspins (122%) and the face still parts at 1.9 ms. The
+  share stays at 0.1.
+- **The same test on the full and pass rolls** recovers more: a quarter (C3F) to most (C3P) of the croqueted ball's
+  shortfall with little change in spin, but the striker's balls spring higher still. No share is changed.
+- **The slow croqueted ball is the head's closing speed, not the impact** (Series C record): v₂ over the closing speed
+  is 0.874 in film and model alike over seven rolls. Played at the filmed closing speed, v₂ late goes from 0.920 to
+  1.003 of the film's. The striker's ball is then 14% fast (9% with the filmed angle too) and higher still: the next
+  gap.
+- **The bed's modulus and recovery, tried for the first time** (card `2026-12-23-bed-half-triple`, modulus × 0.5,
+  recovery × 3; not adopted): the striker's ball's depth and height come right in the filmed rolls and the drives and
+  stops hardly move, but A4R's return falls from 0.5 to 0.28 (objective 6.55 → 70.8, nearly all of it that row's cost),
+  the coaches' pass roll stops passing (1.04), and pass, near, miss go from 133, 28, 28 to 126, 32, 31. The Series C
+  record has the rest.
