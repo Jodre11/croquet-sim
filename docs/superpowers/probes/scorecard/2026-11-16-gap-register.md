@@ -1943,3 +1943,43 @@ The turf under the mallet head keeps the old pair.
   power and from 1.2 times it. The user keeps the 36° lean; 40° would pass at the default and fail at 1.2.
 - **Soft sweep (five types):** 177 of 180 clean, the same three exceptions as before.
 - **Open:** the rolls' striker's ball's extra speed and spin, and the croqueted ball's backspin. No turf tried moves them.
+
+## The rolls' striker's ball: the strike's hold and the descent (2026-12-24, engine 0.61.0, nothing adopted)
+
+The question left open above: why the striker's ball leaves the rolls too fast. Seven filmed rolls were played at the
+film's head speed and descent (the pendulum share set per roll: C3H 0.9, C1F 0.55, C3F 0.48, C10F 0.52, C25F 0.3, C3P
+0.45, C10P 0.15) and set beside the film.
+
+- **The premise holds only on the filmed descent.** As Compare plays them, at Gugan's U, w₁ is fast in some rolls (C3F
+  1.80 m/s against 1.55) and slow in others (C25F 3.98 against 4.51). On the filmed descent five of the seven are fast,
+  C10F most (3.93 against 2.69).
+- **The excess is there by 2 ms,** in the second face contact, before any late catch: C3F 1.25 m/s against 0.83, C10F
+  2.04 against 1.27, C10P 2.14 against 1.46.
+- **Three rolls take too much forward momentum from the shaft and hands.** The balls' gain less the head's loss at 3 ms,
+  film and model: C3F 0.15 and 0.64 N·s, C10F 0.03 and 1.04, C10P 0.62 and 1.12. The other four agree within 0.1 N·s.
+  This takes the filmed head as 0.96 kg and leaves out the turf's share.
+- **Part of it is the strike's pitch hold.** `strikePitchPeriod` at 80 ms (20 ms adopted) removes all of the excess in
+  C3F, about 90% in C10P and 40% in C10F. `handCouplingPeriod` and `armMass` hardly move it, the push 0.1 to 0.2 N·s.
+  No hand setting tried moves C3H.
+- **The filmed head pitches back** 0.2 to 1.6° within 2 ms of the strike, the model's 0 to 0.2°, as a softer hold allows.
+
+**On the card a softer hold does not pay** (cards `2026-12-24-strike-hold-40` and `-80`):
+
+| Hold | Objective | Pass, near, miss | C3F w₁/U (0.594) | C10P w₁/U (0.520) | Full roll (1.0–1.2) | Pass roll (≤ 0.99) |
+|---|---|---|---|---|---|---|
+| 20 ms (now) | 6.71 | 127, 32, 30 | 0.557 | 0.578 | 1.02 | 1.05 |
+| 40 ms | 6.69 | 125, 34, 30 | 0.542 | 0.559 | 1.24 | 1.12 |
+| 80 ms | 7.01 | 125, 30, 34 | 0.525 | 0.525 | 1.32 | 1.19 |
+
+**Nor does the filmed descent with it.** The full and pass rolls' shares were crossed with the hold (the rolls' jobs
+only; not kept as cards). All four pairs tried send the striker's ball off far too fast in C10P (w₁/U 0.95 to 0.98
+against 0.52) and C25P (0.88 to 0.90 against 0.56), and at shares 0.5 and 0.45 in C25F too (1.08 to 1.15 against 0.50),
+whether the hold is 20, 40 or 80 ms. The face carrying the ball is the likely cause, as in C10F above; it was not
+checked on these plays.
+
+- **Kept:** the hold at 20 ms and the shares at 0.1 and 0.15.
+- **The conflict to settle first:** at Gugan's tabled U, w₁ is already low in the full rolls, so any change that slows
+  the ball to suit the film moves it away from his table.
+- **Next:** why the ball runs away in the long rolls when the head descends as filmed. Until that is right the filmed
+  descent cannot be adopted, and the hold cannot be judged on it.
+- **The card** can now set `fullRollPendulumShare` and `passRollPendulumShare` for a run; the fit never frees them.
