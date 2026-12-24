@@ -2087,8 +2087,10 @@ roll or at any power surveyed (`late-hit/2026-12-24-yielding-hands.txt`).
   values do not show the yield, and they cannot be re-run from them.
 - The drive also yields: its balls move by 0.03 μm/s and its follow-through ends 1.8 ms later. The single-ball stroke
   and the stop are unchanged to the bit.
-- `trajectory.test.ts`'s badly mistimed roll keeps the old share. At 0.3 its impact stays open to the 0.45 s cap, so it
-  has no end to check.
+- `trajectory.test.ts`'s badly mistimed roll (the arc 0.1455 s early) keeps the old share. At 0.3 the mallet misses:
+  the head's centre crosses the ball 0.23 m up, the face never touches it, and the impact waits for a hit to its 0.45 s
+  cap (`impact-no-strike`, 29.1.13). A second test pins that. Full and pass rolls at their presets with the arc from
+  120 ms early to 80 ms late all strike, and none reaches the cap.
 
 **Still open:** the pass roll lands just short of passing at its default power (1.04); C10P and C25P overspin the
 striker's ball (110 and 107% against 87 and 78); C3P's and C25F's croqueted balls are a little fast; C10F's striker's
