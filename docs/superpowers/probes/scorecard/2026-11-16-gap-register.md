@@ -2095,3 +2095,51 @@ roll or at any power surveyed (`late-hit/2026-12-24-yielding-hands.txt`).
 **Still open:** the pass roll lands just short of passing at its default power (1.04); C10P and C25P overspin the
 striker's ball (110 and 107% against 87 and 78); C3P's and C25F's croqueted balls are a little fast; C10F's striker's
 ball stands about 9 mm high at 20 ms against the film's 5.
+
+## The pass roll passes again (2026-12-24, engine 0.63.0)
+
+**Ruling (the user, 2026-12-24):** "we do actually want pass rolls to pass. They don't have to pass by very much". It
+stands above the film where the two conflict: of Gugan's three, only C10P passes (L2/L1 1.21, 0.94 and 1.15).
+
+**The croqueted ball was not the cause.** The card has it too fast (C3P v₂/U 0.901 against 0.785), but against the film
+engine 0.62.0 is within 5%, early and late (m/s; C3P and C10P at the film's head speed, C25P at Gugan's):
+
+| | w₁ late: film, model | v₂ early: film, model | v₂ late: film, model | Ω₁ %: film, model | Height at 20 ms, mm: film, model |
+|---|---|---|---|---|---|
+| C3P | 1.74, 1.85 | 2.93, 2.88 | 2.53, 2.57 | 96, 102 | 0.8, 2.5 |
+| C10P | 2.96, 2.83 | 4.48, 4.61 | 3.97, 4.18 | 97, 105 | 0.8, 7.5 |
+| C25P | 4.82, 4.30 | 7.80, 7.86 | 7.27, 7.30 | 85, 106 | 3.8, 15.7 |
+
+Gugan's C3P (2.41 m/s with no spin) reads like the film's late window, as do C3H and C3F, whose spin he also gives as 0;
+the card compares all three with a read at the contact. The targets are unchanged: moving the reads is a separate step.
+
+**Only the lean makes it pass.** At 36° and the default power the ratio stays between 1.03 and 1.11 whatever the push's
+onset (0 to 20 ms early), its length (20 to 60 ms), the drive (0.25 to 1), the hands' reach (0.2 to 0.4 m) or the feet
+(± 5 cm). By lean, before the backswing's refit:
+
+| Lean | Default power | Passes (≤ 0.99) at these shares of it | Softest taps at the default drive |
+|---|---|---|---|
+| 36° (was) | 1.037 | 0.5 to 0.7 | clean |
+| 38° | 0.993 | 0.5 to 0.96 | clean |
+| **38.5° (adopted)** | 0.984 | 0.5 to 1.03 | clean |
+| 39° | 0.967 | 0.5 to 1.03 | re-hit at p 0.05 (29.1.6.1) |
+| 40° | 0.945 | 0.5 to 1.05 | not run |
+
+**Adopted: 38.5°**, 2.5° past the most Gugan films. The default backswing is refitted to 3 m/s (0.4668 m, was 0.4607).
+The user kept 36° on 2026-12-23, when it had just stopped passing; this ruling replaces that one.
+
+- **Card `2026-12-24-pass-roll-passes`:** objective 4.79 → 4.74; pass, near, miss 135, 31, 23 → 133, 34, 22;
+  coach.pass-roll 1.04 → 0.983.
+- **Worse by a band:** C3P's striker's spin (102 → 113% against 97), C10P's v₂/U (0.918 → 0.887 against 0.939) and
+  C25P's striker's travel (19.9 m against 26). C25P's w₁/U, already a miss, falls 0.484 → 0.460 (0.557).
+- **Playability:** the soft sweep keeps its 177 of 180 with the same three exceptions; no late hit
+  (`late-hit/2026-12-24-pass-roll-passes.txt`).
+- **Where it does not pass:** above about 1.05 times the default power, and at 0.4 of it and below (1.01 to 1.09).
+- **Older, found here:** a part-braked pass roll (drive −0.5) re-hits at p 0.06 to 0.08 at every lean from 36° up. The
+  soft sweep steps from 0.05 to 0.1 and misses it.
+- The cards `2026-12-24-pass-lean-39` and `-40` were made with a switch since removed and before the refit; their
+  recorded values do not show the lean.
+
+**Next, the striker's ball in the long pass rolls.** On film it gains 0.8 to 0.9 m/s after 5 ms (C10P 2.18 → 2.96,
+C25P 3.90 → 4.82) and stays low; the model gives it too much at first, then 0.1 to 0.2, overspins it, and has it 7 to
+12 mm too high. A flatter descent does not cure C25P (share 0.15: 105%, 4.21 m/s).

@@ -241,7 +241,7 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.877, 3);
     });
 
-    it("plays the pass roll's text book at its canonical power, the head kept off the ball, just short of passing", () => {
+    it("plays the pass roll's text book at its canonical power, the head kept off the ball, just passing", () => {
         // Shapes design §8, ruling 17: a full roll with a 4° split, its 32° lean and a subtly punchier push (drive 0.5
         // over 60 ms pulses); was its own 15 ms punch at a 20° split, unlawful (29.1.6.1) at ratio 0.418. Ruling 18:
         // its follow-through 0.1 s keeps the head off the turf (was 0.3 s: ratio 0.814 in two passes). Hands-from-lean
@@ -277,7 +277,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Relaxing turf (engine 0.61.0): 1.0455 (was 0.9531): it no longer passes at this power,
         // accepted with the turf (user ruling 2026-12-23).
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0365 (was 1.0455), still just short of passing.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0365, 4);
+        // Lean 38.5° (engine 0.63.0, user ruling 2026-12-24: it must pass, if only just): 0.9825 (was 1.0365 at 36°).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9825, 4);
     });
 
     it(
