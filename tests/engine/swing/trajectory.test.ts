@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FOLLOW_SAMPLE, IMPACT_DT } from "../../../src/engine/impact/integrate";
+import { faceKey } from "../../../src/engine/impact/contacts";
 import { rotate } from "../../../src/engine/impact/rigidBody";
 import { faceHalfHeight } from "../../../src/engine/impact/shape";
 import {
@@ -127,8 +128,8 @@ describe("strokeTrajectory (design §4.3)", () => {
             // misses by ~Δa·Δt²/8, about 20 µm. The integrator samples its first step at or after the release instead.
             const shot = canonicalSetup("full-roll", {
                 world: WORLD,
-                // The share of the swing this mistiming was built on: at the preset's 0.3 (engine 0.62.0) its impact runs to
-                // the cap and has no end to check.
+                // The share of the swing this mistiming was built on: at the preset's 0.3 (engine 0.62.0) the head passes
+                // over the ball (the next test), so there is no impact's end to check.
                 shape: { handTempo: { slow: 0.13 }, pendulumShare: 0.1 },
                 stroke: { timing: { arc: -0.1455, hands: 0, dip: 0 } },
                 // Shapes design §2: on a 15 m arc (was the preset's 1.5 m), so that this mistimed roll's 11.3 m/s hands'
@@ -154,6 +155,29 @@ describe("strokeTrajectory (design §4.3)", () => {
                 expect(jump.position, jump.name).toBeLessThanOrEqual(POSITION_SLACK);
                 expect(jump.velocity, jump.name).toBeLessThanOrEqual(jump.bound);
             }
+        },
+    );
+
+    it(
+        "passes over the ball when the same mistimed roll is played at the preset's descent",
+        { timeout: 120_000 },
+        () => {
+            // Engine 0.62.0 (it struck at the old share, 0.1): the head's centre crosses the ball 0.229 m up, and the impact
+            // waits for a hit that never comes, to its cap.
+            const shot = canonicalSetup("full-roll", {
+                world: WORLD,
+                shape: { handTempo: { slow: 0.13 } },
+                stroke: { timing: { arc: -0.1455, hands: 0, dip: 0 } },
+                drive: { handArcRadius: 15 },
+            });
+            const { impact, faults, trajectory } = simulateShot(shot, WORLD, { trajectory: true });
+            expect(impact.events.map((e) => e.kind)).toEqual(["impact-cap", "impact-no-strike"]);
+            expect(impact.timeline[faceKey(shot.striker)] ?? []).toEqual([]);
+            expect(faults.findings.map((f) => f.law)).toEqual(["29.1.13"]);
+            const ball = (shot.balls[shot.striker] as BallState).position;
+            const away = (s: StrokeSample): number => Math.hypot(s.head.x - ball.x, s.head.y - ball.y);
+            const over = (trajectory as SwingTrajectory).samples.reduce((a, s) => (away(s) < away(a) ? s : a));
+            expect(over.head.z).toBeCloseTo(0.229, 2);
         },
     );
 
