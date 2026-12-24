@@ -1994,7 +1994,43 @@ whole excess.
 - **Kept:** the hold at 20 ms and the shares at 0.1 and 0.15.
 - **The conflict to settle first:** at Gugan's tabled U, w₁ is already low in the full rolls, so any change that slows
   the ball to suit the film moves it away from his table.
-- **Next, for the user to rule on:** whether the press should end, or fade, soon after the strike instead of lasting as
-  long as the face is on the ball. Until the long rolls let go of the ball the filmed descent cannot be adopted, and the
-  hold cannot be judged on it.
+- **Next:** a press that fades soon after the strike instead of lasting as long as the face is on the ball (tried, the
+  section below). Until the long rolls let go of the ball the filmed descent cannot be adopted, and the hold cannot be
+  judged on it.
 - **The card** can now set `fullRollPendulumShare` and `passRollPendulumShare` for a run; the fit never frees them.
+
+## A push that fades after the strike (2026-12-24, trial, not adopted)
+
+The user agreed to try it. The press eased to nothing over a set time from the strike, through a throwaway switch that
+is not in the engine, so the cards `2026-12-24-fading-press-3` and `-12` cannot be re-run from their recorded values.
+All else as engine 0.61.0.
+
+**At the film's head speed and descent** (C1F, C3F, C10F, C25F, C3P, C10P; root mean square miss from the film):
+
+| Push | w₁ | Ω₁, points | C10F w₁ (2.69 m/s) | C10F last touch, ms |
+|---|---|---|---|---|
+| While touching (now) | 22% | 13 | 3.93 | 40, the end of the run |
+| Fades over 12 ms | 19% | 15 | 3.71 | 40 |
+| Fades over 6 ms | 18% | 15 | 3.64 | 40 |
+| Fades over 3 ms | 16% | 17 | 3.50 | 13.6 |
+
+v₂ does not change, and the ball stands a little higher at 20 ms in most of them, further from the film.
+
+**On the card, on today's descent:**
+
+| Push | Objective | Pass, near, miss | C10F w₁/U (0.569) | C10P w₁/U (0.520) | Full roll (1.0–1.2) | Pass roll (≤ 0.99) |
+|---|---|---|---|---|---|---|
+| While touching (now) | 6.71 | 127, 32, 30 | 0.535 | 0.578 | 1.02 | 1.05 |
+| Fades over 12 ms | 6.97 | 126, 33, 30 | 0.530 | 0.554 | 1.02 | 1.05 |
+| Fades over 3 ms | 6.88 | 124, 35, 30 | 0.519 | 0.543 | 1.01 | 1.08 |
+
+The drive, the stop and the half roll keep their coached ratios.
+
+**It does not make the filmed descent usable.** With the 3 ms fade at Gugan's U, the striker's ball still runs away at
+shares 0.3 (full) and 0.3 (pass): C10P w₁/U 0.78 against 0.52, C25P 0.79 against 0.56. At 0.5 and 0.45 C25F does too
+(0.73 against 0.50). With the full push at 0.5 and 0.45, C10P is 0.97 (0.80 with the fade), C25P 0.90 (0.81) and C25F
+1.15 (0.73). So the push feeds the runaway but does not account for all of it.
+
+- **Kept:** the press while on the ball (the user's ruling, 2026-11-18).
+- **Next:** the swing itself. On the filmed descent the pass roll's hands carry the ball with no push at all, while the
+  filmed head stays slow after the strike. The place to look is the plan the hands follow after contact.
