@@ -197,6 +197,15 @@ export const TRACK_IMPACT_CAP = 0.45;
 export const RESTART_HOLD = 0.0005;
 
 /**
+ * How long (s) after the striker's ball first starts to leave the face the hands give up a plan the strike has slowed
+ * the head from, whether or not the face has parted (yielding hands, the user's ruling 2026-12-24). Without it a face
+ * that stays on the ball never restarts the path, and the arms haul the head back to its pace before the strike with
+ * the ball on it (C10F at the filmed descent, up to 180 N). Unsourced; chosen by outcome, and any value from 0.6 to
+ * 1.25 ms misses the filmed striker's speeds by much the same (gap register, 2026-12-24).
+ */
+export const YIELD_AFTER = 0.001;
+
+/**
  * Depth (m) below the turf plane past which a head with the head–turf pair raises `impact-head-deep` (P2b.2b.2b.3
  * design §4.4; reference/contact.json): a stroke gone beyond a graze, which has probably damaged the lawn.
  */
@@ -1213,6 +1222,22 @@ export function departing(ball: BallState, head: HeadState, normal: Vec3, R: num
 }
 
 /**
+ * `played` restarted from the head as the strike leaves it at `t` (roll launch design §3.1d), its clock then slowed so
+ * that the head never outpaces the ball it has sent, whose along-aim `pace` this is, from there on and not only through
+ * the finish (hands after the strike design §2); the finish's own re-time follows at the push's end. The ball's rest is
+ * not read here: the push that follows drives it on (soft brake design §2).
+ */
+function restartPath(
+    played: PreparedTrack,
+    head: MalletHead,
+    state: HeadState,
+    pace: ReturnType<typeof strikerPace>,
+    t: number,
+): PreparedTrack {
+    return retimeFinish(reanchor(played, head, state, t), head, pace, t);
+}
+
+/**
  * integrateStroke's single play: the impact may not end before `openUntil` (s). An end the rule finds before it is the
  * parting, from which the push's correction is withdrawn as the follow-through withdraws it (amendment 4). The
  * follow-through runs no further than `until` (s).
@@ -1380,6 +1405,24 @@ function strokeOnce(
                     played = braked;
                 }
             }
+            // Hands that yield (YIELD_AFTER): a face that has not parted for good by now holds the ball, so the path
+            // restarts from the head as a confirmed parting would restart it. A check keeps its plan (below).
+            if (
+                !restarted &&
+                played !== null &&
+                grip.departedAt !== null &&
+                t - grip.departedAt >= YIELD_AFTER - dt / 2 &&
+                finishKind(played) !== "check"
+            ) {
+                restarted = true;
+                played = restartPath(
+                    played,
+                    head,
+                    state,
+                    strikerPace(setup, balls, grip.striker, played.arc.aim, t),
+                    t,
+                );
+            }
             hand = handLoad(played ?? plan, state, head, t, grip, dt);
             drive = hand.force;
             headTorque = hand.torque;
@@ -1491,16 +1534,8 @@ function strokeOnce(
                             played = paced;
                         }
                     } else if (played !== null) {
-                        played = reanchor(played, head, state, t);
-                        // The head never outpaces the ball it has sent, from the departure on, not only through the
-                        // finish (hands after the strike design §2); the finish's own re-time follows at the push's end.
-                        // The ball's rest is not read here: the push that follows drives it on (soft brake design §2).
-                        played = retimeFinish(
-                            played,
-                            head,
-                            strikerPace(setup, balls, grip.striker, played.arc.aim, t),
-                            t,
-                        );
+                        const pace = strikerPace(setup, balls, grip.striker, played.arc.aim, t);
+                        played = restartPath(played, head, state, pace, t);
                     }
                 }
                 // Off the ball: the press stops from the next step (pushIntent).

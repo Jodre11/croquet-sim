@@ -39,9 +39,9 @@ describe("powerFor (task 2)", () => {
     const speedAt = (type: Parameters<typeof powerFor>[0], plan = textBook(type), power: number): number =>
         plannedSpeed(mapSetup(type, plan, power), WORLD);
 
-    it("meets each roll's U at the text book, C25P's beyond the pass roll's top as on the scorecard", () => {
-        expect(powerFor("pass-roll", 8.85, WORLD)).toBeNull();
-        for (const roll of ROLLS.filter((r) => r.name !== "C25P")) {
+    it("meets each roll's U at the text book", () => {
+        // C25P's lay beyond the pass roll's top until its steeper descent (engine 0.62.0).
+        for (const roll of ROLLS) {
             const power = powerFor(roll.type, roll.U, WORLD) as number;
             expect(power).not.toBeNull();
             expect(speedAt(roll.type, undefined, power) / roll.U).toBeCloseTo(1, 9);

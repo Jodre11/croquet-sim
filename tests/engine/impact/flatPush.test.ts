@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { faceKey, headBallContact, headLowestPoint } from "../../../src/engine/impact/contacts";
-import { departing, nextReplay, RESTART_HOLD, TRACK_IMPACT_CAP } from "../../../src/engine/impact/integrate";
+import {
+    departing,
+    nextReplay,
+    RESTART_HOLD,
+    TRACK_IMPACT_CAP,
+    YIELD_AFTER,
+} from "../../../src/engine/impact/integrate";
 import { practiseStroke } from "../../../src/engine/impact/practice";
 import { followProjection, simulateImpact, simulateStroke } from "../../../src/engine/impact/simulateImpact";
 import {
@@ -30,6 +36,7 @@ import { motionParamsAt } from "../../../src/engine/world";
 import { canonicalSetup } from "../support/shot";
 import { openWorld } from "../../../scripts/openLawn";
 import { mapSetup, textBook } from "../../../scripts/pushMapRun";
+import { powerFor } from "../../../src/lab/powerFor";
 
 // The rolls' flat push and rising finish (flat push design §3.1, §4; the user's rulings of 2026-11-14).
 
@@ -237,38 +244,41 @@ describe("the re-anchor at the departure (roll launch design §3.1)", () => {
     });
 
     it("re-anchors once the departure's parting has held (amendment 6)", { timeout: 60_000 }, () => {
-        // C10H's first parting, at 0.62 ms, is closed again by the strike at 1 ms; the restart waits for one that holds.
-        const { contact } = planStroke(c10h, gugan);
-        const { result } = practiseStroke(contact, c10h.balls, gugan, c10h.striker);
-        const departure = result.departure as number;
+        // Gugan 4 Table 6's C1F: its face parts for good before the hands would yield.
+        const c1f = mapSetup("full-roll", textBook("full-roll"), powerFor("full-roll", 1.2, gugan) as number);
+        const { contact } = planStroke(c1f, gugan);
+        const { result } = practiseStroke(contact, c1f.balls, gugan, c1f.striker);
         const at = result.anchor?.at as number;
-        expect(at - departure).toBeGreaterThanOrEqual(RESTART_HOLD - 1e-9);
-        const face = result.timeline[faceKey(c10h.striker)] ?? [];
-        // The first parting (0.18 ms at μ 0.16) is closed again by the strike, so it is not the one confirmed.
-        expect(face.filter((c) => c.end <= at).length).toBeGreaterThanOrEqual(2);
-        const parting = face.filter((c) => c.end <= at).pop();
+        const parting = (result.timeline[faceKey(c1f.striker)] ?? []).filter((c) => c.end <= at).pop();
         expect(at - (parting?.end as number)).toBeGreaterThanOrEqual(RESTART_HOLD - 1e-9);
         expect(at - (parting?.end as number)).toBeLessThan(RESTART_HOLD + 2e-5);
+        expect(at - (result.departure as number)).toBeLessThan(YIELD_AFTER);
     });
+
+    it(
+        "re-anchors YIELD_AFTER from the departure where the strike closes its parting again",
+        { timeout: 60_000 },
+        () => {
+            // C10H's first parting is closed again by the strike. Until engine 0.62.0 the restart waited for a later one.
+            const { contact } = planStroke(c10h, gugan);
+            const { result } = practiseStroke(contact, c10h.balls, gugan, c10h.striker);
+            const after = (result.anchor?.at as number) - (result.departure as number);
+            expect(after).toBeGreaterThanOrEqual(YIELD_AFTER - 1e-5);
+            expect(after).toBeLessThan(YIELD_AFTER + 2e-5);
+        },
+    );
 
     // Gugan 4 Table 6's C25F: the full roll at the power whose planned head speed is his 8.01 m/s (the Table 6 probe).
     const c25f = mapSetup("full-roll", textBook("full-roll"), 1.6212);
 
-    it("restarts C25F in the gap before the re-catch (restart confirmation design)", { timeout: 60_000 }, () => {
-        // At 1 ms the 0.97 ms gap before Gugan's second contact went unread, and the restart waited to 42 ms.
+    it("restarts C25F by the time the hands yield, not after a chase", { timeout: 60_000 }, () => {
+        // Restart confirmation design: at a 1 ms hold the gap before Gugan's second contact went unread, and the restart
+        // waited to 42 ms. Yielding hands (engine 0.62.0): it no longer waits for that gap.
         const { contact } = planStroke(c25f, gugan);
         const { result } = practiseStroke(contact, c25f.balls, gugan, c25f.striker);
-        const face = result.timeline[faceKey(c25f.striker)] ?? [];
-        const t0 = face[0]?.start as number;
-        const at = result.anchor?.at as number;
-        expect(at - t0).toBeLessThan(0.005);
-        // The strike's re-press is not confirmed; the restart falls in the next gap, one hold after its parting.
-        const before = face.filter((c) => c.end <= at);
-        expect(before.length).toBeGreaterThanOrEqual(2);
-        const parting = before[before.length - 1];
-        expect(at - (parting?.end as number)).toBeGreaterThanOrEqual(RESTART_HOLD - 1e-9);
-        expect(at - (parting?.end as number)).toBeLessThan(RESTART_HOLD + 2e-5);
-        expect(face.some((c) => c.start < at && c.end > at)).toBe(false);
+        const after = (result.anchor?.at as number) - (result.departure as number);
+        expect(after).toBeGreaterThanOrEqual(RESTART_HOLD - 1e-9);
+        expect(after).toBeLessThan(YIELD_AFTER + 2e-5);
     });
 
     it("lets C10H's striker's ball go after the strike (amendments 5 to 7)", { timeout: 60_000 }, () => {
@@ -562,7 +572,8 @@ describe("the re-timed finish: no faster than the ball (soft follow-through desi
     });
 
     it("caps the head at the slowing ball's pace when the head comes to rest", () => {
-        const u = 1.4;
+        // Below the plan's 1.12–1.16 m/s there (yielding hands, engine 0.62.0; was 1.4 against 1.45 on the old descent).
+        const u = 1.1;
         const a = 0.5;
         const retimed = retimeFinish(anchored, head, (t) => u - a * (t - from));
         const D = along(anchored, anchoredTime(anchored, push.freed as number)) - along(anchored, from);
