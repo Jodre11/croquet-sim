@@ -1974,12 +1974,27 @@ film's head speed and descent (the pendulum share set per roll: C3H 0.9, C1F 0.5
 **Nor does the filmed descent with it.** The full and pass rolls' shares were crossed with the hold (the rolls' jobs
 only; not kept as cards). All four pairs tried send the striker's ball off far too fast in C10P (w₁/U 0.95 to 0.98
 against 0.52) and C25P (0.88 to 0.90 against 0.56), and at shares 0.5 and 0.45 in C25F too (1.08 to 1.15 against 0.50),
-whether the hold is 20, 40 or 80 ms. The face carrying the ball is the likely cause, as in C10F above; it was not
-checked on these plays.
+whether the hold is 20, 40 or 80 ms.
+
+**There the face never lets go, and the push feeds it.** The press acts while the face is on the striker's ball (the
+user's ruling, 2026-11-18), and on the filmed descent the press helps keep it there. Played at the film's head speed,
+40 ms simulated:
+
+| Roll (share) | w₁ m/s: film, full push, half, none | Last touch, ms: full push, half, none |
+|---|---|---|
+| C10F (0.52) | 2.69, 3.93, 3.73, 3.43 | 40, 40, 13.7 |
+| C25F (0.5) | 4.51, 6.40, 6.19, 4.83 | 40, 40, 8.7 |
+| C10P (0.3) | 2.96, 3.96, 3.78, 3.60 | 40, 40, 33.2 |
+
+At 40 ms the ball had not left the face at all. On today's descent it is last touched at 7.9 ms in C10F, 12.1 in C25F
+and 18.0 in C10P. With full push the ball and face speed up together, in C10F from 3.1 m/s at 5 ms to 5.3 at 38. With
+no push the two full rolls let go, but C10P's swing still carries its ball, and all three stay fast: the push is not the
+whole excess.
 
 - **Kept:** the hold at 20 ms and the shares at 0.1 and 0.15.
 - **The conflict to settle first:** at Gugan's tabled U, w₁ is already low in the full rolls, so any change that slows
   the ball to suit the film moves it away from his table.
-- **Next:** why the ball runs away in the long rolls when the head descends as filmed. Until that is right the filmed
-  descent cannot be adopted, and the hold cannot be judged on it.
+- **Next, for the user to rule on:** whether the press should end, or fade, soon after the strike instead of lasting as
+  long as the face is on the ball. Until the long rolls let go of the ball the filmed descent cannot be adopted, and the
+  hold cannot be judged on it.
 - **The card** can now set `fullRollPendulumShare` and `passRollPendulumShare` for a run; the fit never frees them.
