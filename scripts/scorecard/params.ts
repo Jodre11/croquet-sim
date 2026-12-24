@@ -3,7 +3,7 @@
  * the override that runs any set of them without editing reference/. Imports only the reference data, so a worker can
  * apply an override before the engine's modules read their constants at import.
  */
-import { contactReference, frictionReference, malletReference } from "../../src/reference/index";
+import { contactReference, frictionReference, malletReference, swingReference } from "../../src/reference/index";
 import type { ReferenceValue } from "../../src/reference/schema";
 
 /** A free parameter: its name, the reference entry it overrides, and that entry's sourced bounds. */
@@ -42,13 +42,16 @@ export const FREE_PARAMS: readonly FreeParam[] = [
 ];
 
 /**
- * Parameters a card may set but the fit never frees (push body design §2.5, §3; strike pitch hold design §2.3): a
- * finite value must lie within its bounds, and Infinity is allowed as the limiting case.
+ * Parameters a card may set but the fit never frees (push body design §2.5, §3; strike pitch hold design §2.3; the
+ * full and pass rolls' pendulum shares, which set how steeply the head comes down): a finite value must lie within its
+ * bounds, and Infinity is allowed as the limiting case.
  */
 export const RUN_PARAMS: readonly FreeParam[] = [
     free("pushBodyMass", contactReference.pushBodyMass),
     free("strikePitchPeriod", contactReference.strikePitchPeriod),
     free("strikeGripFactor", contactReference.strikeGripFactor),
+    free("fullRollPendulumShare", swingReference["full-roll"].pendulumShare),
+    free("passRollPendulumShare", swingReference["pass-roll"].pendulumShare),
 ];
 
 /** A parameter set: free parameter name → value. */
