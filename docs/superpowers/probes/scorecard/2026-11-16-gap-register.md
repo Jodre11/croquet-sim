@@ -2034,3 +2034,62 @@ shares 0.3 (full) and 0.3 (pass): C10P w₁/U 0.78 against 0.52, C25P 0.79 again
 - **Kept:** the press while on the ball (the user's ruling, 2026-11-18).
 - **Next:** the swing itself. On the filmed descent the pass roll's hands carry the ball with no push at all, while the
   filmed head stays slow after the strike. The place to look is the plan the hands follow after contact.
+
+## Hands that yield, and a steeper descent (2026-12-24, engine 0.62.0)
+
+**Cause.** After the strike the hands' path restarts from the slowed head, but only once the face had been off the ball
+for 0.5 ms (`RESTART_HOLD`). On the filmed descent the face stays on, so the path never restarted, and the arms hauled
+the head back to its pace before the strike, ball and all (C10F, 100 to 200 N; the push itself is 92 N).
+
+**Change 1, the hands yield** (`YIELD_AFTER`, `integrate.ts`): the path restarts at the latest 1 ms after the
+striker's ball first starts to leave the face, parted or not. A braked stroke (a check) keeps its plan. At the film's
+head speed and descent the miss in w₁ (root mean square) falls from 22% to 11%; 0.6 to 1.25 ms gives much the same.
+
+**Change 2, the descent:** `pendulumShare` 0.3 in the full roll (was 0.1) and the pass roll (was 0.15). The half roll
+stays at 0.1 (user ruling 2026-12-13).
+
+| Card | Objective | Pass, near, miss | Full roll (1.0–1.2) | Pass roll (≤ 0.99) |
+|---|---|---|---|---|
+| Before (engine 0.61.0) | 6.71 | 127, 32, 30 | 1.02 | 1.05 |
+| Yield after 2 ms, old descent | 6.71 | 127, 32, 30 | 1.02 | 1.05 |
+| Yield after 1 ms, old descent | 6.45 | 129, 31, 29 | 1.05 | 1.05 |
+| Yield after 1 ms, shares 0.3 and 0.3 | 4.78 | 135, 31, 23 | 1.14 | 1.03 |
+| Yield after 1 ms, shares 0.5 and 0.45 | 4.87 | 135, 30, 24 | 1.14 | 1.01 |
+| **Adopted: 0.3 and 0.3, backswings refitted** | 4.79 | 135, 31, 23 | 1.05 | 1.04 |
+
+**Read the objective with care.** Of the 1.92 gained, 1.67 is one row: C25P, out of the pass roll's reach before, now
+plays. Table 6's fitted rows give the other 0.25 (their Σz² 54.3 to 46.7), all of it from the yield. What the steeper
+descent adds is C25P, and it wins back the C10F and C25F striker's balls that the yield alone took a band worse.
+
+| Striker's w₁/U | Gugan | Before | Now |
+|---|---|---|---|
+| C1F | 0.667 | 0.663 | 0.664 |
+| C3F | 0.594 | 0.557 | 0.572 |
+| C10F | 0.569 | 0.535 | 0.522 |
+| C25F | 0.501 | 0.480 | 0.490 |
+| C3P | 0.580 | 0.567 | 0.577 |
+| C10P | 0.520 | 0.578 | 0.543 |
+| C25P | 0.557 | not reached | 0.484 |
+
+No row is a band worse. Two moved the wrong way inside their band: C10F's w₁, and C3P's v₂/U (0.901 against 0.785;
+was 0.880), already a miss.
+
+**Default backswings refitted** so that both rolls still plan 3 m/s at their default power: full 0.4461 m (was 0.4247),
+pass 0.4607 m (was 0.4367). This is what brings the full roll's coached ratio back from 1.14 to 1.05.
+
+**Playability.** 177 of 180 soft plays are clean, with the same three exceptions as before; no late hit in any Table 6
+roll or at any power surveyed (`late-hit/2026-12-24-yielding-hands.txt`).
+
+**Assumptions**
+
+- `YIELD_AFTER` is unsourced and chosen by outcome, so it sits in the engine and not in `reference/`.
+- The trial cards (`-1`, `-2`, `-1-descent-30`, `-1-descent-50`) were made with a switch since removed: their recorded
+  values do not show the yield, and they cannot be re-run from them.
+- The drive also yields: its balls move by 0.03 μm/s and its follow-through ends 1.8 ms later. The single-ball stroke
+  and the stop are unchanged to the bit.
+- `trajectory.test.ts`'s badly mistimed roll keeps the old share. At 0.3 its impact stays open to the 0.45 s cap, so it
+  has no end to check.
+
+**Still open:** the pass roll lands just short of passing at its default power (1.04); C10P and C25P overspin the
+striker's ball (110 and 107% against 87 and 78); C3P's and C25F's croqueted balls are a little fast; C10F's striker's
+ball stands about 9 mm high at 20 ms against the film's 5.

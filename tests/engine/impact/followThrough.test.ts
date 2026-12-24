@@ -521,7 +521,8 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // 0.7304, was 0.6654): all three re-captured; the finishes drive 0.289395 s, single-ball 0.28355 s, stop-ac
         // 0.16326 s. Relaxing turf (engine 0.61.0): all three re-captured. Red after the drive 3.274166 m/s, blue
         // 1.666636; single-ball blue 3.852585; stop-ac blue 1.605745, red 3.295635. Finishes 0.289395, 0.28355 and
-        // 0.162885 s.
+        // 0.162885 s. Yielding hands (engine 0.62.0): drive re-captured, single-ball and stop-ac unchanged. The drive's
+        // balls move by 0.03 μm/s; its follow-through finishes at 0.291155 s (was 0.289395).
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 
@@ -564,8 +565,10 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         const planned = planStroke(setup, lawn);
         const track = prepareTrack(planned.contact.drive as TrackDrive, planned.contact.head, lawn.gravity);
         // Hands from the film (engine 0.60.0; was 0.037839 m at 113.5 ms).
-        expect(track.arc.handReach).toBeCloseTo(0.037937, 6);
-        expect((track.push as Push).end).toBeCloseTo(0.113827, 6);
+        // Yielding hands and the steeper descent (engine 0.62.0): 0.039765 m at 139.5 ms
+        // (was 0.037937 m at 113.8 ms).
+        expect(track.arc.handReach).toBeCloseTo(0.039765, 6);
+        expect((track.push as Push).end).toBeCloseTo(0.139519, 6);
         expect(releaseOf(track)).not.toBeNull();
     });
 
