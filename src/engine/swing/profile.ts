@@ -449,7 +449,10 @@ export const defaultProfile: SwingProfile = {
         // lower, touching the brass ring" (was top 0.61, bottom 0.3).
         // 2026-11-23: 36°, C3P's (was 32°): with the push begun early (DEFAULT_TIMING) it is the plateau where the pass
         // roll passes, its ratio 0.88–0.97 from power 0.5 to 1.1 (gap register, "The pass roll doesn't pass").
-        "pass-roll": leaningStance("pass-roll", 36 * DEG, 0, { gripTension: 1, bottomGrip: 1 }),
+        // 2026-12-24: 38.5° (was 36°, where it had stopped passing at its default power): "we do actually want pass rolls
+        // to pass. They don't have to pass by very much" (the user). Gugan's most is 36°; at 39° the
+        // softest tap re-hits.
+        "pass-roll": leaningStance("pass-roll", 38.5 * DEG, 0, { gripTension: 1, bottomGrip: 1 }),
     },
     drive: DRIVE,
     shape: Object.fromEntries(
