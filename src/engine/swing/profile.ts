@@ -312,14 +312,16 @@ export const SLOPE_HOLD: Readonly<Record<StrokeType, number>> = {
  * pass roll's text book carries on relatively further, from the end of its contact. The values are assumptions until
  * the envelope phase tunes them per shot; a stroke with no push has nothing for them to act on. The pass roll's 0.1 s
  * (ruling 18; was 0.3 s) keeps its head off the turf: from 0.15 s the carry swings the shaft through vertical with the
- * hands at their lowest and the head meets the turf (1.44 mm in at 259 ms).
+ * hands at their lowest and the head meets the turf (1.44 mm in at 259 ms). The half roll's 0 (was 0.2 s) finishes it
+ * low, "the mallet head following through the ball and onto the ground" (Riches; reference/swing.json): since its hands
+ * stop soon after the strike, 0.2 s of carry swung the head right over the top and into the turf (2026-12-25).
  */
 export const FOLLOW_THROUGH: Readonly<Record<StrokeType, number>> = {
     "single-ball": 0.2,
     drive: 0.2,
     "stop-ac": 0.2,
     "stop-gc": 0.2,
-    "half-roll": 0.2,
+    "half-roll": 0,
     "full-roll": 0,
     "pass-roll": 0.1,
 };

@@ -217,8 +217,8 @@ describe("swing, coupling and head–turf reference data", () => {
 
     it("loads the strike's grip factor, provisional (gap register G2, the hold's limit)", () => {
         const entry = contactReference.strikeGripFactor;
-        expect(entry.value).toBe(1);
-        expect(entry.bounds).toEqual([1, 2]);
+        expect(entry.value).toBe(0.5);
+        expect(entry.bounds).toEqual([0, 2]);
         expect(entry.provisional).toBe("placeholder");
     });
 

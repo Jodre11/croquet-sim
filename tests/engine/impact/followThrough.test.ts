@@ -528,8 +528,25 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // 0.16326 s. Relaxing turf (engine 0.61.0): all three re-captured. Red after the drive 3.274166 m/s, blue
         // 1.666636; single-ball blue 3.852585; stop-ac blue 1.605745, red 3.295635. Finishes 0.289395, 0.28355 and
         // 0.162885 s. Yielding hands (engine 0.62.0): drive re-captured, single-ball and stop-ac unchanged. The drive's
-        // balls move by 0.03 μm/s; its follow-through finishes at 0.291155 s (was 0.289395).
+        // balls move by 0.03 μm/s; its follow-through finishes at 0.291155 s (was 0.289395). The hands let the ball go
+        // (engine 0.66.0): single-ball re-captured, its ball unchanged and its finish 0.283755 s (was 0.28355).
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
+    });
+
+    it("finishes every roll low, however hard it is hit", { timeout: 300_000 }, () => {
+        // Engine 0.65.0's half roll swung on over the top, its head 1.7 to 2.3 m up from power 1.1, and at 1.25 came down
+        // into the turf 2 s after the strike, which made the shot unpractised.
+        const lawn = openWorld(10);
+        for (const type of ["half-roll", "full-roll", "pass-roll"] as const) {
+            for (const power of [0.9, 1.3]) {
+                const setup = mapSetup(type, textBook(type), power);
+                const { contact } = planStroke(setup, lawn);
+                const { follow } = simulateStroke(contact, setup.balls, lawn);
+                const highest = Math.max(...follow.samples.map((s) => headLowestPoint(s.head, contact.head)));
+                expect(highest).toBeLessThan(0.5);
+                expect(follow.finish).toBeLessThan(1.5);
+            }
+        }
     });
 
     it("swings a held roll on past its push's end to the mallet's apex", () => {

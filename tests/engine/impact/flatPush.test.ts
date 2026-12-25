@@ -14,6 +14,7 @@ import {
     CATCH_UP_EASE,
     CATCH_UP_SHARE,
     endCatchUp,
+    FOLLOW_SHARE,
     guideExcess,
     handsAt,
     headDepth,
@@ -247,16 +248,17 @@ describe("the re-anchor at the departure (roll launch design §3.1)", () => {
         expect(Math.abs((result.departure as number) - (first?.end as number))).toBeLessThan(0.005);
     });
 
-    it("re-anchors once the departure's parting has held (amendment 6)", { timeout: 60_000 }, () => {
-        // Gugan 4 Table 6's C1F: its face parts for good before the hands would yield.
+    it("re-anchors YIELD_AFTER from the departure where the parting has held as well", { timeout: 60_000 }, () => {
+        // Gugan 4 Table 6's C1F: its face parts for good before the hands yield. Until engine 0.66.0 that parting, once
+        // held, restarted the path sooner (roll launch design §3.1d, amendment 6), as a check's still does.
         const c1f = mapSetup("full-roll", textBook("full-roll"), powerFor("full-roll", 1.2, gugan) as number);
         const { contact } = planStroke(c1f, gugan);
         const { result } = practiseStroke(contact, c1f.balls, gugan, c1f.striker);
         const at = result.anchor?.at as number;
         const parting = (result.timeline[faceKey(c1f.striker)] ?? []).filter((c) => c.end <= at).pop();
-        expect(at - (parting?.end as number)).toBeGreaterThanOrEqual(RESTART_HOLD - 1e-9);
-        expect(at - (parting?.end as number)).toBeLessThan(RESTART_HOLD + 2e-5);
-        expect(at - (result.departure as number)).toBeLessThan(YIELD_AFTER);
+        expect(at - (parting?.end as number)).toBeGreaterThan(RESTART_HOLD);
+        expect(at - (result.departure as number)).toBeGreaterThanOrEqual(YIELD_AFTER - 1e-5);
+        expect(at - (result.departure as number)).toBeLessThan(YIELD_AFTER + 2e-5);
     });
 
     it(
@@ -281,7 +283,7 @@ describe("the re-anchor at the departure (roll launch design §3.1)", () => {
         const { contact } = planStroke(c25f, gugan);
         const { result } = practiseStroke(contact, c25f.balls, gugan, c25f.striker);
         const after = (result.anchor?.at as number) - (result.departure as number);
-        expect(after).toBeGreaterThanOrEqual(RESTART_HOLD - 1e-9);
+        expect(after).toBeGreaterThanOrEqual(YIELD_AFTER - 1e-5);
         expect(after).toBeLessThan(YIELD_AFTER + 2e-5);
     });
 
@@ -651,14 +653,14 @@ describe("the hands catch up after the strike (gap register, 2026-12-25)", () =>
         expect(retimeFinish(anchored, head, () => 10, at)).toBe(anchored);
     });
 
-    it("leaves a soft shot's hands as they were", () => {
-        const { anchored, head, at } = slowed(0.3);
+    it("leaves a very soft shot's hands as they were", () => {
+        const { anchored, head, at } = slowed(0.02);
         const soft = retimeFinish(anchored, head, () => 0.5, at, undefined, true);
         expect(soft).toEqual(retimeFinish(anchored, head, () => 0.5, at));
         expect(soft.anchor?.finish?.catchUp).toBeUndefined();
     });
 
-    it("ends at the ball's pace, continuously, and only once begun", () => {
+    it("ends at FOLLOW_SHARE of the ball's pace, continuously, and only once begun", () => {
         const { anchored, head, at, pace } = slowed(1.4);
         const up = retimeFinish(anchored, head, () => 10, at, undefined, true);
         const t = at + 0.022;
@@ -667,12 +669,45 @@ describe("the hands catch up after the strike (gap register, 2026-12-25)", () =>
         expect(pace(ended, t)).toBeCloseTo(pace(up, t), 9);
         expect(headOnPath(ended, head, t - 0.005)).toEqual(headOnPath(up, head, t - 0.005));
         for (let after = t + CATCH_UP_EASE; after <= t + 3 * CATCH_UP_EASE; after += 1e-3) {
-            expect(pace(ended, after)).toBeLessThanOrEqual(ball + 1e-3);
+            expect(pace(ended, after)).toBeLessThanOrEqual(FOLLOW_SHARE * ball + 1e-3);
         }
         expect(plannedTime(ended, anchoredTime(ended, 0.05))).toBeCloseTo(0.05, 12);
         expect(endCatchUp(anchored, head, () => ball, t)).toBe(anchored);
         // A ball sent far ahead does not hurry the hands past the pace they aimed at.
         expect(endCatchUp(up, head, () => 100, t).anchor?.finish?.k).toBe(up.anchor?.finish?.k);
+    });
+
+    it("never hurries the hands again once it has ended", () => {
+        // A graze after the end speeds the ball up. Read afresh, each such graze hurried the hands into the next: the
+        // full roll at power 0.65 pushed its ball for 40 ms from 62 ms after the strike, and ran twice as far.
+        const { anchored, head, at, pace } = slowed(1.4);
+        const up = retimeFinish(anchored, head, () => 10, at, undefined, true);
+        const t = at + 0.022;
+        const ended = endCatchUp(up, head, () => 0.7 * pace(up, t), t);
+        const k = ended.anchor?.finish?.k as number;
+        expect(k).toBeLessThan(1);
+        expect(endCatchUp(ended, head, () => 100, t + 0.01).anchor?.finish?.k).toBe(k);
+        expect(endCatchUp(ended, head, () => 0.5 * pace(up, t), t + 0.01).anchor?.finish?.k).toBeLessThan(k);
+    });
+
+    it("lets the distance climb evenly with power, with no jump", { timeout: 300_000 }, () => {
+        // Engine 0.65.0: the pass roll went from 3.49 m at 1.01 to 5.14 m at 1.02, the full roll from 2.78 to 3.14 m
+        // between 0.94 and 0.95 (gap register, "The hands let the ball go"). From power 1 the player adds force, so the
+        // climb is steep but even.
+        const rolls = [
+            ["pass-roll", [1.01, 1.02, 1.03]],
+            ["full-roll", [0.94, 0.95, 0.96]],
+            ["full-roll", [0.6, 0.65, 0.7]],
+        ] as const;
+        for (const [type, powers] of rolls) {
+            const range = powers.map(
+                (p) => playJudged(type, textBook(type), p, [10], "preset").sample.byLawn[10]?.range as number,
+            );
+            const [low, mid, high] = range as [number, number, number];
+            expect(mid).toBeGreaterThan(low);
+            expect(high).toBeGreaterThan(mid);
+            expect(Math.max(mid - low, high - mid) / Math.min(mid - low, high - mid)).toBeLessThan(2);
+        }
     });
 
     it("does not reach a braking player's hands", () => {

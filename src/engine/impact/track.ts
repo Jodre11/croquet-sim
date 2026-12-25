@@ -60,8 +60,9 @@ export const HAND_COUPLING = {
 } as const;
 
 /**
- * How much the grip firms through the strike (reference/contact.json strikeGripFactor; gap register G2, "the hold's
- * limit"): the push's pitch hold may reach this many times its share of the grip's couple. Provisional.
+ * How much of the grip's couple the hands bring to bear through the strike (reference/contact.json strikeGripFactor; gap
+ * register G2, "the hold's limit", and "The hands let the ball go"): the push's pitch hold may reach this many times its
+ * share of that couple. Below 1 the grip gives, above it the grip firms. Provisional.
  */
 export const STRIKE_GRIP_FACTOR = contactReference.strikeGripFactor.value;
 
@@ -1475,15 +1476,22 @@ export const CATCH_UP_SHARE = 0.3;
 /** How long (s) the catch-up takes to reach its pace: with CATCH_UP_END, the head's peak on film. */
 export const CATCH_UP_EASE = 0.02;
 
-/** When the catch-up ends (s after the hands' path restarts): on film the head peaks 20 to 24 ms from the strike. */
-export const CATCH_UP_END = 0.022;
+/** When the catch-up ends (s after the hands' path restarts): on film the head peaks 21 to 24 ms from the strike. */
+export const CATCH_UP_END = 0.024;
 
 /**
- * The slowed head's pace (m/s) at and below which there is no catch-up, and at and above which it is whole: a soft
- * shot's player brakes (the user's ruling). From the soft-shot brake's speed (integrate.ts's SOFT_BRAKE_SPEED) to twice
- * it; the upper end is unsourced (assumption). Without the fade a soft pass roll runs up to 1.7 times as far.
+ * The share of the striker's ball's pace the head follows at once the catch-up has ended: the filmed head's from 30 ms
+ * is 0.74 to 0.98 of its ball's, 0.83 on average over six rolls. At the ball's own pace a face still touching it rode it
+ * for up to 67 ms, and the distance jumped by half between two powers (gap register, "The hands let the ball go").
  */
-const CATCH_UP_SOFT = [1.2, 2.4] as const;
+export const FOLLOW_SHARE = 0.85;
+
+/**
+ * The slowed head's pace (m/s) at and below which there is no catch-up, and at and above which it is whole: a very soft
+ * shot's player brakes (the user's ruling). Unsourced (assumption); chosen by outcome: until the hands let the ball go
+ * (FOLLOW_SHARE) it had to be 1.2 to 2.4, or a soft pass roll ran up to 1.7 times as far.
+ */
+const CATCH_UP_SOFT = [0.3, 0.6] as const;
 
 /**
  * The largest pace c (m/s) with c ≤ ballPace(from + travel/c), at which the head covers `travel` (m) from `from` (s)
@@ -1520,9 +1528,9 @@ function headRun(
 
 /**
  * `track` with its catch-up ended at real time t: its clock eased, over CATCH_UP_EASE, from the rate it runs at to the
- * one that holds the head to the striker's ball's pace as it now is (`ballPace`, as retimeFinish's) through the rest of
- * the push, and no faster than the catch-up aimed at: a ball sent far ahead does not hurry the hands on. Unchanged where
- * the hands are not catching up.
+ * one that holds the head to FOLLOW_SHARE of the striker's ball's pace as it now is (`ballPace`, as retimeFinish's)
+ * through the rest of the push, and no faster than the catch-up aimed at: a ball sent far ahead does not hurry the hands
+ * on. Read again once it has ended, it only slows them. Unchanged where the hands are not catching up.
  */
 export function endCatchUp(
     track: PreparedTrack,
@@ -1547,11 +1555,9 @@ export function endCatchUp(
         return track;
     }
     // The first clock's rate is the one the catch-up aimed at; below 1 it was the ball's at that instant, not an aim.
-    let begun = prior;
-    while (begun.prior !== undefined) {
-        begun = begun.prior;
-    }
-    const k = Math.min(Math.max(begun.k, 1), followingPace(ballPace, first, t, travel) / fastest);
+    // Once it has ended, a graze that sped the ball up does not hurry the hands after it, or each would bring the next.
+    const most = prior.prior === undefined ? Math.max(prior.k, 1) : prior.k;
+    const k = Math.min(most, (FOLLOW_SHARE * followingPace(ballPace, first, t, travel)) / fastest);
     const clock: FinishClock = { at: t, k, ease: CATCH_UP_EASE, departure: true, catchUp: true, prior };
     return { ...track, anchor: { ...anchor, finish: clock } };
 }
@@ -1625,7 +1631,9 @@ export function retimeFinish(
     if (!(first > 0)) {
         return track;
     }
-    const held = Math.min(1, followingPace(ballPace, first, from, travel) / fastest);
+    // Hands that have caught up let the ball go through the finish as well (FOLLOW_SHARE).
+    const share = prior?.catchUp === true ? FOLLOW_SHARE : 1;
+    const held = Math.min(1, (share * followingPace(ballPace, first, from, travel)) / fastest);
     const [soft, hard] = CATCH_UP_SOFT;
     const x = catchUp && early && anchor.rate > 0 ? Math.min(Math.max((fastest - soft) / (hard - soft), 0), 1) : 0;
     if (x > 0) {
