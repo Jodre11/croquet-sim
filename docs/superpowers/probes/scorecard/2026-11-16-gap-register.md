@@ -2276,76 +2276,98 @@ Against the film, over C3F, C10F, C25F, C3P, C10P and C25P, rms (mean) miss, wit
 
 ## The hands let the ball go (2026-12-25, engine 0.66.0)
 
-The rolls' distance jumped with power: at 0.65.0 the pass roll went 3.49 m at power 1.01 and 5.14 m at 1.02, and the full
-roll 2.78 m at 0.94 and 3.14 m at 0.95. A player could not have judged either.
+The rolls' distance jumped with power: at 0.65.0 the pass roll went 3.49 m at power 1.01 and 5.14 m at 1.02, and the
+full roll 2.78 m at 0.94 and 3.14 m at 0.95. A player could not have judged either. Up to power 1.0 distances now climb
+evenly in steps of 0.005, and from there to 1.62 no step of 0.002 changes them by more than 4%, at the price of a worse
+fit to the film.
 
-**Three causes, three changes**
+**The cause: whether the face rides the ball.** Hands that speed the head up again after the strike (the catch-up) can
+press the face against the ball for 30 to 45 ms. A hair's power decided whether they did.
+
+**The changes**
 
 - **When the hands' path restarts.** It restarted at whichever came first, a parting that held 0.5 ms or 1 ms after the
-  departure, so a hair's change in power moved it. Every stroke but a check now restarts at 1 ms (`YIELD_AFTER`). A check
-  keeps the parting: without it 14 to 16 braked soft rolls hit the ball twice.
-- **How the head follows the ball afterwards.** It ran at the ball's own pace, so it rode on the ball or left it by a hair.
-  It now follows at 0.85 of that pace (`FOLLOW_SHARE`); on film the head runs at 0.74 to 0.98 of it, 0.83 on average over
-  six rolls, once past its peak at 21 to 24 ms. `CATCH_UP_END` is 24 ms (was 22) to match that peak.
-- **Grazes after that.** Each later touch re-read the ball it had just sped up and hurried the hands into the next: the
-  full roll at power 0.65 was pushed for 40 ms from 62 ms after the strike and ran 3.15 m among neighbours of 1.5 to 1.8.
-  The hands may now only slow down.
+  departure. Every stroke but a check now restarts at 1 ms (`YIELD_AFTER`). A check keeps the parting: without it 14 to 16
+  braked soft rolls hit the ball twice.
+- **How the head follows the ball afterwards.** It ran at the ball's own pace. It now follows at 0.85 of that pace
+  (`FOLLOW_SHARE`); on film the head runs at 0.74 to 0.98 of it, 0.83 on average over six rolls, once past its peak at 21
+  to 24 ms. `CATCH_UP_END` is 24 ms (was 22) to match that peak. Later grazes may only slow the hands.
+- **How the catch-up comes in.** It fades in over a slowed head of 1.2 to 4 m/s (was 1.2 to 2.4), so no small step in power
+  turns it on.
+- **The grip.** `strikeGripFactor` is 0.75 (was 1), so that the default pass roll just passes: 0.92 at 1, 0.966 at 0.75,
+  1.03 at 0.5 (power 1, 10 s lawn). The grip gives a little in the strike, against the user's account that a player
+  tightens at impact; it stays a placeholder.
 
-The catch-up fades out below a slowed head of 0.3 to 0.6 m/s (was 1.2 to 2.4), and `strikeGripFactor` is 0.5 (was 1): of
-the values that keep the default pass and full rolls inside their bands it fits the film's ball speeds best. Below 1 the
-grip gives in the strike, against the user's account that a player tightens at impact; it stays a placeholder.
+**A first version failed review.** With the fade at 0.3 to 0.6 m/s and the grip at 0.5 the card was better (objective
+4.52, `2026-12-25-hands-let-go.json`), but the soft pass roll flipped between 0.43 and 0.68 m from power 0.310 to 0.314,
+the face rode the ball for 32 to 47 ms at nearly every power, and the pass roll stopped passing from 0.61 to 0.90. Its
+constants' map (`2026-12-25-map.json`) and joint fit (`2026-12-25-joint66.jsonl`) belong to that version. What was tried in
+its place, pass roll, steps of 0.01 or 0.02:
 
-**The half roll swung over the top.** Its head went 1.7 to 2.3 m up from power 1.1, some 2 s after the strike, and from
-1.25 came down into the turf, which made the shot unpractised. That was so before this change (0.65.0: 1.69 m at 1.1).
-Its hands stop soon after the strike and its follow-through length, 0.2 s, was an assumption. It is now 0, as the full
-roll's, and the head finishes 5 to 26 cm up at powers 0.9 to 1.3: "the mallet head following through the ball and onto the
-ground" (Riches). No ball on the card moves, and the half roll plays cleanly to power 1.5.
+| Catch-up | Largest kink in distance besides power 1.00's | Striker's speed at 10 to 20 ms against film, six rolls, rms |
+|---|---|---|
+| none (hands capped at the ball's pace), grip 0.75 | 2% | 10.4% |
+| fades in over 1.2 to 2.6 m/s, grip 0.75 | 22%, at 1.03 | 4.2% |
+| over 1.2 to 3 | 16%, at 1.07 | 4.7% |
+| over 1.2 to 3.5 | 6%, at 1.23 | 6.6% |
+| **over 1.2 to 4** | **2%** | **7.1%** |
+
+**The half roll swung over the top.** At 0.65.0 its head went 1.5 to 2.1 m up from power 1.05, and from 1.35 came down into
+the turf some 2 s after the strike, which made the shot unpractised. Its hands stop soon after the strike and its
+follow-through length, 0.2 s, was an assumption. It is now 0, as the full roll's, and the head finishes low to power 1.4:
+"the mallet head following through the ball and onto the ground" (Riches). Every half roll to power 2 is now clean, but the
+head still swings 1 m up at 1.5 and over the top from 1.6 (half rolls of 12 m and more).
 
 **Results**
 
-- **Distances climb evenly.** Pass roll 3.72 m at power 1.0, 4.80 at 1.02, 6.13 at 1.05, 7.30 at 1.1; the full and half
-  rolls likewise. Two flaws are left in the soft
-  pass roll: a step from 0.40 to 0.72 m between powers 0.3 and 0.325, and a 12 cm dip between 0.5 and 0.525. The climb is steep just above 1.0 for
-  every shot, drives too, because power above 1 adds force where power below it is the backswing's height.
-- **Card `2026-12-25-hands-let-go`:** objective 4.65 → 4.52; pass, near, miss 131, 40, 18 → 132, 37, 20. Default ratios:
-  pass roll 0.968, full roll 1.16, half roll 1.73.
-- **Worse by a band:** C3P's striker's distance (5.58 m against 3.73), C1F's striker's rise (0.4 mm against 2.7), C1F's Ω₁
-  (89% against 100) and C10F's w₁/U (0.533 against 0.569).
-- **Playability:** the soft sweep has 176 of 180 clean, as 0.65.0 did: two 1 cm taps, and the half roll at full brake
-  beyond the grip's limit at 0.6 and 0.9, both to the last digit as before. No late hit
-  (`late-hit/2026-12-25-hands-let-go.txt`).
-
-**The constants are used up.** Each of the 14 free constants at both its bounds (`2026-12-25-map.json`) improves the
-objective by 0.01 at most, and 18 trials moving the five that matter together (`2026-12-25-joint66.jsonl`) by 1%. The map
-and the joint trials were run before the half roll's follow-through changed, which moved no figure on the card.
+- **Distances:** pass roll 0.39 m at power 0.3, 1.01 at 0.5, 2.27 at 0.8, 3.18 at 1.0, 5.94 at 1.1, about 9.6 at 1.3.
+  From power 0.2 to 1.0, in steps of 0.005, neither the pass roll nor the full roll ever falls and the largest kink is
+  2%. Finer steps show falls of 1% or less (the pass roll 1.699 to 1.686 m from 0.661 to 0.6615).
+  The climb is steep just above 1.0 for every shot, drives too, because power above 1 adds force where power below it is
+  the backswing's height.
+- **Card `2026-12-25-wide-ramp`:** objective 4.65 → 5.14; pass, near, miss 131, 40, 18 → 129, 39, 21. Default ratios: pass
+  roll 0.959, full roll 1.14, half roll 1.86.
+- **Worse by a band:** C10F's w₁/U (0.487 against 0.569) and Ω₁ (105% against 90), C10P's Ω₁ (111% against 87), C1F's Ω₁
+  (88% against 100) and C1F's striker's rise (1.65 mm against 2.7).
+- **Hard pass rolls no longer pass:** the ratio is 1.10 at power 1.1 and 1.14 at 1.2 (0.65.0: 0.915 at 1.1). C10P's is 1.11
+  against Gugan's 0.94 ± 0.26. It passes (at most 0.99) from
+  power 0.47 to 1.01, the default 0.97 inside it.
+- **Playability:** the soft sweep has 177 of 180 clean (0.65.0: 176): one 1 cm tap, and the half roll at full brake beyond
+  the grip's limit at 0.6 and 0.9. No late hit (`late-hit/2026-12-25-wide-ramp.txt`).
 
 **How good is the yardstick?** Gugan's published figures, the same film measured by us, and the model, over his nine rolls,
-rms:
+rms against the film:
 
-| | Published against film | Model against film | Model against published |
+| | Published | Model, 0.65.0 | Model, 0.66.0 |
 |---|---|---|---|
-| Striker's ball's speed, 10 to 20 ms | 7.5% | 7.4% | 7.2% |
-| Croqueted ball's speed, 3 to 9 ms | 11.4% | 10.0% | 12.8% |
-| Striker's ball's spin, points of rolling | 9.7 | 18.8 | 10.9 |
+| Striker's ball's speed, 10 to 20 ms | 7.5% | 6.7% | 7.8% |
+| Striker's ball's speed, 25 to 40 ms | not published | 5.1% | 10.7% |
+| Croqueted ball's speed, 3 to 9 ms | 11.4% | 9.7% | 9.8% |
+| Striker's ball's spin, points of rolling | 9.7 | 16.3 | 16.4 |
 
-The model's ball speeds are as close to the film as the published figures are, so nothing is left to fit there. The
-published croqueted ball's speed is read at another instant, which adds to its two columns.
+The published croqueted ball's speed is read at another instant, which adds to its column.
 
-**Not gaps in the model,** among the 20 misses: five play C3S and C20S at a gap of exactly 0, which the balls' milling did
+**Not gaps in the model,** among the 21 misses: five play C3S and C20S at a gap of exactly 0, which the balls' milling did
 not leave (G5's ruling); B1MS's distance is one Gugan himself calls a likely recording error; and the drives' w₁/W, 1.63,
 1.92 and 1.48 in three near-identical strokes, scatters about the model's 1.72 to 1.78.
 
 **Still open**
 
-- The striker's ball spins too little in C10H (77% against 94 published and 110 on film), C3F (75 against 93 and 105) and
-  C25F (73 against 90 and 93). Every constant that adds spin costs more elsewhere.
-- C3H's striker's ball is 11% faster than the film's; C1F's is 12% slower and does not hop.
+- **The 10-yard rolls.** The filmed player speeds the head up again and the striker's ball with it: by 25 to 40 ms C10P's is
+  22% slow in the model and C10F's 15%. A catch-up strong enough to match them makes the distance jump. A way to press the
+  ball without a flip between riding and leaving it would close both.
+- **Small steps in the hard rolls.** The full roll goes from 8.86 to 9.14 m (3%) at power 1.242, where the contacts
+  drop from eight to six and the time on the face from 11.5 to 6.8 ms; 0.65.0 had a smaller step there. The pass roll
+  wavers by about 1% near 1.3.
+- **The face still rides the ball in hard pass rolls:** 10 ms at power 1.05 to 1.1, 23 ms at 1.2 and 26 to 30 ms from
+  1.25 to 1.6 (0.65.0: 26 ms from 1.24). It comes in gradually, so the distance does not jump with it.
+- The striker's ball spins too little in C10H (32 points below the film), C1F (26), C25F (18) and C3F (16).
 - The bed is too soft at 2 to 3 m/s (A2R 5.3 mm against 4.0), and the single-ball strike's contact too long (1.42 ms against
   1.00).
 - After the strike the mallet's face turns the wrong way in the long rolls: by 40 ms C25F's has turned 9° one way on film
-  and 5° the other in the model, C10P's 8° and 3°. The balls have gone by then.
+  and 5° the other in the model, C10P's 8° and 3°.
 - The half roll's head climbs away from the ball: C10H's bottom edge is 30 mm up at 40 ms, almost out of the camera's
-  strip, where the film's head still fills it. A firmer hold (`HOLD_FIRMNESS` 0.3 and 1, was 0.1) changes that by 1 mm and
-  drops the ratio at full power from 1.74 to 1.70 and 1.59. The shaft swings freely in the half roll by the user's ruling
-  of 2026-11-23 (played like a drive), so it stays. C10H is also played at 25° of lean where the film shows 18°.
+  strip, where the film's head still fills it. A firmer hold (`HOLD_FIRMNESS` 0.3 and 1, was 0.1) changes that by 1 mm. The
+  shaft swings freely in the half roll by the user's ruling of 2026-11-23 (played like a drive), so it stays. C10H is also
+  played at 25° of lean where the film shows 18°.
 - One player and one source, Gugan, stand behind nearly all of the croquet-stroke evidence.

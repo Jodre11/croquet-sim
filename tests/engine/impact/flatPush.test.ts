@@ -654,7 +654,7 @@ describe("the hands catch up after the strike (gap register, 2026-12-25)", () =>
     });
 
     it("leaves a very soft shot's hands as they were", () => {
-        const { anchored, head, at } = slowed(0.02);
+        const { anchored, head, at } = slowed(0.3);
         const soft = retimeFinish(anchored, head, () => 0.5, at, undefined, true);
         expect(soft).toEqual(retimeFinish(anchored, head, () => 0.5, at));
         expect(soft.anchor?.finish?.catchUp).toBeUndefined();
@@ -690,23 +690,27 @@ describe("the hands catch up after the strike (gap register, 2026-12-25)", () =>
         expect(endCatchUp(ended, head, () => 0.5 * pace(up, t), t + 0.01).anchor?.finish?.k).toBeLessThan(k);
     });
 
-    it("lets the distance climb evenly with power, with no jump", { timeout: 300_000 }, () => {
-        // Engine 0.65.0: the pass roll went from 3.49 m at 1.01 to 5.14 m at 1.02, the full roll from 2.78 to 3.14 m
-        // between 0.94 and 0.95 (gap register, "The hands let the ball go"). From power 1 the player adds force, so the
-        // climb is steep but even.
-        const rolls = [
-            ["pass-roll", [1.01, 1.02, 1.03]],
-            ["full-roll", [0.94, 0.95, 0.96]],
-            ["full-roll", [0.6, 0.65, 0.7]],
-        ] as const;
-        for (const [type, powers] of rolls) {
-            const range = powers.map(
-                (p) => playJudged(type, textBook(type), p, [10], "preset").sample.byLawn[10]?.range as number,
-            );
-            const [low, mid, high] = range as [number, number, number];
-            expect(mid).toBeGreaterThan(low);
-            expect(high).toBeGreaterThan(mid);
-            expect(Math.max(mid - low, high - mid) / Math.min(mid - low, high - mid)).toBeLessThan(2);
+    it.each([
+        // Where rolls have jumped: engine 0.65.0's pass roll from 3.49 m at 1.01 to 5.14 m at 1.02 and full roll from 2.78 to
+        // 3.14 m between 0.94 and 0.95; trials of 0.66.0's pass roll between 0.43 and 0.68 m from 0.310 to 0.314, down by
+        // 8 % after 0.5, and up by a quarter at 1.03 or 1.07 (gap register, "The hands let the ball go").
+        ["pass-roll", 0.29, 0.34],
+        ["pass-roll", 0.48, 0.54],
+        ["pass-roll", 1.01, 1.09],
+        ["full-roll", 0.62, 0.68],
+        ["full-roll", 0.92, 0.97],
+    ] as const)("lets the %s's distance climb evenly from power %f to %f", { timeout: 300_000 }, (type, from, to) => {
+        const range: number[] = [];
+        for (let i = 0; i <= Math.round((to - from) / 0.01); i++) {
+            const { sample } = playJudged(type, textBook(type), from + 0.01 * i, [10], "preset");
+            range.push(sample.byLawn[10]?.range as number);
+        }
+        for (let i = 1; i < range.length; i++) {
+            expect(range[i]).toBeGreaterThan(range[i - 1] as number);
+        }
+        for (let i = 1; i < range.length - 1; i++) {
+            const [low, mid, high] = range.slice(i - 1, i + 2) as [number, number, number];
+            expect(Math.abs(low + high - 2 * mid) / mid).toBeLessThan(0.04);
         }
     });
 

@@ -1487,11 +1487,14 @@ export const CATCH_UP_END = 0.024;
 export const FOLLOW_SHARE = 0.85;
 
 /**
- * The slowed head's pace (m/s) at and below which there is no catch-up, and at and above which it is whole: a very soft
- * shot's player brakes (the user's ruling). Unsourced (assumption); chosen by outcome: until the hands let the ball go
- * (FOLLOW_SHARE) it had to be 1.2 to 2.4, or a soft pass roll ran up to 1.7 times as far.
+ * The slowed head's pace (m/s) at and below which there is no catch-up, and at and above which it is whole: a soft
+ * shot's player brakes (the user's ruling). The lower end is the soft-shot brake's speed (integrate.ts's
+ * SOFT_BRAKE_SPEED); the upper is unsourced, chosen by outcome. The face of a caught-up head can ride the ball for tens of
+ * milliseconds, and where the catch-up comes in quickly a hair's power decides whether it does: with 2.6 or 3 for the
+ * upper end the pass roll jumps by a quarter near power 1.05, with 0.3 to 0.6 by 60 % near 0.31 (gap register, "The
+ * hands let the ball go").
  */
-const CATCH_UP_SOFT = [0.3, 0.6] as const;
+const CATCH_UP_SOFT = [1.2, 4] as const;
 
 /**
  * The largest pace c (m/s) with c ≤ ballPace(from + travel/c), at which the head covers `travel` (m) from `from` (s)

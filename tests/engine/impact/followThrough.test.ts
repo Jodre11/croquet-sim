@@ -533,9 +533,10 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 
-    it("finishes every roll low, however hard it is hit", { timeout: 300_000 }, () => {
-        // Engine 0.65.0's half roll swung on over the top, its head 1.7 to 2.3 m up from power 1.1, and at 1.25 came down
-        // into the turf 2 s after the strike, which made the shot unpractised.
+    it("finishes every roll low at powers up to 1.3", { timeout: 300_000 }, () => {
+        // Engine 0.65.0's half roll swung on over the top, its head 1.5 to 2.1 m up from power 1.05, and from 1.35 came
+        // down into the turf 2 s after the strike, which made the shot unpractised. Beyond 1.4 it still swings high: 1 m up at
+        // 1.5 and over the top from 1.6 (gap register, "The hands let the ball go").
         const lawn = openWorld(10);
         for (const type of ["half-roll", "full-roll", "pass-roll"] as const) {
             for (const power of [0.9, 1.3]) {
