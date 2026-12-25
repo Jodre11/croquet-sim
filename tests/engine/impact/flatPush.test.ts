@@ -11,6 +11,9 @@ import { practiseStroke } from "../../../src/engine/impact/practice";
 import { followProjection, simulateImpact, simulateStroke } from "../../../src/engine/impact/simulateImpact";
 import {
     anchoredTime,
+    CATCH_UP_EASE,
+    CATCH_UP_SHARE,
+    endCatchUp,
     guideExcess,
     handsAt,
     headDepth,
@@ -36,6 +39,7 @@ import { motionParamsAt } from "../../../src/engine/world";
 import { canonicalSetup } from "../support/shot";
 import { openWorld } from "../../../scripts/openLawn";
 import { mapSetup, textBook } from "../../../scripts/pushMapRun";
+import { playJudged } from "../../../src/lab/play";
 import { powerFor } from "../../../src/lab/powerFor";
 
 // The rolls' flat push and rising finish (flat push design §3.1, §4; the user's rulings of 2026-11-14).
@@ -621,5 +625,60 @@ describe("the re-timed finish: no faster than the ball (soft follow-through desi
         for (const t of [from - 0.01, from, from + ease / 3, from + ease, from + 2 * ease, from + 0.5]) {
             expect(anchoredTime(retimed, plannedTime(retimed, t))).toBeCloseTo(t, 12);
         }
+    });
+});
+
+describe("the hands catch up after the strike (gap register, 2026-12-25)", () => {
+    // A full roll the strike slows to 58.5 % of its plan, as above, struck at `power`.
+    const slowed = (power: number) => {
+        const { track, head } = fullRoll(power);
+        const at = 0.00117;
+        const planned = headOnPath(track, head, at);
+        const anchored = reanchor(track, head, { ...planned, velocity: scale(planned.velocity, 0.585) }, at);
+        const pace = (t: PreparedTrack, time: number): number => dot(headOnPath(t, head, time).velocity, track.arc.aim);
+        return { anchored, head, at, pace, rate: anchored.anchor?.rate as number };
+    };
+
+    it("wins back its share of the pace the strike took, whatever the ball's pace at that instant", () => {
+        const { anchored, head, at, pace, rate } = slowed(1.4);
+        for (const ball of [0.8, 10]) {
+            const up = retimeFinish(anchored, head, () => ball, at, undefined, true);
+            expect(up.anchor?.finish?.catchUp).toBe(true);
+            expect(up.anchor?.finish?.k).toBeCloseTo(1 + CATCH_UP_SHARE * (1 / rate - 1), 12);
+            expect(pace(up, at)).toBeCloseTo(pace(anchored, at), 9);
+            expect(pace(up, at + CATCH_UP_EASE)).toBeGreaterThan(1.1 * pace(anchored, at + CATCH_UP_EASE));
+        }
+        expect(retimeFinish(anchored, head, () => 10, at)).toBe(anchored);
+    });
+
+    it("leaves a soft shot's hands as they were", () => {
+        const { anchored, head, at } = slowed(0.3);
+        const soft = retimeFinish(anchored, head, () => 0.5, at, undefined, true);
+        expect(soft).toEqual(retimeFinish(anchored, head, () => 0.5, at));
+        expect(soft.anchor?.finish?.catchUp).toBeUndefined();
+    });
+
+    it("ends at the ball's pace, continuously, and only once begun", () => {
+        const { anchored, head, at, pace } = slowed(1.4);
+        const up = retimeFinish(anchored, head, () => 10, at, undefined, true);
+        const t = at + 0.022;
+        const ball = 0.9 * pace(up, t);
+        const ended = endCatchUp(up, head, () => ball, t);
+        expect(pace(ended, t)).toBeCloseTo(pace(up, t), 9);
+        expect(headOnPath(ended, head, t - 0.005)).toEqual(headOnPath(up, head, t - 0.005));
+        for (let after = t + CATCH_UP_EASE; after <= t + 3 * CATCH_UP_EASE; after += 1e-3) {
+            expect(pace(ended, after)).toBeLessThanOrEqual(ball + 1e-3);
+        }
+        expect(plannedTime(ended, anchoredTime(ended, 0.05))).toBeCloseTo(0.05, 12);
+        expect(endCatchUp(anchored, head, () => ball, t)).toBe(anchored);
+        // A ball sent far ahead does not hurry the hands past the pace they aimed at.
+        expect(endCatchUp(up, head, () => 100, t).anchor?.finish?.k).toBe(up.anchor?.finish?.k);
+    });
+
+    it("does not reach a braking player's hands", () => {
+        // With the catch-up a hard full roll at a part brake ran on 6.6 m and was hit again (29.1.6.1).
+        const { sample } = playJudged("full-roll", { ...textBook("full-roll"), drive: -0.5 }, 0.9, [10], "preset");
+        expect(sample.klass).toBeNull();
+        expect(sample.byLawn?.[10]?.range).toBeLessThan(2.5);
     });
 });

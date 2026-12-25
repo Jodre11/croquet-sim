@@ -160,7 +160,9 @@ describe("the follow-through's flags (P2b.2b.2b.3 design §4.6)", () => {
         // follow-grip-limit): the hands re-anchor at the departure (0.65 ms, rate 0.519), so the impact ends at
         // 62.4 ms with the head lifting off the turf only (turf-lift twice), and the slowed plan's follow-through, to
         // 1.36 s, yields the turf, digs past HEAD_DEEP_LIMIT and saturates a hand on this narrowed arc's dip.
-        expect(result.events.map((e) => e.kind)).not.toContain("turf-yield");
+        // The hands' catch-up (engine 0.64.0; was no turf-yield in the impact): the quicker hands bring this arc's dip
+        // to the turf at 86.1 ms, inside the impact, which now ends at 94.8 ms; the follow-through ends at 0.46 s.
+        expect(result.events.map((e) => e.kind)).toContain("turf-yield");
         // Measured while building it: the head digs past HEAD_DEEP_LIMIT too, and the finish still ends at rest.
         // Soft follow-through design §2.3 (was follow-grip-limit too): the finish no longer stretches below
         // FINISH_REF_PACE, so neither hand saturates on the dip.

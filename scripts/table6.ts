@@ -12,6 +12,7 @@ import { READ_DELAY, readOut, type ReadSample } from "./ratioFit";
 
 import { ROLLS, type GuganRoll } from "../src/lab/filmed";
 import { powerFor } from "../src/lab/powerFor";
+import { readTimes, type Span } from "../src/viewer/compare/figures";
 
 // Table 6's rolls live in src/lab/filmed.ts so the browser can read them (comparison mode plan, task 1).
 export { ROLLS, type GuganRoll };
@@ -112,6 +113,35 @@ export function windowRead(
     };
 }
 
+/**
+ * The striker's ball read over a fixed span of time after the strike (ms, `readTimes`: the film's own window), so that
+ * every roll is read at the same moment whenever its contacts end: w₁ = Δx/Δt (m/s) and Ω₁ = R·Δφ/Δx, the integrals
+ * trapezoidal over `samples` (in time order). A run ending inside the span is read to its end, and one ending before
+ * it at its last sample; NaN figures for no samples.
+ */
+export function strikerRead(
+    samples: readonly Pick<ReadSample, "t" | "w1" | "roll1">[],
+    strike: number,
+    [from, to]: Span,
+): { readonly w1: number; readonly roll1: number } {
+    const within = samples.filter((s) => s.t >= strike + from / 1000 && s.t <= strike + to / 1000);
+    let travelled = 0;
+    let turned = 0;
+    for (let i = 1; i < within.length; i++) {
+        const a = within[i - 1] as (typeof within)[number];
+        const b = within[i] as (typeof within)[number];
+        const dt = b.t - a.t;
+        travelled += 0.5 * (a.w1 + b.w1) * dt;
+        turned += 0.5 * (a.w1 * a.roll1 + b.w1 * b.roll1) * dt;
+    }
+    if (!(travelled > 0)) {
+        const last = samples[samples.length - 1];
+        return { w1: last?.w1 ?? NaN, roll1: last?.roll1 ?? NaN };
+    }
+    const elapsed = (within[within.length - 1] as { t: number }).t - (within[0] as { t: number }).t;
+    return { w1: travelled / elapsed, roll1: turned / travelled };
+}
+
 /** A roll's figures as Table 6 gives them: w₁/U, v₂/U, Ω₁ and Ω₂ (%), L₁ and L₂ (m); null where not played. */
 export interface RollFigures {
     readonly clean: boolean;
@@ -124,7 +154,8 @@ export interface RollFigures {
 }
 
 /**
- * `roll` played on `world` (the 13 s open lawn) and read as Gugan read it: the croqueted ball over its window from the
+ * `roll` played on `world` (the 13 s open lawn) and read as Gugan read it: the striker's ball over the film's window
+ * after the strike, the croqueted ball over its window from the
  * end of its contact with the striker's ball, or from `settled` where that is later.
  */
 export function rollFigures(roll: GuganRoll, world: World): RollFigures {
@@ -136,18 +167,18 @@ export function rollFigures(roll: GuganRoll, world: World): RollFigures {
     if (setup === null) return { clean, ...none };
     const played: ShotSetup = setup;
     const r = readOut(played, world, {}, contact ?? undefined);
-    const read = r.samples.find((s) => s.t >= r.time) ?? r.samples[r.samples.length - 1];
     // `settled` counts from the strike, the face's first contact, which an early push starts after the run's t = 0.
     const strike = r.impact.timeline[faceKey(played.striker)]?.[0]?.start ?? 0;
+    const one = strikerRead(r.samples, strike, readTimes(roll.type).striker);
     const two = windowRead(r.samples, Math.max(croquetedRead(r, played, 0).t, strike + (roll.settled ?? 0)));
     const lawn = sample.byLawn?.[LAWN];
     const l1 = lawn?.range ?? null;
     const ratio = lawn?.ratio ?? null;
     return {
         clean,
-        w1U: r.w1 / roll.U,
+        w1U: one.w1 / roll.U,
         v2U: two.v2 / roll.U,
-        o1: 100 * (read?.roll1 ?? NaN),
+        o1: 100 * one.roll1,
         o2: 100 * two.roll2,
         l1,
         l2: l1 === null || ratio === null ? null : l1 * ratio,

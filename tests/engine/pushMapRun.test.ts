@@ -213,10 +213,11 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Hands from the film (engine 0.60.0): 1.0327 (was 1.0332).
         // Relaxing turf (engine 0.61.0): 1.0184 (was 1.0327).
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0459 (was 1.0184).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0459, 4);
+        // The hands' catch-up (engine 0.64.0): 1.0447 (was 1.0459).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0447, 4);
     });
 
-    it("plays the half roll's text book at its canonical power at ratio 1.877", () => {
+    it("plays the half roll's text book at its canonical power at ratio 1.872", () => {
         // Shapes design §8, ruling 15: the half roll's hold firmness, 0.1, is bisected to ratio 2.0 (was 1.041 at the
         // grip's whole couple, the striker's ball driven on too far). Hands-from-lean design §4: the bottom hand half
         // the shaft down (was 0.42 m), the hold kept, not refitted; the ratio 2.099 (was 2.0).
@@ -238,7 +239,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): 1.677.
         // Hands from the film (engine 0.60.0): the bottom hand at 0.57 of the shaft, 1.737 (was 1.677).
         // Relaxing turf (engine 0.61.0): 1.877 (was 1.737).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.877, 3);
+        // The hands' catch-up (engine 0.64.0): 1.872 (was 1.877).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.872, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, just passing", () => {
@@ -278,7 +280,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // accepted with the turf (user ruling 2026-12-23).
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0365 (was 1.0455), still just short of passing.
         // Lean 38.5° (engine 0.63.0, user ruling 2026-12-24: it must pass, if only just): 0.9825 (was 1.0365 at 36°).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9825, 4);
+        // The hands' catch-up (engine 0.64.0): 0.9742 (was 0.9825), still passing.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9742, 4);
     });
 
     it(
@@ -301,7 +304,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             // Hands from the film (engine 0.60.0): the top hand higher at full power, 1.314 (was 1.244).
             // Relaxing turf (engine 0.61.0): 1.377 (was 1.314).
             // Yielding hands and the steeper descent (engine 0.62.0): 1.326 (was 1.377).
-            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.326, 3);
+            // The hands' catch-up (engine 0.64.0): 1.297 (was 1.326).
+            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.297, 3);
             expect(sample.firmness).toBe(defaultProfile.shape["full-roll"].holdFirmness);
         },
     );
@@ -410,6 +414,7 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
             // 1.4678, impulse 0.3877 N·s.
             // Yielding hands and the steeper descent (engine 0.62.0): re-pinned (was ratio 1.4678
             // on the 10 s lawn, impulse 0.3877 N·s): ratio 1.4358, impulse 0.3928 N·s.
+            // The hands' catch-up (engine 0.64.0): re-pinned (was ratio 1.4358 on the 10 s lawn): ratio 1.4342.
             vi.mocked(simulateFreeMotion).mockClear();
             const sample = playSample("full-roll", textBook("full-roll"), 1, MAP_LAWNS);
             const rolled = vi
@@ -421,14 +426,14 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
                 klass: null,
                 reason: null,
                 byLawn: {
-                    6: { range: 1.254292794416898, ratio: 1.3535233872375634, splitAtRest: 0 },
-                    10: { range: 2.490575600594788, ratio: 1.4358037146253082, splitAtRest: 2.2823406303038114e-14 },
-                    14: { range: 4.17572295458092, ratio: 1.466172756282521, splitAtRest: 2.3822457593190003e-14 },
+                    6: { range: 1.2554229491429396, ratio: 1.3523049207008966, splitAtRest: 0 },
+                    10: { range: 2.4932900612827353, ratio: 1.4342405460235155, splitAtRest: 2.279855831598009e-14 },
+                    14: { range: 4.180573970991134, ratio: 1.464471452071595, splitAtRest: 2.3794814706467252e-14 },
                 },
                 strokeEffort: 32.65928293975887,
                 pushEffort: 100,
                 coupleShare: 0.010504421856677472,
-                pushImpulse: 0.39277200000000373,
+                pushImpulse: 0.39323300000000355,
                 effectVerdicts: { shipped: false, contactOnly: false },
                 followCap: false,
                 followSlip: false,
