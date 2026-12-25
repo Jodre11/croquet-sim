@@ -2342,4 +2342,10 @@ not leave (G5's ruling); B1MS's distance is one Gugan himself calls a likely rec
 - C3H's striker's ball is 11% faster than the film's; C1F's is 12% slower and does not hop.
 - The bed is too soft at 2 to 3 m/s (A2R 5.3 mm against 4.0), and the single-ball strike's contact too long (1.42 ms against
   1.00).
+- After the strike the mallet's face turns the wrong way in the long rolls: by 40 ms C25F's has turned 9° one way on film
+  and 5° the other in the model, C10P's 8° and 3°. The balls have gone by then.
+- The half roll's head climbs away from the ball: C10H's bottom edge is 30 mm up at 40 ms, almost out of the camera's
+  strip, where the film's head still fills it. A firmer hold (`HOLD_FIRMNESS` 0.3 and 1, was 0.1) changes that by 1 mm and
+  drops the ratio at full power from 1.74 to 1.70 and 1.59. The shaft swings freely in the half roll by the user's ruling
+  of 2026-11-23 (played like a drive), so it stays. C10H is also played at 25° of lean where the film shows 18°.
 - One player and one source, Gugan, stand behind nearly all of the croquet-stroke evidence.
