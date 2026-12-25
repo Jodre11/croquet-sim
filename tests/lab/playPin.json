@@ -280,7 +280,7 @@
             "strokeEffort": 16.96448448054645,
             "pushEffort": 100,
             "coupleShare": 0,
-            "pushImpulse": 0.15351300000000026,
+            "pushImpulse": 0.1539740000000002,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -290,9 +290,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.0701342593469008,
-                    "ratio": 1.7598885756131313,
-                    "splitAtRest": 0
+                    "range": 1.045727962831819,
+                    "ratio": 1.795499726692824,
+                    "splitAtRest": 1.3589437425694515e-14
                 }
             },
             "firmness": 0.5,
@@ -340,7 +340,7 @@
             "strokeEffort": 23.262195522322056,
             "pushEffort": 100,
             "coupleShare": 0,
-            "pushImpulse": 0.14659800000000003,
+            "pushImpulse": 0.1470590000000001,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -350,9 +350,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.0106991585516383,
-                    "ratio": 1.6318632455119932,
-                    "splitAtRest": 2.120285571528036e-14
+                    "range": 1.9520667198467407,
+                    "ratio": 1.6765849271759252,
+                    "splitAtRest": 2.183970645683317e-14
                 }
             },
             "firmness": 0.5,
@@ -400,7 +400,7 @@
             "strokeEffort": 16.771130787076384,
             "pushEffort": 100,
             "coupleShare": 0.012765471225422625,
-            "pushImpulse": 0.2775219999999995,
+            "pushImpulse": 0.2789049999999996,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -410,9 +410,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.9365744173877673,
-                    "ratio": 1.1889196491932175,
-                    "splitAtRest": 1.5173225374699e-14
+                    "range": 0.9121125459375534,
+                    "ratio": 1.2170805909762306,
+                    "splitAtRest": 1.5580154859721588e-14
                 }
             },
             "firmness": 0.5,
@@ -460,7 +460,7 @@
             "strokeEffort": 30.442520124229663,
             "pushEffort": 100,
             "coupleShare": 0.009816684594102973,
-            "pushImpulse": 0.3724880000000037,
+            "pushImpulse": 0.3747930000000033,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -470,9 +470,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.5488106033125035,
-                    "ratio": 1.2706870575095286,
-                    "splitAtRest": 2.2301939103255757e-14
+                    "range": 2.48692708404365,
+                    "ratio": 1.298635199401629,
+                    "splitAtRest": 2.2856890025252673e-14
                 }
             },
             "firmness": 0.5,
@@ -520,7 +520,7 @@
             "strokeEffort": 16.709038879097754,
             "pushEffort": 100,
             "coupleShare": 0.014773311643336418,
-            "pushImpulse": 0.42319800000000374,
+            "pushImpulse": 0.4241200000000035,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -530,9 +530,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.9598106818905856,
-                    "ratio": 0.9603596792419213,
-                    "splitAtRest": 0.091385574328895
+                    "range": 0.9356536851497876,
+                    "ratio": 0.9824357887559014,
+                    "splitAtRest": 0.0915789067755832
                 }
             },
             "firmness": 0.5,
@@ -580,7 +580,7 @@
             "strokeEffort": 31.894332154422273,
             "pushEffort": 100,
             "coupleShare": 0.013610747319490494,
-            "pushImpulse": 0.8067500000000116,
+            "pushImpulse": 0.8215020000000116,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -590,9 +590,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 2.7935095597868913,
-                    "ratio": 1.0504010127542682,
-                    "splitAtRest": 0.09723644606222374
+                    "range": 2.730625149497711,
+                    "ratio": 1.0719532565706642,
+                    "splitAtRest": 0.097494643215226
                 }
             },
             "firmness": 0.5,

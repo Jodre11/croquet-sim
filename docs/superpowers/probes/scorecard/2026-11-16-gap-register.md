@@ -2219,3 +2219,57 @@ C3F and C3P barely change. Over the four long rolls the rms miss falls from 7.4 
 
 **Still open:** the ball gets its speed too early (w₁ about 15% high at 2.5 to 5 ms); C25F's spin is now too low; the
 long passes' balls still stand 4 to 7 mm too high at 20 ms.
+
+## The grip no longer firms in the strike (2026-12-25, engine 0.65.0)
+
+**Cause.** The striker's ball got its speed too early because of the strike's pitch hold, the couple with which the
+hands hold the shaft's pitch from contact until their path restarts, 2 to 3 ms later. It was fitted in November to raise
+w₁, before the hands caught up after the strike; with the catch-up the model had both. With no hold the early miss all
+but goes. The arms' mass has no effect on it.
+
+**Adopted.** `strikeGripFactor` 1 (was 1.25): the hold may use the grip's couple and no more. This cures only a small
+part of the miss, because the default pass roll must still pass and 1 is the least at which it does.
+
+Against the film, over C3F, C10F, C25F, C3P, C10P and C25P, rms (mean) miss, with the default ratios:
+
+| Factor | w₁, 2.5 to 6 ms | w₁, late | Ω₁, points | Height at 20 ms, mm | Pass roll | Full roll |
+|---|---|---|---|---|---|---|
+| 1.25 (was) | 20.0% (+18.2) | 6.7% (+4.8) | 7.9 | 3.6 | 0.974 | 1.045 |
+| **1 (adopted)** | 17.6% (+15.7) | 5.0% (+2.8) | 8.4 | 3.4 | 0.989 | 1.191 |
+| 0.85 | 14.2% (+12.7) | 2.6% (0.0) | 8.2 | 3.3 | 1.013 | 1.221 |
+| 0.7 | 12.8% (+11.2) | 2.8% (−1.4) | 8.7 | 3.2 | 1.037 | 1.256 |
+| 0.5 | 10.6% (+8.7) | 4.1% (−3.1) | 8.1 | 3.1 | 1.072 | 1.299 |
+| 0 (no hold) | 5.6% (+2.8) | 7.0% (−6.7) | 10.5 | 2.6 | 1.184 | 1.426 |
+
+- **Card `2026-12-25-no-firming`:** objective 4.69 → 4.65; pass, near, miss 130, 39, 20 → 131, 40, 18.
+- **Worse by a band, both pass to near:** C1F's w₁/U (0.621 against 0.667) and C3F's (0.567 against 0.594).
+- **Margin:** the pass roll passes by 0.001 on the 10 s lawn, and not on the 6 s one (0.996). The full roll's default
+  ratio rises to 1.19, still inside its coached 1.0 to 1.2 on the 10 s lawn (1.204 on the 14 s) and nearer Gugan's 1.20
+  to 1.24.
+- **Playability:** no late hit (`late-hit/2026-12-25-no-firming.txt`). The soft sweep has 176 of 180 clean, one fewer:
+  the pass roll at power 0.05, which sends the ball 2 cm, re-hits. Ruling (the user, 2026-12-25): "2cm pass rolls are not
+  a shot that needs to work".
+
+**Tried and dropped**
+
+- **A smaller hold with the catch-up reaching softer shots** (factor 0.7, fade 0.3 to 0.6 m/s): objective 4.51, pass roll
+  0.976, full roll 1.19. But the face then goes back to the ball and rides it for 25 to 75 ms, at some powers until the
+  balls touch again. The pass roll's distance jumps from 0.38 to 0.66 m between powers 0.29 and 0.30, and power 0.9
+  sends it less far than 0.85 (3.16 against 3.89 m). On film the head of a roll at 3 m/s or less does not outpace the
+  ball (C1F, C3F, C3P), so it is not ridden.
+- **Factor 0.85 with the pass roll leaned to 39.5°:** the pass roll passes (0.983), but C25P goes off its point, and a
+  soft tap runs to the impact's cap.
+- **A larger share (0.4 or 0.5) with no hold:** the pass roll fails at 0.7 to 0.8 of its default power, or C25P and C10H
+  are faults.
+- **A softer hold** (`strikePitchPeriod` 80 ms): early miss 12.5%, but the pass roll does not pass (1.10), and it does
+  nothing for C25F and C25P, whose hold is at its limit.
+
+**Assumption:** a pass roll that passes by a hair is preferred to one closer to the film that does not.
+
+**Still open**
+
+- The ball still gets its speed about 16% too early. Going further needs another way for the pass roll to pass.
+- **A jump in distance, older than this change:** in engine 0.64.0 the default pass roll goes 3.16 m at power 1.00 and
+  4.47 m at 1.01, where the caught-up face starts to ride the ball. Without the catch-up it goes 3.13 and 3.53 m. The
+  full roll steps likewise near its default.
+- C25F's spin is still too low, and the long passes' balls still stand too high at 20 ms.

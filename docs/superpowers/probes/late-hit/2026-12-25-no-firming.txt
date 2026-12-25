@@ -1,0 +1,47 @@
+Late-hit survey no-firming, 2026-12-25T12:41:06.490Z
+
+== Table 6 ==
+t6.C3H                 p 1.016 clean; ratio 1.887; late hits none
+t6.C10H                p 1.201 clean; ratio 1.893; late hits none
+t6.C1F                 p 0.359 clean; ratio 1.008; late hits none
+t6.C3F                 p 0.836 clean; ratio 1.189; late hits none
+t6.C10F                p 1.106 clean; ratio 1.201; late hits none
+t6.C25F                p 1.487 clean; ratio 1.281; late hits none
+t6.C3P                 p 0.996 clean; ratio 0.991; late hits none
+t6.C10P                p 1.107 clean; ratio 0.928; late hits none
+t6.C25P                p 1.800 clean; ratio 1.267; late hits none
+
+== half-roll ==
+half-roll              p 0.200 clean; ratio 1.839/1.926/1.959; late hits none
+half-roll              p 0.300 clean; ratio 1.845/1.946/1.984; late hits none
+half-roll              p 0.400 clean; ratio 1.748/1.899/1.958; late hits none
+half-roll              p 0.500 clean; ratio 1.759/1.914/1.975; late hits none
+half-roll              p 0.600 clean; ratio 1.775/1.936/1.998; late hits none
+half-roll              p 0.800 clean; ratio 1.758/1.919/1.980; late hits none
+half-roll              p 1.000 clean; ratio 1.724/1.849/1.895; late hits none
+half-roll canonical    p 0.904 clean; ratio 1.751/1.880/1.927; late hits none
+
+== full-roll ==
+full-roll              p 0.200 clean; ratio 1.025/1.015/1.010; late hits none
+full-roll              p 0.300 clean; ratio 1.004/1.000/1.003; late hits none
+full-roll              p 0.400 clean; ratio 1.055/1.042/1.036; late hits none
+full-roll              p 0.500 clean; ratio 1.109/1.114/1.116; late hits none
+full-roll              p 0.600 clean; ratio 1.107/1.154/1.173; late hits none
+full-roll              p 0.800 clean; ratio 1.144/1.170/1.179; late hits none
+full-roll              p 1.000 clean; ratio 1.043/1.094/1.114; late hits none
+full-roll canonical    p 0.929 clean; ratio 1.154/1.191/1.204; late hits none
+
+== pass-roll ==
+pass-roll              p 0.200 clean; ratio 1.038/1.050/1.055; late hits none
+pass-roll              p 0.300 clean; ratio 1.014/1.022/1.025; late hits none
+pass-roll              p 0.400 clean; ratio 0.999/0.999/0.999; late hits none
+pass-roll              p 0.500 clean; ratio 0.966/0.946/0.932; late hits none
+pass-roll              p 0.600 clean; ratio 0.950/0.911/0.903; late hits none
+pass-roll              p 0.800 clean; ratio 0.959/0.966/0.969; late hits none
+pass-roll              p 1.000 clean; ratio 1.001/0.995/0.993; late hits none
+pass-roll canonical    p 0.972 clean; ratio 0.996/0.989/0.986; late hits none
+
+== Late hits per type (rows with any / rows) ==
+half-roll: 0 / 10
+full-roll: 0 / 12
+pass-roll: 0 / 11
