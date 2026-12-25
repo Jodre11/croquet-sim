@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { READ_WINDOW, windowRead } from "../../scripts/table6";
+import { READ_WINDOW, strikerRead, windowRead } from "../../scripts/table6";
 
 /** Samples every `dt` (s) from 0 to `end`, speed `v(t)` (m/s) and spin surface speed `spin(t)` (m/s). */
 function run(end: number, dt: number, v: (t: number) => number, spin: (t: number) => number) {
@@ -73,5 +73,31 @@ describe("windowRead", () => {
         expect(r.travelled).toBe(0);
         expect(r.v2).toBeNaN();
         expect(r.roll2).toBeNaN();
+    });
+});
+
+describe("strikerRead", () => {
+    // From the strike at 5 ms the ball gains 100 m/s², its surface spin speed holding at 1 m/s.
+    const samples = Array.from({ length: 4001 }, (_, i) => {
+        const t = i * 1e-5;
+        const w1 = 1 + 100 * Math.max(t - 0.005, 0);
+        return { t, w1, roll1: 1 / w1 };
+    });
+
+    it("averages the speed and the turn over a fixed span after the strike", () => {
+        const r = strikerRead(samples, 0.005, [10, 20]);
+        expect(r.w1).toBeCloseTo(2.5, 3);
+        expect(r.roll1).toBeCloseTo(1 / 2.5, 3);
+    });
+
+    it("reads a run that ends inside the span to its end, and one that ends before it at its last sample", () => {
+        const inside = samples.filter((s) => s.t <= 0.017);
+        expect(strikerRead(inside, 0.005, [10, 20]).w1).toBeCloseTo(2.1, 2);
+        const before = samples.filter((s) => s.t <= 0.01);
+        expect(strikerRead(before, 0.005, [10, 20])).toEqual({
+            w1: before[before.length - 1]?.w1,
+            roll1: before[before.length - 1]?.roll1,
+        });
+        expect(strikerRead([], 0, [10, 20]).w1).toBeNaN();
     });
 });

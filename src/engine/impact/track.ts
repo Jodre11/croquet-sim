@@ -605,7 +605,8 @@ export interface PreparedTrack {
     readonly bottom: HandGains;
     /**
      * The path re-anchored at the departure (flat push design, amendment 6; roll launch design §3.1): from `at` (s) on, the plan runs at `rate`
-     * (≤ 1) of its own pace from `at`, moved by `by` (m), so the hands carry on from where the head is, no faster.
+     * (≤ 1) of its own pace from `at`, moved by `by` (m), so the hands carry on from where the head is, no faster but
+     * for a catch-up (CATCH_UP_SHARE).
      */
     readonly anchor?: Anchor;
 }
@@ -627,7 +628,9 @@ export interface Anchor {
  * The re-timed finish's clock (soft follow-through design §2.4): from `at` (s, the finish's start) the warped plan runs
  * at k(t) = k₀ + (k − k₀)·g(x) of its rate, x = (t − at)/ease and g the minimum-jerk ramp, and at `k` from at + ease.
  * k₀ is 1, or, after a `prior` clock (the departure's; hands after the strike design §2), that clock's rate at `at`,
- * the prior then reading the times before `at`. `departure` marks the departure's clock, which the finish's re-time follows.
+ * the prior then reading the times before `at`. `departure` marks the departure's clock, which the finish's re-time
+ * follows, and `catchUp` one whose hands speed the head back up after the strike (CATCH_UP_SHARE), or have done, so k
+ * may pass 1.
  */
 export interface FinishClock {
     readonly at: number;
@@ -635,6 +638,7 @@ export interface FinishClock {
     readonly ease: number;
     readonly prior?: FinishClock;
     readonly departure?: boolean;
+    readonly catchUp?: boolean;
 }
 
 /**
@@ -1461,6 +1465,98 @@ export function reanchor(track: PreparedTrack, head: MalletHead, state: HeadStat
 const RETIME_STEP = 1e-3;
 
 /**
+ * The catch-up (gap register, "The hands catch up after the strike"): on Gugan's film the head slows for 6 to 8 ms
+ * from the strike, then speeds up again behind the ball, winning back a share of the speed the strike took from it.
+ * The share the hands aim to win back: the head wins back 0.17 to 0.53 of it on film, more the harder the stroke, and
+ * 0.3 matches the filmed striker's balls best; the head lags the hands, so this is not the head's own share.
+ */
+export const CATCH_UP_SHARE = 0.3;
+
+/** How long (s) the catch-up takes to reach its pace: with CATCH_UP_END, the head's peak on film. */
+export const CATCH_UP_EASE = 0.02;
+
+/** When the catch-up ends (s after the hands' path restarts): on film the head peaks 20 to 24 ms from the strike. */
+export const CATCH_UP_END = 0.022;
+
+/**
+ * The slowed head's pace (m/s) at and below which there is no catch-up, and at and above which it is whole: a soft
+ * shot's player brakes (the user's ruling). From the soft-shot brake's speed (integrate.ts's SOFT_BRAKE_SPEED) to twice
+ * it; the upper end is unsourced (assumption). Without the fade a soft pass roll runs up to 1.7 times as far.
+ */
+const CATCH_UP_SOFT = [1.2, 2.4] as const;
+
+/**
+ * The largest pace c (m/s) with c ≤ ballPace(from + travel/c), at which the head covers `travel` (m) from `from` (s)
+ * without outpacing the ball: found from `first`, the ball's pace at `from`, by fixed point (each step lowers it),
+ * floored at half of it.
+ */
+function followingPace(ballPace: (t: number) => number, first: number, from: number, travel: number): number {
+    let c = first;
+    for (let i = 0; i < 100 && c > 0.5 * first; i++) {
+        const next = Math.min(c, ballPace(from + travel / c));
+        if (c - next < 1e-9) {
+            break;
+        }
+        c = next;
+    }
+    return Math.max(c, 0.5 * first);
+}
+
+/** The head's travel (m) along aim on `track` over [from, to] (s), and its fastest pace (m/s), read every RETIME_STEP. */
+function headRun(
+    track: PreparedTrack,
+    head: MalletHead,
+    from: number,
+    to: number,
+): { readonly travel: number; readonly fastest: number } {
+    const { aim } = track.arc;
+    const along = (t: number): number => dot(headOnPath(track, head, t).position, aim);
+    let fastest = 0;
+    for (let t = from; t <= to; t += RETIME_STEP) {
+        fastest = Math.max(fastest, dot(headOnPath(track, head, t).velocity, aim));
+    }
+    return { travel: along(to) - along(from), fastest };
+}
+
+/**
+ * `track` with its catch-up ended at real time t: its clock eased, over CATCH_UP_EASE, from the rate it runs at to the
+ * one that holds the head to the striker's ball's pace as it now is (`ballPace`, as retimeFinish's) through the rest of
+ * the push, and no faster than the catch-up aimed at: a ball sent far ahead does not hurry the hands on. Unchanged where
+ * the hands are not catching up.
+ */
+export function endCatchUp(
+    track: PreparedTrack,
+    head: MalletHead,
+    ballPace: (t: number) => number,
+    t: number,
+): PreparedTrack {
+    const { anchor, push } = track;
+    const prior = anchor?.finish;
+    if (anchor === undefined || prior?.catchUp !== true || push === null || push.end === null) {
+        return track;
+    }
+    const bare: PreparedTrack = { ...track, anchor: { ...anchor, finish: undefined } };
+    const from = finishClockAt(prior, t).s;
+    const to = Math.max(anchoredTime(bare, push.end), from + CATCH_UP_EASE);
+    const first = ballPace(t);
+    if (!Number.isFinite(to) || !(first > 0)) {
+        return track;
+    }
+    const { travel, fastest } = headRun(bare, head, from, to);
+    if (!(fastest > 0) || !(travel > 0)) {
+        return track;
+    }
+    // The first clock's rate is the one the catch-up aimed at; below 1 it was the ball's at that instant, not an aim.
+    let begun = prior;
+    while (begun.prior !== undefined) {
+        begun = begun.prior;
+    }
+    const k = Math.min(Math.max(begun.k, 1), followingPace(ballPace, first, t, travel) / fastest);
+    const clock: FinishClock = { at: t, k, ease: CATCH_UP_EASE, departure: true, catchUp: true, prior };
+    return { ...track, anchor: { ...anchor, finish: clock } };
+}
+
+/**
  * The finish of a re-anchored `track` re-timed so that the head never outpaces the striker's ball (soft follow-through
  * design §2.4, the user's ruling of 2026-11-20). `ballPace(t)` is that ball's along-aim pace (m/s) at real time t, as
  * phase 2 carries it on. From the finish's start t_f (the warped plan's push end), the head travels D along aim to
@@ -1470,7 +1566,9 @@ const RETIME_STEP = 1e-3;
  * re-timed, or where k would be 1. `start` (s of real time), where given and before the finish's start, moves t_f
  * back to it and reads the push alone, to its end (hands after the strike design §2): a departure's clock. A track
  * with a departure's clock is re-timed once more at the finish, the plan's pace read without that clock, the rate eased
- * from the departure's to the finish's own k (at most 1).
+ * from the departure's to the finish's own k (at most 1). With `catchUp`, a departure's hands also win back
+ * CATCH_UP_SHARE of the pace the strike took, k = 1 + share·(1/rate − 1) over CATCH_UP_EASE, the ball outpaced or not
+ * until endCatchUp; it fades out over CATCH_UP_SOFT.
  */
 export function retimeFinish(
     track: PreparedTrack,
@@ -1478,6 +1576,7 @@ export function retimeFinish(
     ballPace: (t: number) => number,
     start?: number,
     ballRest?: RestingBall,
+    catchUp = false,
 ): PreparedTrack {
     const { anchor, push } = track;
     if (
@@ -1495,7 +1594,6 @@ export function retimeFinish(
     if (prior !== undefined && (prior.departure !== true || start !== undefined)) {
         return track;
     }
-    const { aim } = track.arc;
     const pushEnd = anchoredTime(track, push.end);
     const early = prior === undefined && start !== undefined && start < pushEnd;
     const from = early ? (start as number) : pushEnd;
@@ -1519,12 +1617,7 @@ export function retimeFinish(
             return { ...track, anchor: { ...anchor, finish: stop } };
         }
     }
-    const along = (t: number): number => dot(headOnPath(bare, head, t).position, aim);
-    const travel = along(span.to) - along(span.from);
-    let fastest = 0;
-    for (let t = span.from; t <= span.to; t += RETIME_STEP) {
-        fastest = Math.max(fastest, dot(headOnPath(bare, head, t).velocity, aim));
-    }
+    const { travel, fastest } = headRun(bare, head, span.from, span.to);
     if (!(fastest > 0) || !(travel > 0)) {
         return track;
     }
@@ -1532,16 +1625,15 @@ export function retimeFinish(
     if (!(first > 0)) {
         return track;
     }
-    let c = first;
-    for (let i = 0; i < 100 && c > 0.5 * first; i++) {
-        const next = Math.min(c, ballPace(from + travel / c));
-        if (c - next < 1e-9) {
-            break;
-        }
-        c = next;
+    const held = Math.min(1, followingPace(ballPace, first, from, travel) / fastest);
+    const [soft, hard] = CATCH_UP_SOFT;
+    const x = catchUp && early && anchor.rate > 0 ? Math.min(Math.max((fastest - soft) / (hard - soft), 0), 1) : 0;
+    if (x > 0) {
+        const k = held + (1 + CATCH_UP_SHARE * (1 / anchor.rate - 1) - held) * x * x * (3 - 2 * x);
+        const ease = k > 1 ? CATCH_UP_EASE : push.finish.ease;
+        return { ...track, anchor: { ...anchor, finish: { at: from, k, ease, departure: true, catchUp: true } } };
     }
-    c = Math.max(c, 0.5 * first);
-    const k = Math.min(1, c / fastest);
+    const k = held;
     // A ball that has all but stopped leaves nothing to follow: the finish comes to rest, or its clock would crawl on.
     if (!early && k < CRAWL) {
         const rest: FinishClock = { at: from, k: 0, ease: push.finish.ease };

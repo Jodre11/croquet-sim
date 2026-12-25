@@ -25,6 +25,7 @@ import {
     pathAt,
     pitchAxis,
     prepareTrack,
+    retimeFinish,
     type Push,
     releaseOf,
     warpOf,
@@ -206,7 +207,12 @@ describe("the follow-through (design §4)", () => {
         const { at, rate } = result.anchor as { at: number; rate: number };
         const speed = rate * dot(headOnPath(track, contact.head, at).velocity, track.arc.aim);
         const warp = warpOf(track, contact.head, at, speed);
-        const freed = anchoredTime({ ...track, anchor: { at, rate, by: ZERO, warp } }, push.freed as number);
+        // The hands' catch-up (engine 0.64.0; was the re-anchored plan alone): the ball is far ahead throughout, so the
+        // clock runs at the catch-up's rate to the push's end and at the plan's from there.
+        const anchored = { ...track, anchor: { at, rate, by: ZERO, warp } };
+        const ahead = () => 10;
+        const up = retimeFinish(anchored, contact.head, ahead, at, undefined, true);
+        const freed = anchoredTime(retimeFinish(up, contact.head, ahead), push.freed as number);
         expect(follow.finish).toBeGreaterThan(handsApex(push) as number);
         expect(follow.finish).toBeGreaterThanOrEqual(freed);
         expect(follow.finish - freed).toBeLessThan(1e-3);

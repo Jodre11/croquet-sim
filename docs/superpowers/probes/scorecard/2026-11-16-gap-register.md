@@ -2143,3 +2143,79 @@ The user kept 36° on 2026-12-23, when it had just stopped passing; this ruling 
 **Next, the striker's ball in the long pass rolls.** On film it gains 0.8 to 0.9 m/s after 5 ms (C10P 2.18 → 2.96,
 C25P 3.90 → 4.82) and stays low; the model gives it too much at first, then 0.1 to 0.2, overspins it, and has it 7 to
 12 mm too high. A flatter descent does not cure C25P (share 0.15: 105%, 4.21 m/s).
+
+## The hands catch up after the strike (2026-12-25, engine 0.64.0)
+
+**Cause.** On film the head slows for 6 to 8 ms from the strike, then speeds up again behind the ball until 20 to 24 ms.
+The model's hands kept the slowed pace, so the face let go of the ball early in the long rolls, and the ball ran on
+overspun and high. Forward speed of the head (m/s) and the share of the speed the strike took that it wins back:
+
+| | Before | Lowest | Peak | Share |
+|---|---|---|---|---|
+| C3H | 3.74 | 0.84 | 1.37 | 0.18 |
+| C1F | 1.26 | 0.46 | 0.69 | 0.29 |
+| C3F | 2.79 | 0.89 | 1.57 | 0.36 |
+| C10F | 5.10 | 1.18 | 2.86 | 0.43 |
+| C25F | 8.24 | 2.54 | 5.31 | 0.49 |
+| C3P | 3.11 | 1.23 | 1.70 | 0.25 |
+| C10P | 5.22 | 2.18 | 3.38 | 0.39 |
+| C25P | 8.85 (Gugan's U) | 3.22 | 6.20 | 0.53 |
+
+C10F's lowest is read at 6 ms: its readings at 8 and 10 ms (−0.30 and 0.14 m/s) are taken as tracking errors.
+
+**Adopted.** Where the hands' path restarts after the strike they win back `CATCH_UP_SHARE` (0.3) of the pace it took,
+over `CATCH_UP_EASE` (20 ms). The catch-up ends `CATCH_UP_END` (22 ms) later, or once the face has parted by
+`CATCH_UP_GAP` (1 mm); from there the head eases to the ball's pace, but no
+faster than the catch-up aimed at, and is held to it as before. It fades out of soft
+shots (none with the slowed head below 1.2 m/s, whole from 2.4) and does not reach a braked stroke.
+
+**The card now reads every roll's striker's ball at one time**, the film's 10 to 20 ms after the strike (`readTimes`). It
+read w₁ and Ω₁ where the impact ended, which varies by roll. Re-read so, engine 0.63.0's objective is 4.83, not 4.74
+(card `2026-12-25-rolls-read-10-20`); the comparison below is with that card.
+
+Against the film (the matched runs; film, 0.63.0, 0.64.0):
+
+| | w₁, m/s | Ω₁, % | Height at 20 ms, mm |
+|---|---|---|---|
+| C10F | 2.69, 2.71, 2.92 | 91, 102, 88 | 4.8, 7.8, 4.9 |
+| C25F | 4.51, 4.10, 4.54 | 87, 94, 76 | 10.4, 18.3, 13.5 |
+| C10P | 2.96, 2.82, 3.05 | 97, 106, 91 | 0.8, 7.6, 4.9 |
+| C25P | 4.82, 4.31, 4.76 | 85, 106, 87 | 3.8, 15.9, 10.4 |
+
+C3F and C3P barely change. Over the four long rolls the rms miss falls from 7.4 to 4.6% in w₁, 13 to 7 points in Ω₁ and
+8.1 to 4.2 mm in height.
+
+- **Card `2026-12-25-catch-up`:** objective 4.83 → 4.69; pass, near, miss 132, 35, 22 → 130, 39, 20. The pass roll's
+  ratio is 0.974 (was 0.983), the full roll's 1.04, the half roll's 1.87.
+- **Better:** C10P's Ω₁ (113 → 100% against 87) and striker's travel (9.1 → 11.0 m against 10.35), C25P's Ω₁ (113 → 97
+  against 78) and w₁/U (0.458 → 0.491 against 0.557), C10F's w₁/U (0.520 → 0.565 against 0.569) and Ω₁.
+- **Worse by a band:** C25F's w₁/U (0.490 → 0.546 against 0.501; the film's own is 0.54) and Ω₁ (95 → 76% against 90);
+  C10P's w₁/U (0.513 → 0.547 against 0.520; the film's 0.57); C10F's striker's travel (9.6 → 10.3 m against 8.49).
+- **Playability:** the soft sweep keeps its 177 of 180 with the same three exceptions, and two plays move, by 1 to 2 cm;
+  no late hit (`late-hit/2026-12-25-catch-up.txt`).
+
+**Tried and dropped**
+
+- **Aiming at a multiple of the ball's pace** (up to twice it, read as the path restarts; card
+  `2026-12-24-catch-up-fades-in`, made with a switch since removed). At Gugan's speeds the long pass rolls' ball has just
+  given its speed to the croqueted ball at that instant, so the aim fell below the head's own pace and the catch-up never
+  began: C10P and C25P did not change, on the card or on the lawn, and C10F's striker's ball ran 12.4 m.
+- **A share of 0.4 or 0.5:** C10F's w₁ passes the film's by 12 and 14%, C10P's by 5 and 8%. **Over 30 ms at 0.4 or
+  0.5:** C25P is a fault.
+- **No fade in soft shots:** the pass roll at power 0.4 runs 1.15 m, not 0.68, and at 0.9 is a fault.
+- **No end at a parting:** C10P's ratio goes to 1.14 (0.93 with it).
+- **A softer hold in the strike** (`strikePitchPeriod` 40 or 80 ms; cards `2026-12-24-yield-hold-40`, `-80`, without a
+  catch-up): the pass roll stops passing (1.04, 1.10), against the user's ruling. With the earlier catch-up, 40 ms came
+  closest of all to the film's w₁, but the pass roll again stood at 1.04.
+
+**Assumptions**
+
+- 0.3 is the hands' share, not the head's: the head lags them. It is chosen by outcome within the film's range, and one
+  value serves every speed though the film's share grows with it.
+- The 1 mm and the fade's upper end (2.4 m/s) are unsourced and chosen by outcome, so the catch-up's values sit in the
+  engine and not in `reference/`.
+- During the catch-up the head may briefly outpace the ball, as on film (C25P 6.2 against 5.1 m/s at 22 ms). The ruling
+  that the follow-through never outpaces the ball holds from its end.
+
+**Still open:** the ball gets its speed too early (w₁ about 15% high at 2.5 to 5 ms); C25F's spin is now too low; the
+long passes' balls still stand 4 to 7 mm too high at 20 ms.

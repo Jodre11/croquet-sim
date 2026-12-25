@@ -126,6 +126,8 @@ import {
     releaseLift,
     retimeFinish,
     brakedAt,
+    CATCH_UP_END,
+    endCatchUp,
     brakeLate,
     type RestingBall,
     releaseOf,
@@ -204,6 +206,13 @@ export const RESTART_HOLD = 0.0005;
  * 1.25 ms misses the filmed striker's speeds by much the same (gap register, 2026-12-24).
  */
 export const YIELD_AFTER = 0.001;
+
+/**
+ * How far (m) clear of the striker's ball the face is once a confirmed parting ends the hands' catch-up early
+ * (endCatchUp): hands that go on speeding up a head that is off the ball hit it again. Unsourced; chosen by outcome (gap
+ * register, "The hands catch up after the strike").
+ */
+export const CATCH_UP_GAP = 0.001;
 
 /**
  * Depth (m) below the turf plane past which a head with the head–turf pair raises `impact-head-deep` (P2b.2b.2b.3
@@ -1225,7 +1234,8 @@ export function departing(ball: BallState, head: HeadState, normal: Vec3, R: num
  * `played` restarted from the head as the strike leaves it at `t` (roll launch design §3.1d), its clock then slowed so
  * that the head never outpaces the ball it has sent, whose along-aim `pace` this is, from there on and not only through
  * the finish (hands after the strike design §2); the finish's own re-time follows at the push's end. The ball's rest is
- * not read here: the push that follows drives it on (soft brake design §2).
+ * not read here: the push that follows drives it on (soft brake design §2). The hands first win back some of the pace the
+ * strike took, until the catch-up ends (CATCH_UP_SHARE).
  */
 function restartPath(
     played: PreparedTrack,
@@ -1234,7 +1244,7 @@ function restartPath(
     pace: ReturnType<typeof strikerPace>,
     t: number,
 ): PreparedTrack {
-    return retimeFinish(reanchor(played, head, state, t), head, pace, t);
+    return retimeFinish(reanchor(played, head, state, t), head, pace, t, undefined, true);
 }
 
 /**
@@ -1269,6 +1279,9 @@ function strokeOnce(
     // first step the re-anchored plan reaches its push's end, or at the impact's end if that comes first.
     let timed = false;
     let looked = -Infinity;
+    // Whether the hands' catch-up has ended (endCatchUp), and the parting it last ended at, if at one.
+    let caughtUp = false;
+    let caughtAt: number | null = null;
     const cap = options.cap ?? (plan.kind === "force" ? IMPACT_CAP : plan.arc.contactAt + TRACK_IMPACT_CAP);
     const R = ball.radius;
     const ballInertia = 0.4 * ball.mass * R * R;
@@ -1423,6 +1436,11 @@ function strokeOnce(
                     t,
                 );
             }
+            // The catch-up ends at CATCH_UP_END, the face on the ball or not, unless a parting ended it first (below).
+            if (!caughtUp && played?.anchor?.finish?.catchUp === true && t >= played.anchor.at + CATCH_UP_END) {
+                caughtUp = true;
+                played = endCatchUp(played, head, strikerPace(setup, balls, grip.striker, played.arc.aim, t), t);
+            }
             hand = handLoad(played ?? plan, state, head, t, grip, dt);
             drive = hand.force;
             headTorque = hand.torque;
@@ -1536,6 +1554,24 @@ function strokeOnce(
                     } else if (played !== null) {
                         const pace = strikerPace(setup, balls, grip.striker, played.arc.aim, t);
                         played = restartPath(played, head, state, pace, t);
+                    }
+                } else if (
+                    opened !== null &&
+                    opened.p === p &&
+                    opened.from !== caughtAt &&
+                    p.closure === null &&
+                    t - opened.from >= RESTART_HOLD - dt / 2 &&
+                    played?.anchor?.finish?.catchUp === true
+                ) {
+                    // A confirmed parting ends the catch-up once the face is CATCH_UP_GAP clear or its time is up, and
+                    // each later one reads the ball's pace afresh: the contact between has changed it.
+                    const { aim } = played.arc;
+                    const ball = (balls[pair.b] as BallState).position;
+                    const clear = headBallContact(state, head, sub(ball, scale(aim, CATCH_UP_GAP)), R) === null;
+                    if (clear || t >= played.anchor.at + CATCH_UP_END) {
+                        caughtUp = true;
+                        caughtAt = opened.from;
+                        played = endCatchUp(played, head, strikerPace(setup, balls, grip.striker, aim, t), t);
                     }
                 }
                 // Off the ball: the press stops from the next step (pushIntent).
