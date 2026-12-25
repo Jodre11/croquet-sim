@@ -117,13 +117,13 @@
         "note": "Unsourced; fitted by the card. The natural period of the push's pitch hold, the hands' couple holding the shaft's pitch about the top hand from contact to the path's restart: K_p = I_P·(2π/T)², C_p = 2ζ·sqrt(K_p·I_P), ζ handCouplingDampingRatio, held to holdFirmness times strikeGripFactor times the grip's couple. The user's account: the grip firms through the strike, as a player tightens at impact. Landed at handCouplingPeriod's 0.08 s with no change to any shot; set to the sweep's best, 0.020 s (cards 2026-11-22-strike-pitch-*, objective 4.76 against 5.13), provisionally, for the user's review of the results. Bounds: handCouplingPeriod's lower bound, and the swing's ruled 0.08 s, fixed: the hold no firmer than the swing; a fit there rejects the firming."
     },
     "strikeGripFactor": {
-        "value": 1.25,
+        "value": 1,
         "unit": "1",
         "bounds": [1, 2],
-        "source": "Gap register G2, 'the hold's limit' (docs/superpowers/probes/scorecard/2026-11-16-gap-register.md), 2026-11-22",
+        "source": "Gap register G2, 'the hold's limit', and 'The grip no longer firms in the strike' (docs/superpowers/probes/scorecard/2026-11-16-gap-register.md), 2026-11-22 and 2026-12-25",
         "provenance": "derived",
         "provisional": "placeholder",
-        "note": "Unsourced; chosen from the card. How much the hands' grip firms through the strike: the push's pitch hold may reach this times holdFirmness times the grip's couple (gripCouple, whose firmness factor min(γ_T, g_B) is itself a placeholder). At 1 the hold's couple saturated on the long rolls and only the short ones answered a firmer hold; 1.25 brings every full and pass roll's L2/L1 within 0.4 z of Gugan 4 Table 6, and 2 turns C25P into a push (the face on the ball for 37 ms). 1.25 rather than 1.5 (much the same ratios) for the margin from that push. Bounds: no firming, and the push."
+        "note": "Unsourced; chosen by outcome. 1, no firming, since engine 0.65.0 (was 1.25): on Gugan's film the firmer hold gave the striker's ball its speed too early, and 1 is the least at which the default pass roll still passes (ratio 0.989). How much the hands' grip firms through the strike: the push's pitch hold may reach this times holdFirmness times the grip's couple (gripCouple, whose firmness factor min(γ_T, g_B) is itself a placeholder). Before the hands caught up after the strike (engine 0.64.0), at 1 the hold's couple saturated on the long rolls and only the short ones answered a firmer hold; 1.25 brought every full and pass roll's L2/L1 within 0.4 z of Gugan 4 Table 6, and 2 turned C25P into a push (the face on the ball for 37 ms). Bounds: no firming, and the push."
     },
     "armMass": {
         "value": 1.081,

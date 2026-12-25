@@ -214,10 +214,11 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Relaxing turf (engine 0.61.0): 1.0184 (was 1.0327).
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0459 (was 1.0184).
         // The hands' catch-up (engine 0.64.0): 1.0447 (was 1.0459).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0447, 4);
+        // The grip no longer firms in the strike (engine 0.65.0): 1.1906 (was 1.0447).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1906, 4);
     });
 
-    it("plays the half roll's text book at its canonical power at ratio 1.872", () => {
+    it("plays the half roll's text book at its canonical power at ratio 1.880", () => {
         // Shapes design §8, ruling 15: the half roll's hold firmness, 0.1, is bisected to ratio 2.0 (was 1.041 at the
         // grip's whole couple, the striker's ball driven on too far). Hands-from-lean design §4: the bottom hand half
         // the shaft down (was 0.42 m), the hold kept, not refitted; the ratio 2.099 (was 2.0).
@@ -240,7 +241,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Hands from the film (engine 0.60.0): the bottom hand at 0.57 of the shaft, 1.737 (was 1.677).
         // Relaxing turf (engine 0.61.0): 1.877 (was 1.737).
         // The hands' catch-up (engine 0.64.0): 1.872 (was 1.877).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.872, 3);
+        // The grip no longer firms in the strike (engine 0.65.0): 1.880 (was 1.872).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.88, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, just passing", () => {
@@ -281,7 +283,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0365 (was 1.0455), still just short of passing.
         // Lean 38.5° (engine 0.63.0, user ruling 2026-12-24: it must pass, if only just): 0.9825 (was 1.0365 at 36°).
         // The hands' catch-up (engine 0.64.0): 0.9742 (was 0.9825), still passing.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9742, 4);
+        // The grip no longer firms in the strike (engine 0.65.0): 0.9890 (was 0.9742), passing by a hair.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.989, 4);
     });
 
     it(
@@ -305,7 +308,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             // Relaxing turf (engine 0.61.0): 1.377 (was 1.314).
             // Yielding hands and the steeper descent (engine 0.62.0): 1.326 (was 1.377).
             // The hands' catch-up (engine 0.64.0): 1.297 (was 1.326).
-            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.297, 3);
+            // The grip no longer firms in the strike (engine 0.65.0): 1.328 (was 1.297).
+            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.328, 3);
             expect(sample.firmness).toBe(defaultProfile.shape["full-roll"].holdFirmness);
         },
     );
