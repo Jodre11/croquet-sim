@@ -215,10 +215,11 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0459 (was 1.0184).
         // The hands' catch-up (engine 0.64.0): 1.0447 (was 1.0459).
         // The grip no longer firms in the strike (engine 0.65.0): 1.1906 (was 1.0447).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1906, 4);
+        // The hands let the ball go (engine 0.66.0): 1.1441 (was 1.1906).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1441, 4);
     });
 
-    it("plays the half roll's text book at its canonical power at ratio 1.880", () => {
+    it("plays the half roll's text book at its canonical power at ratio 1.864", () => {
         // Shapes design §8, ruling 15: the half roll's hold firmness, 0.1, is bisected to ratio 2.0 (was 1.041 at the
         // grip's whole couple, the striker's ball driven on too far). Hands-from-lean design §4: the bottom hand half
         // the shaft down (was 0.42 m), the hold kept, not refitted; the ratio 2.099 (was 2.0).
@@ -242,7 +243,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Relaxing turf (engine 0.61.0): 1.877 (was 1.737).
         // The hands' catch-up (engine 0.64.0): 1.872 (was 1.877).
         // The grip no longer firms in the strike (engine 0.65.0): 1.880 (was 1.872).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.88, 3);
+        // The hands let the ball go (engine 0.66.0): 1.864 (was 1.880), its follow-through length 0 (was 0.2 s).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.864, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, just passing", () => {
@@ -284,7 +286,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // Lean 38.5° (engine 0.63.0, user ruling 2026-12-24: it must pass, if only just): 0.9825 (was 1.0365 at 36°).
         // The hands' catch-up (engine 0.64.0): 0.9742 (was 0.9825), still passing.
         // The grip no longer firms in the strike (engine 0.65.0): 0.9890 (was 0.9742), passing by a hair.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.989, 4);
+        // The hands let the ball go (engine 0.66.0): 0.9587 (was 0.9890).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9587, 4);
     });
 
     it(
@@ -309,7 +312,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             // Yielding hands and the steeper descent (engine 0.62.0): 1.326 (was 1.377).
             // The hands' catch-up (engine 0.64.0): 1.297 (was 1.326).
             // The grip no longer firms in the strike (engine 0.65.0): 1.328 (was 1.297).
-            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.328, 3);
+            // The hands let the ball go (engine 0.66.0): 1.359 (was 1.328).
+            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.359, 3);
             expect(sample.firmness).toBe(defaultProfile.shape["full-roll"].holdFirmness);
         },
     );
@@ -345,7 +349,8 @@ describe("the map's found firmness (firmness design §5, A7 item 4)", () => {
         // Hands from the film (engine 0.60.0): the top hand lower at a tap, 0.9872 (was 1.0909), just under the band 1.0–1.2.
         // Relaxing turf (engine 0.61.0): 1.0712 (was 0.9872), inside the band 1.0–1.2.
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0610 (was 1.0712), still inside the band.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.061, 4);
+        // The hands let the ball go (engine 0.66.0): 1.0601 (was 1.0610).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0601, 4);
         expect(sample.followCap).toBe(false);
     });
 
@@ -419,6 +424,8 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
             // Yielding hands and the steeper descent (engine 0.62.0): re-pinned (was ratio 1.4678
             // on the 10 s lawn, impulse 0.3877 N·s): ratio 1.4358, impulse 0.3928 N·s.
             // The hands' catch-up (engine 0.64.0): re-pinned (was ratio 1.4358 on the 10 s lawn): ratio 1.4342.
+            // The hands let the ball go (engine 0.66.0): re-pinned (was ratio 1.4342 on the 10 s lawn, impulse 0.3932
+            // N·s): ratio 1.4332, impulse 0.3928 N·s.
             vi.mocked(simulateFreeMotion).mockClear();
             const sample = playSample("full-roll", textBook("full-roll"), 1, MAP_LAWNS);
             const rolled = vi
@@ -430,14 +437,14 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
                 klass: null,
                 reason: null,
                 byLawn: {
-                    6: { range: 1.2554229491429396, ratio: 1.3523049207008966, splitAtRest: 0 },
-                    10: { range: 2.4932900612827353, ratio: 1.4342405460235155, splitAtRest: 2.279855831598009e-14 },
-                    14: { range: 4.180573970991134, ratio: 1.464471452071595, splitAtRest: 2.3794814706467252e-14 },
+                    6: { range: 1.2562318221167956, ratio: 1.3514341873828022, splitAtRest: 0 },
+                    10: { range: 2.495067019682068, ratio: 1.433219096192783, splitAtRest: 2.278232144163055e-14 },
+                    14: { range: 4.183656437571599, ratio: 1.4633924475270255, splitAtRest: 2.3777282979802902e-14 },
                 },
                 strokeEffort: 32.65928293975887,
                 pushEffort: 100,
                 coupleShare: 0.010504421856677472,
-                pushImpulse: 0.39323300000000355,
+                pushImpulse: 0.39277200000000373,
                 effectVerdicts: { shipped: false, contactOnly: false },
                 followCap: false,
                 followSlip: false,

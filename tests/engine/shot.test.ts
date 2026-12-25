@@ -921,8 +921,13 @@ describe("the head's turf contact after the strike (P2b.2b.2b.3; user ruling 202
         // two touches part for 0.70 ms, more than the 0.5 ms hold, so the path restarts at 1.19 ms, rate 0.446. As at
         // the departure's re-anchor, the impact ends by itself at 20.0 ms before the head meets the turf, and the
         // follow-through takes the turf over, yielding it and passing the depth limit, to a finish at 27.54 ms.
+        // The hands let the ball go (engine 0.66.0; was no head–turf contact in the impact): the path restarts 1 ms from
+        // the departure, as every stroke's but a check's, so the head reaches the turf at 19.53 ms, in the impact's last
+        // millisecond (it ends at 20.25 ms), and the follow-through takes it over from there.
         const stroke = trajectory as SwingTrajectory;
-        expect(impact.timeline["head/turf"] ?? []).toEqual([]);
+        const met = impact.timeline["head/turf"] ?? [];
+        expect(met).toHaveLength(1);
+        expect((met[0] as { start: number }).start).toBeGreaterThan(impact.duration - 1e-3);
         expect(stroke.finish).toBeGreaterThan(stroke.impactEnd);
         expect(stroke.flags).toEqual(["follow-turf-yield", "follow-head-deep"]);
     }, 60_000);

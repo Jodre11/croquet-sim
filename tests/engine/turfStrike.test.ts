@@ -147,7 +147,7 @@ describe("the follow-through's flags (P2b.2b.2b.3 design §4.6)", () => {
         // push and the finish, some 0.12 m by their rest, and press the head into the turf once the impact has ended.
         // Shapes design §8: the shot's own reach keeps 0.15 m, now the half roll's preset pushes only 0.05 m; and its
         // hold stays the grip's whole couple (ruling 15), now the half roll's preset holds at 0.1.
-        const setup = shot(FOLLOW.type, FOLLOW.speed, { handReach: 0.15, holdFirmness: 1 }, LIFTED);
+        const setup = shot(FOLLOW.type, FOLLOW.speed, { handReach: 0.15, holdFirmness: 1, followThrough: 0.2 }, LIFTED);
         const contact = buildContact(setup, WORLD);
         const drive = contact.drive as TrackDrive;
         const arc = { ...drive.arc, lowPoint: DIP_AHEAD * drive.arc.handReach, handArcRadius: DIP_RADIUS };
@@ -162,11 +162,14 @@ describe("the follow-through's flags (P2b.2b.2b.3 design §4.6)", () => {
         // 1.36 s, yields the turf, digs past HEAD_DEEP_LIMIT and saturates a hand on this narrowed arc's dip.
         // The hands' catch-up (engine 0.64.0; was no turf-yield in the impact): the quicker hands bring this arc's dip
         // to the turf at 86.1 ms, inside the impact, which now ends at 94.8 ms; the follow-through ends at 0.46 s.
-        expect(result.events.map((e) => e.kind)).toContain("turf-yield");
+        // The hands let the ball go (engine 0.66.0; was turf-yield in the impact): they follow the ball more slowly, so the
+        // dip reaches the turf only in the follow-through. The case keeps the 0.2 s follow-through it was written with.
+        expect(result.events.map((e) => e.kind)).not.toContain("turf-yield");
         // Measured while building it: the head digs past HEAD_DEEP_LIMIT too, and the finish still ends at rest.
         // Soft follow-through design §2.3 (was follow-grip-limit too): the finish no longer stretches below
         // FINISH_REF_PACE, so neither hand saturates on the dip.
-        expect(follow.flags).toEqual(["follow-turf-yield", "follow-head-deep"]);
+        // Engine 0.66.0: a hand saturates on this built arc's dip again, once the head is dug in.
+        expect(follow.flags).toEqual(["follow-turf-yield", "follow-head-deep", "follow-grip-limit"]);
         // The slowed follow-through, dug in to 1.36 s, takes about 100 s beside other files (was 60 s).
     }, 300_000);
 });

@@ -189,8 +189,9 @@ export const IMPACT_CAP = 0.06;
 export const TRACK_IMPACT_CAP = 0.45;
 
 /**
- * How long (s) the striker's face–ball pair stays open, in one interval, after a departing parting before the hands'
- * path restarts from the head (roll launch design §3.1d, amendment 6; the user's "Confirmed parting", 2026-11-16).
+ * How long (s) the striker's face–ball pair stays open, in one interval, for its parting to be confirmed: a check's
+ * hands' path then restarts from the head (roll launch design §3.1d, amendment 6; the user's "Confirmed parting",
+ * 2026-11-16; other strokes' restart is YIELD_AFTER's), and a catch-up can end.
  * Numerical, not physical: it separates the partings the strike closes again (at the reference values Table 6's
  * longest, C3H's, 0.39 ms) from the gaps before Gugan's second contact (C25P's 0.76 ms the shortest), the restart
  * confirmation design (gap G2, 2026-11-17). Its first value, 1 ms, lay inside the second range and let the hands
@@ -200,10 +201,12 @@ export const RESTART_HOLD = 0.0005;
 
 /**
  * How long (s) after the striker's ball first starts to leave the face the hands give up a plan the strike has slowed
- * the head from, whether or not the face has parted (yielding hands, the user's ruling 2026-12-24). Without it a face
- * that stays on the ball never restarts the path, and the arms haul the head back to its pace before the strike with
- * the ball on it (C10F at the filmed descent, up to 180 N). Unsourced; chosen by outcome, and any value from 0.6 to
- * 1.25 ms misses the filmed striker's speeds by much the same (gap register, 2026-12-24).
+ * the head from, whether or not the face has parted (yielding hands, the user's ruling 2026-12-24): in every stroke but
+ * a check, whose path restarts at its confirmed parting. Without it a face that stays on the ball never restarts the
+ * path, and the arms haul the head back to its pace before the strike with the ball on it (C10F at the filmed descent,
+ * up to 180 N). Until engine 0.66.0 a parting held for RESTART_HOLD restarted these strokes too, sooner: a gap that
+ * lasts about that long made the full roll jump by a tenth between two powers. Unsourced; chosen by outcome, and any
+ * value from 0.6 to 1.25 ms misses the filmed striker's speeds by much the same (gap register, 2026-12-24).
  */
 export const YIELD_AFTER = 0.001;
 
@@ -1418,8 +1421,8 @@ function strokeOnce(
                     played = braked;
                 }
             }
-            // Hands that yield (YIELD_AFTER): a face that has not parted for good by now holds the ball, so the path
-            // restarts from the head as a confirmed parting would restart it. A check keeps its plan (below).
+            // Hands that yield (YIELD_AFTER): the path restarts from the head, parted from the ball or not. A check
+            // keeps its plan (below).
             if (
                 !restarted &&
                 played !== null &&
@@ -1509,11 +1512,10 @@ function strokeOnce(
                 // A tracked stroke latches a ball's first departure from the face (gate round 13 ruling, "Relax from
                 // first departure", 2026-10-12; on every tracked stroke, roll launch design §3.1): the first step a
                 // face–ball pair closed at the last step is open, with the ball moving away (departing). Any ball's
-                // counts; in every stroke the face meets the striker's first. There the hands' path is re-anchored to the head's place and pace (flat push
-                // design, amendment 6, moved from the parting) once that pair has stayed open RESTART_HOLD (roll launch
-                // design §3.1d, amendment 6): the hands stop chasing the plan the impact slowed the head from, read
-                // from the head as the strike leaves it, not at a parting the strike closes again. A replay re-latches
-                // at the same step, so it and the play it replaces follow one path.
+                // counts; in every stroke the face meets the striker's first. From it the hands' path restarts from the
+                // head (YIELD_AFTER, above); a check's once that pair has stayed open RESTART_HOLD (roll launch design
+                // §3.1d, amendment 6), not at a parting the strike closes again. A replay re-latches at the same step,
+                // so it and the play it replaces follow one path.
                 if (
                     tracked &&
                     pair.kind === "face-ball" &&
@@ -1528,32 +1530,26 @@ function strokeOnce(
                     opened.p === p &&
                     !restarted &&
                     p.closure === null &&
-                    t - opened.from >= RESTART_HOLD - dt / 2
+                    t - opened.from >= RESTART_HOLD - dt / 2 &&
+                    played !== null &&
+                    finishKind(played) === "check"
                 ) {
                     restarted = true;
                     // A check's share already fits its braking to the struck head (checkShare), so a check is not
-                    // re-anchored (roll launch design, amendment 3).
-                    if (played !== null && finishKind(played) === "check") {
-                        // A check keeps its plan, read through an anchor that changes nothing, so that it too never
-                        // outpaces the ball (hands after the strike design §2): a part brake's hands keep their share
-                        // of the pace through the push while the ball slows. Kept only where it slows the clock.
-                        const neutral: PreparedTrack = {
-                            ...played,
-                            anchor: { at: t, rate: 1, by: ZERO, warp: null },
-                        };
-                        // Its brake is late, read through the push (brakeLate below), not at the departure.
-                        const paced = retimeFinish(
-                            neutral,
-                            head,
-                            strikerPace(setup, balls, grip.striker, played.arc.aim, t),
-                            t,
-                        );
-                        if (paced !== neutral) {
-                            played = paced;
-                        }
-                    } else if (played !== null) {
-                        const pace = strikerPace(setup, balls, grip.striker, played.arc.aim, t);
-                        played = restartPath(played, head, state, pace, t);
+                    // re-anchored (roll launch design, amendment 3). It keeps its plan, read through an anchor that
+                    // changes nothing, so that it too never outpaces the ball (hands after the strike design §2): a
+                    // part brake's hands keep their share of the pace through the push while the ball slows. Kept only
+                    // where it slows the clock.
+                    const neutral: PreparedTrack = { ...played, anchor: { at: t, rate: 1, by: ZERO, warp: null } };
+                    // Its brake is late, read through the push (brakeLate above), not at the departure.
+                    const paced = retimeFinish(
+                        neutral,
+                        head,
+                        strikerPace(setup, balls, grip.striker, played.arc.aim, t),
+                        t,
+                    );
+                    if (paced !== neutral) {
+                        played = paced;
                     }
                 } else if (
                     opened !== null &&
@@ -1564,7 +1560,7 @@ function strokeOnce(
                     played?.anchor?.finish?.catchUp === true
                 ) {
                     // A confirmed parting ends the catch-up once the face is CATCH_UP_GAP clear or its time is up, and
-                    // each later one reads the ball's pace afresh: the contact between has changed it.
+                    // each later one reads the ball's pace afresh, to slow the hands with a slowed ball.
                     const { aim } = played.arc;
                     const ball = (balls[pair.b] as BallState).position;
                     const clear = headBallContact(state, head, sub(ball, scale(aim, CATCH_UP_GAP)), R) === null;
