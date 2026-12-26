@@ -66,7 +66,11 @@ describe("the hammer shot", () => {
 
     it("judges a steep hammer by the Laws, not as an ordinary stroke leaned too far", () => {
         for (const lean of [49, 62]) {
-            expect(hammer(lean, 1).sample.klass, `${lean}°`).toBe("unlawful");
+            const { sample } = hammer(lean, 1);
+            expect(sample.klass, `${lean}°`).toBe("unlawful");
+            // The effort is of the hardest stroke in the same stance, whose lean an ordinary stroke cannot have.
+            expect(sample.strokeEffort).toBeGreaterThan(0);
+            expect(sample.strokeEffort).toBeLessThan(100);
         }
     });
 });

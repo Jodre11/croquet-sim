@@ -17,6 +17,7 @@ import {
     playableSpans,
     sameExtras,
 } from "../../src/viewer/spans";
+import { SHOTS } from "../../src/viewer/shots";
 import { EASE, IMPACT_WALL, SLOW_RATE, advance, playbackRate } from "../../src/viewer/time";
 
 /** The Node file calls the test uses (the project has no Node types). */
@@ -105,7 +106,13 @@ describe("playableSpans (hands-from-lean design §5.1)", () => {
         expect(spans.lean.least).toBe(Math.min(...every("lean")));
         expect(spans.lean.most).toBe(Math.PI / 4);
         // A striker facing away (the hammer) may lean the mallet further.
-        expect(playableSpans(tables, half, { away: true }).lean.most).toBeCloseTo((70 * Math.PI) / 180, 12);
+        const away = playableSpans(tables, half, { away: true });
+        expect(away.lean.most).toBeCloseTo((70 * Math.PI) / 180, 12);
+        // Every shot's start values lie on its sliders.
+        for (const shot of SHOTS) {
+            const { plan, extras } = shot.start(10);
+            expect(clampPlan(playableSpans(tables, half, extras), plan), shot.id).toEqual(plan);
+        }
         for (const input of ["feet", "handReach"] as const) {
             expect(spans[input].least).toBe(Math.min(...every(input)));
             expect(spans[input].most).toBe(Math.max(...every(input)));

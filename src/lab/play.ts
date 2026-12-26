@@ -372,10 +372,16 @@ function plans(setup: ShotSetup, world: World): boolean {
  * Below 1 the couple need not rise with p (a weak grip's peak couple dips before it climbs), so there the bisection
  * finds a power that plans with a failing one just above it, not necessarily the largest. NaN when no halving plans:
  * the plan has no power at all. Every power returned plans. `over` is mapSetup's: the profile and stance only, its
- * world and stroke rejected.
+ * world and stroke rejected; `extras` are mapSetup's.
  */
-export function maxPower(type: MapType, plan: MapPlan, world: World, over: CanonicalOptions = {}): number {
-    const at = (p: number): boolean => plans(mapSetup(type, plan, p, over), world);
+export function maxPower(
+    type: MapType,
+    plan: MapPlan,
+    world: World,
+    over: CanonicalOptions = {},
+    extras: StrokeExtras = {},
+): number {
+    const at = (p: number): boolean => plans(mapSetup(type, plan, p, over, 0, extras), world);
     if (at(POWER_LIMIT)) {
         return POWER_LIMIT;
     }
@@ -592,28 +598,29 @@ function ownClass(
 /** maxPower per plan on the impact's world, memoised: a sweep plays one plan at many powers. */
 const MAX_POWERS = new Map<string, number>();
 
-function maxPowerOf(type: MapType, plan: MapPlan): number {
-    const key = JSON.stringify([type, plan]);
+function maxPowerOf(type: MapType, plan: MapPlan, stance: StrokeExtras): number {
+    const key = JSON.stringify([type, plan, stance]);
     const known = MAX_POWERS.get(key);
     if (known !== undefined) {
         return known;
     }
-    const most = maxPower(type, plan, IMPACT_WORLD);
+    const most = maxPower(type, plan, IMPACT_WORLD, {}, stance);
     MAX_POWERS.set(key, most);
     return most;
 }
 
 /**
  * The stroke's effort (%; decision 1): plannedSpeed at `setup` over plannedSpeed at the plan's p_max; NaN where the
- * plan has no p_max.
+ * plan has no p_max. Of `extras` only the stance (`away`) sets the hardest stroke's limits.
  */
-function strokeEffortOf(type: MapType, plan: MapPlan, setup: ShotSetup): number {
-    const pMax = maxPowerOf(type, plan);
+function strokeEffortOf(type: MapType, plan: MapPlan, setup: ShotSetup, extras: StrokeExtras): number {
+    const stance: StrokeExtras = extras.away === true ? { away: true } : {};
+    const pMax = maxPowerOf(type, plan, stance);
     if (Number.isNaN(pMax)) {
         return NaN;
     }
     try {
-        const most = plannedSpeed(mapSetup(type, plan, pMax), IMPACT_WORLD);
+        const most = plannedSpeed(mapSetup(type, plan, pMax, {}, 0, stance), IMPACT_WORLD);
         return (100 * plannedSpeed(setup, IMPACT_WORLD)) / most;
     } catch (error) {
         if (error instanceof RangeError) {
@@ -779,7 +786,7 @@ export function playJudged(
         // A given firmness (the grip sweep, plan C-d4) is played as the preset's is, the stroke planned at it.
         const held = typeof hold === "number" ? { ...setup, stroke: { ...setup.stroke, holdFirmness: hold } } : setup;
         const heldStroke = held === setup ? stroke : planStroke(held, IMPACT_WORLD);
-        const { sample, strike, handover } = judgedPlay(type, plan, power, held, heldStroke, viewer);
+        const { sample, strike, handover } = judgedPlay(type, plan, power, held, heldStroke, extras, viewer);
         const firmness = held.stroke.holdFirmness ?? held.profile.shape[type].holdFirmness;
         const byLawn = lawnReads(held, handover, lawns);
         const sigma = (heldStroke.contact.drive as TrackDrive).arc.holdFirmness;
@@ -788,7 +795,7 @@ export function playJudged(
     // The hold acts after planning, so the planner's rejection, checked above, does not depend on it (design §5). The
     // class needs no free motion, so the search plays none and the kept play's handover alone rolls (plan B-d6).
     const { found, played } = searchFirmness(setup, IMPACT_WORLD, (held) => {
-        const judged = judgedPlay(type, plan, power, held, planStroke(held, IMPACT_WORLD));
+        const judged = judgedPlay(type, plan, power, held, planStroke(held, IMPACT_WORLD), extras);
         const { klass, reason, followSlip } = judged.sample;
         return { klass, reason, followSlip, judged };
     });
@@ -863,6 +870,7 @@ function judgedPlay(
     power: number,
     setup: ShotSetup,
     stroke: StrokePlan,
+    extras: StrokeExtras,
     viewer?: PlayWatch,
 ): {
     readonly sample: Omit<MapSample, "byLawn" | "firmness" | "sigma">;
@@ -947,7 +955,7 @@ function judgedPlay(
         power,
         klass,
         reason,
-        strokeEffort: strokeEffortOf(type, plan, setup),
+        strokeEffort: strokeEffortOf(type, plan, setup, extras),
         pushEffort: (100 * peak) / setup.profile.body.pushForce,
         coupleShare: coupleShareOf(setup, stroke),
         pushImpulse: impulse,

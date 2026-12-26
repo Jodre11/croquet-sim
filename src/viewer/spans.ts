@@ -37,9 +37,12 @@ export function clampTo(span: Span, value: number): number {
 /** The lean's playable most (rad): forward of every roll the map grades (hands-from-lean design §5.1). */
 export const LEAN_MOST = Math.PI / 4;
 
+/** The furthest on from the ball (m) a striker facing away stands, as the filmed hammer shots show. */
+const AWAY_FEET = 0.55;
+
 /**
  * The playable span (design §5.1): continuous over every shot type, the picked type's graded values as ticks. A striker
- * facing away (`extras`' `away`) may lean the mallet further.
+ * facing away (`extras`' `away`) may lean the mallet further and stand further on.
  */
 export function playableSpans(
     tables: readonly BandTable[],
@@ -51,9 +54,11 @@ export function playableSpans(
     const span = (input: Input, least: number, most: number): Span => ({ least, most, ticks: own[input].ticks });
     // Feet and push length: the least to the most value any type's table tried.
     const swept = (input: Input): Span => span(input, Math.min(...every(input)), Math.max(...every(input)));
+    const away = extras.away === true;
+    const feet = swept("feet");
     return {
-        lean: span("lean", Math.min(...every("lean")), extras.away === true ? AWAY_BODY.leanLimit : LEAN_MOST),
-        feet: swept("feet"),
+        lean: span("lean", Math.min(...every("lean")), away ? AWAY_BODY.leanLimit : LEAN_MOST),
+        feet: away ? { ...feet, most: Math.max(feet.most, AWAY_FEET) } : feet,
         handReach: swept("handReach"),
         drive: span("drive", -1, 1),
         window: span("window", 0.001, 0.1),
