@@ -1,11 +1,11 @@
 <!--
     The readout (side-on viewer spec §2): range achieved, ratio and its label, the angle between the balls, stroke effort, the press's impulse (primed
-    push design §2.5), power,
+    push design §2.5), power, a jump's height and carry,
     the events and faults.
 -->
 <script lang="ts">
     import type { FramedPlay } from "../lab/frames";
-    import { labelOf } from "../lab/index";
+    import { flightOf, labelOf } from "../lab/index";
 
     interface Props {
         lawn: number;
@@ -17,6 +17,7 @@
     }
     let { lawn, split, power, framed, firmness }: Props = $props();
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
+    const flight = $derived(framed === null ? null : flightOf(framed));
     /** The widest split (rad) a stroke is still named by its ratio at: the names are the straight strokes'. */
     const NAMED_SPLIT = (10 * Math.PI) / 180;
     const fmt = (x: number | null | undefined, digits: number): string =>
@@ -33,6 +34,19 @@
     </dd>
     <dt>Angle between the balls</dt>
     <dd>{fmt(read === null ? null : (read.splitAtRest * 180) / Math.PI, 0)}°</dd>
+    {#if flight !== null}
+        <dt>Jump</dt>
+        <dd data-testid="jump">
+            {(flight.rise * 100).toFixed(0)} cm high, {flight.peakAt.toFixed(1)} m on; lands {flight.landsAt.toFixed(1)} m
+            on
+        </dd>
+        <dt>Clears a ball</dt>
+        <dd>
+            {flight.clears === null
+                ? "no"
+                : `${flight.clears.from.toFixed(1)} to ${flight.clears.to.toFixed(1)} m ahead`}
+        </dd>
+    {/if}
     <dt>Power</dt>
     <dd>{fmt(power, 3)}</dd>
     <dt>Stroke effort</dt>

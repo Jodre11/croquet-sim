@@ -3,24 +3,24 @@
     power and preset hold). It sets defaults and nothing else; the inputs below decide the shot.
 -->
 <script lang="ts">
-    import type { MapType } from "../lab/index";
+    import { shotOf, type Shot } from "./shots";
 
     interface Props {
-        /** The strokes, each with its name, and the one whose defaults were last loaded. */
-        strokes: readonly { type: MapType; name: string }[];
-        type: MapType;
-        onpick: (type: MapType) => void;
+        /** The shots, and the one whose defaults were last loaded. */
+        shots: readonly Shot[];
+        shot: Shot;
+        onpick: (shot: Shot) => void;
     }
-    let { strokes, type, onpick }: Props = $props();
+    let { shots, shot, onpick }: Props = $props();
 </script>
 
 <fieldset class="panel">
     <legend>Shot</legend>
     <label>
         Start from
-        <select value={type} data-testid="shot" onchange={(e) => onpick(e.currentTarget.value as MapType)}>
-            {#each strokes as s (s.type)}
-                <option value={s.type}>{s.name}</option>
+        <select value={shot.id} data-testid="shot" onchange={(e) => onpick(shotOf(e.currentTarget.value))}>
+            {#each shots as s (s.id)}
+                <option value={s.id}>{s.name}</option>
             {/each}
         </select>
     </label>

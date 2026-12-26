@@ -3,6 +3,7 @@
  * grid values as ticks; beyond the span the band is unknown and the control stops there.
  */
 import { DEFAULT_JAB, defaultProfile } from "../engine/swing/profile";
+import { canonicalUp } from "../lab/canonical";
 import type { MapPlan, MapType } from "../lab/index";
 import type { BandTable } from "../lab/judge";
 import type { StrokeExtras } from "../lab/play";
@@ -52,18 +53,22 @@ export function playableSpans(tables: readonly BandTable[], picked: BandTable): 
     };
 }
 
-/** The extras' playable spans (design §5.1): each hand's grip tension, the follow-through (s) and the jab (m). */
+/**
+ * The extras' playable spans (design §5.1): each hand's grip tension, the follow-through (s), the jab (m) and how far
+ * above the face's centre the ball is met (m).
+ */
 export const EXTRA_SPANS = {
     gripTension: { least: 0.05, most: 1, step: 0.05 },
     bottomGrip: { least: 0.05, most: 1, step: 0.05 },
     followThrough: { least: 0, most: 0.3, step: 0.01 },
     jab: { least: 0, most: 0.02, step: 0.0005 },
+    up: { least: -0.025, most: 0.025, step: 0.0005 },
 } as const;
 
 /** The extras the viewer moves, each at its value. */
 export type ExtraValues = Readonly<Record<keyof typeof EXTRA_SPANS, number>>;
 
-/** `type`'s defaults for the extras: its stance's grip tensions, its shape's follow-through and its jab (0: none). */
+/** `type`'s defaults for the extras: its stance's grip tensions, its shape's follow-through, its jab and its contact. */
 export function extraDefaults(type: MapType): ExtraValues {
     const stance = defaultProfile.stance[type];
     return {
@@ -71,6 +76,7 @@ export function extraDefaults(type: MapType): ExtraValues {
         bottomGrip: stance.bottomGrip,
         followThrough: defaultProfile.shape[type].followThrough,
         jab: DEFAULT_JAB[type] ?? 0,
+        up: canonicalUp(type),
     };
 }
 

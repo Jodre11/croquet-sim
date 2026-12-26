@@ -80,6 +80,10 @@ export interface StrokeExtras {
     readonly gap?: number;
     /** The dip's timing from the pendulum's pulse (s), the stroke's `timing.dip`. */
     readonly dip?: number;
+    /** How far above the face's centre the ball is met (m), the stroke's `contact.up`. */
+    readonly up?: number;
+    /** Whether the striker is trying to make the ball jump, the set-up's `jumpAttempt` (Law 29.2.3). */
+    readonly jump?: boolean;
 }
 
 /** The stroke fields `extras` gives, to spread over a stroke (none for none). */
@@ -242,6 +246,7 @@ export function mapSetup(
     const { x, y } = CANONICAL_STRIKER;
     const placed: ShotSetup = {
         ...base,
+        jumpAttempt: extras.jump ?? base.jumpAttempt,
         profile: {
             ...base.profile,
             drive: { ...base.profile.drive, [type]: { ...base.profile.drive[type], speedGain: plan.speedGain } },
@@ -270,6 +275,7 @@ export function mapSetup(
                 arc: base.stroke.timing.arc + early,
                 ...(extras.dip === undefined ? {} : { dip: extras.dip }),
             },
+            ...(extras.up === undefined ? {} : { contact: { ...base.stroke.contact, up: extras.up } }),
             ...extrasStroke(extras, base.stroke.grip),
         },
     };
@@ -555,8 +561,10 @@ function ownClass(
     if (event("impact-cap")) {
         return { klass: "unlawful", reason: "impact-cap" };
     }
-    if (faults.findings.some((f) => f.law === "29.1.6.1")) {
-        return { klass: "unlawful", reason: "29.1.6.1" };
+    // A multiple contact: 29.1.6.1 in a croquet stroke, 29.1.6.2 in a single-ball stroke.
+    const tap = faults.findings.find((f) => f.law === "29.1.6.1" || f.law === "29.1.6.2");
+    if (tap !== undefined) {
+        return { klass: "unlawful", reason: tap.law };
     }
     return { klass: null, reason: null };
 }

@@ -1,7 +1,7 @@
 <!--
     The inputs, the shot's one set (user ruling 2026-11-23): power, lawn and split; then (side-on viewer spec §2;
     hands-from-lean design §5.1) lean, feet, push length, after contact and push window, each continuous over the playable range with the picked type's graded values as ticks; then each hand's
-    grip tension and the follow-through, from the type's defaults.
+    grip tension, the follow-through, the jab and the strike's height on the face, from the type's defaults.
 -->
 <script lang="ts">
     import type { MapPlan } from "../lab/index";
@@ -36,11 +36,12 @@
         bottomGrip: "Bottom hand's grip",
         followThrough: "Follow-through",
         jab: "Jab",
+        up: "Struck above the face's centre",
     };
     const extraShown = (extra: Extra, value: number): string =>
         extra === "followThrough"
             ? `${(value * 1000).toFixed(0)} ms`
-            : extra === "jab"
+            : extra === "jab" || extra === "up"
               ? `${(value * 1000).toFixed(1)} mm`
               : value.toFixed(2);
 
