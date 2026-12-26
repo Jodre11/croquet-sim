@@ -1,8 +1,8 @@
 /**
  * The model against the film (gap register, 'Measured friction', 2026-12-26): Gugan's nine filmed rolls played at the
- * head speed the film shows, each ball's speed, spin and height read as the film's were, and one cost, the rms of the
- * misses over their scales (lower is better, 1 is a typical miss of one scale). A quick screen for a trial value, some
- * 30 s, before the scorecard. Not part of the engine. Run with
+ * head speed the film shows (Gugan's U for C10H and C25P, whose heads are out of view), each ball's speed, spin and
+ * height read as the film's were, and one cost, the rms of the misses over their scales (lower is better, 1 is a
+ * typical miss of one scale). A quick screen for a trial value, some 30 s, before the scorecard. Not part of the engine. Run with
  * `npx --no-install tsx scripts/filmScore.ts [--set name=value …] [--rolls C3H,C10F]`.
  */
 import { applyOverrides, type Overrides } from "./scorecard/params";
@@ -91,16 +91,19 @@ for (const name of names) {
 
 console.log(`${"model less film".padEnd(20)}${names.map((n) => n.padStart(8)).join("")}     rms    mean`);
 let cost = 0;
+let scored = 0;
 for (const [key, r] of Object.entries(READ)) {
     const row = misses[key] ?? [];
     const seen = row.filter((v) => v !== null);
+    if (seen.length === 0) continue;
     const rms = Math.sqrt(seen.reduce((a, v) => a + v * v, 0) / seen.length);
     const mean = seen.reduce((a, v) => a + v, 0) / seen.length;
     cost += (rms / r.scale) ** 2;
+    scored += 1;
     const show = (v: number | null): string => (v === null ? "–" : v.toFixed(r.share ? 0 : 2)).padStart(8);
     const unit = r.share ? "%" : r.unit === 0 ? "mm" : "m/s";
     console.log(
         `${key.padEnd(20)}${row.map(show).join("")}${rms.toFixed(2).padStart(8)}${mean.toFixed(2).padStart(8)} ${unit}`,
     );
 }
-console.log(`cost ${Math.sqrt(cost / Object.keys(READ).length).toFixed(2)}`);
+console.log(`cost ${Math.sqrt(cost / scored).toFixed(2)}`);

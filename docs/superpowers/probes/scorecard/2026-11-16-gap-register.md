@@ -2374,11 +2374,13 @@ not leave (G5's ruling); B1MS's distance is one Gugan himself calls a likely rec
 
 ## Measured friction (2026-12-26, engine 0.67.0)
 
-The two sliding frictions had been fitted by the joint fits, away from what was measured, and each hid the other's error.
-Both go back, the pass roll leans 36° again and still passes, and the rolls lie closer to the film.
+The joint fits had moved the two sliding frictions away from their sources, and each hid the other's error. Both go back:
+the turf's to a measurement, the balls' to an earlier fit to one stroke's spin (no measurement of it is known). The pass
+roll leans 36° again and still passes, and the rolls lie closer to the film.
 
-**The fault.** At its launch (1 to 4 ms) the croqueted ball had about 60% of the backspin the film shows in nearly every
-roll. The spin comes from the striker's ball rubbing against it.
+**The fault.** At its launch (1 to 4 ms) the croqueted ball had 37 to 74% of the film's backspin in seven of the nine
+rolls, and too much in the other two (C3H 125%, C10P 141%). The spin comes from the striker's ball rubbing against it.
+The seven now have 58 to 110% of the film's; the two are further out (184% and 216%).
 
 **The changes**
 
@@ -2404,6 +2406,9 @@ The figures are rms misses. Ball on ball from 0.14 to 0.20 scores within 0.05, s
 
 - **Card `2026-12-26-measured-friction`:** objective 5.14 → 5.01; pass, near, miss 129, 39, 21 → 135, 29, 25. Default
   ratios: drive 3.38, stop 4.65, half roll 1.86, full roll 1.00 (the foot of its band), pass roll 0.926.
+- **The default full roll's ratio drops** from 1.14 to 1.00, and lies between 1.00 and 1.02 from power 0.5 to 1.
+- **The striker's ball springs higher:** its height at 20 ms misses the film's by 4.6 mm rms (was 3.5), most in C10P and
+  C25P.
 - **Worse by a band:** the croqueted ball's spin Ω₂ in C3H, C1F, C3F, C25F and C3P; C1F's v₂/U (0.814 against 0.725) and
   Ω₁ (77% against 100); C3F's w₁/U; C25P's v₂/U; and B2MS's distance L₂.
 - **Four of those ten are one disagreement between Gugan's table and his film.** The table has Ω₂ at 0 in C3H, C3F and
@@ -2412,12 +2417,27 @@ The figures are rms misses. Ball on ball from 0.14 to 0.20 scores within 0.05, s
   against Gugan's 0.94 ± 0.26 and C25P's 1.21.
 - **Playability:** 177 of 180 soft strokes clean, as before; no late hit (`late-hit/2026-12-26-measured-friction.txt`). From
   power 0.3 to 1.5 in steps of 0.02 no roll's distance falls, and away from power 1, where the power's meaning changes,
-  no step is more than 3% off its neighbours.
+  no step is more than about 3% off its neighbours. In steps of 0.002 the half roll falls by up to 1.1% near power 0.48,
+  where a third touch of the face begins 15 ms after the strike (at 0.66.0 that was at 0.73, with falls of 0.1%). Soft
+  pass rolls of 12 to 27 cm pass a little less well, at 1.06 to 1.12 (were 1.01 to 1.10).
 
-**The croqueted ball is still slow** (8% at 1 to 4 ms), and the contact is not why. Over the head's closing speed it leaves
-at 0.874 in film and model alike (Series C record). The film's head is moving 2 to 9% faster than Gugan's U, and comes down
-more steeply: 11.9° in the half rolls against about 2° here. The half roll's swing is the user's ruling (played like a
-drive), so it stays. The half roll's pendulum share from 0.1 to 0.7 takes the speed's miss from 10.7% to 7.4%.
+**After its launch the croqueted ball is still slow only in the half rolls.** At the film's head speed, model over film:
+
+| | 1 to 4 ms | 2.5 to 6 ms | 6 to 16 ms |
+|---|---|---|---|
+| Full and pass rolls (C1F, C3F, C10F, C25F, C3P, C10P) | 0.92 | 0.98 | 1.01 |
+| C25P | 0.95 | 1.00 | 1.00 |
+| Half rolls (C3H, C10H) | 0.89 | 0.88 | 0.90 |
+| Half rolls, pendulum share 0.9 | 0.94 | 0.93 | 0.95 |
+
+- **Full and pass rolls:** the film's ball leaves faster and loses more in its first few milliseconds. From 6 ms on, the
+  speeds agree on average (each roll within 6%: 0.97 to 1.06). Where the head can be read, film and model close on the ball
+  at the same speed (the model 1.4% faster on average), so the head does not explain the slow launch. The cause is not known.
+  The 0.60.0 turf and the frictions of 0.66.0 leave the launch as slow.
+- **Half rolls:** about 11% slow throughout (C3H 6%, C10H 14% from 6 ms on). A steeper descent, by the pendulum share,
+  recovers about half of it (2° now, 12° in C3H's film). The half roll's
+  swing is the user's ruling (played like a drive), so it stays.
+- This replaces the Series C record's "Why the croqueted ball is slow", which was right for engine 0.60.0 at Gugan's U.
 
 **Tried and not adopted** (all on the measured frictions, cost beside 1.78 on nine rolls, or 1.51 on C1F, C3F, C10F and
 C25F)
