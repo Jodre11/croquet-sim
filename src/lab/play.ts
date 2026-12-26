@@ -39,7 +39,7 @@ import { DEFAULT_DRIVE, DEFAULT_TIMING, DEFAULT_WINDOW, defaultProfile } from ".
 import type { ShotSetup } from "../engine/swing/types";
 import { BALL_IDS, type BallId, type BallState, type ShotResult, type World } from "../engine/types";
 import { swingReference } from "../reference/index";
-import { CANONICAL_STRIKER, DEFAULT_CROQUET_GAP, PASS_SPLIT, canonicalSetup, type CanonicalOptions } from "./canonical";
+import { CANONICAL_STRIKER, PASS_SPLIT, canonicalSetup, croquetGapAt, type CanonicalOptions } from "./canonical";
 import { searchFirmness } from "./firmness";
 import { openWorld, opened } from "./lawn";
 
@@ -76,7 +76,7 @@ export interface StrokeExtras {
     readonly fist?: boolean;
     /** The jab (m), the stroke's `jab`: the hands' dip deepened by it. */
     readonly jab?: number;
-    /** The croquet gap (m) between the balls, replacing DEFAULT_CROQUET_GAP (a filmed stroke's, Table 5 row 2). */
+    /** The croquet gap (m) between the balls, replacing croquetGapAt's (a filmed stroke's, Table 5 row 2). */
     readonly gap?: number;
     /** The dip's timing from the pendulum's pulse (s), the stroke's `timing.dip`. */
     readonly dip?: number;
@@ -237,7 +237,7 @@ export function mapSetup(
     const base = canonicalSetup(type, over);
     const R = IMPACT_WORLD.ball.radius;
     const line = base.stroke.aim + plan.split;
-    const reach = 2 * R + (extras.gap ?? over.croquetGap ?? DEFAULT_CROQUET_GAP);
+    const reach = 2 * R + (extras.gap ?? over.croquetGap ?? croquetGapAt(plan.split));
     const { croqueted } = base;
     const { x, y } = CANONICAL_STRIKER;
     const placed: ShotSetup = {

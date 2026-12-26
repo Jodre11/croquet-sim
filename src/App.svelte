@@ -12,7 +12,7 @@
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
-    import { DEFAULT_CROQUET_GAP } from "./lab/canonical";
+    import { croquetGapAt } from "./lab/canonical";
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import Grip from "./viewer/Grip.svelte";
@@ -78,7 +78,9 @@
 
     const spans = $derived(table === null || tables.length < MAP_TYPES.length ? null : playableSpans(tables, table));
     const typeDefaults = $derived(extraDefaults(type));
-    const nearest = $derived(nearestGripAt(grips, type, plan, power));
+    // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
+    const SWEPT_SPLIT = (10 * Math.PI) / 180;
+    const nearest = $derived(plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, type, plan, power) : null);
     // The found hold's firmness while the set-up is the one it was found for (gate ruling 1); null, searched on Run.
     const foundFirmness = $derived(
         foundHold !== null &&
@@ -112,7 +114,7 @@
             ? [{ x: 0, z: RADIUS }]
             : [
                   { x: 0, z: RADIUS },
-                  { x: (2 * RADIUS + DEFAULT_CROQUET_GAP) * Math.cos(plan.split), z: RADIUS },
+                  { x: (2 * RADIUS + croquetGapAt(plan.split)) * Math.cos(plan.split), z: RADIUS },
               ],
     );
     const view: SideView = $derived({
@@ -386,7 +388,7 @@
                     onspeed={(next) => (speed = next)}
                     onslow={(next) => (slow = next)}
                 />
-                <Readout {lawn} {power} {framed} firmness={played?.firmness ?? null} />
+                <Readout {lawn} split={plan.split} {power} {framed} firmness={played?.firmness ?? null} />
             </section>
         </div>
     {/if}

@@ -50,6 +50,16 @@ export const GC_STOP_GAP = 0.3;
 export const DEFAULT_CROQUET_GAP = 0.00075;
 
 /**
+ * The default croquet gap (m) with the croqueted ball `split` (rad) off the aim: DEFAULT_CROQUET_GAP up to 60°, then
+ * falling as cos²(split). Real balls touch; the gap turns a glancing contact by about (gap / 2R) tan(split) and, held
+ * at its default, lets the striker's ball pass clear of the croqueted ball from 83°. So tapered it turns the contact
+ * by under 1° and a thin take-off still meets the ball.
+ */
+export function croquetGapAt(split: number): number {
+    return DEFAULT_CROQUET_GAP * Math.min(1, 4 * Math.cos(split) ** 2);
+}
+
+/**
  * What `canonicalSetup` changes: the world (default `defaultWorld()`), fields of the stroke, fields of the preset's
  * own stance, drive and shape entries in `defaultProfile`, the mallet, the body, and, for a single-ball stroke, the
  * gap (m, surface to surface) to a target ball on the aim line ahead (default GC_STOP_GAP for the GC stop, no target

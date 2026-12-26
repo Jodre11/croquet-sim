@@ -1,5 +1,5 @@
 <!--
-    The readout (side-on viewer spec §2): range achieved, ratio and its label, stroke effort, the press's impulse (primed
+    The readout (side-on viewer spec §2): range achieved, ratio and its label, the angle between the balls, stroke effort, the press's impulse (primed
     push design §2.5), power,
     the events and faults.
 -->
@@ -9,12 +9,16 @@
 
     interface Props {
         lawn: number;
+        /** The croqueted ball off the aim (rad). */
+        split: number;
         power: number | null;
         framed: FramedPlay | null;
         firmness: number | null;
     }
-    let { lawn, power, framed, firmness }: Props = $props();
+    let { lawn, split, power, framed, firmness }: Props = $props();
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
+    /** The widest split (rad) a stroke is still named by its ratio at: the names are the straight strokes'. */
+    const NAMED_SPLIT = (10 * Math.PI) / 180;
     const fmt = (x: number | null | undefined, digits: number): string =>
         x === null || x === undefined || !Number.isFinite(x) ? "—" : x.toFixed(digits);
 </script>
@@ -23,7 +27,12 @@
     <dt>Range achieved</dt>
     <dd data-testid="range-achieved">{fmt(read?.range, 2)} m</dd>
     <dt>Ratio</dt>
-    <dd>{fmt(read?.ratio, 2)} {read !== null && Number.isFinite(read.ratio) ? `(${labelOf(read.ratio)})` : ""}</dd>
+    <dd>
+        {fmt(read?.ratio, 2)}
+        {read !== null && Number.isFinite(read.ratio) && split <= NAMED_SPLIT ? `(${labelOf(read.ratio)})` : ""}
+    </dd>
+    <dt>Angle between the balls</dt>
+    <dd>{fmt(read === null ? null : (read.splitAtRest * 180) / Math.PI, 0)}°</dd>
     <dt>Power</dt>
     <dd>{fmt(power, 3)}</dd>
     <dt>Stroke effort</dt>
