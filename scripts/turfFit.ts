@@ -1,7 +1,7 @@
 /**
  * The turf bed's fit (P2b.2b.2b.2a design §4.4) and its records. Fits the bed modulus k_w and recovery time τ_r to
- * Gugan 4 §7.1 and Table 4(b), roll A4R: a free ball meeting a fresh bed vertically at 5 m/s leaves at 2.5 m/s (e 0.5)
- * after a maximum penetration of 7.2 mm. Then it prints:
+ * Gugan 4 §7.1 and Table 4(b), roll A4R: a free ball meeting a fresh bed at 5 m/s down and 7.2 m/s along (row 1),
+ * unspun, leaves at 2.5 m/s up (e 0.5) after a maximum penetration of 7.2 mm. Then it prints:
  * - the held-out penetrations of A2R and A3R (§4.5);
  * - e from 0.1 to 6 m/s against Penner's golf fit;
  * - the bounce counts of drops from 0.05, 0.1 and 0.3 m (the low-speed gate);
@@ -22,6 +22,7 @@ const MU = frictionReference.ballTurfSliding.value;
 const TARGET_E = 0.5;
 const TARGET_DEPTH = 7.2e-3;
 const SPEED = 5;
+const FORWARD = 7.2;
 const TOLERANCE = 1e-4;
 declare const process: { readonly argv: readonly string[] };
 /** The bed's relaxing share and time (relaxing turf design §3): the reference's, or the two arguments. */
@@ -36,12 +37,12 @@ const lawOf = (modulus: number, recovery: number, cell = BED_CELL): BedLaw => ({
     ...(SHARE === 0 ? {} : { relaxation: { share: SHARE, time: TIME } }),
 });
 
-/** A free vertical impact at `speed` on a fresh bed: its e (rebound over impact speed) and its peak depth. */
-function impact(law: BedLaw, speed: number): { e: number; depth: number; duration: number } {
+/** A free impact at `speed` down and `forward` along on a fresh bed: its e (rebound over impact speed), peak depth. */
+function impact(law: BedLaw, speed: number, forward = 0): { e: number; depth: number; duration: number } {
     const l = land(
         {
             position: vec3(0.0007, 0.0011, BALL.radius),
-            velocity: vec3(0, 0, 0 - speed),
+            velocity: vec3(forward, 0, 0 - speed),
             angularVelocity: vec3(0, 0, 0),
         },
         BALL,
@@ -57,7 +58,7 @@ function modulusFor(recovery: number): number {
     let hi = 1e10;
     for (let n = 0; n < 60; n++) {
         const mid = Math.sqrt(lo * hi);
-        if (impact(lawOf(mid, recovery), SPEED).depth > TARGET_DEPTH) {
+        if (impact(lawOf(mid, recovery), SPEED, FORWARD).depth > TARGET_DEPTH) {
             lo = mid;
         } else {
             hi = mid;
@@ -75,7 +76,7 @@ function fit(): { modulus: number; recovery: number } {
     let hi = 1e-1;
     for (let n = 0; n < 60; n++) {
         const mid = Math.sqrt(lo * hi);
-        const e = impact(lawOf(modulusFor(mid), mid), SPEED).e;
+        const e = impact(lawOf(modulusFor(mid), mid), SPEED, FORWARD).e;
         if (e > TARGET_E) {
             lo = mid;
         } else {
@@ -114,8 +115,8 @@ function bounces(law: BedLaw, height: number): number {
 
 const fitted = fit();
 const law = lawOf(fitted.modulus, fitted.recovery);
-const check = impact(law, SPEED);
-console.log(`== Fit (A4R: e ${TARGET_E} and ${TARGET_DEPTH * 1e3} mm at ${SPEED} m/s) ==`);
+const check = impact(law, SPEED, FORWARD);
+console.log(`== Fit (A4R: e ${TARGET_E} and ${TARGET_DEPTH * 1e3} mm at ${SPEED} m/s down, ${FORWARD} along) ==`);
 console.log(`bedModulus ${fitted.modulus.toPrecision(6)} N/m³, bedRecovery ${fitted.recovery.toPrecision(6)} s`);
 console.log(
     `check: e ${check.e.toFixed(6)} (rel ${Math.abs(check.e / TARGET_E - 1).toExponential(2)}), ` +
@@ -127,17 +128,17 @@ const ok = Math.abs(check.e / TARGET_E - 1) <= TOLERANCE && Math.abs(check.depth
 console.log(`within ${TOLERANCE} relative on both: ${ok}`);
 
 console.log("== Held out: A2R and A3R (Gugan 4 Table 4(b): 4.0 and 5.0 mm) ==");
-for (const [name, up] of [
-    ["A2R", 1.52],
-    ["A3R", 1.76],
+for (const [name, up, along] of [
+    ["A2R", 1.52, 3.12],
+    ["A3R", 1.76, 4.64],
 ] as const) {
-    const r = impact(law, up / TARGET_E);
+    const r = impact(law, up / TARGET_E, along);
     console.log(
-        `${name} at ${(up / TARGET_E).toFixed(2)} m/s: depth ${(r.depth * 1e3).toFixed(2)} mm, e ${r.e.toFixed(3)}`,
+        `${name} at ${(up / TARGET_E).toFixed(2)} m/s down, ${along} along: depth ${(r.depth * 1e3).toFixed(2)} mm, e ${r.e.toFixed(3)}`,
     );
 }
 
-console.log("== e against impact speed (Penner's golf fit e = 0.510 − 0.0375v + 0.000903v², an analogue) ==");
+console.log("== e against impact speed, dropped (Penner's golf fit e = 0.510 − 0.0375v + 0.000903v², an analogue) ==");
 for (const v of [0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6]) {
     const r = impact(law, v);
     const penner = 0.51 - 0.0375 * v + 0.000903 * v * v;

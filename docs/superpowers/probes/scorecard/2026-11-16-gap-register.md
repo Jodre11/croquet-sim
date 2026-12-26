@@ -2455,3 +2455,37 @@ gets a kick. The balls are untouched by it. Open.
 
 **A quicker way to test.** `scripts/filmScore.ts` plays the nine rolls at the film's head speeds in about 30 s and prints
 one cost, against our own readings (`compare/2026-12-26-film-readings.json`).
+
+## The turf fitted to a moving ball (2026-12-26, engine 0.68.0)
+
+The turf's stiffness and recovery are now fitted to the ball as Gugan filmed it. In roll A4R it met the ground at 7.2 m/s
+along and about 5 m/s down (Table 4(b), row 1; §7.1). The fit had dropped it straight down. The targets are the same: a
+return of 0.5 and 7.2 mm of sinking.
+
+- **Values:** `bedModulus` 234728000 N/m³ (was 248275000), `bedRecovery` 0.386646 ms (was 0.305714). No new number.
+- **Assumption:** the ball meets the ground unspun; Gugan gives no spin for that instant.
+- **Same correction in the instruments:** the card's turf rows play A2R, A3R and A4R at their filmed speeds along.
+- **Held out:** A2R and A3R still sink too deep, 5.26 mm against 4.0 and 5.78 against 5.0 (were 5.27 and 5.78).
+- **A dropped ball** at 5 m/s now returns 0.46 of its speed (was 0.50), nearer Penner's golf-turf figures at every speed
+  from 0.5 m/s, though still above them from 0.75 m/s.
+
+**Results**
+
+- **Film cost** 1.78 → 1.73. The striker's ball's height at 20 ms misses by 3.7 mm rms (was 4.6); the other misses
+  move by about 0.2 points or less.
+- **Card `2026-12-26-moving-ball-turf`:** objective 5.01 → 5.02; pass, near, miss 135, 29, 25 → 135, 28, 26. The
+  card flags three rows as worse, each by 0.2 z or less: C3H's L₂, C25P's L₁ and w₁/U.
+- **Default ratios:** drive 3.38, stop 4.65, half roll 1.91, full roll 1.02, pass roll 0.943. Pass rolls pass from power
+  0.46 to 1.02, as before.
+- **Distance** rises at every 0.02 step of power from 0.3 to 1.5, and away from power 1 no step is more than 2.2% off its
+  neighbours (was 3.0%).
+- **Late hits:** none (`late-hit/2026-12-26-moving-ball-turf.txt`).
+- **Soft strokes: 176 of 180 clean, one fewer.** The one lost is the half roll with drive −0.5 at power 0.9, whose hands
+  brake past the grip's limit. On both turfs that limit is crossed between power 0.895 and 0.91; the refit brings it just
+  under the sweep's 0.9. The half roll at its own drive is clean throughout. The user accepted 176 (ruling 2026-12-26;
+  the bar was 177).
+
+**Tried with it and not adopted: a timed press after the strike.** The hands press on for 24 ms with up to three times
+the push's force, whether or not the face touches the ball, in place of the catch-up's share. The film cost falls by 0.08
+(1.65 with this turf), but from some 35 settings tried on the same nine strokes, and with three chosen numbers. On the card,
+which it was not tuned on, it gains nothing: objective 5.03, pass, near, miss 132, 32, 25.

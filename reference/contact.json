@@ -1,17 +1,17 @@
 {
     "bedModulus": {
-        "value": 248275000,
+        "value": 234728000,
         "unit": "N/m^3",
         "source": "Fitted (scripts/turfFit.ts) to Don Gugan, 'The Physics of Croquet Strokes: Analysis of the CA high-speed DVD', section 7.1 and Table 4(b) (2009; Oxford Croquet), https://oxfordcroquet.org/tech/gugan4/",
         "provenance": "derived",
-        "note": "The turf bed's modulus (P2b.2b.2b.2a design §4.2, §4.4). Two targets, two parameters, with bedRecovery: a free ball meeting a fresh bed vertically at 5 m/s leaves at e 0.5 after a maximum penetration of 7.2 mm (A4R; Gugan: \"the downward velocity of the ball can be estimated to be close to 5 m/s immediately after impact, so comparing this with the upward velocity of 2.48 m/s gives a CoR for the ground of about 0.5\"). Solved to 1e-4 relative on both; the energy balance at 7.2 mm gives about 3e8 N/m³ for an elastic bed. No bounds: one court only (Gugan: \"courts can be expected to vary greatly\"); lawn presets and their bounds are P3's. The stiffness to a quick press: refitted at engine 0.61.0 with the relaxing share, bedRelaxShare (relaxing turf design §3; was 162461000 N/m³, no share relaxing)."
+        "note": "The turf bed's modulus (P2b.2b.2b.2a design §4.2, §4.4). Two targets, two parameters, with bedRecovery: a free ball meeting a fresh bed at 5 m/s down and, since engine 0.68.0, 7.2 m/s along (Table 4(b) row 1) leaves at e 0.5 after a maximum penetration of 7.2 mm (A4R; Gugan: \"the downward velocity of the ball can be estimated to be close to 5 m/s immediately after impact, so comparing this with the upward velocity of 2.48 m/s gives a CoR for the ground of about 0.5\"). Solved to 1e-4 relative on both; the energy balance at 7.2 mm gives about 3e8 N/m³ for an elastic bed. No bounds: one court only (Gugan: \"courts can be expected to vary greatly\"); lawn presets and their bounds are P3's. The stiffness to a quick press: refitted at engine 0.61.0 with the relaxing share, bedRelaxShare (relaxing turf design §3; was 162461000 N/m³, no share relaxing). Refitted at engine 0.68.0 to the ball moving along as filmed, unspun; it had been dropped straight down (was 248275000)."
     },
     "bedRecovery": {
-        "value": 0.000305714,
+        "value": 0.000386646,
         "unit": "s",
         "source": "Fitted (scripts/turfFit.ts) to Don Gugan, 'The Physics of Croquet Strokes: Analysis of the CA high-speed DVD', section 7.1 and Table 4(b) (2009; Oxford Croquet), https://oxfordcroquet.org/tech/gugan4/",
         "provenance": "derived",
-        "note": "The turf bed's recovery time τ_r = η/k_w (P2b.2b.2b.2a design §4.2, §4.4), fitted with bedModulus to A4R (see its note). Held out: A2R and A3R's penetrations, 4.0 and 5.0 mm (docs/superpowers/probes/2026-10-09-p2b2b2b2a-turfFit.txt). No bounds (P3). Refitted at engine 0.61.0 with the relaxing share (relaxing turf design §3; was 0.000755047 s)."
+        "note": "The turf bed's recovery time τ_r = η/k_w (P2b.2b.2b.2a design §4.2, §4.4), fitted with bedModulus to A4R (see its note). Held out: A2R and A3R's penetrations, 4.0 and 5.0 mm (docs/superpowers/probes/2026-10-09-p2b2b2b2a-turfFit.txt). No bounds (P3). Refitted at engine 0.61.0 with the relaxing share (relaxing turf design §3; was 0.000755047 s), and at 0.68.0 to the moving ball (was 0.000305714 s)."
     },
     "bedRelaxShare": {
         "value": 0.5,

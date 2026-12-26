@@ -40,10 +40,10 @@ describe("a landing on a fresh bed", () => {
         expect(l.duration).toBeGreaterThan(0);
     });
 
-    it("leaves a vertical 5 m/s landing with no spin at e = 0.5 on the fitted bed", () => {
+    it("leaves a landing at 5 m/s down and 7.2 m/s along with no spin at e = 0.5 on the fitted bed", () => {
         const fitted = bedLawOf(defaultWorld().lawn.surfaceAt(ZERO));
         const ball = { radius: ballReference.diameter.value / 2, mass: ballReference.mass.value };
-        const l = land({ ...falling(vec3(0, 0, -5)), position: vec3(0.0007, 0.0011, ball.radius) }, ball, G, fitted);
+        const l = land({ ...falling(vec3(7.2, 0, -5)), position: vec3(0.0007, 0.0011, ball.radius) }, ball, G, fitted);
         expect(Math.abs(l.state.velocity.z / 5 - 0.5)).toBeLessThan(5e-5);
     });
 

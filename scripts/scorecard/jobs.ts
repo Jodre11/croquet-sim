@@ -203,7 +203,7 @@ function c1fRise(): Record<string, Measured> {
     };
 }
 
-/** Table 4(b)'s free vertical impacts on a fresh bed (turfFit.ts): e and peak depth (mm). */
+/** Table 4(b)'s free impacts on a fresh bed, moving along as filmed (turfFit.ts): e and peak depth (mm). */
 function turfBed(): Record<string, Measured> {
     const ball = { radius: defaultWorld().ball.radius, mass: defaultWorld().ball.mass };
     const law = {
@@ -220,11 +220,11 @@ function turfBed(): Record<string, Measured> {
                   },
               }),
     };
-    const drop = (speed: number): { e: number; depth: number } => {
+    const impact = (speed: number, forward: number): { e: number; depth: number } => {
         const l = land(
             {
                 position: vec3(0.0007, 0.0011, ball.radius),
-                velocity: vec3(0, 0, 0 - speed),
+                velocity: vec3(forward, 0, 0 - speed),
                 angularVelocity: vec3(0, 0, 0),
             },
             ball,
@@ -233,12 +233,12 @@ function turfBed(): Record<string, Measured> {
         );
         return { e: l.outcome === "left" ? l.state.velocity.z / speed : 0, depth: l.peakDepth * 1e3 };
     };
-    const a4 = drop(5);
+    const a4 = impact(5, 7.2);
     return {
         "turf.A4R.e": a4.e,
         "turf.A4R.depth": a4.depth,
-        "turf.A2R.depth": drop(1.52 / 0.5).depth,
-        "turf.A3R.depth": drop(1.76 / 0.5).depth,
+        "turf.A2R.depth": impact(1.52 / 0.5, 3.12).depth,
+        "turf.A3R.depth": impact(1.76 / 0.5, 4.64).depth,
     };
 }
 
