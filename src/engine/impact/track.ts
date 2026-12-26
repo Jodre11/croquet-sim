@@ -1722,6 +1722,26 @@ export function brakedAt(track: PreparedTrack): number | null {
     return clock !== undefined && clock.k === 0 ? clock.at + clock.ease : null;
 }
 
+/** The shortest ease (s) over which settleHands stops the mallet, where the impact ends late (assumption). */
+export const SETTLE_EASE = 0.04;
+
+/**
+ * The hands' settling once the impact is over (wide-shot finish, 2026-12-26): from real time `now` the finish's clock
+ * eases to rest at the arc's settle + followThrough after contact, or over SETTLE_EASE where that is sooner. The balls
+ * have gone, so it moves none of them. `track` itself without a settle or a push, or already braked.
+ */
+export function settleHands(track: PreparedTrack, now: number): PreparedTrack {
+    const { arc, push } = track;
+    if (arc.settle === undefined || push === null || brakedAt(track) !== null) {
+        return track;
+    }
+    const anchor = track.anchor ?? { at: now, rate: 1, by: ZERO, warp: null };
+    const ease = Math.max(arc.contactAt + arc.settle + arc.followThrough - now, SETTLE_EASE);
+    const rest: FinishClock = { at: now, k: 0, ease };
+    const prior = anchor.finish;
+    return { ...track, anchor: { ...anchor, finish: prior === undefined ? rest : { ...rest, prior } } };
+}
+
 /**
  * The finish's clock rate below which it comes to rest instead (relaxing turf design §6): a finish of a few tenths of a
  * second would take over ten. Numerical, not physical.

@@ -130,6 +130,7 @@ import {
     endCatchUp,
     followBall,
     brakeLate,
+    settleHands,
     type RestingBall,
     releaseOf,
     newGripState,
@@ -249,6 +250,12 @@ export const FOLLOW_CAP = 1;
 
 /** Spacing (s) of the stroke's samples (P2b.2b.2a design §4.3). Numerical: 1 ms moves a 3 m/s head 3 mm. */
 export const FOLLOW_SAMPLE = 1e-3;
+
+/**
+ * How long (s) a settled finish holds its mallet before the stroke ends, where it is not at rest sooner: its tremor is
+ * then under 2 mm. Numerical, not physical.
+ */
+export const SETTLE_HOLD = 0.2;
 
 /** Speed (m/s) below which a check's head is at rest (P2b.2b.2a design §4.2). Numerical, not physical. */
 export const FINISH_SPEED = 1e-3;
@@ -485,7 +492,11 @@ function finished(
     const { push } = plan;
     const braked = brakedAt(plan);
     if (braked !== null && t >= braked) {
-        // The soft-shot brake's clock has stopped the plan short of the ball (soft brake design).
+        // The soft-shot brake's clock has stopped the plan short of the ball (soft brake design), or the hands have
+        // settled it (settleHands): the held mallet's last tremor is then not waited for beyond SETTLE_HOLD.
+        if (plan.arc.settle !== undefined && t >= braked + SETTLE_HOLD) {
+            return true;
+        }
         return length(sub(state.velocity, handsAt(plan, t).velocity)) < FINISH_SPEED;
     }
     if (kind === "check") {
@@ -1789,9 +1800,11 @@ function strokeOnce(
             strikerRest(setup, balls, grip.striker),
         );
     }
+    const path = played ?? plan;
+    const finishing = struck && finishKind(path) !== "check" ? settleHands(path, steps * dt) : path;
     return {
         run: done,
-        follow: continueStroke(setup, played ?? plan, state, grip, turf, steps, dt, trace, options.probe, until),
+        follow: continueStroke(setup, finishing, state, grip, turf, steps, dt, trace, options.probe, until),
     };
 }
 

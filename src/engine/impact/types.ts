@@ -194,6 +194,11 @@ export interface SwingArc {
      */
     readonly followThrough: number;
     /**
+     * At least 0 (s; wide-shot finish, 2026-12-26): once the impact is over the hands bring the mallet to rest, this
+     * long and `followThrough` after contact (settleHands). Absent: the finish runs its course.
+     */
+    readonly settle?: number;
+    /**
      * In [0, 1] (shapes design §8, ruling 15): the share of the grip's couple bounding the push's pitch hold, how
      * firmly the hands hold the shaft's lean through the push (planStroke scales the shape's by the anticipated
      * resistance, HOLD_SPEED); read only with a push.
