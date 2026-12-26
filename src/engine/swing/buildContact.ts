@@ -102,7 +102,7 @@ export type Grip = Omit<SwingStance, "handsAhead" | "followsLean">;
 /** The grip's values, each a shot's checked finite by name where given. */
 const GRIP_NUMBERS: readonly (keyof Grip)[] = ["top", "bottom", "gripTension", "bottomGrip"];
 
-/** The on-point limit (rad): the most a shot's lean may pitch the shaft forward (P2b.2b.2c.3a design §2). */
+/** The on-point limit (rad): the most a shot's lean may pitch the shaft forward, unless its body gives a leanLimit. */
 const MAX_LEAN = Math.PI / 4;
 
 /** A drive entry's numbers, each checked finite by name. */
@@ -471,8 +471,16 @@ function validate(setup: ShotSetup, ballRadius: number): void {
     const [a, b] = stanceArms(top, up, geometry);
     const { lean } = stroke;
     if (lean !== undefined) {
-        if (!(lean <= MAX_LEAN)) {
-            fail(`stroke.lean must be at most π/4 rad, the on-point limit (got ${lean})`);
+        const { leanLimit } = profile.body;
+        if (leanLimit !== undefined) {
+            finiteNumber(leanLimit, "profile.body.leanLimit");
+            if (!(leanLimit > 0 && leanLimit < Math.PI / 2)) {
+                fail(`profile.body.leanLimit must lie in (0, π/2) (got ${leanLimit})`);
+            }
+        }
+        if (!(lean <= (leanLimit ?? MAX_LEAN))) {
+            const named = leanLimit === undefined ? "π/4" : `${leanLimit}`;
+            fail(`stroke.lean must be at most ${named} rad, the on-point limit (got ${lean})`);
         }
         // X = A·sin α − B·cos α rises with the lean only while A·cos α + B·sin α > 0, i.e. for α > −atan2(A, B):
         // below it stanceLean would read the placed hands back as another lean.
@@ -883,8 +891,9 @@ export interface StrokePlan {
  *   handsAhead outside (−D, A) for the stroke's top hand and contact (P2b.2b.2b.1 design §3.4: at A the shaft lies
  *   flat, at −D the hands leave the stance's branch);
  * - a stroke.lean, stroke.feet, stroke.slopeHold or stroke.followThrough non-finite, or a stroke.grip value non-finite,
- *   named by its key (P2b.2b.2c.3a design §2); a stroke.lean above π/4 (the on-point limit), or at or below
- *   −atan2(A, B), where the hands it places leave the stance's branch; a stroke.slopeHold outside [0, 1]; a
+ *   named by its key (P2b.2b.2c.3a design §2); a stroke.lean above the
+ *   body's leanLimit (π/4 where it gives none), or at or below −atan2(A, B), where the hands it places leave the
+ *   stance's branch; a leanLimit outside (0, π/2); a stroke.slopeHold outside [0, 1]; a
  *   stroke.followThrough negative (shapes design §8, ruling 14); feet whose arc's lowest point s_low = feet − x_c lies outside (2·handReach − handArcRadius, handArcRadius) (design §3, A2 item 1; P2b.2b.2c.3b.1 §5);
  * - a stroke.window non-finite or outside [MIN_WINDOW, MAX_WINDOW] (P2b.2b.2c.2d design §3.2);
  * - window, handWindow or dropTime ≤ 0; speedGain < 0; the preset's or the shot's gripTension or bottomGrip outside

@@ -84,13 +84,31 @@ export interface StrokeExtras {
     readonly up?: number;
     /** Whether the striker is trying to make the ball jump, the set-up's `jumpAttempt` (Law 29.2.3). */
     readonly jump?: boolean;
+    /**
+     * Whether the striker faces away from the aim, as for a hammer shot: AWAY_BODY's reach and AWAY_HOLD's hands, the
+     * stroke hampered.
+     */
+    readonly away?: boolean;
 }
+
+/**
+ * The reach of a striker facing away from the aim, from the filmed hammer shots E1–E6
+ * (docs/superpowers/probes/compare/2026-12-26-hammers.md). The shaft comes up on the far side of the ball, clear of the
+ * legs, so it may go back to horizontal and the head as high as that takes it; the steepest filmed strikes lean it 67°.
+ */
+export const AWAY_BODY = { backswingLimit: Math.PI / 2, headRiseLimit: 0.9, leanLimit: (70 * Math.PI) / 180 } as const;
+
+/**
+ * Where a striker facing away holds the shaft (m from the socket): the top hand at the handle's end and the bottom hand
+ * 0.58 of the way up to it, the mean of the two filmed address frames that show both hands (0.65 and 0.51).
+ */
+export const AWAY_HOLD = { top: 0.805, bottom: 0.58 * 0.805 } as const;
 
 /** The stroke fields `extras` gives, to spread over a stroke (none for none). */
 function extrasStroke(extras: StrokeExtras, grip: ShotSetup["stroke"]["grip"]): Partial<ShotSetup["stroke"]> {
     const { gripTension, bottomGrip, followThrough, fist, jab } = extras;
     const gripped =
-        gripTension === undefined && bottomGrip === undefined
+        gripTension === undefined && bottomGrip === undefined && extras.away !== true
             ? {}
             : {
                   grip: {
@@ -247,8 +265,10 @@ export function mapSetup(
     const placed: ShotSetup = {
         ...base,
         jumpAttempt: extras.jump ?? base.jumpAttempt,
+        hampered: extras.away ?? base.hampered,
         profile: {
             ...base.profile,
+            ...(extras.away === true ? { body: { ...base.profile.body, ...AWAY_BODY } } : {}),
             drive: { ...base.profile.drive, [type]: { ...base.profile.drive[type], speedGain: plan.speedGain } },
         },
         // The single-ball stroke has no croqueted ball to place (plan B-d2).
@@ -276,7 +296,7 @@ export function mapSetup(
                 ...(extras.dip === undefined ? {} : { dip: extras.dip }),
             },
             ...(extras.up === undefined ? {} : { contact: { ...base.stroke.contact, up: extras.up } }),
-            ...extrasStroke(extras, base.stroke.grip),
+            ...extrasStroke(extras, extras.away === true ? { ...base.stroke.grip, ...AWAY_HOLD } : base.stroke.grip),
         },
     };
     const body = bodyBackswing(placed, IMPACT_WORLD);
@@ -635,7 +655,7 @@ export function playedClass(
         return { klass: "unreachable", reason: "the planned contact has no tracked drive" };
     }
     const over = overBallWatch(setup, contact.head, drive.arc.aim, world.ball.radius);
-    const run = practiseStroke(contact, setup.balls, world, setup.striker, over.probeFor);
+    const run = practiseStroke(contact, setup.balls, world, setup.striker, over.probeFor, setup.profile.body.leanLimit);
     const faults = judgeFaults(strokeContext(setup, run.result), run.result);
     const played = runClass(setup, run, faults, run.point, drive.arc.handReach > 0 ? run.miss : null);
     const classed = withOverBall(played, drive.arc.handReach > 0 && over.passed());
@@ -877,29 +897,36 @@ function judgedPlay(
         };
     };
     const over = overBallWatch(setup, stroke.contact.head, drive.arc.aim, IMPACT_WORLD.ball.radius);
-    const run = practiseStroke(stroke.contact, setup.balls, IMPACT_WORLD, setup.striker, () => {
-        const watch = over.probeFor();
-        const own = probeFor();
-        if (viewer !== undefined) {
-            const extra = viewer.probeFor();
+    const run = practiseStroke(
+        stroke.contact,
+        setup.balls,
+        IMPACT_WORLD,
+        setup.striker,
+        () => {
+            const watch = over.probeFor();
+            const own = probeFor();
+            if (viewer !== undefined) {
+                const extra = viewer.probeFor();
+                return {
+                    step(s) {
+                        watch.step(s);
+                        own.step(s);
+                        extra.step(s);
+                    },
+                    follow(s) {
+                        extra.follow?.(s);
+                    },
+                };
+            }
             return {
                 step(s) {
                     watch.step(s);
                     own.step(s);
-                    extra.step(s);
-                },
-                follow(s) {
-                    extra.follow?.(s);
                 },
             };
-        }
-        return {
-            step(s) {
-                watch.step(s);
-                own.step(s);
-            },
-        };
-    });
+        },
+        setup.profile.body.leanLimit,
+    );
     viewer?.played(run, stroke, setup);
     const impact = run.result;
     const faults = judgeFaults(strokeContext(setup, impact), impact);

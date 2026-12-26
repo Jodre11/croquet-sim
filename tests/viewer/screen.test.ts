@@ -104,6 +104,8 @@ describe("playableSpans (hands-from-lean design §5.1)", () => {
         const every = (input: "lean" | "feet" | "handReach") => tables.flatMap((t) => t.axes[input].values);
         expect(spans.lean.least).toBe(Math.min(...every("lean")));
         expect(spans.lean.most).toBe(Math.PI / 4);
+        // A striker facing away (the hammer) may lean the mallet further.
+        expect(playableSpans(tables, half, { away: true }).lean.most).toBeCloseTo((70 * Math.PI) / 180, 12);
         for (const input of ["feet", "handReach"] as const) {
             expect(spans[input].least).toBe(Math.min(...every(input)));
             expect(spans[input].most).toBe(Math.max(...every(input)));
@@ -131,6 +133,9 @@ describe("playableSpans (hands-from-lean design §5.1)", () => {
             sameExtras({ bottomGrip: 0.5, followThrough: 0.1 }, { followThrough: 0.1, bottomGrip: 0.5 }, defaults),
         ).toBe(true);
         expect(sameExtras({}, { bottomGrip: 0.5 }, defaults)).toBe(false);
+        expect(sameExtras({ away: false }, {}, defaults)).toBe(true);
+        expect(sameExtras({ away: true }, {}, defaults)).toBe(false);
+        expect(sameExtras({ jump: true }, {}, defaults)).toBe(false);
     });
 });
 

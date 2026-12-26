@@ -6,8 +6,8 @@
 import type { FramedPlay, SidePoint } from "./frames";
 import { textBook, type MapPlan, type StrokeExtras } from "./play";
 
-/** A jump shot's start values: the single-ball stroke's plan, inputs beyond it and power. */
-export interface JumpStart {
+/** A special shot's start values: the single-ball stroke's plan, inputs beyond it and power. */
+export interface ShotStart {
     readonly plan: MapPlan;
     readonly extras: StrokeExtras;
     readonly power: number;
@@ -19,7 +19,7 @@ export interface JumpStart {
  * your feet should be roughly level", "with little follow through" (van der Touw). The power is an assumption: enough
  * to clear a ball lying 0.4 to 1.2 m ahead.
  */
-export function jumpStart(): JumpStart {
+export function jumpStart(): ShotStart {
     return {
         plan: { ...textBook("single-ball"), lean: (24 * Math.PI) / 180, feet: 0, drive: -0.5 },
         extras: { up: 0.005, jump: true },
