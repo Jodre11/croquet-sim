@@ -122,9 +122,9 @@ describe("the finite-state guard (design §3)", () => {
         const contact = buildContact(setup, world);
         const drive = contact.drive as TrackDrive;
         const arc = { ...drive.arc, handArcRadius: 0.2, lowPoint: 0.06 };
-        // Scaled below 0.15 m: the shot's contact speed lies under REACH_REF_SPEED (0.148 m since the arms swing,
-        // 2026-12-13; was a hair below).
-        expect(arc.handReach).toBeCloseTo(0.148, 3);
+        // Scaled a hair below 0.15 m: the shot's contact speed lies just under REACH_REF_SPEED (0.148 m while the arms
+        // swung, 2026-12-13 to 2026-12-26).
+        expect(arc.handReach).toBeCloseTo(0.1498, 4);
         const narrowed = { ...contact, drive: { ...drive, arc } };
         expect(() => validateImpact(narrowed, setup.balls, world)).toThrow(RangeError);
         expect(() => validateImpact(narrowed, setup.balls, world)).toThrow(

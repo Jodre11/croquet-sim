@@ -2497,3 +2497,38 @@ not only `turfFit.ts`.
 whether or not the face touches the ball, in place of the catch-up's share. The film cost is 1.70, but from some 35 settings
 tried on the same nine strokes and with three chosen numbers. On the card, which it was not tuned on, it gained nothing
 (objective 5.03 with the 7.2 m/s refit, against that refit's 5.02). Not adopted; its trial code is not kept.
+
+## The half roll's swing: the top hand near still again (2026-12-26, engine 0.68.0)
+
+The half roll goes back to its first ruling (2026-11-23, played like a drive with the top hand near still): pendulum share
+0.9 (was 0.1), its backswing for 3 m/s refitted to 0.426856 m (was 0.433945). The user saw both swings drawn over Gugan's
+two filmed half rolls and chose this one. It replaces the ruling of 2026-12-13 that the arms swing as in the full roll.
+
+**A correction.** The sections above from 0.66.0 and 0.67.0 say the half roll's shallow descent stays because it is played
+like a drive. The reverse is true: that ruling gave the steep descent, and the one of 2026-12-13 gave the shallow one.
+
+**The head after contact.** The lower front corner's height (mm) and the head's slope, at the film's head speed:
+
+| | C3H, 20 ms | C3H, 40 ms | C10H, 20 ms | C10H, 40 ms |
+|---|---|---|---|---|
+| Share 0.1 | 44.5, 25.9° | 50.6, 26.8° | 55.3, 29.3° | 70.2, 30.9° |
+| Share 0.9 | 33.2, 22.7° | 29.5, 21.7° | 32.8, 24.1° | 26.7, 21.9° |
+
+At 0.1 the head climbs away from the ball. At 0.9 it stays low, as the filmed head does: laid over the film, C3H's outline
+sits on the filmed head to 40 ms, while C10H's is close in height and slope but about 1 cm behind by 40 ms.
+
+**Results**
+
+- **Card `2026-12-26-half-roll-lower`:** objective 5.01 → 5.15; pass, near, miss 135, 29, 25 → 132, 30, 27. Only the half
+  rolls move.
+- **Film cost** (nine rolls): 1.78 → 1.76. The croqueted ball is less slow at launch: C3H 8% → 4%, C10H 13% → 8%.
+- **Worse by a band:** the striker's ball's spin Ω₁ in C3H (119% of rolling against 92) and C10H (120% against 94), C3H's
+  v₂/U (0.989 against 0.944) and C10H's L₁ (10.0 m against 7.83).
+- **The striker's ball hops too high:** at 20 ms it is 4.9 mm up in C3H (film 1.6) and 11.5 mm in C10H (film 6.5).
+- **Playability:** 179 of 180 soft strokes clean (was 177; the half roll's two at full brake now play), and no late hit
+  (`late-hit/2026-12-26-half-roll-lower.txt`). Ratios lie between 1.80 and 2.07 from power 0.2 to 1. From power 0.3 to 1.5
+  in steps of 0.02 the distance never falls.
+
+**Still open: the overspin.** The film's striker's ball sinks about 1 mm deeper and stays down longer than the model's. No
+turf setting tried so far gives that without spoiling other strokes. Less grip on the turf (0.3) cures the spin (C3H 1.30
+m/s against the film's 1.32) but lies below Hall's measured 0.48.

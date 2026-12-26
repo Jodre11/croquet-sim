@@ -245,7 +245,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // The hands' catch-up (engine 0.64.0): 1.872 (was 1.877).
         // The grip no longer firms in the strike (engine 0.65.0): 1.880 (was 1.872).
         // The hands let the ball go (engine 0.66.0): 1.864 (was 1.880), its follow-through length 0 (was 0.2 s).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.864, 3);
+        // User ruling 2026-12-26 (engine 0.68.0; was 1.864): the top hand near still again, pendulum share 0.9: 1.854.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.854, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, just passing", () => {

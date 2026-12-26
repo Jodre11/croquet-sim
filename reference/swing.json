@@ -257,13 +257,13 @@
     },
     "half-roll": {
         "pendulumShare": {
-            "value": 0.1,
+            "value": 0.9,
             "unit": "1",
             "bounds": [0, 1],
-            "source": "User ruling 2026-12-13: the arms swing, as the full roll's 0.1 (was 0.9, ruling 2026-11-23, the top hand near still; earlier 0.4)",
+            "source": "User ruling 2026-12-26: the top hand near still, as first ruled on 2026-11-23, now that the head can be laid over the film (was 0.1, the arms swinging as the full roll's, ruling 2026-12-13; earlier 0.4)",
             "provenance": "derived",
             "provisional": "placeholder",
-            "note": "No split between the pendulum and the hands was found (reference/sources/README.md). At 0.9 the shaft swung about a near-still top hand, and at the half roll's 24° lean the head met the ball 19° downwards, driving it 3.4 mm into the bed, whose grip spun it to 135 % of rolling (C3H; Gugan 92 %). At 0.1 the head arrives 2° down: C3H Ω₁ 90 %, v₂/U 0.945 (Gugan 0.944), C10H Ω₁ 99 % (94 %), no other shot moved (gap register, \"The half roll's swing\")."
+            "note": "No split between the pendulum and the hands was found (reference/sources/README.md). At 0.9 the head comes down more steeply and stays low after contact, as Gugan's filmed head does on C3H and C10H; at 0.1 it rides 11 mm (C3H) and 22 mm (C10H) higher at 20 ms. Its cost is the striker's ball: too much spin and too high a hop (gap register, \"The half roll's swing: the top hand near still again\")."
         },
         "handAngle": {
             "value": 0.5235987755982988,
@@ -288,11 +288,11 @@
             "note": "Placeholder (plan, \"Decisions made while planning\"): no roll tempo was sourced, so the single-ball stroke's gravity-only fall time from its h0. Frozen at engine 0.12.0's fit (P2b.2b.2c.1 design §4.4)."
         },
         "defaultBackswing": {
-            "value": 0.43394501491191584,
+            "value": 0.426856178401134,
             "unit": "m",
             "source": "a 60-halving bisection of the planned speed at intensity 0 (backswingFor in tests/engine/support/shot.ts), P2b.2b.2a design §5.3 and §6.2 (docs/superpowers/specs/2026-10-06-p2b2b2a-stroke-shape-design.md)",
             "provenance": "derived",
-            "note": "Design §5.3: h0 = 0.4269 m, the backswing that gives 3 m/s at intensity 0. Refitted for the arms swinging (user ruling 2026-12-13: pendulum share 0.1; was 0.426856178401134 m). Earlier refitted for the drive-like half roll (user ruling 2026-11-23: pendulum share 0.9, the slope swinging, the bottom hand halfway to the head; was 0.42770749444701456 m). Earlier refitted for the half roll's minimal push, 0.05 m (shapes design §8, ruling 11), by the same bisection as the AC stop's; it was 0.4255284852454616 m with the 0.15 m push, frozen at engine 0.12.0's fit (P2b.2b.2c.1 design §4.4)."
+            "note": "Design §5.3: h0 = 0.4269 m, the backswing that gives 3 m/s at intensity 0. Refitted for the near-still top hand (user ruling 2026-12-26: pendulum share 0.9; was 0.43394501491191584 m with the arms swinging, share 0.1, ruling 2026-12-13). The same value as its first fit at 0.9 (user ruling 2026-11-23, the slope swinging, the bottom hand halfway to the head; was 0.42770749444701456 m). Earlier refitted for the half roll's minimal push, 0.05 m (shapes design §8, ruling 11), by the same bisection as the AC stop's; it was 0.4255284852454616 m with the 0.15 m push, frozen at engine 0.12.0's fit (P2b.2b.2c.1 design §4.4)."
         },
         "defaultSpeed": {
             "value": 3,

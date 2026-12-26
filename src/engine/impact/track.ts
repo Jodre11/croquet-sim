@@ -1097,8 +1097,8 @@ const RISE_CHECKS = 64;
 
 /**
  * The fall (rad) checkRiseMonotone lets the finish's pitch take from its greatest: R then dips by d′·δθ, under 1 mm
- * at most. A braked stroke led by the hands eases back by up to 0.15 mrad in its finish (the half roll's check with the
- * arms swinging, pendulum share 0.1, 2026-12-13), which the closed form carries within a hair of its rise.
+ * at most. A braked stroke led by the hands eases back by up to 0.15 mrad in its finish (a half roll's check at pendulum
+ * share 0.1, as it was from 2026-12-13 to 2026-12-26), which the closed form carries within a hair of its rise.
  */
 const RISE_FALL_TOLERANCE = 1e-3;
 

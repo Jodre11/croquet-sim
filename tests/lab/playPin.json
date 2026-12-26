@@ -247,10 +247,10 @@
             "power": 0.5,
             "klass": null,
             "reason": null,
-            "strokeEffort": 16.96448448054645,
+            "strokeEffort": 24.9317222308015,
             "pushEffort": 100,
             "coupleShare": 0,
-            "pushImpulse": 0.15397400000000017,
+            "pushImpulse": 0.25954300000000197,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -260,9 +260,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 0.906118387188414,
-                    "ratio": 1.9144334898930195,
-                    "splitAtRest": 0
+                    "range": 1.0016097733405616,
+                    "ratio": 1.8870300919553638,
+                    "splitAtRest": 1.4188015226534846e-14
                 }
             },
             "firmness": 0,
@@ -277,10 +277,10 @@
             "power": 0.5,
             "klass": null,
             "reason": null,
-            "strokeEffort": 16.96448448054645,
+            "strokeEffort": 24.9317222308015,
             "pushEffort": 100,
             "coupleShare": 0,
-            "pushImpulse": 0.15166900000000025,
+            "pushImpulse": 0.2549330000000021,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -290,27 +290,27 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.0226036267771335,
-                    "ratio": 1.7206475124120835,
-                    "splitAtRest": 0
+                    "range": 1.1155339980282548,
+                    "ratio": 1.7160170779675619,
+                    "splitAtRest": 2.5478120326803458e-14
                 }
             },
             "firmness": 0.5,
-            "sigma": 0.36463635739514744
+            "sigma": 0.35867711622067794
         }
     },
     {
         "type": "half-roll",
-        "power": 0.9040521153038767,
+        "power": 0.9417476503189728,
         "hold": "found",
         "sample": {
-            "power": 0.9040521153038767,
+            "power": 0.9417476503189728,
             "klass": null,
             "reason": null,
-            "strokeEffort": 23.262195522322056,
+            "strokeEffort": 34.75510578079662,
             "pushEffort": 100,
             "coupleShare": 0,
-            "pushImpulse": 0.14567600000000014,
+            "pushImpulse": 0.24617400000000206,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -320,9 +320,9 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.5820770649107558,
-                    "ratio": 1.9120540081704285,
-                    "splitAtRest": 1.796480718972262e-14
+                    "range": 1.7827032801036253,
+                    "ratio": 1.8991724303617665,
+                    "splitAtRest": 2.391455977078129e-14
                 }
             },
             "firmness": 0,
@@ -331,16 +331,16 @@
     },
     {
         "type": "half-roll",
-        "power": 0.9040521153038767,
+        "power": 0.9417476503189728,
         "hold": 0.5,
         "sample": {
-            "power": 0.9040521153038767,
+            "power": 0.9417476503189728,
             "klass": null,
             "reason": null,
-            "strokeEffort": 23.262195522322056,
+            "strokeEffort": 34.75510578079662,
             "pushEffort": 100,
             "coupleShare": 0,
-            "pushImpulse": 0.14475400000000002,
+            "pushImpulse": 0.2415640000000018,
             "effectVerdicts": {
                 "shipped": false,
                 "contactOnly": false
@@ -350,13 +350,13 @@
             "passes": 1,
             "byLawn": {
                 "10": {
-                    "range": 1.8265025856879689,
-                    "ratio": 1.6772531673276732,
-                    "splitAtRest": 1.5560727728013978e-14
+                    "range": 2.01910369074988,
+                    "ratio": 1.694320983072338,
+                    "splitAtRest": 2.1114598690953113e-14
                 }
             },
             "firmness": 0.5,
-            "sigma": 0.49999999999999994
+            "sigma": 0.49999999999999983
         }
     },
     {
