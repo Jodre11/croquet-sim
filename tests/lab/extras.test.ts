@@ -17,8 +17,8 @@ describe("StrokeExtras (hands-from-lean plan Task 1)", () => {
     });
 
     it("changes a play's follow-through only after the impact", { timeout: 120_000 }, () => {
-        // The pass roll (was the half roll): the carry starts at the push's end, and since the half roll's arms swing
-        // (2026-12-13) its 25 mm push ends inside the impact, at 16 ms of 23 ms; the pass roll's ends after it.
+        // The pass roll (was the half roll): the carry starts at the push's end, and the half roll's 25 mm push can end
+        // inside its impact; the pass roll's ends after it.
         const roll = textBook("pass-roll");
         const base = playFrames("pass-roll", roll, 1, 0.1);
         const short = playFrames("pass-roll", roll, 1, 0.1, 10, { followThrough: 0 });

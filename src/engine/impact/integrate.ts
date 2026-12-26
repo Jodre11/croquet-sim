@@ -128,6 +128,7 @@ import {
     brakedAt,
     CATCH_UP_END,
     endCatchUp,
+    followBall,
     brakeLate,
     type RestingBall,
     releaseOf,
@@ -1285,6 +1286,8 @@ function strokeOnce(
     // Whether the hands' catch-up has ended (endCatchUp), and the parting it last ended at, if at one.
     let caughtUp = false;
     let caughtAt: number | null = null;
+    // The parting the hands last read the ball's pace at (followBall), if any.
+    let readAt: number | null = null;
     const cap = options.cap ?? (plan.kind === "force" ? IMPACT_CAP : plan.arc.contactAt + TRACK_IMPACT_CAP);
     const R = ball.radius;
     const ballInertia = 0.4 * ball.mass * R * R;
@@ -1569,6 +1572,23 @@ function strokeOnce(
                         caughtAt = opened.from;
                         played = endCatchUp(played, head, strikerPace(setup, balls, grip.striker, aim, t), t);
                     }
+                } else if (
+                    restarted &&
+                    opened !== null &&
+                    opened.p === p &&
+                    (opened.from !== readAt || !grip.letGo) &&
+                    p.closure === null &&
+                    t - opened.from >= RESTART_HOLD - dt / 2 &&
+                    played?.anchor?.finish?.departure === true
+                ) {
+                    // Hands that are not catching up read the ball's pace again at each confirmed parting: at the
+                    // restart it had yet to leave the face. Once the balls are apart as well they press no more.
+                    if (opened.from !== readAt) {
+                        readAt = opened.from;
+                        const { aim } = played.arc;
+                        played = followBall(played, head, strikerPace(setup, balls, grip.striker, aim, t), t);
+                    }
+                    grip.letGo ||= ballsParted(pairs, grip.striker);
                 }
                 // Off the ball: the press stops from the next step (pushIntent).
                 if (tracked && pair.kind === "face-ball" && pair.b === grip.striker) {

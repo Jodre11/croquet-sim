@@ -437,8 +437,8 @@ describe("the speed-matched restart (roll launch design §3.1c, amendment 5)", (
     });
 
     it("plays the plan at a fixed rate once it has peaked", () => {
-        // Past the plan's peak the divisor is held: τ advances at s over the peak, as §3.1's warp does. 0.3 s on (was
-        // 0.2 s): with the arms swinging (pendulum share 0.1, 2026-12-13) the half roll's plan peaks later.
+        // Past the plan's peak the divisor is held: τ advances at s over the peak, as §3.1's warp does. 0.3 s on: at a
+        // low pendulum share (the half roll's 0.1, 2026-12-13 to 2026-12-26) the plan peaks later than 0.2 s.
         const late = at + 0.3;
         const k = (plannedTime(anchored, late + 0.01) - plannedTime(anchored, late)) / 0.01;
         expect(k).toBeGreaterThan(0);
@@ -458,9 +458,8 @@ describe("the speed-matched restart (roll launch design §3.1c, amendment 5)", (
 
 describe("the held slope braked within the grip (flat push design, amendment 7)", () => {
     function halfRoll(power: number, gripShare = 1): { track: PreparedTrack; drive: TrackDrive; head: MalletHead } {
-        // The slope held, as the rolls hold it: the half roll's swings since the user's ruling of 2026-11-23. With the
-        // arms swinging (pendulum share 0.1, 2026-12-13) its held fall needs far less than F_max at any reachable
-        // power, so the lengthened fall is reached by a weaker grip: `gripShare` of the body's F_max.
+        // The slope held, as the full and pass rolls hold it: the half roll's own swings (user ruling, 2026-11-23).
+        // `gripShare`: the share of the body's F_max the hands may use, to reach the lengthened fall at a chosen power.
         const base = mapSetup("half-roll", textBook("half-roll"), power);
         const body = { ...base.profile.body, gripLimit: gripShare * base.profile.body.gripLimit };
         const setup = { ...base, profile: { ...base.profile, body }, stroke: { ...base.stroke, slopeHold: 1 } };
@@ -470,7 +469,8 @@ describe("the held slope braked within the grip (flat push design, amendment 7)"
     }
 
     it("keeps the planned fall where the bottom hand can brake it within F_max", () => {
-        const { track, drive } = halfRoll(0.8);
+        // Power 0.5 (was 0.8): with the top hand near still (engine 0.68.0) the fall needs F_max between 0.6 and 0.7.
+        const { track, drive } = halfRoll(0.5);
         expect(track.arc.holdWindow).toBe(drive.arc.holdWindow);
     });
 

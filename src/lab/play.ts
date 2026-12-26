@@ -172,6 +172,9 @@ const POWER_LIMIT = 2;
  */
 const BODY_MARGIN = 1e-9;
 
+/** Numerical: the most passes bodyBackswing takes to settle; each shrinks the error about tenfold, so few are used. */
+const BODY_HAND_PASSES = 40;
+
 /** Numerical, not physical: maxPower's halvings of [1, 2] (decision 1), to about 1e-9 of the power. */
 const POWER_BISECTIONS = 30;
 
@@ -282,7 +285,8 @@ export function mapSetup(
  * h_body (m; decision 1): the backswing whose shaft reaches the body's limit θ_max, ℓ_h·(cos lean − cos θ_max) /
  * pendulumShare·(1 − BODY_MARGIN), as followThrough.ts's backswingBracket reaches it, here for every λ. ℓ_h = ρ +
  * the shot's top hand; the lean is the shot's, else the preset's at its stance. 2 m with no pendulum share, as the
- * bracket.
+ * bracket. Past the half roll's leans the top hand climbs with the shot's power (handsForLean), so h_body is the one
+ * whose own hands reach it.
  */
 export function bodyBackswing(setup: ShotSetup, world: World): number {
     const { stroke, profile } = setup;
@@ -290,23 +294,30 @@ export function bodyBackswing(setup: ShotSetup, world: World): number {
     const stance = profile.stance[type];
     const shape = profile.shape[type];
     const rho = faceHalfHeight(headShapeOf(profile.mallet.head));
-    const { top } = handsOf(setup);
-    const lever = rho + top;
-    const lean =
-        stroke.lean ??
-        stanceLean(stance.handsAhead, top, stroke.contact.up, {
-            ballRadius: world.ball.radius,
-            headLength: profile.mallet.headLength,
-            faceHalfHeight: rho,
-        });
     const rise = profile.body.headRiseLimit * (1 - BODY_MARGIN);
     if (!(shape.pendulumShare > 0)) {
         return Math.min(2, rise);
     }
-    return Math.min(
-        ((lever * (Math.cos(lean) - Math.cos(profile.body.backswingLimit))) / shape.pendulumShare) * (1 - BODY_MARGIN),
-        rise,
-    );
+    const reach = (top: number): number => {
+        const lean =
+            stroke.lean ??
+            stanceLean(stance.handsAhead, top, stroke.contact.up, {
+                ballRadius: world.ball.radius,
+                headLength: profile.mallet.headLength,
+                faceHalfHeight: rho,
+            });
+        const fall = Math.cos(lean) - Math.cos(profile.body.backswingLimit);
+        return Math.min((((rho + top) * fall) / shape.pendulumShare) * (1 - BODY_MARGIN), rise);
+    };
+    let body = reach(handsOf(setup).top);
+    for (let i = 0; i < BODY_HAND_PASSES; i++) {
+        const next = reach(handsOf({ ...setup, stroke: { ...stroke, backswing: body, intensity: 0 } }).top);
+        if (next === body) {
+            break;
+        }
+        body = next;
+    }
+    return body;
 }
 
 /**

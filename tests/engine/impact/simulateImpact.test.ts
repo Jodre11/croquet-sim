@@ -53,8 +53,8 @@ const SUNK = vec3(
 );
 
 describe("simulateImpact", () => {
-    it("is version 0.67.0", () => {
-        expect(ENGINE_VERSION).toBe("0.67.0");
+    it("is version 0.68.0", () => {
+        expect(ENGINE_VERSION).toBe("0.68.0");
     });
 
     it("starts a centre-struck ball rolling at 5/7 of its launch speed in phase 2", () => {
@@ -693,6 +693,8 @@ describe("the roll's impact (P2b.2b.2b.2b design §4.2)", () => {
         // Hands from the film (engine 0.60.0): on the test lawn the filmed bottom hand leaves the head and the ball at
         // 1.28 and 1.30 m/s, grazing for 0.28 s (a normal finish, but 15 to 60 s to run), so that lawn keeps the hand
         // it was written for and the filmed hand is played on the default lawn, where the impact ends at 20 ms.
+        // Top hand near still (engine 0.68.0): 67 ms on the test lawn (the face leaves for good at 2 ms; the balls
+        // take longer to settle) and 31 ms on the default one.
         const played = [
             { world: WORLD, stroke: { handReach: 0, grip: { bottom: 0.4025 } } },
             { world: defaultWorld(), stroke: { handReach: 0 } },
@@ -700,7 +702,7 @@ describe("the roll's impact (P2b.2b.2b.2b design §4.2)", () => {
         for (const { world, stroke } of played) {
             const outcome = simulateShot(canonicalSetup("half-roll", { world, stroke }), world, { trajectory: true });
             expect(outcome.impact.events.map((e) => e.kind)).not.toContain("impact-cap");
-            expect(outcome.impact.duration).toBeLessThan(0.05);
+            expect(outcome.impact.duration).toBeLessThan(0.08);
         }
     });
 

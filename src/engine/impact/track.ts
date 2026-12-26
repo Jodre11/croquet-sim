@@ -1097,8 +1097,8 @@ const RISE_CHECKS = 64;
 
 /**
  * The fall (rad) checkRiseMonotone lets the finish's pitch take from its greatest: R then dips by d′·δθ, under 1 mm
- * at most. A braked stroke led by the hands eases back by up to 0.15 mrad in its finish (the half roll's check with the
- * arms swinging, pendulum share 0.1, 2026-12-13), which the closed form carries within a hair of its rise.
+ * at most. A braked stroke led by the hands eases back by up to 0.15 mrad in its finish (a half roll's check at pendulum
+ * share 0.1, as it was from 2026-12-13 to 2026-12-26), which the closed form carries within a hair of its rise.
  */
 const RISE_FALL_TOLERANCE = 1e-3;
 
@@ -1549,20 +1549,73 @@ export function endCatchUp(
     const bare: PreparedTrack = { ...track, anchor: { ...anchor, finish: undefined } };
     const from = finishClockAt(prior, t).s;
     const to = Math.max(anchoredTime(bare, push.end), from + CATCH_UP_EASE);
-    const first = ballPace(t);
-    if (!Number.isFinite(to) || !(first > 0)) {
-        return track;
-    }
-    const { travel, fastest } = headRun(bare, head, from, to);
-    if (!(fastest > 0) || !(travel > 0)) {
+    const rate = followingRate(bare, head, ballPace, t, from, to);
+    if (rate === null) {
         return track;
     }
     // The first clock's rate is the one the catch-up aimed at; below 1 it was the ball's at that instant, not an aim.
     // Once it has ended, a graze that sped the ball up does not hurry the hands after it, or each would bring the next.
     const most = prior.prior === undefined ? Math.max(prior.k, 1) : prior.k;
-    const k = Math.min(most, (FOLLOW_SHARE * followingPace(ballPace, first, t, travel)) / fastest);
+    const k = Math.min(most, FOLLOW_SHARE * rate);
     const clock: FinishClock = { at: t, k, ease: CATCH_UP_EASE, departure: true, catchUp: true, prior };
     return { ...track, anchor: { ...anchor, finish: clock } };
+}
+
+/**
+ * `track` with its departure's clock read afresh from the striker's ball's pace at real time t (`ballPace`, as
+ * retimeFinish's), eased over the finish's ease to FOLLOW_SHARE of that pace, at most the plan's own rate: at the whole
+ * of it a leaned half roll's face came up to the ball and rode it, sending it twice as far. The first reading falls
+ * while the ball is still on the face, where a squeezed ball has yet to gain its pace: hands held to it all but stopped,
+ * and hauled a soft half roll's mallet back (gap register, 2026-12-26). Unchanged without a departure's clock, for hands
+ * that are catching up (endCatchUp reads theirs), for a check, whose brake is its own, and once the push is over.
+ */
+export function followBall(
+    track: PreparedTrack,
+    head: MalletHead,
+    ballPace: (t: number) => number,
+    t: number,
+): PreparedTrack {
+    const { anchor, push } = track;
+    const prior = anchor?.finish;
+    if (
+        anchor === undefined ||
+        prior?.departure !== true ||
+        prior.catchUp === true ||
+        track.arc.alpha < 0 ||
+        push === null ||
+        push.end === null
+    ) {
+        return track;
+    }
+    const bare: PreparedTrack = { ...track, anchor: { ...anchor, finish: undefined } };
+    const from = finishClockAt(prior, t).s;
+    const rate = followingRate(bare, head, ballPace, t, from, anchoredTime(bare, push.end));
+    if (rate === null) {
+        return track;
+    }
+    const ease = push.finish?.ease ?? CATCH_UP_EASE;
+    const clock: FinishClock = { at: t, k: Math.min(1, FOLLOW_SHARE * rate), ease, departure: true, prior };
+    return { ...track, anchor: { ...anchor, finish: clock } };
+}
+
+/**
+ * The rate of `bare`'s plan (a track without its finish clock) at which the head keeps to the striker's ball's pace from
+ * real time t over the plan's [from, to] (s), or null where there is no span left, or no pace to follow or to slow.
+ */
+function followingRate(
+    bare: PreparedTrack,
+    head: MalletHead,
+    ballPace: (t: number) => number,
+    t: number,
+    from: number,
+    to: number,
+): number | null {
+    const first = ballPace(t);
+    if (!Number.isFinite(to) || !(to > from) || !(first > 0)) {
+        return null;
+    }
+    const { travel, fastest } = headRun(bare, head, from, to);
+    return fastest > 0 && travel > 0 ? followingPace(ballPace, first, t, travel) / fastest : null;
 }
 
 /**
@@ -2558,6 +2611,11 @@ export interface GripState {
     vertical: boolean;
     striker: number | null;
     onBall: boolean;
+    /**
+     * Whether the strike is over for hands that are not catching up: the striker's ball has parted from the balls it met
+     * and from the face. They press no more (pushIntent), whatever the face touches after it.
+     */
+    letGo: boolean;
     topChain: ArmChain | null;
     bottomChain: ArmChain | null;
     departedAt: number | null;
@@ -2579,6 +2637,7 @@ export function newGripState(): GripState {
         vertical: false,
         striker: null,
         onBall: false,
+        letGo: false,
         topChain: null,
         bottomChain: null,
         departedAt: null,
@@ -2753,11 +2812,13 @@ function holdChain(
  * the striker's face–ball pair was closed at the start of the step. Null where it is nil: off the ball (before the
  * first contact, across a gap between contacts, once the balls are removed), or in the pendulum phase. Nothing presses
  * across a gap, so the head never chases the ball. A check (α < 0, finishKind's) presses nothing: a braking player
- * does not push (soft roll brake, 2026-12-07; the user's soft shots, braked against a double hit).
+ * does not push (soft roll brake, 2026-12-07; the user's soft shots, braked against a double hit). Hands that have let
+ * the ball go press no more: a graze 12 ms after a soft split half roll's strike brought the whole press back, and the
+ * face rode the ball to twice its distance (gap register, 2026-12-26).
  */
 function pushIntent(track: PreparedTrack, t: number, grip: GripState): Vec3 | null {
     const push = track.push as Push;
-    if (!grip.onBall || (push.pendulum !== null && t >= push.pendulum) || track.arc.alpha < 0) {
+    if (!grip.onBall || grip.letGo || (push.pendulum !== null && t >= push.pendulum) || track.arc.alpha < 0) {
         return null;
     }
     return scale(track.arc.aim, track.hands.pushForce);
