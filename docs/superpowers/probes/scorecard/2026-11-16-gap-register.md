@@ -2371,3 +2371,87 @@ not leave (G5's ruling); B1MS's distance is one Gugan himself calls a likely rec
   shaft swings freely in the half roll by the user's ruling of 2026-11-23 (played like a drive), so it stays. C10H is also
   played at 25° of lean where the film shows 18°.
 - One player and one source, Gugan, stand behind nearly all of the croquet-stroke evidence.
+
+## Measured friction (2026-12-26, engine 0.67.0)
+
+The joint fits had moved the two sliding frictions away from their sources, and each hid the other's error. Both go back:
+the turf's to a measurement, the balls' to an earlier fit to one stroke's spin (no measurement of it is known). The pass
+roll leans 36° again and still passes, and the rolls lie closer to the film.
+
+**The fault.** At its launch (1 to 4 ms) the croqueted ball had 37 to 74% of the film's backspin in seven of the nine
+rolls, and too much in the other two (C3H 125%, C10P 141%). The spin comes from the striker's ball rubbing against it.
+The seven now have 58 to 110% of the film's; the two are further out (184% and 216%).
+
+**The changes**
+
+- **Ball on ball: 0.16** (was 0.1112), the value fitted to C10H's spin on 2026-11-16.
+- **Ball on turf: 0.5** (was 0.7304), between Hall's measured 0.48 and 0.53 for a croquet ball dragged over a court.
+- **The pass roll's lean: 36°** (was 38.5°), the most Gugan films, with its backswing for 3 m/s. The extra 2.5° was there
+  only to make it pass.
+- **`strikeGripFactor`: 1** (was 0.75), so that the hands neither slacken nor firm in the strike. At 0.75 the film's rolls
+  fit as well, but the full roll's ratio wanders more (1.01 to 1.09 from power 0.5 to 1, against 1.00 to 1.02).
+
+**Neither friction does it alone.** Cost over the nine filmed rolls at the film's head speed (`scripts/filmScore.ts`):
+
+| Setting | Cost | Croqueted ball's speed, 3 to 9 ms | Its spin, 1 to 4 ms | Its spin, 3 to 9 ms |
+|---|---|---|---|---|
+| 0.66.0 | 2.18 | 7.2% | 0.92 m/s | 1.07 m/s |
+| Ball on ball 0.16 alone | 2.29 | 11.7% | 0.67 | 1.21 |
+| Ball on turf 0.5 alone | 1.95 | 5.7% | 0.83 | 0.68 |
+| 0.67.0 | 1.78 | 7.3% | 0.58 | 0.63 |
+
+The figures are rms misses. Ball on ball from 0.14 to 0.20 scores within 0.05, so the film does not fix it closely.
+
+**Results**
+
+- **Card `2026-12-26-measured-friction`:** objective 5.14 → 5.01; pass, near, miss 129, 39, 21 → 135, 29, 25. Default
+  ratios: drive 3.38, stop 4.65, half roll 1.86, full roll 1.00 (the foot of its band), pass roll 0.926.
+- **The default full roll's ratio drops** from 1.14 to 1.00, and lies between 1.00 and 1.02 from power 0.5 to 1.
+- **The striker's ball springs higher:** its height at 20 ms misses the film's by 4.6 mm rms (was 3.5), most in C10P and
+  C25P.
+- **Worse by a band:** the croqueted ball's spin Ω₂ in C3H, C1F, C3F, C25F and C3P; C1F's v₂/U (0.814 against 0.725) and
+  Ω₁ (77% against 100); C3F's w₁/U; C25P's v₂/U; and B2MS's distance L₂.
+- **Four of those ten are one disagreement between Gugan's table and his film.** The table has Ω₂ at 0 in C3H, C3F and
+  C3P, and +39% in C1F; our reading of the same film has backspin in all four at 1 to 4 ms. The film is followed.
+- **Passing:** the pass roll passes (at most 0.99) from power 0.46 to 1.02. Harder ones still don't: C10P's ratio is 1.10
+  against Gugan's 0.94 ± 0.26 and C25P's 1.21.
+- **Playability:** 177 of 180 soft strokes clean, as before; no late hit (`late-hit/2026-12-26-measured-friction.txt`). From
+  power 0.3 to 1.5 in steps of 0.02 no roll's distance falls, and away from power 1, where the power's meaning changes,
+  no step is more than about 3% off its neighbours. In steps of 0.002 the half roll falls by up to 1.1% near power 0.48,
+  where a third touch of the face begins 15 ms after the strike (at 0.66.0 that was at 0.73, with falls of 0.1%). Soft
+  pass rolls of 12 to 27 cm pass a little less well, at 1.06 to 1.12 (were 1.01 to 1.10).
+
+**After its launch the croqueted ball is still slow only in the half rolls.** At the film's head speed, model over film:
+
+| | 1 to 4 ms | 2.5 to 6 ms | 6 to 16 ms |
+|---|---|---|---|
+| Full and pass rolls (C1F, C3F, C10F, C25F, C3P, C10P) | 0.92 | 0.98 | 1.01 |
+| C25P | 0.95 | 1.00 | 1.00 |
+| Half rolls (C3H, C10H) | 0.89 | 0.88 | 0.90 |
+| Half rolls, pendulum share 0.9 | 0.94 | 0.93 | 0.95 |
+
+- **Full and pass rolls:** the film's ball leaves faster and loses more in its first few milliseconds. From 6 ms on, the
+  speeds agree on average (each roll within 6%: 0.97 to 1.06). Where the head can be read, film and model close on the ball
+  at the same speed (the model 1.4% faster on average), so the head does not explain the slow launch. The cause is not known.
+  The 0.60.0 turf and the frictions of 0.66.0 leave the launch as slow.
+- **Half rolls:** about 11% slow throughout (C3H 6%, C10H 14% from 6 ms on). A steeper descent, by the pendulum share,
+  recovers about half of it (2° now, 12° in C3H's film). The half roll's
+  swing is the user's ruling (played like a drive), so it stays.
+- This replaces the Series C record's "Why the croqueted ball is slow", which was right for engine 0.60.0 at Gugan's U.
+
+**Tried and not adopted** (all on the measured frictions, cost beside 1.78 on nine rolls, or 1.51 on C1F, C3F, C10F and
+C25F)
+
+- Turf that relaxes less or more slowly: 1.84 to 1.94. Turf half as stiff helps the striker's ball but breaks the
+  single-ball strike it is fitted to.
+- Restitution 0.74: 1.78, no gain; 0.80 is outside Gugan's 0.72 ± 0.02.
+- Catch-up share 0.4 and 0.5: 1.79 to 1.82, and hard pass rolls jump in distance again.
+- Full rolls: descent share 0.2 and 0.45, 1.59 and 1.50; face friction 0.15 and 0.4, 1.53 and 1.95; arm mass 0.6 and 1.6,
+  no change; tangential stiffness ratio 0.286, 1.49.
+
+**Seen on the way, not new:** a stopped head hops once the balls have gone, by about 25 mm at powers 0.6 to 0.9 and 2 to
+12 mm elsewhere. Its size hangs on the instant the impact hands over to the follow-through (20 to 25 ms), where the head
+gets a kick. The balls are untouched by it. Open.
+
+**A quicker way to test.** `scripts/filmScore.ts` plays the nine rolls at the film's head speeds in about 30 s and prints
+one cost, against our own readings (`compare/2026-12-26-film-readings.json`).

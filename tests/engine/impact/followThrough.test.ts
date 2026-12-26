@@ -530,6 +530,10 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // 0.162885 s. Yielding hands (engine 0.62.0): drive re-captured, single-ball and stop-ac unchanged. The drive's
         // balls move by 0.03 μm/s; its follow-through finishes at 0.291155 s (was 0.289395). The hands let the ball go
         // (engine 0.66.0): single-ball re-captured, its ball unchanged and its finish 0.283755 s (was 0.28355).
+        // Measured friction (engine 0.67.0): all three re-captured. Red after the drive 3.294654 m/s (was 3.274166), blue
+        // 1.667587; single-ball blue 3.854929; stop-ac blue 1.605781, red 3.301159. Finishes 0.291105, 0.283785 and
+        // 0.311125 s (stop-ac was 0.162885): the stopped head hops 17 mm (was 4 mm) once the balls have gone, as it
+        // already did by 25 mm at powers 0.6 to 0.9 (gap register, "Measured friction").
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 

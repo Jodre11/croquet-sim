@@ -117,7 +117,8 @@ describe("the search's preference for a hold that doesn't slip (design A8 item 5
         // Hands from the film (engine 0.60.0): 9.632 (was 9.442).
         // Relaxing turf (engine 0.61.0): 12.496 (was 9.632).
         // Yielding hands and the steeper descent (engine 0.62.0): 11.468 (was 12.496).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(11.468, 3);
+        // Measured friction (engine 0.67.0): 9.729 (was 11.468).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(9.729, 3);
     }, 120_000);
 });
 

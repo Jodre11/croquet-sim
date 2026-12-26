@@ -581,8 +581,9 @@ const CANONICAL_APPROACH: Readonly<Record<StrokeType, number>> = {
     "half-roll": 39.1208e-3,
     "full-roll": 45.8736e-3,
     // Shapes design §8, ruling 14's approval: the pass roll's lean 32° (was 48.8202e-3 at 34°). 2026-11-23: 36°, where
-    // the early push passes (was 46.8985e-3 at 32°). User ruling 2026-12-24: 38.5° (was 50.6725e-3 at 36°).
-    "pass-roll": 53.051e-3,
+    // the early push passes (was 46.8985e-3 at 32°). 2026-12-24 to 26: 38.5° (53.051e-3); 36° again since
+    // engine 0.67.0.
+    "pass-roll": 50.6725e-3,
 };
 
 /** Each preset's default lean in degrees (P2b.2b.2b.1 design §4): the swing presets' unchanged, the rolls' Gugan's. */
@@ -594,8 +595,8 @@ const DEFAULT_LEAN: Readonly<Record<StrokeType, number>> = {
     "stop-gc": 0,
     "half-roll": 24,
     "full-roll": 31,
-    // User ruling 2026-12-24: 38.5°, where it just passes at its default power (was 36°).
-    "pass-roll": 38.5,
+    // Gugan's most, where it passes at its default power on the measured frictions (engine 0.67.0; was 38.5°).
+    "pass-roll": 36,
 };
 
 describe("the default profile's canonical setups", () => {
@@ -1673,7 +1674,7 @@ describe("the hands from the lean (hands-from-lean design §3)", () => {
         const following = STROKE_TYPES.filter((type) => defaultProfile.stance[type].followsLean === true);
         expect(following).toEqual(STROKE_TYPES.filter((type) => type !== "stop-gc"));
         expect(STROKE_TYPES.filter((type) => FIST[type])).toEqual(["pass-roll"]);
-        const pass = handsForLean((38.5 * Math.PI) / 180, mallet, shotOf(canonicalSetup("pass-roll"), true));
+        const pass = handsForLean((36 * Math.PI) / 180, mallet, shotOf(canonicalSetup("pass-roll"), true));
         expect(defaultProfile.stance["pass-roll"]).toMatchObject(pass);
     });
 
