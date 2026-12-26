@@ -27,6 +27,13 @@
         "provenance": "derived",
         "note": "The time over which the bed's relaxing share lets go, chosen with bedRelaxShare (see its note)."
     },
+    "bedGripDamping": {
+        "value": 3,
+        "unit": "1",
+        "source": "Gap register, 'The turf's grip damped harder' (docs/superpowers/probes/scorecard/2026-11-16-gap-register.md, 2026-12-26)",
+        "provenance": "derived",
+        "note": "How many times harder the turf damps a pressed ball's foot sliding over it than its damping downwards, scaled by the root of the stiffness ratio, would. Chosen on Gugan's nine filmed rolls (cost 1.75 at 1, 1.66 at 2, 1.64 at 3 and 4, 1.66 at 6, 1.78 at 20) and checked on his three single-ball rolls, which played no part in the choice. No direct measurement of a lawn's sideways damping is known."
+    },
     "headBedModulus": {
         "value": 162461000,
         "unit": "N/m^3",

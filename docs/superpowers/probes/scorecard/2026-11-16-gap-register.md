@@ -2559,3 +2559,52 @@ outline sits on the filmed head to 40 ms, while C10H's is close in height and sl
 **Still open: the overspin.** The film's striker's ball sinks about 1 mm deeper and stays down longer than the model's.
 No turf setting tried so far gives that without spoiling other strokes. Less grip on the turf (0.3) cures the spin (C3H
 1.30 m/s against the film's 1.32) but lies below Hall's measured 0.48.
+
+## The turf's grip damped harder, and the turf then left alone (2026-12-26, engine 0.69.0)
+
+The turf's sideways damping under a pressed ball is three times what the convention gave (`bedGripDamping` 3; it was in
+effect 1: the damping downwards times the root of the stiffness ratio, an assumption with no source). Nothing else about
+the turf moves. It was chosen on Gugan's nine filmed rolls and checked on his three single-ball rolls, which played no
+part in the choice.
+
+**What was tried** (film cost over the nine rolls; 1.75 before)
+
+| Change | Film cost |
+|---|---|
+| Sideways damping ×2, 3, 4, 6, 10, 20 | 1.66, **1.64**, 1.64, 1.66, 1.71, 1.78 |
+| Sideways damping ×0.3 | 1.72, but the single-ball rolls worsen |
+| Sideways stiffness ×0.25, 0.5, 2 | 2.04, 1.72, 1.84; the softer ones worsen the single-ball rolls |
+| Damping ×6 with stiffness ×0.25, 0.5 | 1.62, 1.64 |
+| A grip that relaxes | 1.75 |
+| Faster unloading ×1.25, 1.5, 2, 4, without limit | 1.79, 1.83, 1.90, 1.96, 2.03 |
+
+The best is broad, from 2 to 6, so 3 is not finely tuned. The damping with a softer spring gains 0.02 at best, for a
+second chosen number: not taken.
+
+**Single-ball rolls** (`singleRolls.ts`; model, with Gugan's in brackets)
+
+| | Along, before | Along, now | Spin, before | Spin, now |
+|---|---|---|---|---|
+| A2R | 3.00 | 3.06 (3.12) | 3.95 | 3.74 (3.6) |
+| A3R | 4.44 | 4.65 (4.64) | 6.31 | 5.77 (5.2) |
+| A4R | 6.91 | 7.21 (7.2) | 9.41 | 8.65 (7.26) |
+
+**Results**
+
+- **Card `2026-12-26-turf-grip`:** objective 5.15 → 5.02; pass, near, miss 132, 30, 27 → 134, 28, 27.
+- **Better by a band or more:** C10H's Ω₁ (120% of rolling → 112%), C25F's Ω₁ (78% → 83%), and w₁/U in C3H, C3F and
+  C25F.
+- **Worse by a band:** C10F's Ω₁ (pass → near, 103%), C25P's w₁/U (near → miss, z −2.19) and its striker's ball's
+  distance (20.9 → 20.6 m, pass → near).
+- **The striker's ball's hop** at 20 ms is 3.9 mm off the film (rms over the nine rolls), was 5.0.
+- **Playability:** no late hit (`late-hit/2026-12-26-turf-grip.txt`), and every soft stroke clean but the 1 cm pass roll
+  at half brake, which need not work (user, 2026-12-25). Over the 518 soft rolls of the section above, no fault, and the
+  same draw-back as before in very upright soft half rolls. Distances never fall from power 0.2 to 1.5. The text books'
+  ratios move little: half roll 1.86 → 1.94, full roll 1.00 → 1.01, pass roll 0.93 → 0.94.
+
+**The turf is now fixed (user's ruling, 2026-12-26).** The drive, stop shot and rolls are the bread and butter: the turf is
+calibrated so that they work, and later shots are added on top of it. A lawn's speed may still vary. A later shot may
+show the turf to be wrong, but it then changes only on measured evidence, and every one of these shots is checked again.
+
+**Still open: C3H's overspin.** The film has its striker's ball at 89% of rolling, the model at 121% (was 119%).
+No turf setting tried cures it without spoiling other strokes.
