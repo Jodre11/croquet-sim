@@ -78,7 +78,9 @@
 
     const spans = $derived(table === null || tables.length < MAP_TYPES.length ? null : playableSpans(tables, table));
     const typeDefaults = $derived(extraDefaults(type));
-    const nearest = $derived(nearestGripAt(grips, type, plan, power));
+    // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
+    const SWEPT_SPLIT = (10 * Math.PI) / 180;
+    const nearest = $derived(plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, type, plan, power) : null);
     // The found hold's firmness while the set-up is the one it was found for (gate ruling 1); null, searched on Run.
     const foundFirmness = $derived(
         foundHold !== null &&
