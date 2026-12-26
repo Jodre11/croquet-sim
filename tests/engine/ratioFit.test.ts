@@ -247,10 +247,9 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): w₁ 1.39131, v₂ 3.7615 (was 3.7619), the head 0.8839.
         // Relaxing turf (engine 0.61.0): w₁ 1.39141 (was 1.39131), v₂ 3.7612 (was 3.7615), the head 0.88398.
         // Measured friction (engine 0.67.0): w₁ 1.39222 (was 1.39141), v₂ 3.76273 (was 3.7612), the head 0.8843.
-        // Turf fitted to a moving ball (engine 0.68.0): w₁ 1.39213, v₂ 3.76261, the head 0.88427.
-        expect(leaving?.w1).toBeCloseTo(1.39213, 4);
-        expect(leaving?.v2).toBeCloseTo(3.76261, 4);
-        expect(leaving?.head).toBeCloseTo(0.88427, 4);
+        expect(leaving?.w1).toBeCloseTo(1.39222, 4);
+        expect(leaving?.v2).toBeCloseTo(3.76273, 4);
+        expect(leaving?.head).toBeCloseTo(0.8843, 4);
         // The read-out's own, 1 ms after the last contact (2.5 ms): the croqueted ball skids on the turf with no
         // forward roll yet, and the turf's sliding friction on it (about 3.5–3.9 N against aim, under a normal force
         // of about 7.2–8.1 N) slows it by about 0.008 m/s; the striker's ball and the mallet barely change. The
@@ -276,12 +275,11 @@ describe("the read-out (P2b.2b.2c.2b design §5.2, §8.1)", () => {
         expect(r.time).toBeCloseTo(2.05e-3, 12);
         // Turf refit (engine 0.59.0; ball–turf sliding 0.7304, was 0.6654): w₁ 1.3884, v₂ 3.7509, W 0.88586.
         // Measured friction (engine 0.67.0): w₁ 1.39009 (was 1.3884), v₂ 3.75388 (was 3.7485), W 0.88621 (was 0.88586).
-        // Turf fitted to a moving ball (engine 0.68.0): w₁ 1.38996, v₂ 3.75342, W 0.88618.
-        expect(r.w1).toBeCloseTo(1.38996, 4);
+        expect(r.w1).toBeCloseTo(1.39009, 4);
         // Relaxing turf (engine 0.61.0): v₂ 3.7485 (was 3.7509).
-        expect(r.v2).toBeCloseTo(3.75342, 4);
+        expect(r.v2).toBeCloseTo(3.75388, 4);
         // Impact drag design (engine 0.56.0): 0.88595 (was 0.886), the lawn's resistance through the impact.
-        expect(r.W).toBeCloseTo(0.88618, 4);
+        expect(r.W).toBeCloseTo(0.88621, 4);
     });
 
     it("samples each ball's rolling fraction and the hands' force along aim (roll launch design §3.3)", () => {

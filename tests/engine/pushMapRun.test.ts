@@ -217,11 +217,10 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // The grip no longer firms in the strike (engine 0.65.0): 1.1906 (was 1.0447).
         // The hands let the ball go (engine 0.66.0): 1.1441 (was 1.1906).
         // Measured friction (engine 0.67.0): 1.0012 (was 1.1441).
-        // Turf fitted to a moving ball (engine 0.68.0): 1.0173 (was 1.0012).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0173, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0012, 4);
     });
 
-    it("plays the half roll's text book at its canonical power at ratio 1.906", () => {
+    it("plays the half roll's text book at its canonical power at ratio 1.864", () => {
         // Shapes design §8, ruling 15: the half roll's hold firmness, 0.1, is bisected to ratio 2.0 (was 1.041 at the
         // grip's whole couple, the striker's ball driven on too far). Hands-from-lean design §4: the bottom hand half
         // the shaft down (was 0.42 m), the hold kept, not refitted; the ratio 2.099 (was 2.0).
@@ -246,8 +245,7 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // The hands' catch-up (engine 0.64.0): 1.872 (was 1.877).
         // The grip no longer firms in the strike (engine 0.65.0): 1.880 (was 1.872).
         // The hands let the ball go (engine 0.66.0): 1.864 (was 1.880), its follow-through length 0 (was 0.2 s).
-        // Turf fitted to a moving ball (engine 0.68.0): 1.906 (was 1.864).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.906, 3);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.864, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, just passing", () => {
@@ -291,8 +289,7 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // The grip no longer firms in the strike (engine 0.65.0): 0.9890 (was 0.9742), passing by a hair.
         // The hands let the ball go (engine 0.66.0): 0.9587 (was 0.9890).
         // Measured friction (engine 0.67.0): 0.9259 (was 0.9587), at 36° again.
-        // Turf fitted to a moving ball (engine 0.68.0): 0.9430 (was 0.9259).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.943, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9259, 4);
     });
 
     it(
@@ -319,8 +316,7 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             // The grip no longer firms in the strike (engine 0.65.0): 1.328 (was 1.297).
             // The hands let the ball go (engine 0.66.0): 1.359 (was 1.328).
             // Measured friction (engine 0.67.0): 1.321 (was 1.359).
-            // Turf fitted to a moving ball (engine 0.68.0): 1.329 (was 1.321).
-            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.329, 3);
+            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.321, 3);
             expect(sample.firmness).toBe(defaultProfile.shape["full-roll"].holdFirmness);
         },
     );
@@ -358,8 +354,7 @@ describe("the map's found firmness (firmness design §5, A7 item 4)", () => {
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0610 (was 1.0712), still inside the band.
         // The hands let the ball go (engine 0.66.0): 1.0601 (was 1.0610).
         // Measured friction (engine 0.67.0): 1.0001 (was 1.0601), at the foot of the band.
-        // Turf fitted to a moving ball (engine 0.68.0): 0.9992 (was 1.0001), a hair under the band.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9992, 4);
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0001, 4);
         expect(sample.followCap).toBe(false);
     });
 
@@ -437,7 +432,6 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
             // N·s): ratio 1.4332, impulse 0.3928 N·s.
             // Measured friction (engine 0.67.0): re-pinned (was ratio 1.4332 on the 10 s lawn, impulse 0.3928 N·s):
             // ratio 1.3303, impulse 0.3872 N·s.
-            // Turf fitted to a moving ball (engine 0.68.0): ratio 1.3744, impulse 0.3882 N·s.
             vi.mocked(simulateFreeMotion).mockClear();
             const sample = playSample("full-roll", textBook("full-roll"), 1, MAP_LAWNS);
             const rolled = vi
@@ -449,14 +443,14 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
                 klass: null,
                 reason: null,
                 byLawn: {
-                    6: { range: 1.2399945586684495, ratio: 1.361602905987209, splitAtRest: 0 },
-                    10: { range: 2.452656575756464, ratio: 1.374404868620045, splitAtRest: 2.3176265043660263e-14 },
-                    14: { range: 4.105474839265092, ratio: 1.3774482756801152, splitAtRest: 2.4230079808312965e-14 },
+                    6: { range: 1.2914696233006708, ratio: 1.2891391572639646, splitAtRest: 0 },
+                    10: { range: 2.517528069259974, ratio: 1.3303137496753539, splitAtRest: 2.2579060609050963e-14 },
+                    14: { range: 4.188412683656672, ratio: 1.3454866850397413, splitAtRest: 2.3750282152131923e-14 },
                 },
                 strokeEffort: 32.65928293975887,
                 pushEffort: 100,
                 coupleShare: 0.010504421856677472,
-                pushImpulse: 0.38816200000000367,
+                pushImpulse: 0.3872400000000037,
                 effectVerdicts: { shipped: false, contactOnly: false },
                 followCap: false,
                 followSlip: false,

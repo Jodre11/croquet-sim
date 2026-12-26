@@ -563,28 +563,27 @@ describe("buildContact, mirrored", () => {
  * swings the head up, already past the rim's lowest angle, so theirs is at contact: CANONICAL_CLEARANCE. Every figure
  * moves with the sink h₀ = R − δ₀ (CANONICAL_CLEARANCE's δ₀, the bed's static sink at the striker's position).
  * Relaxing turf (engine 0.61.0): the settled bed is softer, so the sink is 0.0619 mm deeper and every figure lower.
- * Turf fitted to a moving ball (engine 0.68.0): softer again, 0.0144 mm lower.
  */
 const CANONICAL_APPROACH: Readonly<Record<StrokeType, number>> = {
     // P2b.2b.2b.2c: the mallet (was 0.1189e-3): 6.10 mm higher, less than the 9.525 mm the flat underside gains at
     // contact, the minimum lying before contact on the arc, where the longer box is pitched.
-    "single-ball": 6.1423e-3,
-    drive: 6.1423e-3,
+    "single-ball": 6.1567e-3,
+    drive: 6.1567e-3,
     // P2b.2b.2b.2c: the mallet (was 6.8318e-3).
     // P2b.2b.2c.2d: the stance, 5° back at 22.5 mm below the face's centre (was 11.1829e-3 at 4° and 20 mm).
     // Shapes design §8, ruling 19: the stance 6° back (was 9.27283e-3 at 5°).
     // Engine 0.47.0: the jab's dip, half done at contact, raises the approach 2.5 mm (was 4.614e-3). Jab heel friction
     // design §10: the dip from 5 ms early, less of it done at contact (was 7.114e-3).
-    "stop-ac": 5.1627e-3,
+    "stop-ac": 5.1771e-3,
     // P2b.2b.2b.2c: the mallet (was 0.1189e-3).
-    "stop-gc": 6.1423e-3,
+    "stop-gc": 6.1567e-3,
     // P2b.2b.2b.2c: the mallet: CANONICAL_CLEARANCE's (was 29.5203e-3, 36.6544e-3 and 39.7589e-3).
-    "half-roll": 39.1064e-3,
-    "full-roll": 45.8592e-3,
+    "half-roll": 39.1208e-3,
+    "full-roll": 45.8736e-3,
     // Shapes design §8, ruling 14's approval: the pass roll's lean 32° (was 48.8202e-3 at 34°). 2026-11-23: 36°, where
     // the early push passes (was 46.8985e-3 at 32°). 2026-12-24 to 26: 38.5° (53.051e-3); 36° again since
     // engine 0.67.0.
-    "pass-roll": 50.6581e-3,
+    "pass-roll": 50.6725e-3,
 };
 
 /** Each preset's default lean in degrees (P2b.2b.2b.1 design §4): the swing presets' unchanged, the rolls' Gugan's. */
