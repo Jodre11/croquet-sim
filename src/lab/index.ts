@@ -17,4 +17,5 @@ export {
     type MapType,
 } from "./play";
 export { searchFirmness } from "./firmness";
+export { flightOf, jumpStart, type Flight } from "./jump";
 export { openWorld } from "./lawn";

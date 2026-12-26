@@ -23,12 +23,12 @@
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
     import { loadData, loadTable } from "./viewer/data";
-    import { HOLD_NAMES } from "./viewer/defaults";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
     import { stepGrip } from "./viewer/grip";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
+    import { SHOTS, shotOf, type Shot } from "./viewer/shots";
     import { extraDefaults, playableSpans, sameExtras } from "./viewer/spans";
     import { advance } from "./viewer/time";
 
@@ -49,7 +49,8 @@
     let mode = $state<"viewer" | "compare">("viewer");
     let power = $state(canonicalPower("drive", openWorld(10)));
 
-    let type = $state<MapType>("drive");
+    let shot = $state.raw<Shot>(shotOf("drive"));
+    const type = $derived<MapType>(shot.type);
     let plan = $state<MapPlan>(textBook("drive"));
     /** The inputs beyond the plan the player moved; each absent one is the type's default. */
     let extras = $state<StrokeExtras>({});
@@ -62,8 +63,6 @@
         lawn: number;
         firmness: number;
     } | null>(null);
-
-    const STROKES = MAP_TYPES.map((t) => ({ type: t, name: HOLD_NAMES[t] }));
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<{ firmness: number; searched: boolean } | null>(null);
@@ -175,19 +174,21 @@
     onDestroy(() => runner.dispose());
 
     /**
-     * A stroke's defaults (user ruling 2026-11-23): every input set to its text book, at its canonical power on the
-     * lawn shown and its preset hold, as the scorecard plays it. The inputs alone decide the shot from there.
+     * A shot's defaults (user ruling 2026-11-23): every input set to its start values, a stroke's being its text book
+     * at its canonical power on the lawn shown, and its preset hold, as the scorecard plays it. The inputs alone
+     * decide the shot from there.
      */
-    function pickStroke(next: MapType): void {
-        type = next;
-        plan = textBook(next);
-        extras = {};
-        playerGrip = defaultProfile.shape[next].holdFirmness;
+    function pickShot(next: Shot): void {
+        shot = next;
+        const start = next.start(lawn);
+        plan = start.plan;
+        extras = start.extras;
+        playerGrip = defaultProfile.shape[next.type].holdFirmness;
         foundHold = null;
-        power = canonicalPower(next, openWorld(lawn));
+        power = start.power;
         replay();
-        void loadTable(next).then((loaded) => {
-            if (type === next) {
+        void loadTable(next.type).then((loaded) => {
+            if (type === next.type) {
                 table = loaded;
             }
         });
@@ -268,7 +269,7 @@
         .then(([data, drive]) => {
             grips = data.grips;
             table = drive;
-            pickStroke("drive");
+            pickShot(shotOf("drive"));
         })
         .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
 </script>
@@ -294,7 +295,7 @@
     {:else}
         <div class="layout">
             <aside>
-                <ShotPicker strokes={STROKES} {type} onpick={pickStroke} />
+                <ShotPicker shots={SHOTS} {shot} onpick={pickShot} />
                 <Inputs
                     {plan}
                     {spans}
