@@ -2585,14 +2585,17 @@ second chosen number: not taken.
 
 | | Along, before | Along, now | Spin, before | Spin, now |
 |---|---|---|---|---|
+| A2R | 3.00 | 3.06 (3.12) | 3.95 | 3.74 (3.6) |
 | A3R | 4.44 | 4.65 (4.64) | 6.31 | 5.77 (5.2) |
 | A4R | 6.91 | 7.21 (7.2) | 9.41 | 8.65 (7.26) |
 
 **Results**
 
 - **Card `2026-12-26-turf-grip`:** objective 5.15 → 5.02; pass, near, miss 132, 30, 27 → 134, 28, 27.
-- **Better by a band or more:** C10H's Ω₁ (120% of rolling → 112%), C3H's and C3F's w₁/U.
-- **Worse by a band:** C10F's Ω₁ (pass → near, 103%) and C25P's w₁/U (near → miss, z −2.19).
+- **Better by a band or more:** C10H's Ω₁ (120% of rolling → 112%), C25F's Ω₁ (78% → 83%), and w₁/U in C3H, C3F and
+  C25F.
+- **Worse by a band:** C10F's Ω₁ (pass → near, 103%), C25P's w₁/U (near → miss, z −2.19) and its striker's ball's
+  distance (20.9 → 20.6 m, pass → near).
 - **The striker's ball's hop** at 20 ms is 3.9 mm off the film (rms over the nine rolls), was 5.0.
 - **Playability:** no late hit (`late-hit/2026-12-26-turf-grip.txt`), and every soft stroke clean but the 1 cm pass roll
   at half brake, which need not work (user, 2026-12-25). Over the 518 soft rolls of the section above, no fault, and the
@@ -2603,5 +2606,5 @@ second chosen number: not taken.
 calibrated so that they work, and later shots are added on top of it. A lawn's speed may still vary. A later shot may
 show the turf to be wrong, but it then changes only on measured evidence, and every one of these shots is checked again.
 
-**Still open: C3H's overspin.** The film has its striker's ball at 89% of rolling, the model at about 120%. No turf
-setting tried cures it without spoiling other strokes.
+**Still open: C3H's overspin.** The film has its striker's ball at 89% of rolling, the model at 121% (was 119%).
+No turf setting tried cures it without spoiling other strokes.

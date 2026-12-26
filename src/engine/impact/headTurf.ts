@@ -16,8 +16,9 @@
  *   to h·d_s·c·N_c;
  * - the sole's friction: up to µ·N_b, N_b the bearing's total;
  * - one horizontal Cundall–Strack spring carries both (plan decision 2, user ruling 2026-10-15), with the turf bed's
- *   tangential law over the n bearing columns, k_t = (2/7)·k_w·h²·n and c_t = √(2/7)·k_w·τ_r·h²·n, as bedLoad's,
- *   capped at F_cap = µ·N_b + Σ h·d_s·c·N_c. It acts at the resistance's centre, the strips' points and the bearing's
+ *   tangential law over the n bearing columns, k_t = (2/7)·k_w·h²·n and c_t = √(2/7)·k_w·τ_r·h²·n, as bedLoad's
+ *   without its bedGripDamping, capped at F_cap = µ·N_b + Σ h·d_s·c·N_c. It acts at the resistance's centre, the
+ *   strips' points and the bearing's
  *   centre of pressure weighted by their shares of F_cap, and slips on the head's material's horizontal velocity
  *   there. It sticks within the cap, so a head can come to rest in the turf.
  *
