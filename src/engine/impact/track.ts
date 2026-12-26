@@ -623,6 +623,27 @@ export interface Anchor {
     readonly warp: Warp | null;
     /** The re-timed finish's clock (retimeFinish; soft follow-through design §2.4); absent where it is not slowed. */
     readonly finish?: FinishClock;
+    /** The hands' lift as they settle the mallet (settleHands): `height` (m) from real time `at` over `ease` (s). */
+    readonly raise?: { readonly at: number; readonly ease: number; readonly height: number };
+}
+
+/** The settling hands' lift, its velocity and its acceleration (m, m/s, m/s²) at real time t: a minimum-jerk ramp. */
+function raiseAt(anchor: Anchor, t: number): { readonly z: number; readonly v: number; readonly a: number } | null {
+    const { raise } = anchor;
+    if (raise === undefined || t <= raise.at) {
+        return null;
+    }
+    const { height, ease } = raise;
+    const x = (t - raise.at) / ease;
+    if (x >= 1) {
+        return { z: height, v: 0, a: 0 };
+    }
+    const u = 1 - x;
+    return {
+        z: height * x * x * x * (10 + x * (6 * x - 15)),
+        v: (height * 30 * x * x * u * u) / ease,
+        a: (height * 60 * x * u * (1 - 2 * x)) / (ease * ease),
+    };
 }
 
 /**
@@ -1726,9 +1747,17 @@ export function brakedAt(track: PreparedTrack): number | null {
 export const SETTLE_EASE = 0.04;
 
 /**
+ * How far the hands lift the mallet as they settle it, as a time (s) at the socket's planned pace along aim when they
+ * start: more for a harder roll. It puts C25F's face 15 cm up (about 16 on film) and leaves C3F's low, as filmed; C25P's
+ * rises higher on film, its head swinging up as well. Without it a low, leaning head dug into the turf as it stopped.
+ */
+export const SETTLE_LIFT = 0.025;
+
+/**
  * The hands' settling once the impact is over (wide-shot finish, 2026-12-26): from real time `now` the finish's clock
- * eases to rest at the arc's settle + followThrough after contact, or over SETTLE_EASE where that is sooner. The balls
- * have gone, so it moves none of them. `track` itself without a settle or a push, or already braked.
+ * eases to rest at the arc's settle + followThrough after contact, or over SETTLE_EASE where that is sooner, while
+ * they lift it (SETTLE_LIFT). The impact is over, so it moves no ball on the open lawn; one that comes back off a hoop
+ * or peg may meet the mallet elsewhere, or not at all. `track` itself without a settle or a push, or already braked.
  */
 export function settleHands(track: PreparedTrack, now: number): PreparedTrack {
     const { arc, push } = track;
@@ -1739,7 +1768,9 @@ export function settleHands(track: PreparedTrack, now: number): PreparedTrack {
     const ease = Math.max(arc.contactAt + arc.settle + arc.followThrough - now, SETTLE_EASE);
     const rest: FinishClock = { at: now, k: 0, ease };
     const prior = anchor.finish;
-    return { ...track, anchor: { ...anchor, finish: prior === undefined ? rest : { ...rest, prior } } };
+    const height = SETTLE_LIFT * Math.max(dot(pathAt(track, now).socketVelocity, arc.aim), 0);
+    const finish = prior === undefined ? rest : { ...rest, prior };
+    return { ...track, anchor: { ...anchor, finish, raise: { at: now, ease, height } } };
 }
 
 /**
@@ -2501,11 +2532,15 @@ export function pathAt(track: PreparedTrack, t: number): PathPoint {
     const w = warped(anchor, t);
     const p = plannedPath(track, w.t);
     const dipVelocity = w.j === 0 ? 0 : 0 - dipAt(track, w.t).v;
+    const socket = add(p.socket, anchor.by);
+    const socketVelocity = scale(p.socketVelocity, w.v);
+    const socketAcceleration = add(scale(p.socketAcceleration, w.a), scale(p.socketVelocity, w.j));
+    const raise = raiseAt(anchor, t);
     return {
         ...p,
-        socket: add(p.socket, anchor.by),
-        socketVelocity: scale(p.socketVelocity, w.v),
-        socketAcceleration: add(scale(p.socketAcceleration, w.a), scale(p.socketVelocity, w.j)),
+        socket: raise === null ? socket : add(socket, vec3(0, 0, raise.z)),
+        socketVelocity: raise === null ? socketVelocity : add(socketVelocity, vec3(0, 0, raise.v)),
+        socketAcceleration: raise === null ? socketAcceleration : add(socketAcceleration, vec3(0, 0, raise.a)),
         angularVelocity: scale(p.angularVelocity, w.v),
         angularAcceleration: add(scale(p.angularAcceleration, w.a), scale(p.angularVelocity, w.j)),
         dipAcceleration: add(scale(p.dipAcceleration, w.a), vec3(0, 0, dipVelocity * w.j)),
@@ -2547,9 +2582,14 @@ export function handsAt(track: PreparedTrack, t: number): { readonly position: V
     const dip = dipAt(track, w.t);
     const position = sub(pivot.P, vec3(0, 0, dip.z));
     const velocity = scale(sub(pivot.V, vec3(0, 0, dip.v)), w.v);
-    return anchor === undefined || t < anchor.at
-        ? { position, velocity }
-        : { position: add(position, anchor.by), velocity };
+    if (anchor === undefined || t < anchor.at) {
+        return { position, velocity };
+    }
+    const moved = add(position, anchor.by);
+    const raise = raiseAt(anchor, t);
+    return raise === null
+        ? { position: moved, velocity }
+        : { position: add(moved, vec3(0, 0, raise.z)), velocity: add(velocity, vec3(0, 0, raise.v)) };
 }
 
 /**

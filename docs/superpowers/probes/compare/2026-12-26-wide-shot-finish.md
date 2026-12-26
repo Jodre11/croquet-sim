@@ -32,14 +32,26 @@ roll's after about 0.25 s and the drive's after about 0.3 s. The player then hol
 
 Once the impact is over, the hands bring the full and pass rolls' mallet to rest 0.2 s after contact (`SETTLE`,
 `settleHands`). Settling times of 0.12, 0.15, 0.18, 0.21 and 0.25 s left 11.3, 8.0, 6.2, 5.8 and 7.8 cm (rms over the six
-strokes C3F to C25P). The stroke then ends once the mallet is still, or 0.2 s later (`SETTLE_HOLD`). The viewer's
-follow-through still lengthens the finish.
+strokes C3F to C25P). The stroke then ends once the mallet is still, or 0.4 s later (`SETTLE_HOLD`). The viewer's
+follow-through still lengthens the finish. A soft stroke that is already braked short of its ball keeps that brake.
 
-The balls have gone by then, so no shot changes. Over 117 strokes (full, pass and half rolls, powers 0.1 to 1.8, splits
-0° and 45°, leans 28° to 40°) every ball's result is identical to 0.69.0's, and no late hit is added. The head stays at
-least 4 mm above the turf in every practised stroke.
+As they stop it the hands lift the mallet, by the socket's pace times 0.025 s (`SETTLE_LIFT`). That puts C25F's face
+15 cm up (about 16 on film) and C25P's 19 (about 35), and leaves C3F's at 8. Without it a low, leaning head dug into the
+turf as it stopped. Practice counts that as a miss and replays the stroke, so with a loosely held bottom hand the balls
+changed (found in review).
+
+**Balls.** The impact is over by then, so on the open lawn the balls keep their results. Over 143 strokes (full, pass and
+half rolls, powers 0.1 to 1.8, splits 0° and 45°, leans 28° to 45°) all but one match 0.69.0, a full roll at 45° lean
+that both engines class as unpractised, and no late hit is added. Over 112 more that vary feet, reach, window, grip and
+hold, one pass roll changes, by 2 cm in 9 m: in 0.69.0 its own finish dug in and was replayed.
+
+**With a hoop or peg close ahead** a striker's ball can come back to where the mallet was. The stroke has ended by then
+and the model has no mallet for it to meet, so it runs on through. 0.69.0 had the same limit, later and further on. The
+player would have taken the mallet away. A ball that comes back before the finish still meets it, so such a ball's
+result can differ from 0.69.0's.
 
 ## Still different
 
-- **The hard rolls' heads stay low and leaning.** In C25F and C25P the film's head lifts and levels as it stops.
+- **The hard rolls' heads keep their lean.** In C25F and C25P the film's head levels as it stops, and in C25P swings
+  about 40° toe-up.
 - **The drive runs about twice as far as C3D.** One stroke only, so it is not fitted.

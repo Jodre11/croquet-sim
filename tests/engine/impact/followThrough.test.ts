@@ -584,6 +584,19 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         },
     );
 
+    it("lifts a low, leaning head clear of the turf as it settles", { timeout: 60_000 }, () => {
+        // Settled with no lift, this loosely held pass roll's head ended 2.7 mm in the turf, which practice counts as
+        // a miss, so the stroke was replayed and its balls moved (review of engine 0.70.0).
+        const lawn = openWorld(10);
+        const plan = { ...textBook("pass-roll"), lean: (28.6 * Math.PI) / 180 };
+        const setup = mapSetup("pass-roll", plan, 1.25, {}, 0, { bottomGrip: 0.3 });
+        const { contact } = planStroke(setup, lawn);
+        const { follow } = simulateStroke(contact, setup.balls, lawn);
+        const after = follow.samples.filter((q) => q.t > follow.impactEnd);
+        expect(Math.min(...after.map((q) => headLowestPoint(q.head, contact.head)))).toBeGreaterThan(0.01);
+        expect(follow.flags).toEqual([]);
+    });
+
     it("rejects a negative preset settle, naming its shape", () => {
         const setup = canonicalSetup("full-roll", { world: DEFAULT, shape: { settle: -0.1 } });
         expect(() => buildContact(setup, DEFAULT)).toThrow(/profile\.shape\.full-roll\.settle must be non-negative/);

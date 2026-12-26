@@ -252,10 +252,10 @@ export const FOLLOW_CAP = 1;
 export const FOLLOW_SAMPLE = 1e-3;
 
 /**
- * How long (s) a settled finish holds its mallet before the stroke ends, where it is not at rest sooner: its tremor is
- * then under 2 mm. Numerical, not physical.
+ * How long (s) a settled finish holds its mallet before the stroke ends, where it is not at rest sooner, its last
+ * tremor (about 2 mm either way in its last 0.1 s, 5 mm at the hardest powers) not waited for. Numerical, not physical.
  */
-export const SETTLE_HOLD = 0.2;
+export const SETTLE_HOLD = 0.4;
 
 /** Speed (m/s) below which a check's head is at rest (P2b.2b.2a design §4.2). Numerical, not physical. */
 export const FINISH_SPEED = 1e-3;
