@@ -216,7 +216,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // The hands' catch-up (engine 0.64.0): 1.0447 (was 1.0459).
         // The grip no longer firms in the strike (engine 0.65.0): 1.1906 (was 1.0447).
         // The hands let the ball go (engine 0.66.0): 1.1441 (was 1.1906).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1441, 4);
+        // Measured friction (engine 0.67.0): 1.0012 (was 1.1441).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0012, 4);
     });
 
     it("plays the half roll's text book at its canonical power at ratio 1.864", () => {
@@ -287,7 +288,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // The hands' catch-up (engine 0.64.0): 0.9742 (was 0.9825), still passing.
         // The grip no longer firms in the strike (engine 0.65.0): 0.9890 (was 0.9742), passing by a hair.
         // The hands let the ball go (engine 0.66.0): 0.9587 (was 0.9890).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9587, 4);
+        // Measured friction (engine 0.67.0): 0.9259 (was 0.9587), at 36° again.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(0.9259, 4);
     });
 
     it(
@@ -313,7 +315,8 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
             // The hands' catch-up (engine 0.64.0): 1.297 (was 1.326).
             // The grip no longer firms in the strike (engine 0.65.0): 1.328 (was 1.297).
             // The hands let the ball go (engine 0.66.0): 1.359 (was 1.328).
-            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.359, 3);
+            // Measured friction (engine 0.67.0): 1.321 (was 1.359).
+            expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.321, 3);
             expect(sample.firmness).toBe(defaultProfile.shape["full-roll"].holdFirmness);
         },
     );
@@ -350,7 +353,8 @@ describe("the map's found firmness (firmness design §5, A7 item 4)", () => {
         // Relaxing turf (engine 0.61.0): 1.0712 (was 0.9872), inside the band 1.0–1.2.
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0610 (was 1.0712), still inside the band.
         // The hands let the ball go (engine 0.66.0): 1.0601 (was 1.0610).
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0601, 4);
+        // Measured friction (engine 0.67.0): 1.0001 (was 1.0601), at the foot of the band.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0001, 4);
         expect(sample.followCap).toBe(false);
     });
 
@@ -426,6 +430,8 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
             // The hands' catch-up (engine 0.64.0): re-pinned (was ratio 1.4358 on the 10 s lawn): ratio 1.4342.
             // The hands let the ball go (engine 0.66.0): re-pinned (was ratio 1.4342 on the 10 s lawn, impulse 0.3932
             // N·s): ratio 1.4332, impulse 0.3928 N·s.
+            // Measured friction (engine 0.67.0): re-pinned (was ratio 1.4332 on the 10 s lawn, impulse 0.3928 N·s):
+            // ratio 1.3303, impulse 0.3872 N·s.
             vi.mocked(simulateFreeMotion).mockClear();
             const sample = playSample("full-roll", textBook("full-roll"), 1, MAP_LAWNS);
             const rolled = vi
@@ -437,14 +443,14 @@ describe("the free motion once per sample (plan Amendment B, Task B2; B-d6)", ()
                 klass: null,
                 reason: null,
                 byLawn: {
-                    6: { range: 1.2562318221167956, ratio: 1.3514341873828022, splitAtRest: 0 },
-                    10: { range: 2.495067019682068, ratio: 1.433219096192783, splitAtRest: 2.278232144163055e-14 },
-                    14: { range: 4.183656437571599, ratio: 1.4633924475270255, splitAtRest: 2.3777282979802902e-14 },
+                    6: { range: 1.2914696233006708, ratio: 1.2891391572639646, splitAtRest: 0 },
+                    10: { range: 2.517528069259974, ratio: 1.3303137496753539, splitAtRest: 2.2579060609050963e-14 },
+                    14: { range: 4.188412683656672, ratio: 1.3454866850397413, splitAtRest: 2.3750282152131923e-14 },
                 },
                 strokeEffort: 32.65928293975887,
                 pushEffort: 100,
                 coupleShare: 0.010504421856677472,
-                pushImpulse: 0.39277200000000373,
+                pushImpulse: 0.3872400000000037,
                 effectVerdicts: { shipped: false, contactOnly: false },
                 followCap: false,
                 followSlip: false,
