@@ -94,6 +94,8 @@ export interface SwingDrive {
  * shot that gives no intensity swings at 0, by gravity alone: no preset carries a default intensity (P2b.2b.2c.1
  * design, Amendments). `followThrough` (s, at least 0; shapes design §8, ruling 14) is how long the bottom hand carries
  * the head on at the push's pace once the top hand stops, before it brings the turn to rest and holds it.
+ * `settle` (s, at least 0; wide-shot finish, 2026-12-26), where given, is how long after contact, with
+ * `followThrough` added, the hands have brought the whole mallet to rest, once the impact is over.
  * `holdFirmness` ([0, 1]; ruling 15) is how firmly the hands hold the shaft's lean through a push: the share of the
  * grip's couple that bounds the push's pitch hold, 1 the grip's whole couple and 0 no hold.
  */
@@ -103,6 +105,7 @@ export interface SwingShape {
     readonly handTempo: { readonly slow: number } | null;
     readonly slopeHold: number;
     readonly followThrough: number;
+    readonly settle?: number;
     readonly holdFirmness: number;
 }
 

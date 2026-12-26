@@ -579,6 +579,10 @@ function validate(setup: ShotSetup, ballRadius: number): void {
     }
     finiteNumber(shape.followThrough, `${where}.followThrough`);
     nonNegative(shape.followThrough, `${where}.followThrough`);
+    if (shape.settle !== undefined) {
+        finiteNumber(shape.settle, `${where}.settle`);
+        nonNegative(shape.settle, `${where}.settle`);
+    }
     if (stroke.followThrough !== undefined) {
         nonNegative(stroke.followThrough, "stroke.followThrough");
     }
@@ -894,7 +898,7 @@ export interface StrokePlan {
  *   pushForce, gripLimit or a hand–arm chain value not positive (its gate rulings, 2026-10-11;
  *   P2b.2b.2b.3 design §5);
  * - pendulumShare outside [0, 1]; handAngle outside (0, 90°) when pendulumShare < 1 (neither read
- *   nor checked otherwise); a slopeHold outside [0, 1]; a followThrough negative; a pendulumShare of 0 where the downswing needs
+ *   nor checked otherwise); a slopeHold outside [0, 1]; a followThrough or settle negative; a pendulumShare of 0 where the downswing needs
  *   its free swing (slopeHold < 1, or a null hands' tempo); a hands' tempo, where given, ≤ 0 or with fast > slow;
  * - the downswing's (downswing.ts): a backswing beyond the body's limit θ_max, a non-positive effective inertia, a
  *   stall or a fall beyond MAX_FALL, or a planned slope the grip's couple cannot hold;
@@ -998,6 +1002,7 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
         contactAt: lead,
         slopeHold: stroke.slopeHold ?? profile.shape[type].slopeHold,
         followThrough: stroke.followThrough ?? profile.shape[type].followThrough,
+        ...(profile.shape[type].settle === undefined ? {} : { settle: profile.shape[type].settle }),
         // Ruling 15: the hands anticipate the balls' resistance, which grows with the contact speed (user, 2026-11-01).
         holdFirmness: Math.min(
             1,

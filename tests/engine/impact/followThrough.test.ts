@@ -4,6 +4,7 @@ import {
     FOLLOW_CAP,
     FOLLOW_SAMPLE,
     HEAD_DEEP_LIMIT,
+    SETTLE_HOLD,
     IMPACT_DT,
     finishKind,
     type FollowThrough,
@@ -555,6 +556,50 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
                 expect(follow.finish).toBeLessThan(1.5);
             }
         }
+    });
+
+    it.each(["full-roll", "pass-roll"] as const)(
+        "settles the %s soon after the balls have gone, moving none of them",
+        { timeout: 120_000 },
+        (type) => {
+            // The wide shots of Series C (probes/compare/2026-12-26-wide-shot-finish.md): the mallet rests about 0.2 s
+            // after contact, its face within about half a metre of the ball's start. It ran on by up to 1.4 m.
+            const lawn = openWorld(10);
+            const setup = mapSetup(type, textBook(type), 1.3);
+            const { contact } = planStroke(setup, lawn);
+            const { drive } = contact;
+            if (drive.kind !== "track") throw new Error("a tracked stroke expected");
+            const { settle, ...arc } = drive.arc;
+            expect((settle ?? NaN) + arc.followThrough).toBeCloseTo(0.2, 12);
+            const now = simulateStroke(contact, setup.balls, lawn);
+            const free = simulateStroke({ ...contact, drive: { ...drive, arc } }, setup.balls, lawn);
+            expect(now.result.balls).toEqual(free.result.balls);
+            const travel = (f: FollowThrough): number => {
+                const from = f.samples.find((q) => q.t >= arc.contactAt) as StrokeState;
+                return dot(sub(last(f).head.position, from.head.position), arc.aim);
+            };
+            expect(travel(now.follow)).toBeLessThan(0.5);
+            expect(travel(free.follow)).toBeGreaterThan(0.8);
+            expect(now.follow.finish).toBeLessThanOrEqual(arc.contactAt + 0.2 + SETTLE_HOLD + 2 * IMPACT_DT);
+        },
+    );
+
+    it("lifts a low, leaning head clear of the turf as it settles", { timeout: 60_000 }, () => {
+        // Settled with no lift, this loosely held pass roll's head ended 2.7 mm in the turf, which practice counts as
+        // a miss, so the stroke was replayed and its balls moved (review of engine 0.70.0).
+        const lawn = openWorld(10);
+        const plan = { ...textBook("pass-roll"), lean: (28.6 * Math.PI) / 180 };
+        const setup = mapSetup("pass-roll", plan, 1.25, {}, 0, { bottomGrip: 0.3 });
+        const { contact } = planStroke(setup, lawn);
+        const { follow } = simulateStroke(contact, setup.balls, lawn);
+        const after = follow.samples.filter((q) => q.t > follow.impactEnd);
+        expect(Math.min(...after.map((q) => headLowestPoint(q.head, contact.head)))).toBeGreaterThan(0.01);
+        expect(follow.flags).toEqual([]);
+    });
+
+    it("rejects a negative preset settle, naming its shape", () => {
+        const setup = canonicalSetup("full-roll", { world: DEFAULT, shape: { settle: -0.1 } });
+        expect(() => buildContact(setup, DEFAULT)).toThrow(/profile\.shape\.full-roll\.settle must be non-negative/);
     });
 
     it("swings a held roll on past its push's end to the mallet's apex", () => {

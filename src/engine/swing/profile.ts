@@ -328,6 +328,14 @@ export const FOLLOW_THROUGH: Readonly<Record<StrokeType, number>> = {
 };
 
 /**
+ * When the hands have brought the mallet to rest, after contact and with FOLLOW_THROUGH added (s; settleHands): 0.2 s in
+ * all for the full and pass rolls, which the wide shots of Series C show stopping there whatever their power
+ * (docs/superpowers/probes/compare/2026-12-26-wide-shot-finish.md). Fitted to six strokes read by eye. The others, which
+ * finish near the film (half roll, stop) or are not yet fitted (drive), run their course.
+ */
+export const SETTLE: Readonly<Partial<Record<StrokeType, number>>> = { "full-roll": 0.2, "pass-roll": 0.1 };
+
+/**
  * How firmly the hands hold the shaft's lean through a push (shapes design §8, ruling 15): the share of the grip's
  * couple bounding the push's pitch hold. It sets how far the head drives the striker's ball on through contact, so
  * the ratio, and is fitted per preset to its type's target ratio at canonical power; 1 where nothing is fitted. The
@@ -465,6 +473,7 @@ export const defaultProfile: SwingProfile = {
                 ...shapeOf(type, swingReference[type]),
                 slopeHold: SLOPE_HOLD[type],
                 followThrough: FOLLOW_THROUGH[type],
+                ...(SETTLE[type] === undefined ? {} : { settle: SETTLE[type] }),
                 holdFirmness: HOLD_FIRMNESS[type],
             },
         ]),

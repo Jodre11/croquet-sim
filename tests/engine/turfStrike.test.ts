@@ -150,7 +150,10 @@ describe("the follow-through's flags (P2b.2b.2b.3 design §4.6)", () => {
         const setup = shot(FOLLOW.type, FOLLOW.speed, { handReach: 0.15, holdFirmness: 1, followThrough: 0.2 }, LIFTED);
         const contact = buildContact(setup, WORLD);
         const drive = contact.drive as TrackDrive;
-        const arc = { ...drive.arc, lowPoint: DIP_AHEAD * drive.arc.handReach, handArcRadius: DIP_RADIUS };
+        // Engine 0.70.0: the full roll's settling is left out, for its hands stop before one saturates on the dip.
+        const { settle, ...free } = drive.arc;
+        expect(settle).toBeDefined();
+        const arc = { ...free, lowPoint: DIP_AHEAD * free.handReach, handArcRadius: DIP_RADIUS };
         const { result, follow } = simulateStroke({ ...contact, drive: { ...drive, arc } }, setup.balls, WORLD);
         // Shapes plan Task 5: the push's pitch hold (was no turf-yield in the impact). Held at its planned pitch, the head
         // follows the planned dip and first yields at 73.1 ms, 1 ms before the impact's end at 74.1 ms; it yields again
