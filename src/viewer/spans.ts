@@ -4,7 +4,7 @@
  */
 import { DEFAULT_JAB, defaultProfile } from "../engine/swing/profile";
 import { canonicalUp } from "../lab/canonical";
-import type { MapPlan, MapType } from "../lab/index";
+import { CUT_MOST, RUSH_LEAST, type MapPlan, type MapType } from "../lab/index";
 import type { BandTable } from "../lab/judge";
 import { AWAY_BODY, type StrokeExtras } from "../lab/play";
 
@@ -77,6 +77,12 @@ export const EXTRA_SPANS = {
     up: { least: -0.025, most: 0.025, step: 0.0005 },
 } as const;
 
+/** A rush's playable spans: how far ahead the other ball lies (m), and the cut (rad). */
+export const RUSH_SPANS = {
+    ahead: { least: RUSH_LEAST, most: 10, step: 0.01 },
+    cut: { least: -CUT_MOST, most: CUT_MOST, step: Math.PI / 180 },
+} as const;
+
 /** The extras the viewer moves, each at its value. */
 export type ExtraValues = Readonly<Record<keyof typeof EXTRA_SPANS, number>>;
 
@@ -110,11 +116,13 @@ export function offGrid(table: BandTable, plan: MapPlan, extras: StrokeExtras, d
     return outside || moved;
 }
 
-/** Whether `a` and `b` play the same extras, each absent one read as its default in `defaults`, an absent stance as no. */
+/** Whether `a` and `b` play the same extras, each absent one read as its default in `defaults`, an absent stance or rush as none. */
 export function sameExtras(a: StrokeExtras, b: StrokeExtras, defaults: ExtraValues): boolean {
     return (
         (a.away ?? false) === (b.away ?? false) &&
         (a.jump ?? false) === (b.jump ?? false) &&
+        a.rush?.ahead === b.rush?.ahead &&
+        a.rush?.cut === b.rush?.cut &&
         (Object.keys(defaults) as (keyof ExtraValues)[]).every(
             (key) => (a[key] ?? defaults[key]) === (b[key] ?? defaults[key]),
         )

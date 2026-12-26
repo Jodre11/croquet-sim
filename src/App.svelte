@@ -17,6 +17,7 @@
     import Compare from "./viewer/compare/Compare.svelte";
     import Grip from "./viewer/Grip.svelte";
     import Inputs from "./viewer/Inputs.svelte";
+    import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
     import ShotPicker from "./viewer/ShotPicker.svelte";
     import SideOn from "./viewer/SideOn.svelte";
@@ -110,9 +111,12 @@
     const runBlocked = $derived(
         table === null ? "loading" : planned.path === null ? planned.why : running ? "running" : "",
     );
+    /** The furthest ahead (m) a rush's balls are kept on the side-on canvas: further, the stroke would be tiny. */
+    const RUSH_REACH = 1.5;
+    const rush = $derived(extras.rush ?? null);
     const startBalls = $derived(
         type === "single-ball"
-            ? [{ x: 0, z: RADIUS }]
+            ? [{ x: 0, z: RADIUS }, ...(rush === null ? [] : [{ x: rush.ahead, z: RADIUS }])]
             : [
                   { x: 0, z: RADIUS },
                   { x: (2 * RADIUS + croquetGapAt(plan.split)) * Math.cos(plan.split), z: RADIUS },
@@ -126,6 +130,7 @@
         radius: RADIUS,
         head: HEAD,
         feet: plan.feet,
+        ...(rush === null ? {} : { reach: RUSH_REACH }),
     });
     const departures = $derived(departuresOf(type, plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
@@ -252,7 +257,16 @@
     function tick(now: number): void {
         if (playing && frameSpan.end > frameSpan.start) {
             const wall = last === null ? 0 : (now - last) / 1000;
-            t = advance(t, wall, speed, slow, impact, frameSpan.end, framed?.strokeEnd ?? Infinity);
+            t = advance(
+                t,
+                wall,
+                speed,
+                slow,
+                impact,
+                frameSpan.end,
+                framed?.strokeEnd ?? Infinity,
+                framed?.rush?.at ?? Infinity,
+            );
             if (t >= frameSpan.end) {
                 playing = false;
             }
@@ -368,8 +382,11 @@
                 />
                 <div class="canvases">
                     <SideOn {view} />
-                    <TopDown split={plan.split} departures={framed?.departures ?? null} {framed} {t} />
+                    <TopDown split={plan.split} departures={framed?.departures ?? null} {framed} {t} {rush} />
                 </div>
+                {#if framed !== null && framed.rush !== null}
+                    <Lift {framed} rush={framed.rush} {t} />
+                {/if}
                 <TimeBar
                     {t}
                     start={frameSpan.start}

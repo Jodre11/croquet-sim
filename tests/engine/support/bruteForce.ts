@@ -5,10 +5,10 @@
  * It shares `resolveBallBall`/`resolveBallCylinder` and the landing on the turf bed (`impact/landing.ts`) with the
  * engine, so it independently checks event timing, flight and pushing but not the impulse or landing model, which
  * resolve.test.ts and landing.test.ts cover directly. Pushing is integrated
- * as many small impulses; each one's downward part is taken by the turf with its impulsive turf friction, so the turf's
- * friction tracks the load a push puts on a ball step by step. The next step's turf forces then scale with the load
- * L = g − (upward push impulse in this step)/dt (spec §5): rolling resistance by max(L, 0)/g, sliding friction by
- * min(max(L, 0), g)/g, since a downward impulse already carried its own impulsive turf friction.
+ * as many small impulses. The next step's turf forces then scale with the load L = g − (upward push impulse in this
+ * step)/dt (spec §5), so the turf's friction tracks the load a push puts on a ball step by step: rolling resistance by
+ * max(L, 0)/g, and sliding friction likewise, less a cylinder's downward impulse, which already carried its own
+ * impulsive turf friction (`turfFriction` in resolve.ts).
  *
  * Only pushes load the turf this way, not collisions: a collision's impulse is not a force sustained over the step,
  * and the engine resolves it whole in resolve.ts (an impulse cannot reduce the turf's load). A contact is a push
@@ -65,19 +65,18 @@ function fly(s: BallState, world: World, dt: number): BallState {
 }
 
 /**
- * One step of turf motion. `load` is the ball's turf load ratio L/g, clamped: rolling resistance scales with
- * max(load, 0); sliding friction and the slip-end threshold only with min(max(load, 0), 1), since a downward contact
- * impulse already carried its own impulsive turf friction (`turfFriction` in resolve.ts). A negative load would
- * reverse both forces.
+ * One step of turf motion. `load` is the ball's turf load ratio L/g and `rubbed` the part of it whose impulsive turf
+ * friction a cylinder's impulse already carried: rolling resistance scales with max(load, 0), sliding friction and the
+ * slip-end threshold with max(load − rubbed, 0). A negative load would reverse both forces.
  */
-function step(s: BallState, world: World, dt: number, load: number): BallState {
+function step(s: BallState, world: World, dt: number, load: number, rubbed: number): BallState {
     const R = world.ball.radius;
     if (!onTurf(s, R)) {
         return fly(s, world, dt);
     }
     const base = motionParamsAt(world, s.position);
     const p = {
-        slidingDecel: base.slidingDecel * Math.min(Math.max(load, 0), 1),
+        slidingDecel: base.slidingDecel * Math.max(load - rubbed, 0),
         rollingDecel: base.rollingDecel * Math.max(load, 0),
     };
     const slip = contactSlip(s, R);
@@ -124,13 +123,12 @@ function across(n: Vec3, dw: Vec3, R: number): Vec3 {
 }
 
 /**
- * The upward contact impulse per unit mass on b (−that on a) in resolveBallBall, resolved on bare turf so that the
- * changes are the contact impulse's alone. A ball in flight shows it whole in its velocity; between two balls on the
- * turf the normal is horizontal, so the upward part lies across it.
+ * The upward contact impulse per unit mass on b (−that on a) in resolveBallBall. A ball in flight shows it whole in its
+ * velocity; between two balls on the turf the normal is horizontal, so the upward part lies across it.
  */
 function ballBallImpulseZ(a: BallState, b: BallState, world: World): number {
     const R = world.ball.radius;
-    const [na, nb] = resolveBallBall(a, b, world.ball, world.ballBall, BARE_TURF);
+    const [na, nb] = resolveBallBall(a, b, world.ball, world.ballBall);
     if (!onTurf(b, R)) {
         return nb.velocity.z - b.velocity.z;
     }
@@ -168,6 +166,8 @@ export function bruteForce(
     // Upward push impulse per unit mass on each ball in the previous step (step() runs before this step's impulses):
     // its turf load is L = g − up/dt.
     let up = new Map<BallId, number>();
+    // The downward part of it that cylinders gave, whose turf friction resolveBallCylinder has applied.
+    let rubbed = new Map<BallId, number>();
     // Contacts (ball pairs, ball–obstacle pairs) that overlapped, or had a gap under RESTING_SPEED·dt, at the previous
     // step's contact check. A push's impulses chatter: each bounces the pair apart slower than RESTING_SPEED, so a gap
     // of up to RESTING_SPEED·dt can open for a step before the drive closes it again.
@@ -177,7 +177,8 @@ export function bruteForce(
         let moving = false;
         for (const id of ids) {
             const s = states.get(id) as BallState;
-            const next = step(s, world, dt, 1 - (up.get(id) ?? 0) / (world.gravity * dt));
+            const weight = world.gravity * dt;
+            const next = step(s, world, dt, 1 - (up.get(id) ?? 0) / weight, (rubbed.get(id) ?? 0) / weight);
             if (length(next.velocity) > 0 || !onTurf(next, R)) {
                 moving = true;
             }
@@ -200,6 +201,7 @@ export function bruteForce(
         const wasTouching = touching;
         touching = new Set<string>();
         up = new Map<BallId, number>();
+        rubbed = new Map<BallId, number>();
         const lift = (id: BallId, dz: number): void => {
             up.set(id, (up.get(id) ?? 0) + dz);
         };
@@ -218,7 +220,7 @@ export function bruteForce(
                     const push =
                         wasTouching.has(key) &&
                         approachSpeed(sub(sa.position, sb.position), sub(sa.velocity, sb.velocity)) < RESTING_SPEED;
-                    const [na, nb] = resolveBallBall(sa, sb, world.ball, world.ballBall, turf);
+                    const [na, nb] = resolveBallBall(sa, sb, world.ball, world.ballBall);
                     if (push) {
                         const jz = ballBallImpulseZ(sa, sb, world);
                         lift(a, 0 - jz);
@@ -239,7 +241,9 @@ export function bruteForce(
                 if (gap < 0) {
                     const push = wasTouching.has(key) && approachSpeed(offset, s.velocity) < RESTING_SPEED;
                     if (push) {
-                        lift(a, cylinderImpulseZ(s, o.centre, o.material, world));
+                        const jz = cylinderImpulseZ(s, o.centre, o.material, world);
+                        lift(a, jz);
+                        rubbed.set(a, (rubbed.get(a) ?? 0) + Math.max(0 - jz, 0));
                     }
                     const next = resolveBallCylinder(s, o.centre, world.ball, o.material, turf);
                     states.set(a, keepTwist(a, s, next, push));

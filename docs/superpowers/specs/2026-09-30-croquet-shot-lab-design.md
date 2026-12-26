@@ -184,12 +184,14 @@ Small fixed-step integration of all bodies in contact (mallet, striker's ball, c
   other off its equator and the contact normal is inclined; ball–upright and ball–peg contact is with a
   vertical cylinder, so its normal stays horizontal. A ball's lift above the turf is never discarded.
 - Collisions in free motion (e.g. a rush) are instantaneous impulses with restitution along the 3D
-  normal and Coulomb friction in the full tangent plane, horizontal and vertical. A ball on the turf
-  cannot be driven into it: the turf takes the downward part of any impulse on that ball, perfectly
-  inelastically, and that turf impulse carries impulsive turf friction (Coulomb, against the ball's
-  turf slip, at the turf's sliding coefficient). The upward part of an impulse lifts the ball. Whether a
-  ball is turf-supported is decided by trying supported first and keeping it if the vertical impulse on
-  that ball comes out downward (or zero), otherwise solving it as free. Simultaneous contacts are
+  normal and Coulomb friction in the full tangent plane, horizontal and vertical. Two balls part far
+  sooner than the turf gives, so both are solved free, and one driven down lands on the turf at once
+  (amended 2026-12-26, `../probes/compare/2026-12-26-rushes.md`). Against an upright or the peg a ball on
+  the turf cannot be driven into it: the turf takes the downward part of the impulse on that ball,
+  perfectly inelastically, and that turf impulse carries impulsive turf friction (Coulomb, against the
+  ball's turf slip, at the turf's sliding coefficient). The upward part of an impulse lifts the ball.
+  Whether the ball is turf-supported is decided by trying supported first and keeping it if the vertical
+  impulse on it comes out downward (or zero), otherwise solving it as free. Simultaneous contacts are
   resolved one at a time in canonical ball order, then obstacles in their fixed order, then landings.
 - **Landing** is an impulse with the turf: ball–turf restitution normal to the lawn and turf friction
   against the contact slip. An upward vertical speed below the **settle speed** (a numerical tolerance
@@ -277,8 +279,8 @@ replacement on the yard line.
 
 ### Free-motion limitations (v1)
 
-- In free motion the turf is rigid apart from its restitution on landing: a ball driven into it in a
-  collision does not bounce off it, and an instantaneous impulse cannot reduce the turf's load (weight
+- In free motion the turf is rigid apart from a landing's bed: a ball driven into it by an upright or the
+  peg does not bounce off it (one driven down by another ball does), and an instantaneous impulse cannot reduce the turf's load (weight
   acts over time, not in an instant).
 - Simultaneous impulses are resolved one contact at a time (the order is given above): the ball–ball
   (or ball–obstacle) impulse first, then each ball's turf impulse.
@@ -315,11 +317,8 @@ replacement on the yard line.
   order in the direction tolerance and the opening gap, both small numerical tolerances. It is
   negligible for straight pushes and measured in millimetres for pushes at an angle. The brute-force
   cross-check (§9) bounds it. The same holds for each slipping contact's frozen slip direction.
-- With friction and an inclined normal against a ball held by the turf, the friction impulse also changes the normal
-  speed. Restitution along the normal is exactly the coefficient for the contact impulse itself (before turf friction
-  acts) only for frictionless contacts and horizontal normals (two balls on the turf, any ball against an upright or
-  the peg); the impulsive turf friction that follows on a supported ball can lower the effective restitution further.
-  A pair is never left approaching: any approach friction leaves is removed by a perfectly inelastic normal impulse.
+- Restitution along the normal is exactly the coefficient for the contact impulse itself. The turf friction that
+  follows on a ball landing or held against an upright or the peg can lower the effective restitution.
 - A ball resting against another in flight (leaning on it, sliding round it) is pushed with its contact normal frozen
   for each segment, so it regroups every ~1.5 mrad of the normal's turn: around a thousand events for a ball rolling
   off another's top. This is finite and arises only in flagged jumps. A ball perched still on others stays put.

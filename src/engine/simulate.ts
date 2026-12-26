@@ -74,7 +74,7 @@ import {
 import { motionParamsAt, obstaclesOf, turfAt, validateWorld } from "./world";
 
 /** Version of the physics; recorded in every result and share link. */
-export const ENGINE_VERSION = "0.70.0";
+export const ENGINE_VERSION = "0.71.0";
 
 /**
  * Work units (see linalg.ts) the resting-contact solver may spend in one shot (design §5). Fixed from the prototype's
@@ -888,7 +888,8 @@ export function simulateFreeMotion(
                     settle(sim, [a, b], now);
                 } else {
                     release(sim, [a, b], now);
-                    const [na, nb] = resolveBallBall(sa, sb, world.ball, world.ballBall, sim.turf);
+                    // A ball driven into the turf reopens falling at its surface, so it lands next, at this instant.
+                    const [na, nb] = resolveBallBall(sa, sb, world.ball, world.ballBall);
                     reopen(sim, a, a.id, na, now);
                     reopen(sim, b, b.id, nb, now);
                 }

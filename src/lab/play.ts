@@ -64,6 +64,14 @@ export interface MapPlan {
     readonly speedGain: number;
 }
 
+/** Another ball at rest ahead of a single-ball stroke, to be rushed or roqueted. */
+export interface RushTarget {
+    /** How far ahead along the aim its centre lies (m). */
+    readonly ahead: number;
+    /** The line of centres off the aim when the balls meet (rad), left positive: 0 a full hit. */
+    readonly cut: number;
+}
+
 /**
  * The viewer's inputs beyond the map's plan (hands-from-lean design §5.2): each given replaces the type's default in
  * the stroke; none given leaves the play bit-identical.
@@ -89,6 +97,8 @@ export interface StrokeExtras {
      * stroke hampered.
      */
     readonly away?: boolean;
+    /** The ball to rush: only playFrames reads it, for the impact is over before the balls meet. */
+    readonly rush?: RushTarget;
 }
 
 /**

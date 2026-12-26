@@ -13,7 +13,6 @@ const M = BALL.mass;
 const I = 0.4 * M * R * R;
 const TURF_FRICTION = 0.3;
 const TURF = (): number => TURF_FRICTION;
-const SLICK = (): number => 0;
 
 function at(x: number, y: number, velocity = ZERO, angularVelocity = ZERO): BallState {
     return { position: vec3(x, y, R), velocity, angularVelocity };
@@ -40,25 +39,13 @@ function randomPair(random: () => number): readonly [BallState, BallState] {
 
 describe("resolveBallBall", () => {
     it("exchanges velocities in a head-on perfectly elastic frictionless impact", () => {
-        const [a, b] = resolveBallBall(
-            at(0, 0, vec3(1, 0, 0)),
-            at(2 * R, 0),
-            BALL,
-            { restitution: 1, friction: 0 },
-            TURF,
-        );
+        const [a, b] = resolveBallBall(at(0, 0, vec3(1, 0, 0)), at(2 * R, 0), BALL, { restitution: 1, friction: 0 });
         expect(a.velocity.x).toBeCloseTo(0, 15);
         expect(b.velocity.x).toBeCloseTo(1, 15);
     });
 
     it("applies restitution along the line of centres", () => {
-        const [a, b] = resolveBallBall(
-            at(0, 0, vec3(1, 0, 0)),
-            at(2 * R, 0),
-            BALL,
-            { restitution: 0.8, friction: 0 },
-            TURF,
-        );
+        const [a, b] = resolveBallBall(at(0, 0, vec3(1, 0, 0)), at(2 * R, 0), BALL, { restitution: 0.8, friction: 0 });
         expect(a.velocity.x).toBeCloseTo(0.1, 14);
         expect(b.velocity.x).toBeCloseTo(0.9, 14);
     });
@@ -66,17 +53,17 @@ describe("resolveBallBall", () => {
     it("returns the same objects when the balls are separating", () => {
         const sa = at(0, 0, vec3(-1, 0, 0));
         const sb = at(2 * R, 0);
-        const [a, b] = resolveBallBall(sa, sb, BALL, { restitution: 0.8, friction: 0.1 }, TURF);
+        const [a, b] = resolveBallBall(sa, sb, BALL, { restitution: 0.8, friction: 0.1 });
         expect(a).toBe(sa);
         expect(b).toBe(sb);
     });
 
-    it("never gains energy and never drives a ball on the turf into it (random 3D impacts)", () => {
+    it("never gains energy, and leaves a ball on the turf there or moving off it (random 3D impacts)", () => {
         const random = rng(7);
         for (let n = 0; n < 1000; n++) {
             const [sa, sb] = randomPair(random);
             const material = { restitution: random(), friction: random() * 0.5 };
-            const [a, b] = resolveBallBall(sa, sb, BALL, material, TURF);
+            const [a, b] = resolveBallBall(sa, sb, BALL, material);
             const before = kineticEnergy(sa, BALL) + kineticEnergy(sb, BALL);
             expect(kineticEnergy(a, BALL) + kineticEnergy(b, BALL)).toBeLessThanOrEqual(before + 1e-12);
             for (const [s0, s1] of [
@@ -85,59 +72,56 @@ describe("resolveBallBall", () => {
             ] as const) {
                 expect(s1.position).toBe(s0.position);
                 if (onTurf(s0, R)) {
-                    expect(s1.velocity.z === 0 || s1.velocity.z >= SETTLE_SPEED).toBe(true);
+                    expect(s1.velocity.z === 0 || Math.abs(s1.velocity.z) >= SETTLE_SPEED).toBe(true);
                 }
             }
         }
     });
 
-    it("conserves horizontal momentum apart from turf friction, and the turf only ever pushes up", () => {
+    it("conserves momentum: the turf takes no part", () => {
         const random = rng(17);
         for (let n = 0; n < 1000; n++) {
             const [sa, sb] = randomPair(random);
-            const [a, b] = resolveBallBall(sa, sb, BALL, { restitution: random(), friction: random() * 0.5 }, SLICK);
+            const [a, b] = resolveBallBall(sa, sb, BALL, { restitution: random(), friction: random() * 0.5 });
             const before = add(sa.velocity, sb.velocity);
             const after = add(a.velocity, b.velocity);
             expect(after.x).toBeCloseTo(before.x, 12);
             expect(after.y).toBeCloseTo(before.y, 12);
-            // The settle rule can only remove an upward speed below SETTLE_SPEED from each ball.
-            expect(after.z).toBeGreaterThanOrEqual(before.z - 2 * SETTLE_SPEED);
+            // The settle rule can only remove a vertical speed below SETTLE_SPEED from each ball.
+            expect(Math.abs(after.z - before.z)).toBeLessThanOrEqual(2 * SETTLE_SPEED);
         }
     });
 
-    it("never leaves the pair approaching (random 3D impacts, inclined normals with turf support)", () => {
+    it("never leaves the pair approaching (random 3D impacts)", () => {
         const random = rng(23);
         for (let n = 0; n < 2000; n++) {
             const [sa, sb] = randomPair(random);
             const material = { restitution: random(), friction: random() * 0.5 };
-            // Without turf friction the contact impulse is all that acts on the pair's normal speed.
-            const [a, b] = resolveBallBall(sa, sb, BALL, material, SLICK);
-            expect(approachSpeed(sub(a.position, b.position), sub(a.velocity, b.velocity))).toBeLessThanOrEqual(1e-12);
+            const [a, b] = resolveBallBall(sa, sb, BALL, material);
+            expect(approachSpeed(sub(a.position, b.position), sub(a.velocity, b.velocity))).toBeLessThanOrEqual(
+                2 * SETTLE_SPEED,
+            );
         }
     });
 
-    it("lifts a rolling striker: its topspin rubs down on the object ball, which the turf holds (closed form)", () => {
+    it("lifts a rolling striker and drives the object ball down: the striker's topspin rubs down on it", () => {
         const v = 2;
         const material = { restitution: 0.8, friction: 0.05 };
-        const [a, b] = resolveBallBall(at(0, 0, vec3(v, 0, 0), vec3(0, v / R, 0)), at(2 * R, 0), BALL, material, TURF);
-        // The contact point of a rolling ball moves down at v. Normal impulse (both horizontal): Pn = (1 + e)·m·v/2.
-        // Friction pushes the striker up, so it is free; the object ball is pressed down and stays supported. The
-        // vertical slip compliance is then (1 + 5)/m, so λ = min(μ·Pn, m·v/6).
+        const [a, b] = resolveBallBall(at(0, 0, vec3(v, 0, 0), vec3(0, v / R, 0)), at(2 * R, 0), BALL, material);
+        // The contact point of a rolling ball moves down at v. Normal impulse: Pn = (1 + e)·m·v/2; the slip compliance
+        // is (2 + 5)/m, so λ = min(μ·Pn, m·v/7).
         const pn = ((1 + material.restitution) * M * v) / 2;
-        const lambda = Math.min(material.friction * pn, (M * v) / 6);
+        const lambda = Math.min(material.friction * pn, (M * v) / 7);
         expect(a.velocity.x).toBeCloseTo(v - pn / M, 12);
         expect(a.velocity.z).toBeCloseTo(lambda / M, 12);
         expect(a.angularVelocity.y).toBeCloseTo(v / R - (R * lambda) / I, 9);
-        // The turf takes λ under the object ball, with impulsive friction against its slip Pn/m + R²·λ/I.
-        const slip = pn / M + (R * R * lambda) / I;
-        const f = Math.min(TURF_FRICTION * lambda, (2 * M * slip) / 7);
-        expect(b.velocity.x).toBeCloseTo((pn - f) / M, 12);
-        expect(b.velocity.z).toBe(0);
-        expect(b.angularVelocity.y).toBeCloseTo((-R * lambda + R * f) / I, 9);
+        expect(b.velocity.x).toBeCloseTo(pn / M, 12);
+        expect(b.velocity.z).toBeCloseTo(-lambda / M, 12);
+        expect(b.angularVelocity.y).toBeCloseTo((-R * lambda) / I, 9);
         expect(b.position.z).toBe(R);
     });
 
-    it("drives a ball struck above its equator into the turf, which spins it up (closed form)", () => {
+    it("drives a ball struck above its equator down (closed form)", () => {
         // Blue, in flight, meets red along n = (cos α, 0, −sin α); no ball–ball friction.
         const sin = 0.2;
         const cos = Math.sqrt(1 - sin * sin);
@@ -145,18 +129,13 @@ describe("resolveBallBall", () => {
         const e = 0.8;
         const sb = at(2 * R * cos, 0);
         const sa = flying(vec3(0, 0, R + 2 * R * sin), vec3(v, 0, 0));
-        const [a, b] = resolveBallBall(sa, sb, BALL, { restitution: e, friction: 0 }, TURF);
-        // Red is supported (it does not move vertically), so nᵀKn = (1 + cos²α)/m.
-        const pn = ((1 + e) * v * cos * M) / (1 + cos * cos);
+        const [a, b] = resolveBallBall(sa, sb, BALL, { restitution: e, friction: 0 });
+        const pn = ((1 + e) * v * cos * M) / 2;
         expect(a.velocity.x).toBeCloseTo(v - (pn * cos) / M, 12);
         expect(a.velocity.z).toBeCloseTo((pn * sin) / M, 12);
-        // The turf takes Λ = Pn·sin α and its friction acts against red's slip Pn·cos α/m.
-        const load = pn * sin;
-        const f = Math.min(TURF_FRICTION * load, (2 * M * ((pn * cos) / M)) / 7);
-        expect(b.velocity.x).toBeCloseTo((pn * cos - f) / M, 12);
-        expect(b.velocity.z).toBe(0);
-        expect(b.angularVelocity.y).toBeCloseTo((R * f) / I, 9);
-        expect(b.angularVelocity.y).toBeGreaterThan(0);
+        expect(b.velocity.x).toBeCloseTo((pn * cos) / M, 12);
+        expect(b.velocity.z).toBeCloseTo((-pn * sin) / M, 12);
+        expect(b.angularVelocity.y).toBeCloseTo(0, 12);
     });
 
     it("bounds the tangential impulse by friction × normal impulse (balls in flight)", () => {
@@ -166,7 +145,7 @@ describe("resolveBallBall", () => {
             const sa = flying(vec3(0, 0, 1), vec3(2, 0, 0), vec3(random() * 80 - 40, random() * 80 - 40, 30));
             const sb = flying(add(vec3(0, 0, 1), scale(dir, 2 * R)));
             const material = { restitution: 0.8, friction: 0.05 };
-            const [, b] = resolveBallBall(sa, sb, BALL, material, TURF);
+            const [, b] = resolveBallBall(sa, sb, BALL, material);
             const impulse = scale(b.velocity, M);
             const normal = impulse.x * dir.x + impulse.y * dir.y + impulse.z * dir.z;
             const tangential = sub(impulse, scale(dir, normal));
@@ -183,20 +162,17 @@ describe("resolveBallBall", () => {
             const sa = at(0, 0, vec3(random() * 2e-9 - 1e-9, random() * 2e-9 - 1e-9, 0), vec3(0, 0, random()));
             const sb = at(2 * R * Math.cos(angle), 2 * R * Math.sin(angle));
             const approaching = approachSpeed(sub(sa.position, sb.position), sub(sa.velocity, sb.velocity)) > 0;
-            const [a] = resolveBallBall(sa, sb, BALL, { restitution: 0.8, friction: 0.05 }, TURF);
+            const [a] = resolveBallBall(sa, sb, BALL, { restitution: 0.8, friction: 0.05 });
             expect(a !== sa).toBe(approaching);
         }
     });
 
     it("leaves spin untouched without friction", () => {
         const w = vec3(3, -4, 5);
-        const [a] = resolveBallBall(
-            at(0, 0, vec3(1, 0.2, 0), w),
-            at(2 * R, 0),
-            BALL,
-            { restitution: 0.8, friction: 0 },
-            TURF,
-        );
+        const [a] = resolveBallBall(at(0, 0, vec3(1, 0.2, 0), w), at(2 * R, 0), BALL, {
+            restitution: 0.8,
+            friction: 0,
+        });
         expect(a.angularVelocity).toEqual(w);
     });
 });

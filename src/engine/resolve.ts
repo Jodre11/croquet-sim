@@ -3,32 +3,29 @@
  * along the 3D contact normal and Coulomb friction in the full tangent plane. Whether a pair is approaching is
  * decided by `approachSpeed`, the predicate detection also uses.
  *
- * Turf support. A ball on the turf cannot be driven into it: while it is supported its vertical velocity stays zero,
- * and the turf takes the downward part of the impulse on it, perfectly inelastically. A ball on the turf is tried as
- * supported first and kept so if the vertical impulse on it comes out downward (or zero); otherwise it is solved free,
- * and the upward impulse lifts it.
+ * Turf support. The turf gives far more slowly (about 10 ms) than two balls part (under 1 ms), so it takes no part in a
+ * ball–ball collision: both balls are solved free, and one driven down lands on the turf at once (simulate.ts,
+ * impact/landing.ts), which rubs its spin and throws it back up. Against a fixed cylinder a ball on the turf still counts
+ * as supported: its vertical velocity stays zero and the turf takes the downward part of the impulse on it, perfectly
+ * inelastically. It is tried as supported first and kept so if the vertical impulse on it comes out downward (or zero);
+ * otherwise it is solved free, and the upward impulse lifts it.
  *
  * Compliance. An impulse P on ball b (and −P on ball a) changes the relative velocity u = u_a − u_b of the contact
- * points by −K·P, with K = (M_a + M_b)/m + (5/m)·(I − n·nᵀ). M is the identity for a free ball and diag(1, 1, 0) for a
- * supported one (the turf takes its vertical motion); the second term is the spin of the two balls (R²/I = 5/(2m)
- * each). For a ball against a fixed cylinder, the impulse P on the ball changes its contact velocity by +K·P with
- * K = M/m + (5/(2m))·(I − n·nᵀ).
+ * points by −K·P, with K = 2/m + (5/m)·(I − n·nᵀ); the second term is the spin of the two balls (R²/I = 5/(2m) each).
+ * For a ball against a fixed cylinder, the impulse P on the ball changes its contact velocity by +K·P with
+ * K = M/m + (5/(2m))·(I − n·nᵀ), M the identity for a free ball and diag(1, 1, 0) for a supported one (the turf takes
+ * its vertical motion).
  *
  * A collision is applied as a sequence of impulses, none of which adds energy:
  * 1. the normal impulse P_n·n that gives restitution e along n: P_n = (1 + e)·approach / (nᵀ·K·n);
  * 2. the friction impulse λ·ŝ against the contact slip ŝ that remains, λ = min(μ·P_n, |slip| / (ŝᵀ·K·ŝ)): Coulomb, but
- *    never more than brings the slip along ŝ to zero;
- * 3. if the pair is still approaching (with a supported ball and an inclined normal, K couples n and ŝ, so friction
- *    changes the normal speed), a perfectly inelastic normal impulse that stops the approach;
- * 4. for each supported ball, the impulsive turf friction that the turf's impulse Λ carries: against the ball's turf
+ *    never more than brings the slip along ŝ to zero. K does not couple n and ŝ (a cylinder's normal is horizontal), so
+ *    the restitution along n is exactly e;
+ * 3. for a supported ball, the impulsive turf friction that the turf's impulse Λ carries: against the ball's turf
  *    slip, at most μs·Λ and at most what stops that slip (2m/7 per unit of slip).
  * An impulse P changes kinetic energy by −P·(u_before + u_after)/2, which the caps keep ≤ 0 for any symmetric
  * positive-definite K; the turf's own impulses do no work, because the turf contact point does not move vertically.
- * Restitution along n of the contact impulse, before turf friction, is therefore exactly e for a frictionless contact
- * or a horizontal normal (two balls on the turf, any ball against an upright), and otherwise e plus what friction adds,
- * never letting the pair still approach.
- * Finally, a ball on the turf left rising slower than SETTLE_SPEED stays on the turf; the small upward impulse that
- * freed it carries no turf friction, since the turf took none of it.
+ * Finally, a ball on the turf left moving vertically slower than SETTLE_SPEED stays on the turf.
  */
 import { approachSpeed } from "./detect";
 import { add, cross, dot, horizontal, length, normalize, scale, sub, vec3, type Vec3 } from "./math/vec3";
@@ -69,11 +66,7 @@ function contactImpulse(k: (v: Vec3) => Vec3, n: Vec3, u: Vec3, approach: number
     }
     const s = scale(slip, 1 / size);
     const friction = Math.min(material.friction * normal, size / dot(s, k(s)));
-    const impulse = add(scale(n, normal), scale(s, friction));
-    // With a supported ball and an inclined normal, K couples n and ŝ, so friction can leave the pair approaching.
-    // A perfectly inelastic normal impulse then stops the approach; it only removes energy.
-    const closing = dot(sub(u, k(impulse)), n);
-    return closing > 0 ? add(impulse, scale(n, closing / dot(n, k(n)))) : impulse;
+    return add(scale(n, normal), scale(s, friction));
 }
 
 /**
@@ -97,25 +90,24 @@ function turfFriction(s: BallState, load: number, ball: BallParams, friction: nu
     };
 }
 
-/** A ball that started on the turf and is left rising slower than SETTLE_SPEED stays on it. */
+/** A ball that started on the turf and is left rising or falling slower than SETTLE_SPEED stays on it. */
 function settle(s: BallState, wasOnTurf: boolean): BallState {
-    if (!wasOnTurf || s.velocity.z <= 0 || s.velocity.z >= SETTLE_SPEED) {
+    if (!wasOnTurf || s.velocity.z === 0 || Math.abs(s.velocity.z) >= SETTLE_SPEED) {
         return s;
     }
     return { ...s, velocity: horizontal(s.velocity) };
 }
 
 /**
- * Resolves a collision between two identical balls (spec §5): restitution along the 3D line of centres, friction in
- * the full tangent plane, turf support and impulsive turf friction. Returns the inputs unchanged (the same objects) if
- * `approachSpeed` says they are not approaching.
+ * Resolves a collision between two identical balls (spec §5): restitution along the 3D line of centres and friction in
+ * the full tangent plane. A ball on the turf may be left moving down, to land there. Returns the inputs unchanged (the
+ * same objects) if `approachSpeed` says they are not approaching.
  */
 export function resolveBallBall(
     a: BallState,
     b: BallState,
     ball: BallParams,
     material: ContactMaterial,
-    turfAt: TurfAt,
 ): readonly [BallState, BallState] {
     const approach = approachSpeed(sub(a.position, b.position), sub(a.velocity, b.velocity));
     if (approach <= 0) {
@@ -126,47 +118,22 @@ export function resolveBallBall(
     // Contact-point velocities: a touches at +r·n from its centre, b at −r·n.
     const ua = add(a.velocity, cross(a.angularVelocity, scale(n, r)));
     const ub = add(b.velocity, cross(b.angularVelocity, scale(n, -r)));
-    const u = sub(ua, ub);
-
-    const aOnTurf = onTurf(a, r);
-    const bOnTurf = onTurf(b, r);
-    let supportA = aOnTurf;
-    let supportB = bOnTurf;
-    let impulse: Vec3;
-    // Try the turf balls as supported first. Each pass either breaks or clears one support flag, and flags are never
-    // set again, so this runs at most three times.
-    for (;;) {
-        const sa = supportA;
-        const sb = supportB;
-        const k = (v: Vec3): Vec3 =>
-            scale(add(add(mobility(v, sa), mobility(v, sb)), scale(sub(v, scale(n, dot(v, n))), 5)), 1 / m);
-        impulse = contactImpulse(k, n, u, approach, material);
-        // a receives −impulse and b +impulse: an upward share on a supported ball lifts it instead.
-        if (supportA && impulse.z < 0) {
-            supportA = false;
-        } else if (supportB && impulse.z > 0) {
-            supportB = false;
-        } else {
-            break;
-        }
-    }
-
+    const k = (v: Vec3): Vec3 => scale(add(scale(v, 2), scale(sub(v, scale(n, dot(v, n))), 5)), 1 / m);
+    const impulse = contactImpulse(k, n, sub(ua, ub), approach, material);
     // a receives −J at +r·n and b receives +J at −r·n: both get angular impulse r·n × (−J).
+    const dv = scale(impulse, 1 / m);
     const dw = scale(cross(scale(n, r), scale(impulse, -1)), 1 / inertia(ball));
     const na: BallState = {
         position: a.position,
-        velocity: sub(a.velocity, scale(mobility(impulse, supportA), 1 / m)),
+        velocity: sub(a.velocity, dv),
         angularVelocity: add(a.angularVelocity, dw),
     };
     const nb: BallState = {
         position: b.position,
-        velocity: add(b.velocity, scale(mobility(impulse, supportB), 1 / m)),
+        velocity: add(b.velocity, dv),
         angularVelocity: add(b.angularVelocity, dw),
     };
-    return [
-        settle(supportA ? turfFriction(na, impulse.z, ball, turfAt(a.position)) : na, aOnTurf),
-        settle(supportB ? turfFriction(nb, 0 - impulse.z, ball, turfAt(b.position)) : nb, bOnTurf),
-    ];
+    return [settle(na, onTurf(a, r)), settle(nb, onTurf(b, r))];
 }
 
 /**

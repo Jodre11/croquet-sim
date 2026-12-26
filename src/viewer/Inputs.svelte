@@ -6,7 +6,7 @@
 <script lang="ts">
     import type { MapPlan } from "../lab/index";
     import type { StrokeExtras } from "../lab/play";
-    import { EXTRA_SPANS, INPUTS, clampTo, type ExtraValues, type Input, type Span } from "./spans";
+    import { EXTRA_SPANS, INPUTS, RUSH_SPANS, clampTo, type ExtraValues, type Input, type Span } from "./spans";
 
     interface Props {
         plan: MapPlan;
@@ -44,6 +44,13 @@
             : extra === "jab" || extra === "up"
               ? `${(value * 1000).toFixed(1)} mm`
               : value.toFixed(2);
+
+    const RUSH = ["ahead", "cut"] as const;
+    const RUSH_NAMES = { ahead: "Other ball ahead", cut: "Cut" } as const;
+    const rushShown = (key: (typeof RUSH)[number], value: number): string =>
+        key === "ahead"
+            ? `${value.toFixed(2)} m`
+            : `${Math.abs(value / DEG).toFixed(0)}°${Math.abs(value) < DEG / 2 ? "" : value > 0 ? " left" : " right"}`;
 
     const NAMES: Record<Input, string> = {
         lean: "Lean",
@@ -101,6 +108,27 @@
                 onchange({ ...plan, split: Math.min(SPLIT_MOST, Math.max(0, Number(e.currentTarget.value))) })}
         />
     </label>
+    {#if extras.rush !== undefined}
+        {@const rush = extras.rush}
+        {#each RUSH as key (key)}
+            {@const span = RUSH_SPANS[key]}
+            <label class="input">
+                <span>{RUSH_NAMES[key]}: <strong>{rushShown(key, rush[key])}</strong></span>
+                <input
+                    type="range"
+                    min={span.least}
+                    max={span.most}
+                    step={span.step}
+                    value={rush[key]}
+                    aria-valuetext={rushShown(key, rush[key])}
+                    oninput={(e) => {
+                        const value = Math.min(span.most, Math.max(span.least, Number(e.currentTarget.value)));
+                        onextras({ ...extras, rush: { ...rush, [key]: value } });
+                    }}
+                />
+            </label>
+        {/each}
+    {/if}
     {#if spans === null}
         <p class="note">Loading the envelope…</p>
     {:else}

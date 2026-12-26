@@ -1,6 +1,6 @@
 <!--
     The readout (side-on viewer spec §2): range achieved, ratio and its label, the angle between the balls, stroke effort, the press's impulse (primed
-    push design §2.5), power, a jump's height and carry,
+    push design §2.5), power, a jump's height and carry, a rush's meeting of the balls and what each does after it,
     the events and faults.
 -->
 <script lang="ts">
@@ -17,7 +17,10 @@
     }
     let { lawn, split, power, framed, firmness }: Props = $props();
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
-    const flight = $derived(framed === null ? null : flightOf(framed));
+    const rush = $derived(framed?.rush ?? null);
+    // A rush's striker's ball hops off the other ball, which is no jump.
+    const flight = $derived(framed === null || rush !== null ? null : flightOf(framed));
+    const mm = (x: number): string => `${(x * 1000).toFixed(1)} mm`;
     /** The widest split (rad) a stroke is still named by its ratio at: the names are the straight strokes'. */
     const NAMED_SPLIT = (10 * Math.PI) / 180;
     const fmt = (x: number | null | undefined, digits: number): string =>
@@ -25,7 +28,27 @@
 </script>
 
 <dl class="panel readout" data-testid="readout">
-    <dt>Range achieved</dt>
+    {#if rush !== null}
+        <dt>Rushed ball</dt>
+        <dd data-testid="rushed-ball">
+            {rush.travels[1].toFixed(2)} m, {Math.abs((rush.direction * 180) / Math.PI).toFixed(0)}° off the aim; hops {mm(
+                rush.rises[1],
+            )}
+        </dd>
+        <dt>Striker's ball after it</dt>
+        <dd data-testid="striker-after">{rush.travels[0].toFixed(2)} m; hops {mm(rush.rises[0])}</dd>
+        <dt>As they met</dt>
+        <dd data-testid="as-they-met">
+            {rush.speed.toFixed(1)} m/s, {(rush.roll * 100).toFixed(0)}% of rolling; {Math.abs(rush.height) < 5e-5
+                ? "at"
+                : `${mm(Math.abs(rush.height))} ${rush.height > 0 ? "above" : "below"}`} the other ball's centre
+        </dd>
+        {#if rush.malletMeets}
+            <dt>Mallet</dt>
+            <dd>follows through into the striker's ball again (not played)</dd>
+        {/if}
+    {/if}
+    <dt>{rush === null ? "Range achieved" : "Range with no ball there"}</dt>
     <dd data-testid="range-achieved">{fmt(read?.range, 2)} m</dd>
     <dt>Ratio</dt>
     <dd>

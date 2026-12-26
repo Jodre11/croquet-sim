@@ -13,9 +13,10 @@ import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import { stateAtTime } from "../engine/sample";
 import { simulateFreeMotion } from "../engine/simulate";
 import { strokeTrajectory } from "../engine/swing/trajectory";
-import { BALL_IDS, type BallState } from "../engine/types";
+import { BALL_IDS, type BallId, type BallState } from "../engine/types";
 import { openWorld } from "./lawn";
 import { playJudged, type MapPlan, type MapSample, type MapType, type PlayWatch, type StrokeExtras } from "./play";
+import { RUSH_LEAST, rushBall, rushRead, type RushRead } from "./rush";
 
 const UP = vec3(0, 0, 1);
 
@@ -32,6 +33,10 @@ export const DEPARTURE = 0.25;
 
 /** Numerical, not physical: the frames' spacing (s) through the balls' roll-out to rest, the mallet held still. */
 export const ROLL_STEP = 2e-2;
+
+/** How long (s) before and after the balls of a rush meet the frames stay FOLLOW_STEP apart: past the balls' hops. */
+const RUSH_BEFORE = 0.05;
+const RUSH_AFTER = 0.3;
 
 /** A point in the aim's vertical plane (m): along aim from the striker's start, and up. */
 export interface SidePoint {
@@ -55,7 +60,7 @@ export interface Frame {
     readonly bottom: SidePoint;
     /** The head's lowest point's height (m), below 0 in the turf. */
     readonly low: number;
-    /** The striker's ball, then the croqueted ball where there is one; and the same balls on the lawn, seen from above. */
+    /** The striker's ball, then the croqueted or rushed ball where there is one; and the same balls on the lawn, seen from above. */
     readonly balls: readonly SidePoint[];
     readonly lawn: readonly LawnPoint[];
     /**
@@ -98,6 +103,13 @@ export interface FramedPlay {
     readonly finish: number;
     /** The balls' departures, striker's first. */
     readonly departures: readonly Departure[];
+    /** The rush, its `at` in s from the planned contact; null where none was asked for or the balls never met. */
+    readonly rush: PlayedRush | null;
+}
+
+/** A rush as played: what the balls did, and whether the mallet's follow-through reached the striker's ball again. */
+export interface PlayedRush extends RushRead {
+    readonly malletMeets: boolean;
 }
 
 /** One recorded impact step. */
@@ -188,6 +200,9 @@ export function playFrames(
     lawn = 10,
     extras: StrokeExtras = {},
 ): FramedPlay {
+    if (extras.rush !== undefined && (type !== "single-ball" || extras.rush.ahead < RUSH_LEAST)) {
+        throw new RangeError(`playFrames: a rush is a single-ball stroke on a ball at least ${RUSH_LEAST} m ahead`);
+    }
     const { watch, watched } = frameWatch();
     const { sample, strike } = playJudged(type, plan, power, [lawn], firmness, 0, watch, extras);
     const kept = watched();
@@ -206,6 +221,7 @@ export function playFrames(
         strokeEnd: 0,
         finish: 0,
         departures: [],
+        rush: null,
     };
     if (kept === null) {
         return { ...empty, rejected: sample.reason ?? "not played" };
@@ -222,6 +238,8 @@ export function playFrames(
     const striker = ids.indexOf(setup.striker);
     const other = setup.croqueted === undefined ? -1 : ids.indexOf(setup.croqueted);
     const { head } = contact;
+    const target = extras.rush === undefined ? undefined : rushBall(extras.rush, start, aim, WORLD.ball.radius);
+    const targetId = BALL_IDS.find((id) => setup.balls[id] === undefined) as BallId;
 
     const pose = (state: HeadState): Omit<Frame, "t" | "balls" | "lawn" | "spin" | "turf" | "face"> => {
         const axis = rotate(state.orientation, vec3(1, 0, 0));
@@ -242,11 +260,17 @@ export function playFrames(
         b === undefined ? [] : [{ along: along(b.position), across: fine(dot(sub(b.position, start), left)) }];
     // Each ball's spin rate (rad/s) about the axis across aim, held in `spin` until the frames are integrated below.
     const rateAt = (b: BallState | undefined): number[] => (b === undefined ? [] : [dot(b.angularVelocity, left)]);
-    const both = (balls: readonly (BallState | undefined)[]): Pick<Frame, "balls" | "lawn" | "spin"> => ({
-        balls: [...ballAt(balls[striker]), ...(other < 0 ? [] : ballAt(balls[other]))],
-        lawn: [...lawnAt(balls[striker]), ...(other < 0 ? [] : lawnAt(balls[other]))],
-        spin: [...rateAt(balls[striker]), ...(other < 0 ? [] : rateAt(balls[other]))],
-    });
+    const both = (
+        balls: readonly (BallState | undefined)[],
+        rushed = target,
+    ): Pick<Frame, "balls" | "lawn" | "spin"> => {
+        const second = other < 0 ? rushed : balls[other];
+        return {
+            balls: [...ballAt(balls[striker]), ...ballAt(second)],
+            lawn: [...lawnAt(balls[striker]), ...lawnAt(second)],
+            spin: [...rateAt(balls[striker]), ...rateAt(second)],
+        };
+    };
 
     const practised =
         run.lift === null ? contact : { ...contact, drive: { ...drive, arc: { ...drive.arc, lift: run.lift } } };
@@ -272,10 +296,21 @@ export function playFrames(
     const hStriker = handover[setup.striker] as BallState;
     const hOther = setup.croqueted === undefined ? undefined : (handover[setup.croqueted] as BallState);
     // The balls from the handover on the lawn read, as the sample reads them (lawnReads), every ball to rest.
-    const rolled = simulateFreeMotion(handover, openWorld(lawn));
+    const rolled = simulateFreeMotion(
+        target === undefined ? handover : { ...handover, [targetId]: target },
+        openWorld(lawn),
+    );
     const rolledIds = ids.filter((id) => handover[id] !== undefined);
     const rollAt = (dt: number): Pick<Frame, "balls" | "lawn" | "spin"> =>
-        both(ids.map((id) => (rolledIds.includes(id) ? stateAtTime(rolled, id, dt) : undefined)));
+        both(
+            ids.map((id) => (rolledIds.includes(id) ? stateAtTime(rolled, id, dt) : undefined)),
+            target === undefined ? undefined : stateAtTime(rolled, targetId, dt),
+        );
+    const met =
+        target === undefined ? null : rushRead(rolled, setup.striker, targetId, aim, WORLD.ball.radius, WORLD.gravity);
+    const metAt = met === null ? Infinity : end + met.at;
+    const rollStep = (t: number): number =>
+        t + ROLL_STEP > metAt - RUSH_BEFORE && t < metAt + RUSH_AFTER ? FOLLOW_STEP : ROLL_STEP;
     const after = whole.samples.filter((s) => s.t > end);
     last = end;
     for (const s of after) {
@@ -293,7 +328,7 @@ export function playFrames(
             last = t;
             frames.push({ t, ...still, ...rollAt(t - end), turf: 0, face: 0 });
         }
-        for (let t = last + ROLL_STEP; t < finish + ROLL_STEP; t += ROLL_STEP) {
+        for (let t = last + rollStep(last); t < finish + ROLL_STEP; t += rollStep(t)) {
             const at = Math.min(t, finish);
             // A step summed to a hair under the finish would clamp the next to the same instant.
             if (at <= last) {
@@ -304,6 +339,18 @@ export function playFrames(
         }
     }
     const spun = turned(frames);
+    // The follow-through is planned clear of the ball as struck, not as the rush checks it.
+    const meets = (f: Frame): boolean => {
+        const [ball, seen] = [f.balls[0], f.lawn[0]];
+        if (f.t <= metAt || ball === undefined || seen === undefined) {
+            return false;
+        }
+        const ahead = (ball.x - f.head.x) * Math.cos(f.head.pitch) + (ball.z - f.head.z) * Math.sin(f.head.pitch);
+        const above = (ball.z - f.head.z) * Math.cos(f.head.pitch) - (ball.x - f.head.x) * Math.sin(f.head.pitch);
+        const past = (d: number, half: number): number => Math.max(Math.abs(d) - half, 0);
+        const half = faceHalfHeight(head.shape);
+        return Math.hypot(past(ahead, head.length / 2), past(above, half), past(seen.across, half)) < WORLD.ball.radius;
+    };
     const departure = (b: BallState): Departure => ({
         along: dot(b.velocity, aim),
         across: dot(b.velocity, left),
@@ -325,5 +372,6 @@ export function playFrames(
         strokeEnd,
         finish,
         departures: hOther === undefined ? [departure(hStriker)] : [departure(hStriker), departure(hOther)],
+        rush: met === null ? null : { ...met, at: metAt, malletMeets: spun.some(meets) },
     };
 }
