@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { plannedSpeed } from "../../src/engine/swing/buildContact";
+import { defaultProfile } from "../../src/engine/swing/profile";
 import { IMPACT_STEP, playFrames } from "../../src/lab/frames";
-import { canonicalPower, openWorld, playSample, textBook, type MapType } from "../../src/lab/index";
+import { canonicalPower, mapSetup, openWorld, playSample, textBook, type MapType } from "../../src/lab/index";
 import { encodePinned } from "./pinCodec";
 
 const FIRMNESS = 0.5;
@@ -45,4 +47,73 @@ describe("playFrames", () => {
         },
         120_000,
     );
+
+    // Hands held to the ball's pace before it left the face drew a soft half roll's mallet 0.15 m back (engine 0.68.0).
+    it.each([0.3, 0.5])(
+        "half roll at power %d: the head follows the ball, and is never drawn back",
+        (power) => {
+            const framed = playFrames(
+                "half-roll",
+                textBook("half-roll"),
+                power,
+                defaultProfile.shape["half-roll"].holdFirmness,
+            );
+            const after = framed.frames.filter((f) => f.t >= framed.impactStart && f.t <= framed.strokeEnd);
+            const start = (after[0] as { head: { x: number } }).head.x;
+            let furthest = start;
+            for (const { head } of after) {
+                furthest = Math.max(furthest, head.x);
+                expect(head.x).toBeGreaterThan(furthest - 0.002);
+            }
+            expect(furthest - start).toBeGreaterThan(0.05);
+            expect(framed.recontacts).toHaveLength(0);
+        },
+        120_000,
+    );
+
+    // A graze after the strike brought the hands' whole press back, and the face rode the ball to twice its distance.
+    it("half roll at a 20° split: the distance rises evenly with power, the face soon off the ball", () => {
+        const plan = { ...textBook("half-roll"), split: Math.PI / 9 };
+        const [low, mid, high] = [0.55, 0.6, 0.65].map((power) => {
+            const framed = playFrames("half-roll", plan, power, defaultProfile.shape["half-roll"].holdFirmness);
+            expect(framed.sample.klass).toBeNull();
+            expect(framed.frames.filter((f) => f.face > 0).length * IMPACT_STEP).toBeLessThan(0.01);
+            return framed.sample.byLawn[10]?.range ?? NaN;
+        }) as [number, number, number];
+        expect(mid).toBeGreaterThan(low);
+        expect(high).toBeGreaterThan(mid);
+        expect(mid / ((low + high) / 2)).toBeCloseTo(1, 1);
+    }, 120_000);
+
+    // Hands following the ball at its own pace struck it again after the parting (29.1.6.1).
+    it("full roll at a 40° lean and a 45° split, played softly: no second hit", () => {
+        const plan = { ...textBook("full-roll"), lean: (40 * Math.PI) / 180, split: Math.PI / 4 };
+        const framed = playFrames("full-roll", plan, 0.15, defaultProfile.shape["full-roll"].holdFirmness);
+        expect(framed.sample.klass).toBeNull();
+        expect(framed.recontacts).toHaveLength(0);
+    }, 120_000);
+
+    // A check's brake is its own: read again from the ball's pace it played on, faster, and the head jumped.
+    it("half roll braked hard: the head is not drawn back", () => {
+        const plan = { ...textBook("half-roll"), drive: -0.9 };
+        const framed = playFrames("half-roll", plan, 0.5, defaultProfile.shape["half-roll"].holdFirmness);
+        const after = framed.frames.filter((f) => f.t >= framed.impactStart && f.t <= framed.strokeEnd);
+        let furthest = -Infinity;
+        for (const { head } of after) {
+            furthest = Math.max(furthest, head.x);
+            expect(head.x).toBeGreaterThan(furthest - 0.005);
+        }
+    }, 120_000);
+
+    // Reading the hands at another backswing than the one played left a band of powers no swing could reach.
+    it.each([25, 30, 45])("half roll at a %d° lean: every power has a swing, and more power more speed", (degrees) => {
+        const plan = { ...textBook("half-roll"), lean: (degrees * Math.PI) / 180 };
+        const world = openWorld(10);
+        let last = 0;
+        for (let i = 1; i <= 20; i++) {
+            const speed = plannedSpeed(mapSetup("half-roll", plan, i / 10), world);
+            expect(speed).toBeGreaterThan(last);
+            last = speed;
+        }
+    });
 });

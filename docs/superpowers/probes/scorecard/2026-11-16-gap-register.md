@@ -2500,12 +2500,14 @@ tried on the same nine strokes and with three chosen numbers. On the card, which
 
 ## The half roll's swing: the top hand near still again (2026-12-26, engine 0.68.0)
 
-The half roll goes back to its first ruling (2026-11-23, played like a drive with the top hand near still): pendulum share
-0.9 (was 0.1), its backswing for 3 m/s refitted to 0.426856 m (was 0.433945). The user saw both swings drawn over Gugan's
-two filmed half rolls and chose this one. It replaces the ruling of 2026-12-13 that the arms swing as in the full roll.
+The half roll goes back to its first ruling (2026-11-23, played like a drive with the top hand near still): pendulum
+share 0.9 (was 0.1), its backswing for 3 m/s refitted to 0.426856 m (was 0.433945). The user saw both swings drawn over
+Gugan's two filmed half rolls and chose this one. It replaces the ruling of 2026-12-13 that the arms swing as in the
+full roll.
 
-**A correction.** The sections above from 0.66.0 and 0.67.0 say the half roll's shallow descent stays because it is played
-like a drive. The reverse is true: that ruling gave the steep descent, and the one of 2026-12-13 gave the shallow one.
+**A correction.** The sections above from 0.66.0 and 0.67.0 say the half roll's shallow descent stays because it is
+played like a drive. The reverse is true: that ruling gave the steep descent, and the one of 2026-12-13 gave the
+shallow one.
 
 **The head after contact.** The lower front corner's height (mm) and the head's slope, at the film's head speed:
 
@@ -2514,21 +2516,46 @@ like a drive. The reverse is true: that ruling gave the steep descent, and the o
 | Share 0.1 | 44.5, 25.9° | 50.6, 26.8° | 55.3, 29.3° | 70.2, 30.9° |
 | Share 0.9 | 33.2, 22.7° | 29.5, 21.7° | 32.8, 24.1° | 26.7, 21.9° |
 
-At 0.1 the head climbs away from the ball. At 0.9 it stays low, as the filmed head does: laid over the film, C3H's outline
-sits on the filmed head to 40 ms, while C10H's is close in height and slope but about 1 cm behind by 40 ms.
+At 0.1 the head climbs away from the ball. At 0.9 it stays low, as the filmed head does: laid over the film, C3H's
+outline sits on the filmed head to 40 ms, while C10H's is close in height and slope but about 1 cm behind by 40 ms.
 
 **Results**
 
-- **Card `2026-12-26-half-roll-lower`:** objective 5.01 → 5.15; pass, near, miss 135, 29, 25 → 132, 30, 27. Only the half
-  rolls move.
+- **Card `2026-12-26-half-roll-lower`:** objective 5.01 → 5.15; pass, near, miss 135, 29, 25 → 132, 30, 27. Only the
+  half rolls and, slightly, the soft C1F move.
 - **Film cost** (nine rolls): 1.78 → 1.76. The croqueted ball is less slow at launch: C3H 8% → 4%, C10H 13% → 8%.
-- **Worse by a band:** the striker's ball's spin Ω₁ in C3H (119% of rolling against 92) and C10H (120% against 94), C3H's
-  v₂/U (0.989 against 0.944) and C10H's L₁ (10.0 m against 7.83).
+- **Worse by a band:** the striker's ball's spin Ω₁ in C3H (119% of rolling against 92) and C10H (120% against 94),
+  C3H's v₂/U (0.989 against 0.944) and C10H's L₁ (10.0 m against 7.83).
 - **The striker's ball hops too high:** at 20 ms it is 4.9 mm up in C3H (film 1.6) and 11.5 mm in C10H (film 6.5).
-- **Playability:** 179 of 180 soft strokes clean (was 177; the half roll's two at full brake now play), and no late hit
-  (`late-hit/2026-12-26-half-roll-lower.txt`). Ratios lie between 1.80 and 2.07 from power 0.2 to 1. From power 0.3 to 1.5
-  in steps of 0.02 the distance never falls.
+- **Playability** (with the fixes below): 179 of 180 soft strokes clean (was 177; the half roll's two at full brake now
+  play), and no late hit (`late-hit/2026-12-26-half-roll-lower.txt`). Ratios lie between 1.80 and 2.04 from power 0.2
+  to 1. From power 0.3 to 1.5 in steps of 0.02 the distance never falls.
 
-**Still open: the overspin.** The film's striker's ball sinks about 1 mm deeper and stays down longer than the model's. No
-turf setting tried so far gives that without spoiling other strokes. Less grip on the turf (0.3) cures the spin (C3H 1.30
-m/s against the film's 1.32) but lies below Hall's measured 0.48.
+**What two independent reviews found, and what was done**
+
+- **A soft half roll drew the mallet back** (power 0.3: 154 mm back by 600 ms, the lean 24° → 37°). The hands slow to
+  the striker's ball's pace 1 ms after it starts to leave the face, when the squeezed ball has not yet gained its pace;
+  at 0.9 the hands then all but stopped, and pulled the head back. They now read the ball's pace again at each
+  confirmed parting and follow at 0.85 of it (`followBall`), as hands that are catching up already did. A check keeps
+  its own brake.
+- **That alone made the face ride the ball at some powers** (half roll, 20° split, power 0.6: 2.22 m against 1.22 at
+  0.55 and 1.49 at 0.65). A graze 12 ms after the strike brought back the hands' whole press, 100 N. Now, unless they
+  are catching up, they press no more once the balls are apart and the face has left the ball (`letGo`).
+- **After both,** over 518 soft half, full and pass rolls (leans to 42°, splits to 45°, drive −0.9 to the text book's)
+  there is no fault and no second hit. The half roll's head never goes back by more than 5 mm from power 0.1 up at its
+  own lean and above. Full and pass rolls no longer draw back by as much either (up to 16 mm before). Still drawn back:
+  half rolls leaned 20° or less, up to power 0.1 at 20° and 0.3 at 10°, and tiny ones below 0.1.
+- **Leans past about 25° rejected a band of ordinary powers** (30°: 1.0 to 1.3). The power's top was found with the
+  hands of another backswing than the one played. It is now found with its own, and every lean from 0 to 45° has a
+  swing at every power.
+- **Long pushes in soft half rolls** (0.2 m at power 0.2 to 0.3) ran for so long that they used up the memory. They end
+  now, though a push of 0.2 m or more at such powers is still no stroke anyone would play: the head stays on the ball
+  for 0.3 to 2 s and may drop back.
+- **Left as it is:** a push length of 0 double-hits up to power 0.4, since the brake for soft shots works through the
+  push. From 5 mm up the strokes are clean.
+- **A cost: less top speed.** The arms no longer add theirs, so the planned speed at full power falls from 12.9 to 8.6
+  m/s and the striker's ball's longest half roll from 18.1 to 11.3 m. C10H's 6.5 m/s stays within reach.
+
+**Still open: the overspin.** The film's striker's ball sinks about 1 mm deeper and stays down longer than the model's.
+No turf setting tried so far gives that without spoiling other strokes. Less grip on the turf (0.3) cures the spin (C3H
+1.30 m/s against the film's 1.32) but lies below Hall's measured 0.48.

@@ -1,4 +1,4 @@
-Scorecard half-roll-lower, 2026-12-26T11:48:03.723Z
+Scorecard 2026-12-26-half-roll-lower, 2026-12-26T13:50:06.394Z
 overrides {}
 objective 5.15 (was 5.01)
 
@@ -93,8 +93,8 @@ lawn.t6.C3H.L1               held-out      3.62 / 3.12 ± 0.624         z   0.81
 lawn.t6.C3H.L2               held-out      6.86 / 7.67 ± 1.53          z  -0.53 pass was -0.99
 lawn.t6.C10H.L1              held-out      10.0 / 7.83 ± 1.57          z   1.40 near was 0.67 WORSE
 lawn.t6.C10H.L2              held-out      18.8 / 18.0 ± 3.60          z   0.22 pass was -0.26
-lawn.t6.C1F.L1               held-out     0.898 / 1.21 ± 0.242         z  -1.29 near was -1.29
-lawn.t6.C1F.L2               held-out     0.932 / 1.21 ± 0.242         z  -1.15 near was -1.15
+lawn.t6.C1F.L1               held-out     0.889 / 1.21 ± 0.242         z  -1.33 near was -1.29
+lawn.t6.C1F.L2               held-out     0.914 / 1.21 ± 0.242         z  -1.22 near was -1.15
 lawn.t6.C3F.L1               held-out      3.75 / 3.66 ± 0.732         z   0.13 pass was 0.13
 lawn.t6.C3F.L2               held-out      3.85 / 4.39 ± 0.878         z  -0.61 pass was -0.61
 lawn.t6.C10F.L1              held-out      9.20 / 8.49 ± 1.70          z   0.42 pass was 0.42
@@ -119,11 +119,11 @@ t6.C10H.v2U                  fit           1.02 / 1.05 ± 0.0444        z  -0.63
 t6.C10H.o1                   fit            120 / 94.0 ± 10.0          z   2.58 miss was -0.13 WORSE
 t6.C10H.o2                   fit          -31.8 / -35.0 ± 10.0         z   0.32 pass was 0.11
 t6.C10H.L2L1                 fit           1.87 / 2.30 ± 0.644         z  -0.66 pass was -0.58
-t6.C1F.w1U                   held-out     0.678 / 0.667 ± 0.0283       z   0.41 pass was 0.41
+t6.C1F.w1U                   held-out     0.669 / 0.667 ± 0.0283       z   0.07 pass was 0.41
 t6.C1F.v2U                   held-out     0.814 / 0.725 ± 0.0308       z   2.90 miss was 2.90
-t6.C1F.o1                    held-out      77.4 / 100 ± 10.0           z  -2.26 miss was -2.26
+t6.C1F.o1                    held-out      77.0 / 100 ± 10.0           z  -2.30 miss was -2.26
 t6.C1F.o2                    held-out      4.90 / 39.0 ± 10.0          z  -3.41 miss was -3.41
-t6.C1F.L2L1                  held-out      1.04 / 1.00 ± 0.280         z   0.13 pass was 0.13
+t6.C1F.L2L1                  held-out      1.03 / 1.00 ± 0.280         z   0.10 pass was 0.13
 t6.C3F.w1U                   fit          0.567 / 0.594 ± 0.0252       z  -1.08 near was -1.08
 t6.C3F.v2U                   fit          0.919 / 0.886 ± 0.0376       z   0.88 pass was 0.88
 t6.C3F.o1                    fit            102 / 93.0 ± 10.0          z   0.91 pass was 0.91
@@ -203,13 +203,13 @@ look.ride.single-ball        check        clean / clean                z   0.00 
 look.lift.half-roll          check         3.79 / 0.00–5.00            z   0.00 pass was 0.00
 look.lift.full-roll          check         3.98 / 0.00–5.00            z   0.00 pass was 0.00
 look.lift.pass-roll          check         3.83 / 0.00–5.00            z   0.00 pass was 0.00
-look.c1f.striker.dip         check         2.12 / 2.40 ± 0.500         z  -0.57 pass was -0.57
-look.c1f.striker.rise        check         1.61 / 2.70 ± 0.500         z  -2.19 miss was -2.19
+look.c1f.striker.dip         check         2.11 / 2.40 ± 0.500         z  -0.59 pass was -0.57
+look.c1f.striker.rise        check         1.43 / 2.70 ± 0.500         z  -2.54 miss was -2.19
 
 == coaching ==
 coach.drive                  check         3.38 / 3.00–4.00            z   0.00 pass was 0.00
 coach.stop-ac                check         4.65 / 4.10–6.20            z   0.00 pass was 0.00
-coach.half-roll              check         1.85 / 1.40–2.50            z   0.00 pass was 0.00
+coach.half-roll              check         1.86 / 1.40–2.50            z   0.00 pass was 0.00
 coach.full-roll              check         1.00 / 1.00–1.20            z   0.00 pass was 0.00
 coach.pass-roll              check        0.926 / 0.00–0.990           z   0.00 pass was 0.00
 

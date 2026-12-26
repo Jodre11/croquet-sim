@@ -220,7 +220,7 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0012, 4);
     });
 
-    it("plays the half roll's text book at its canonical power at ratio 1.864", () => {
+    it("plays the half roll's text book at its canonical power at ratio 1.856", () => {
         // Shapes design §8, ruling 15: the half roll's hold firmness, 0.1, is bisected to ratio 2.0 (was 1.041 at the
         // grip's whole couple, the striker's ball driven on too far). Hands-from-lean design §4: the bottom hand half
         // the shaft down (was 0.42 m), the hold kept, not refitted; the ratio 2.099 (was 2.0).
@@ -245,8 +245,9 @@ describe("one plan's run (P2b.2b.2c.3b plan Task 3)", () => {
         // The hands' catch-up (engine 0.64.0): 1.872 (was 1.877).
         // The grip no longer firms in the strike (engine 0.65.0): 1.880 (was 1.872).
         // The hands let the ball go (engine 0.66.0): 1.864 (was 1.880), its follow-through length 0 (was 0.2 s).
-        // User ruling 2026-12-26 (engine 0.68.0; was 1.864): the top hand near still again, pendulum share 0.9: 1.854.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.854, 3);
+        // User ruling 2026-12-26 (engine 0.68.0; was 1.864): the top hand near still again, pendulum share 0.9, and
+        // soft hands follow the ball and press no more once it has left the face: 1.856.
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.856, 3);
     });
 
     it("plays the pass roll's text book at its canonical power, the head kept off the ball, just passing", () => {
@@ -355,7 +356,8 @@ describe("the map's found firmness (firmness design §5, A7 item 4)", () => {
         // Yielding hands and the steeper descent (engine 0.62.0): 1.0610 (was 1.0712), still inside the band.
         // The hands let the ball go (engine 0.66.0): 1.0601 (was 1.0610).
         // Measured friction (engine 0.67.0): 1.0001 (was 1.0601), at the foot of the band.
-        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.0001, 4);
+        // Soft hands follow the ball and press no more once it has left the face (engine 0.68.0): 1.1762 (was 1.0001).
+        expect(sample.byLawn[10]?.ratio).toBeCloseTo(1.1762, 4);
         expect(sample.followCap).toBe(false);
     });
 
