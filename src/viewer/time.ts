@@ -1,7 +1,8 @@
 /**
  * The time bar's clock (side-on viewer spec §2, decision 4): the automatic slow-down around contact, the builder's form
  * (spec §7's assumption): the playback rate eases from 1 down to SLOW_RATE over EASE either side of the impact, a long
- * impact (a roll's push) slowed only so far that it plays in IMPACT_WALL; and the balls' roll-out plays in real time.
+ * impact (a roll's push) slowed only so far that it plays in IMPACT_WALL; and the balls' roll-out plays in real time. A
+ * rush's meeting of the balls is slowed as the impact is, and their hops after it play at the swing's speed.
  */
 
 /** The playback rate inside the impact. */
@@ -15,6 +16,9 @@ export const IMPACT_WALL = 0.5;
 
 /** The easing's span (s) either side of the impact. */
 export const EASE = 0.02;
+
+/** How long (s) before and after a rush's balls meet the play keeps to the chosen speed: past their hops. */
+export const RUSH_SPAN = { before: 0.05, after: 0.15 } as const;
 
 /** Smoothstep: 0 at 0, 1 at 1, flat at both ends. */
 function smooth(u: number): number {
@@ -38,7 +42,8 @@ export function playbackRate(t: number, impactStart: number, impactEnd: number):
 
 /**
  * The play time after `wall` seconds of wall-clock from `t`, at `speed`, slowed around the impact where `slow` is set;
- * from `rollFrom` (the mallet's finish) on, in real time whatever the speed, the balls rolling for seconds; held at `end`.
+ * from `rollFrom` (the mallet's finish) on, in real time whatever the speed, the balls rolling for seconds, save about
+ * `met`, when a rush's balls meet; held at `end`.
  */
 export function advance(
     t: number,
@@ -48,10 +53,13 @@ export function advance(
     impact: { readonly start: number; readonly end: number },
     end: number,
     rollFrom = Infinity,
+    met = Infinity,
 ): number {
-    if (t >= rollFrom) {
-        return Math.min(end, t + wall);
+    const near = met - RUSH_SPAN.before;
+    if (t >= rollFrom && (t < near || t > met + RUSH_SPAN.after)) {
+        // A frame's step stops where the rush starts, never over it.
+        return Math.min(end, t + wall, t < near ? near : Infinity);
     }
-    const rate = slow ? playbackRate(t, impact.start, impact.end) : 1;
+    const rate = slow ? Math.min(playbackRate(t, impact.start, impact.end), playbackRate(t, met, met)) : 1;
     return Math.min(end, t + wall * speed * rate);
 }

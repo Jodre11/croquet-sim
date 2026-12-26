@@ -2,7 +2,8 @@
  * The viewer's drawing (side-on viewer spec §3.4, decisions 1, 5, 6 and 7): Canvas 2D in the aim's vertical plane, as
  * the prototype drew it, its colours from the page's CSS variables.
  */
-import type { Departure, Frame, FramedPlay, LawnPoint, SidePoint } from "../lab/frames";
+import type { Departure, Frame, FramedPlay, LawnPoint, PlayedRush, SidePoint } from "../lab/frames";
+import type { RushTarget } from "../lab/index";
 import type { PathSample } from "./plannedPath";
 
 /** The page's colours (CSS variables, spec §3.4). */
@@ -86,6 +87,8 @@ export interface SideView {
     };
     /** The frame to draw in place of the play's frame at `t` (Compare's, interpolated). */
     readonly shown?: Frame | null;
+    /** The furthest ahead (m) a ball is fitted on the canvas, further ones running off it; absent, every one is. */
+    readonly reach?: number;
 }
 
 /** The plumb line from the top hand `top` (design §5.5): its x, and its distance ahead of the ball's centre `ball`. */
@@ -111,14 +114,15 @@ export function drawSideOn(
 ): void {
     ctx.fillStyle = c.background;
     ctx.fillRect(0, 0, width, height);
-    const points: SidePoint[] = [...view.balls, { x: view.feet, z: 0 }];
+    const near = (b: SidePoint): boolean => b.x <= (view.reach ?? Infinity);
+    const points: SidePoint[] = [...view.balls.filter(near), { x: view.feet, z: 0 }];
     for (const s of view.path ?? []) {
         points.push(s.top, s.bottom, s.head, s.face);
     }
     // Fitted to the stroke: the balls' roll-out runs off the canvas, the top-down inset showing it.
     for (const f of view.framed?.frames ?? []) {
         if (f.t <= (view.framed?.strokeEnd ?? Infinity)) {
-            points.push(f.top, f.bottom, f.head, ...f.balls);
+            points.push(f.top, f.bottom, f.head, ...f.balls.filter(near));
         }
     }
     const xs = points.map((p) => p.x);
@@ -346,16 +350,21 @@ export function drawTopDown(
         readonly departures: readonly Departure[] | null;
         readonly framed?: FramedPlay | null;
         readonly t?: number;
+        /** The ball to rush, drawn in place of the croqueted ball. */
+        readonly rush?: RushTarget | null;
     },
     c: Colours,
 ): void {
     ctx.fillStyle = c.background;
     ctx.fillRect(0, 0, width, height);
+    const rush = inset.rush ?? null;
+    const off = rush === null ? inset.split : rush.cut;
+    const label = `${rush === null ? "split" : "cut"} ${((off * 180) / Math.PI).toFixed(0)}°`;
     if (inset.framed && inset.framed.frames.length > 0) {
         drawRollOut(ctx, width, height, inset.framed, inset.t ?? inset.framed.finish, c);
         ctx.fillStyle = c.ink;
         ctx.font = "11px system-ui, sans-serif";
-        ctx.fillText(`split ${((inset.split * 180) / Math.PI).toFixed(0)}°`, 6, 14);
+        ctx.fillText(label, 6, 14);
         return;
     }
     const cx = width / 2;
@@ -372,7 +381,10 @@ export function drawTopDown(
     ctx.setLineDash([]);
     const balls = [
         { x: cx, y: cy, colour: c.striker },
-        { x: cx - 2 * r * Math.sin(inset.split), y: cy - 2 * r * Math.cos(inset.split), colour: c.croqueted },
+        // A ball to rush stands off along the aim, not to scale.
+        rush === null
+            ? { x: cx - 2 * r * Math.sin(off), y: cy - 2 * r * Math.cos(off), colour: c.croqueted }
+            : { x: cx - 2 * r * Math.sin(off), y: cy - reach * 0.7, colour: c.croqueted },
     ];
     for (const b of balls) {
         ctx.fillStyle = b.colour;
@@ -398,8 +410,91 @@ export function drawTopDown(
         );
     });
     ctx.fillStyle = c.ink;
-    ctx.fillText(`split ${((inset.split * 180) / Math.PI).toFixed(0)}°`, 6, 14);
+    ctx.fillText(label, 6, 14);
 }
+
+/**
+ * How far each ball of a rush lifts off the turf (mm, much taller than to scale) against its distance along the aim,
+ * from just before they meet until their hops are over, up to play time `t`; the meeting marked with its height.
+ */
+export function drawLift(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    view: { readonly framed: FramedPlay; readonly rush: PlayedRush; readonly t: number },
+    c: Colours,
+): void {
+    ctx.fillStyle = c.background;
+    ctx.fillRect(0, 0, width, height);
+    const { framed, rush, t } = view;
+    const frames = framed.frames.filter((f) => f.t >= rush.at - 0.05 && f.t <= rush.at + LIFT_SPAN);
+    const lifted = frames.flatMap((f) => f.balls.map((b) => ({ x: b.x, mm: (b.z - framed.radius) * 1000 })));
+    if (lifted.length === 0) {
+        return;
+    }
+    const [x0, x1] = [Math.min(...lifted.map((p) => p.x)), Math.max(...lifted.map((p) => p.x))];
+    const most = Math.max(5, ...lifted.map((p) => p.mm)) * 1.1;
+    const [left, right, top, base] = [44, 10, 22, height - 20];
+    const px = (x: number, mm: number): [number, number] => [
+        left + ((x - x0) / Math.max(x1 - x0, 1e-3)) * (width - left - right),
+        base - (Math.max(mm, 0) / most) * (base - top),
+    ];
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.lineWidth = 1;
+    const tick = [1, 2, 5, 10, 20, 50, 100].find((s) => most / s <= 5) ?? 200;
+    for (let mm = 0; mm <= most; mm += tick) {
+        const y = px(x0, mm)[1];
+        ctx.strokeStyle = mm === 0 ? c.turf : c.muted;
+        ctx.setLineDash(mm === 0 ? [] : [1, 4]);
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(width - right, y);
+        ctx.stroke();
+        ctx.fillStyle = c.muted;
+        ctx.fillText(`${mm} mm`, 4, y + 4);
+    }
+    const metres = x1 - x0 > 3 ? 1 : 0.5;
+    for (let x = Math.ceil(x0 / metres) * metres; x <= x1; x += metres) {
+        ctx.fillText(`${x.toFixed(1)} m`, px(x, 0)[0] - 10, height - 5);
+    }
+    // Where they met: the other ball's place at rest.
+    const metX = px((frames[0]?.balls[1] ?? { x: x0 }).x, 0)[0];
+    ctx.strokeStyle = c.flag;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(metX, top);
+    ctx.lineTo(metX, base);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = c.ink;
+    ctx.fillText("How far the balls lift off the turf", 6, 13);
+    const shown = frames.filter((f) => f.t <= t);
+    [c.striker, c.croqueted].forEach((colour, i) => {
+        const at = shown.map((f) => f.balls[i]).filter((b) => b !== undefined);
+        ctx.strokeStyle = colour;
+        ctx.fillStyle = colour;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        at.forEach((b, k) => {
+            const p = px(b.x, (b.z - framed.radius) * 1000);
+            if (k === 0) {
+                ctx.moveTo(...p);
+            } else {
+                ctx.lineTo(...p);
+            }
+        });
+        ctx.stroke();
+        const now = at[at.length - 1];
+        if (now !== undefined) {
+            ctx.beginPath();
+            ctx.arc(...px(now.x, (now.z - framed.radius) * 1000), 4, 0, 2 * Math.PI);
+            ctx.fill();
+        }
+    });
+}
+
+/** How long (s) after the balls of a rush meet their lift is drawn. */
+const LIFT_SPAN = 0.3;
 
 /**
  * The lawn from above, to scale, aim up (decision 7): each ball's path up to play time `t`, the ball where it is, a tick

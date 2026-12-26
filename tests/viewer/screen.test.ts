@@ -18,7 +18,7 @@ import {
     sameExtras,
 } from "../../src/viewer/spans";
 import { SHOTS } from "../../src/viewer/shots";
-import { EASE, IMPACT_WALL, SLOW_RATE, advance, playbackRate } from "../../src/viewer/time";
+import { EASE, IMPACT_WALL, RUSH_SPAN, SLOW_RATE, advance, playbackRate } from "../../src/viewer/time";
 
 /** The Node file calls the test uses (the project has no Node types). */
 async function readFile(path: string): Promise<Uint8Array> {
@@ -82,6 +82,18 @@ describe("playbackRate (spec §2's slow-down)", () => {
         expect(advance(0.2, 0.1, 0.25, true, impact, 5, 0.3)).toBeCloseTo(0.225, 12);
         expect(advance(4.95, 0.1, 0.25, true, impact, 5, 0.3)).toBe(5);
     });
+
+    it("stops the roll-out short of a rush's meeting, slows through it and plays its hops at the chosen speed", () => {
+        const impact = { start, end };
+        const met = 1;
+        const step = (t: number, slow: boolean): number => advance(t, 0.1, 0.25, slow, impact, 5, 0.3, met);
+        expect(step(0.5, true)).toBeCloseTo(0.6, 12);
+        expect(step(0.9, true)).toBeCloseTo(met - RUSH_SPAN.before, 12);
+        expect(step(met, true)).toBeCloseTo(met + 0.025 * SLOW_RATE, 12);
+        expect(step(met, false)).toBeCloseTo(met + 0.025, 12);
+        expect(step(met + 0.1, true)).toBeCloseTo(met + 0.125, 12);
+        expect(step(met + RUSH_SPAN.after + 0.01, true)).toBeCloseTo(met + RUSH_SPAN.after + 0.11, 12);
+    });
 });
 
 describe("inputSpans (spec §2)", () => {
@@ -143,6 +155,11 @@ describe("playableSpans (hands-from-lean design §5.1)", () => {
         expect(sameExtras({ away: false }, {}, defaults)).toBe(true);
         expect(sameExtras({ away: true }, {}, defaults)).toBe(false);
         expect(sameExtras({ jump: true }, {}, defaults)).toBe(false);
+        const rush = { ahead: 1, cut: 0 };
+        expect(sameExtras({ rush }, { rush: { ...rush } }, defaults)).toBe(true);
+        expect(sameExtras({ rush }, {}, defaults)).toBe(false);
+        expect(sameExtras({ rush }, { rush: { ...rush, cut: 0.1 } }, defaults)).toBe(false);
+        expect(sameExtras({ rush }, { rush: { ...rush, ahead: 2 } }, defaults)).toBe(false);
     });
 });
 

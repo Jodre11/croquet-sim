@@ -2608,3 +2608,9 @@ show the turf to be wrong, but it then changes only on measured evidence, and ev
 
 **Still open: C3H's overspin.** The film has its striker's ball at 89% of rolling, the model at 121% (was 119%).
 No turf setting tried cures it without spoiling other strokes.
+
+## Rushes and roquets (2026-12-26, engine 0.71.0)
+
+Free ball–ball collisions checked against four measured sets: `../compare/2026-12-26-rushes.md`. Friction 0.16 and
+restitution 0.72 stand, the friction now supported by measured ramps. Corrected: a ball driven down into the turf by a
+collision now lands on the turf's bed and hops, where it was held on rigid turf. The turf itself is unchanged.
