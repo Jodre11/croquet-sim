@@ -128,6 +128,7 @@ describe("impact reference data", () => {
             contactReference.bedRecovery,
             contactReference.bedRelaxShare,
             contactReference.bedRelaxTime,
+            contactReference.bedGripDamping,
             contactReference.headBedModulus,
             contactReference.headBedRecovery,
             contactReference.turfPloughFactor,

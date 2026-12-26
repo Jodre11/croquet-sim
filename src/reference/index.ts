@@ -199,6 +199,7 @@ export const contactReference = {
     bedRecovery: readValue(contactJson, "bedRecovery", "contact"),
     bedRelaxShare: readValue(contactJson, "bedRelaxShare", "contact"),
     bedRelaxTime: readValue(contactJson, "bedRelaxTime", "contact"),
+    bedGripDamping: readValue(contactJson, "bedGripDamping", "contact"),
     headBedModulus: readValue(contactJson, "headBedModulus", "contact"),
     headBedRecovery: readValue(contactJson, "headBedRecovery", "contact"),
     ballBallContactTime: readValue(contactJson, "ballBallContactTime", "contact"),

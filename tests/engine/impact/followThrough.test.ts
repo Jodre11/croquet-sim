@@ -534,6 +534,9 @@ describe("the mallet's release and the finish's end (shapes design §2)", () => 
         // 1.667587; single-ball blue 3.854929; stop-ac blue 1.605781, red 3.301159. Finishes 0.291105, 0.283785 and
         // 0.311125 s (stop-ac was 0.162885): the stopped head hops 17 mm (was 4 mm) once the balls have gone, as it
         // already did by 25 mm at powers 0.6 to 0.9 (gap register, "Measured friction").
+        // The turf's grip damped harder (engine 0.69.0): all three re-captured. Red after the drive 3.294626 m/s,
+        // blue 1.667896; single-ball blue 3.855270; stop-ac blue 1.605761, red 3.301583. Finishes 0.291115, 0.283770
+        // and 0.315195 s.
         expect(JSON.parse(JSON.stringify(played(type)))).toEqual(NO_PUSH_BASELINE[type]);
     });
 

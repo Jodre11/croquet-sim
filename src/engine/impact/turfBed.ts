@@ -22,6 +22,7 @@
  */
 import { exp } from "../math/elementary";
 import { ZERO, add, cross, dot, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
+import { contactReference } from "../../reference/index";
 import type { BallState, SurfaceProps } from "../types";
 import { TANGENTIAL_STIFFNESS_RATIO, carrySpring, tangentialForce, type PairLaw } from "./contactLaw";
 import type { BedLaw } from "./types";
@@ -47,7 +48,8 @@ export function cellKey(i: number, j: number): number {
     return (i + KEY_OFFSET) * KEY_STRIDE + (j + KEY_OFFSET);
 }
 
-const ROOT_RATIO = Math.sqrt(TANGENTIAL_STIFFNESS_RATIO);
+/** The friction spring's damping over the bed's own: √(k_t/k_n), times the turf's harder sideways damping. */
+const GRIP_DAMPING = contactReference.bedGripDamping.value * Math.sqrt(TANGENTIAL_STIFFNESS_RATIO);
 
 interface Cell {
     /** Surface depth (m), never negative: the cell's surface lies at z = −w. */
@@ -306,7 +308,7 @@ export function bedLoad(bed: BallBed, s: BallState, radius: number, dt: number):
         stiffness,
         damping,
         tangentialStiffness: TANGENTIAL_STIFFNESS_RATIO * stiffness,
-        tangentialDamping: damping * ROOT_RATIO,
+        tangentialDamping: damping * GRIP_DAMPING,
         friction: bed.law.friction,
     };
     const carried = carrySpring(bed.spring, normal, bed.tangent, law.tangentialStiffness);
