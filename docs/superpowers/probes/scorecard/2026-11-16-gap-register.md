@@ -2455,3 +2455,45 @@ gets a kick. The balls are untouched by it. Open.
 
 **A quicker way to test.** `scripts/filmScore.ts` plays the nine rolls at the film's head speeds in about 30 s and prints
 one cost, against our own readings (`compare/2026-12-26-film-readings.json`).
+
+## The turf left as it is (2026-12-26, tests only)
+
+**No change to the engine.** Three other turfs were tried and each loses more than it gains. The refit below was first
+written up as engine 0.68.0 and withdrawn after its review.
+
+**What prompted it.** The bed is fitted to a free ball dropped straight down at 5 m/s that comes back at half its speed
+after sinking 7.2 mm (Gugan 4 §7.1 and Table 4(b), roll A4R). His ball was also moving forwards.
+
+- **At 7.2 m/s along (wrong):** that is Table 4's speed after the ground had slowed the ball.
+- **At 10 m/s along (right):** §7.1 puts the ball at "about 10 m/s" just after the strike, when it was going down at 5.
+- **The bed 20% softer, its recovery kept:** chosen because A4R, played in full, then sinks and rises as filmed.
+
+**Gugan's own rolls played in full** (`scripts/singleRolls.ts`, new; his U and face angle, the head coming down within
+about 1° of his descent; the stance and the pendulum share of 0.3 are chosen). The model's ball leaves the face at about
+10 m/s along and 4 m/s down in A4R, so the strike itself is close to what he describes.
+
+| Turf | `bedModulus` (N/m³), `bedRecovery` (ms) | Depth (mm): A2R, A3R, A4R | Speed up (m/s): A2R, A3R, A4R |
+|---|---|---|---|
+| Gugan | | 4.0, 5.0, 7.2 | 1.52, 1.76, 2.48 |
+| As it is | 248275000, 0.306 | 3.7, 5.2, 6.4 | 1.00, 1.70, 2.44 |
+| Refitted at 7.2 m/s | 234728000, 0.387 | 3.7, 5.2, 6.4 | 0.92, 1.61, 2.30 |
+| Refitted at 10 m/s | 222100000, 0.460 | 3.8, 5.2, 6.4 | 0.90, 1.54, 2.21 |
+| 20% softer | 198620000, 0.306 | 4.1, 5.7, 7.0 | 1.00, 1.72, 2.48 |
+
+- **The refits are wrong for the strokes they come from.** They suit the free ball better and the real rolls worse: every
+  roll leaves the turf more slowly, and all were already slow. The same holds at pendulum share 0.1 (all three rolls), and
+  for A2R at 0.6, where the other two are out of the stroke's reach.
+- **They suit the croquet rolls a little better:** film cost 1.78 → 1.73 (7.2 m/s) and 1.69 (10 m/s). The 7.2 m/s refit
+  also loses a clean soft stroke (176 of 180).
+- **The softer turf turns Gugan's C10F into a mishit** (`impact-off-face`), and the card's objective goes from 5.01 to 7.67,
+  pass, near, miss 135, 29, 25 → 132, 30, 27. Otherwise it is even: film cost 1.72, 177 of 180 soft strokes, no late hit,
+  distances rising at every 0.02 step.
+
+So the turf is not where the rolls' remaining misses come from. The single-ball rolls ask for a livelier turf and the
+croquet rolls for a deader one, as the Series C record found. **Any later change to the bed must pass `singleRolls.ts`**,
+not only `turfFit.ts`.
+
+**Also tried: a timed press after the strike.** The hands press on for 24 ms with up to three times the push's force,
+whether or not the face touches the ball, in place of the catch-up's share. The film cost is 1.70, but from some 35 settings
+tried on the same nine strokes and with three chosen numbers. On the card, which it was not tuned on, it gained nothing
+(objective 5.03 with the 7.2 m/s refit, against that refit's 5.02). Not adopted; its trial code is not kept.
