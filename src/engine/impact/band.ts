@@ -4,7 +4,7 @@
  * scripts/strokeProbe.ts, which both import it.
  */
 import type { BallId, BallState } from "../types";
-import { atan2 } from "../math/elementary";
+import { atan2, sinCos } from "../math/elementary";
 import { dot, sub, vec3, type Vec3 } from "../math/vec3";
 import { faceKey, headBallContact } from "./contacts";
 import type { FollowThrough, ImpactSnapshot } from "./integrate";
@@ -38,7 +38,8 @@ export type OnPointStep = Pick<ImpactSnapshot, "head" | "balls" | "contacts">;
  * The head on point (exit criterion 4) over `steps`, from the first step with the face–striker pair closed to the
  * last: the head's centre behind the ball's centre along aim, every face contact point at most R·sin 45° above the
  * ball's centre, and the lean at most 45°. `striker` is the striker's index among the snapshots' balls, `id` its id,
- * `radius` the ball's radius (m). Moved from scripts/pushMapRun.ts (P2b.2b.2c.3b.1 design §3).
+ * `radius` the ball's radius (m). `leanLimit` (rad), where the body allows more than 45° (BodyProfile's), stands for
+ * the 45° in both. Moved from scripts/pushMapRun.ts (P2b.2b.2c.3b.1 design §3).
  */
 export function onPoint(
     steps: readonly OnPointStep[],
@@ -47,6 +48,7 @@ export function onPoint(
     head: MalletHead,
     aim: Vec3,
     radius: number,
+    leanLimit?: number,
 ): OnPoint {
     const key = `face/${id}`;
     const touching = steps.map((s) => s.contacts.some((c) => c.key === key && c.normalForce > 0));
@@ -65,7 +67,8 @@ export function onPoint(
             height = Math.max(height, hit.point.z - ball.position.z);
         }
     }
-    const holds = behind > 0 && height <= radius * Math.SQRT1_2 && lean <= Math.PI / 4;
+    const highest = radius * (leanLimit === undefined ? Math.SQRT1_2 : sinCos(leanLimit)[0]);
+    const holds = behind > 0 && height <= highest && lean <= (leanLimit ?? Math.PI / 4);
     return { behind, height, lean, holds };
 }
 

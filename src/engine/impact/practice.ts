@@ -135,7 +135,8 @@ function errorOf(trace: Trace, from: number, step: number): number[] {
  * push's end from prepareTrack) and the shot is played again with the arc's lift replaced. After PRACTICE_PASSES the
  * last pass is the result, `miss` its reason (the push map's `unpractised`, design §4 item 3). A contact without a
  * push plays once, its lift null. `probeFor(pass)` (1-based) gives a probe that sees each pass's steps alongside
- * practice's own. Throws a RangeError for a force table, or on invalid input (simulateStroke).
+ * practice's own; `leanLimit` is the body's, for the on-point test (onPoint). Throws a RangeError for a force table, or
+ * on invalid input (simulateStroke).
  */
 export function practiseStroke(
     contact: ContactState,
@@ -143,6 +144,7 @@ export function practiseStroke(
     world: World,
     striker: BallId,
     probeFor?: (pass: number) => ImpactProbe | undefined,
+    leanLimit?: number,
 ): PractisedStroke {
     const index = BALL_IDS.filter((id) => balls[id] !== undefined).indexOf(striker);
     const radius = world.ball.radius;
@@ -167,7 +169,7 @@ export function practiseStroke(
             },
         };
         const run = simulateStroke(played, balls, world, { probe });
-        const point = onPoint(steps, index, striker, played.head, drive.arc.aim, radius);
+        const point = onPoint(steps, index, striker, played.head, drive.arc.aim, radius, leanLimit);
         const miss = bandMiss(run, point, striker);
         // simulateStroke has validated the drive: the push is read once, after the first pass.
         push ??= prepareTrack(drive, played.head, world.gravity, false).push;

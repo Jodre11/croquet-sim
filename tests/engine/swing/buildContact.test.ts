@@ -1598,6 +1598,20 @@ describe("the per-shot set-up (P2b.2b.2c.3a design §2)", () => {
         }
     });
 
+    it("lets a body's leanLimit take the lean past π/4, and no further than it", () => {
+        const setup = canonicalSetup("single-ball");
+        const reaching = (leanLimit: number, lean: number): ShotSetup =>
+            withStroke(
+                { ...setup, profile: { ...setup.profile, body: { ...setup.profile.body, leanLimit } } },
+                { lean, backswing: 0.01 },
+            );
+        expect(() => plannedSpeed(reaching(1.2, 1.1), world)).not.toThrow();
+        expect(() => planStroke(reaching(1.2, 1.21), world)).toThrow(/stroke\.lean must be at most 1\.2 rad/);
+        for (const leanLimit of [0, Math.PI / 2, Number.NaN]) {
+            expect(() => planStroke(reaching(leanLimit, 0), world), `${leanLimit}`).toThrow(/body\.leanLimit/);
+        }
+    });
+
     it("rejects a lean whose hands leave the stance's branch, naming stroke.lean (Review Focus 1)", () => {
         // X = A·sin α − B·cos α rises with α only while A·cos α + B·sin α > 0, so for α ≤ −atan2(A, B) stanceLean
         // would read the derived X back as another lean. The single-ball's A ≈ 0.84 m and B ≈ 0.16 m put that edge

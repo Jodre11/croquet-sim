@@ -75,7 +75,9 @@
     let speed = $state(0.25);
     let slow = $state(true);
 
-    const spans = $derived(table === null || tables.length < MAP_TYPES.length ? null : playableSpans(tables, table));
+    const spans = $derived(
+        table === null || tables.length < MAP_TYPES.length ? null : playableSpans(tables, table, extras),
+    );
     const typeDefaults = $derived(extraDefaults(type));
     // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
     const SWEPT_SPLIT = (10 * Math.PI) / 180;

@@ -1,5 +1,14 @@
-/** The shot picker's shots: every stroke type at its text book, and the jump, a single-ball stroke set up to jump. */
-import { MAP_TYPES, canonicalPower, jumpStart, openWorld, textBook, type MapPlan, type MapType } from "../lab/index";
+/** The shot picker's shots: every stroke type at its text book, and the jump and hammer, single-ball strokes set up so. */
+import {
+    MAP_TYPES,
+    canonicalPower,
+    hammerStart,
+    jumpStart,
+    openWorld,
+    textBook,
+    type MapPlan,
+    type MapType,
+} from "../lab/index";
 import type { StrokeExtras } from "../lab/play";
 import { HOLD_NAMES } from "./defaults";
 
@@ -19,6 +28,7 @@ export const SHOTS: readonly Shot[] = [
         start: (lawn: number) => ({ plan: textBook(type), extras: {}, power: canonicalPower(type, openWorld(lawn)) }),
     })),
     { id: "jump", name: "jump shot", type: "single-ball", start: () => jumpStart() },
+    { id: "hammer", name: "hammer shot", type: "single-ball", start: () => hammerStart() },
 ];
 
 /** The shot whose id is `id`; throws an Error where there is none. */

@@ -178,6 +178,8 @@ export interface SwingProfile {
         readonly gripLimit: number;
         readonly backswingLimit: number;
         readonly headRiseLimit: number;
+        /** The most a shot's lean may pitch the shaft forward (rad, below π/2); absent: π/4, the on-point limit. */
+        readonly leanLimit?: number;
         readonly effort: SwingEffort;
         readonly assist: SwingAssist;
         readonly handAcceleration: number;
@@ -259,7 +261,7 @@ export interface ShotSetup {
          */
         readonly fist?: boolean;
         /**
-         * The shaft's lean at contact (rad, forward positive, at most π/4, the on-point limit; design §2): given, it
+         * The shaft's lean at contact (rad, forward positive, at most the body's leanLimit; design §2): given, it
          * places the top hand (handsAheadFor at the shot's top and contact); absent: the preset's handsAhead, which a
          * shot moving its top hand or its contact keeps.
          */

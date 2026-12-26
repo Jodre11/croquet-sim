@@ -6,7 +6,7 @@ import { DEFAULT_JAB, defaultProfile } from "../engine/swing/profile";
 import { canonicalUp } from "../lab/canonical";
 import type { MapPlan, MapType } from "../lab/index";
 import type { BandTable } from "../lab/judge";
-import type { StrokeExtras } from "../lab/play";
+import { AWAY_BODY, type StrokeExtras } from "../lab/play";
 
 /** The tuned inputs (spec §2): lean, feet, push length, after contact, push window. */
 export const INPUTS = ["lean", "feet", "handReach", "drive", "window"] as const;
@@ -37,16 +37,28 @@ export function clampTo(span: Span, value: number): number {
 /** The lean's playable most (rad): forward of every roll the map grades (hands-from-lean design §5.1). */
 export const LEAN_MOST = Math.PI / 4;
 
-/** The playable span (design §5.1): continuous over every shot type, the picked type's graded values as ticks. */
-export function playableSpans(tables: readonly BandTable[], picked: BandTable): Readonly<Record<Input, Span>> {
+/** The furthest on from the ball (m) a striker facing away stands, as the filmed hammer shots show. */
+const AWAY_FEET = 0.55;
+
+/**
+ * The playable span (design §5.1): continuous over every shot type, the picked type's graded values as ticks. A striker
+ * facing away (`extras`' `away`) may lean the mallet further and stand further on.
+ */
+export function playableSpans(
+    tables: readonly BandTable[],
+    picked: BandTable,
+    extras: StrokeExtras = {},
+): Readonly<Record<Input, Span>> {
     const own = inputSpans(picked);
     const every = (input: Input): number[] => tables.flatMap((t) => [...t.axes[input].values]);
     const span = (input: Input, least: number, most: number): Span => ({ least, most, ticks: own[input].ticks });
     // Feet and push length: the least to the most value any type's table tried.
     const swept = (input: Input): Span => span(input, Math.min(...every(input)), Math.max(...every(input)));
+    const away = extras.away === true;
+    const feet = swept("feet");
     return {
-        lean: span("lean", Math.min(...every("lean")), LEAN_MOST),
-        feet: swept("feet"),
+        lean: span("lean", Math.min(...every("lean")), away ? AWAY_BODY.leanLimit : LEAN_MOST),
+        feet: away ? { ...feet, most: Math.max(feet.most, AWAY_FEET) } : feet,
         handReach: swept("handReach"),
         drive: span("drive", -1, 1),
         window: span("window", 0.001, 0.1),
@@ -98,9 +110,13 @@ export function offGrid(table: BandTable, plan: MapPlan, extras: StrokeExtras, d
     return outside || moved;
 }
 
-/** Whether `a` and `b` play the same extras, each absent one read as its default in `defaults`. */
+/** Whether `a` and `b` play the same extras, each absent one read as its default in `defaults`, an absent stance as no. */
 export function sameExtras(a: StrokeExtras, b: StrokeExtras, defaults: ExtraValues): boolean {
-    return (Object.keys(defaults) as (keyof ExtraValues)[]).every(
-        (key) => (a[key] ?? defaults[key]) === (b[key] ?? defaults[key]),
+    return (
+        (a.away ?? false) === (b.away ?? false) &&
+        (a.jump ?? false) === (b.jump ?? false) &&
+        (Object.keys(defaults) as (keyof ExtraValues)[]).every(
+            (key) => (a[key] ?? defaults[key]) === (b[key] ?? defaults[key]),
+        )
     );
 }
