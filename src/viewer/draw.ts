@@ -479,7 +479,10 @@ function drawRollOut(
             const travel = Math.hypot(ball.along - from.along, ball.across - from.across);
             const [x, y] = px(ball);
             ctx.fillStyle = c.ink;
-            ctx.fillText(`${travel.toFixed(2)} m`, x + 7, y + 4);
+            const label = `${travel.toFixed(2)} m`;
+            // Right of the ball, or left of it where the inset's edge would cut the label off.
+            const wide = ctx.measureText(label).width;
+            ctx.fillText(label, x + 7 + wide > width ? x - 7 - wide : x + 7, y + 4);
         }
     });
 }

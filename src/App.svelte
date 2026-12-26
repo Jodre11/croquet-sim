@@ -12,7 +12,7 @@
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
-    import { DEFAULT_CROQUET_GAP } from "./lab/canonical";
+    import { croquetGapAt } from "./lab/canonical";
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import Grip from "./viewer/Grip.svelte";
@@ -112,7 +112,7 @@
             ? [{ x: 0, z: RADIUS }]
             : [
                   { x: 0, z: RADIUS },
-                  { x: (2 * RADIUS + DEFAULT_CROQUET_GAP) * Math.cos(plan.split), z: RADIUS },
+                  { x: (2 * RADIUS + croquetGapAt(plan.split)) * Math.cos(plan.split), z: RADIUS },
               ],
     );
     const view: SideView = $derived({
@@ -386,7 +386,7 @@
                     onspeed={(next) => (speed = next)}
                     onslow={(next) => (slow = next)}
                 />
-                <Readout {lawn} {power} {framed} firmness={played?.firmness ?? null} />
+                <Readout {lawn} split={plan.split} {power} {framed} firmness={played?.firmness ?? null} />
             </section>
         </div>
     {/if}

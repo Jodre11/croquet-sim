@@ -25,7 +25,9 @@
     const POWER = { least: 0.2, most: 2 };
     const LAWNS = [6, 10, 14];
     const DEG = Math.PI / 180;
-    const SPLIT_MOST = 10 * DEG;
+    /** The widest split offered, a take-off that barely moves the croqueted ball, and the slider's step. */
+    const SPLIT_MOST = 89 * DEG;
+    const SPLIT_STEP = 0.5 * DEG;
 
     type Extra = keyof ExtraValues;
     const EXTRAS = Object.keys(EXTRA_SPANS) as Extra[];
@@ -91,7 +93,7 @@
             type="range"
             min="0"
             max={SPLIT_MOST}
-            step={SPLIT_MOST / 100}
+            step={SPLIT_STEP}
             value={plan.split}
             aria-valuetext={`${(plan.split / DEG).toFixed(1)}°`}
             oninput={(e) =>
