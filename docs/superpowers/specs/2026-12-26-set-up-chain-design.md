@@ -19,7 +19,7 @@ fault of standing too close, where the ball "bobbles" and pops off the top of th
 
 1. **Aim:** the balls (a croquet stroke, one ball, or one ball at another), the split, the other ball's distance and the
    cut, the lawn, facing away, trying to jump. "The ball set up and aim are decided before the hand position." Changing
-   it moves nothing after it, except a lean the striker can no longer take.
+   it moves nothing after it, except a lean or feet the striker can no longer take.
 2. **Set-up:** top hand, bottom hand, lean, feet, and the height the ball is met at ("2 could include fine adjustment of
    contact point or height"). Each step's usual value and span follow from the steps before it. Moving one sets all after
    it back to usual, the swing included ("if the top hand is moved all the other settings reset to their defaults").
