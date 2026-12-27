@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+import { COURT, EAST_SPAN, START, fromAim, targetAt } from "../../src/lab/index";
+import type { FramedPlay } from "../../src/lab/frames";
+import type { Colours } from "../../src/viewer/draw";
+import {
+    bearingText,
+    dragged,
+    drawCourt,
+    fitCourt,
+    fromCanvas,
+    heldAt,
+    spread,
+    type CourtView,
+} from "../../src/viewer/courtMap";
+
+const DEG = Math.PI / 180;
+const FIT = fitCourt(900, 640, true);
+/** The canvas point of the court's (`x`, `y`). */
+const px = (x: number, y: number): [number, number] => [FIT.left + x * FIT.scale, FIT.base - y * FIT.scale];
+
+const COLOURS = {
+    ink: "ink",
+    muted: "muted",
+    turf: "turf",
+    striker: "blue",
+    croqueted: "red",
+    third: "black",
+    background: "white",
+} as Colours;
+
+/** The filled and the ringed circles drawn for `view`: colour, centre and radius. */
+function circles(view: CourtView): { how: string; colour: string; x: number; y: number }[] {
+    const drawn: { how: string; colour: string; x: number; y: number }[] = [];
+    let last = { x: 0, y: 0 };
+    let arc = false;
+    const nothing = (): void => undefined;
+    const ctx = {
+        fillStyle: "",
+        strokeStyle: "",
+        fillRect: nothing,
+        fillText: nothing,
+        setLineDash: nothing,
+        moveTo: nothing,
+        lineTo: nothing,
+        measureText: () => ({ width: 30 }),
+        beginPath: () => (arc = false),
+        arc: (x: number, y: number) => {
+            arc = true;
+            last = { x, y };
+        },
+        fill: () => arc && drawn.push({ how: "ball", colour: ctx.fillStyle, ...last }),
+        stroke: () => arc && drawn.push({ how: "ring", colour: ctx.strokeStyle, ...last }),
+    };
+    drawCourt(ctx as unknown as CanvasRenderingContext2D, 900, 640, view, COLOURS);
+    return drawn;
+}
+
+describe("the court map", () => {
+    it("keeps the whole court on the canvas, north up, whatever its shape", () => {
+        for (const [w, h] of [
+            [900, 640],
+            [172, 211],
+            [343, 420],
+        ] as const) {
+            for (const large of [true, false]) {
+                const fit = fitCourt(w, h, large);
+                const [sw, ne] = [fromCanvas(fit, 0, h), fromCanvas(fit, w, 0)];
+                expect(sw.x).toBeLessThan(-1);
+                expect(sw.y).toBeLessThan(-1);
+                expect(ne.x).toBeGreaterThan(COURT.lawn.width + 1);
+                expect(ne.y).toBeGreaterThan(COURT.lawn.length + 1);
+            }
+        }
+    });
+
+    it("moves the ball where it is dragged, and never off the court", () => {
+        expect(heldAt(FIT, [START], ...px(START.x + 0.2, START.y))).toBe("ball");
+        // Once it has rolled, where it is too.
+        expect(heldAt(FIT, [START, { x: 20, y: 25 }], ...px(20, 25.1))).toBe("ball");
+        const moved = dragged(FIT, START, "ball", ...px(3, 20));
+        expect(moved.x).toBeCloseTo(3, 9);
+        expect(moved.y).toBeCloseTo(20, 9);
+        expect(moved.bearing).toBe(START.bearing);
+        expect(dragged(FIT, START, "ball", -500, 300).x).toBe(EAST_SPAN.least);
+    });
+
+    it("aims where it is pressed, and dead centre at a hoop pressed near", () => {
+        const [x, y] = px(START.x + 5, START.y + 5);
+        expect(heldAt(FIT, [START], x, y)).toBe("aim");
+        expect(dragged(FIT, START, "aim", x, y).bearing).toBeCloseTo(45 * DEG, 9);
+        expect(dragged(FIT, START, "aim", ...px(START.x - 5, START.y)).bearing).toBeCloseTo(270 * DEG, 9);
+        const [hx, hy] = px(12.8016, 9.6012);
+        const at = dragged(FIT, START, "aim", hx + 5, hy - 4);
+        expect(targetAt(at)?.id).toBe("5");
+        expect(targetAt(at)?.goal.across).toBeCloseTo(0, 9);
+        // Pressed on the ball itself, the aim stays.
+        expect(dragged(FIT, START, "aim", ...px(START.x, START.y))).toBe(START);
+    });
+
+    it("says the aim as a compass bearing", () => {
+        expect([0, 44, 181, 270, 359.9].map((d) => bearingText(d * DEG))).toEqual([
+            "0°, north",
+            "44°, north-east",
+            "181°, south",
+            "270°, west",
+            "0°, north",
+        ]);
+    });
+
+    it("shows touching balls as touching, though drawn larger than they are", () => {
+        const [a, b, c] = spread(
+            [
+                [100, 100],
+                [100, 98],
+                [98, 98],
+            ],
+            4,
+        ) as [[number, number], [number, number], [number, number]];
+        expect(a).toEqual([100, 100]);
+        expect(b).toEqual([100, 92]);
+        expect(Math.hypot(c[0] - b[0], c[1] - b[1])).toBeCloseTo(8, 9);
+        expect(
+            spread(
+                [
+                    [0, 0],
+                    [50, 0],
+                ],
+                4,
+            )[1],
+        ).toEqual([50, 0]);
+    });
+
+    it("draws the balls where they lie from the aim, and rings where one is brought in", () => {
+        const place = { x: 20, y: 10, bearing: 90 * DEG };
+        const balls = [
+            { along: 0, across: 0 },
+            { along: 3, across: 1 },
+        ];
+        const before = circles({ place, balls, framed: null, t: 0, large: true });
+        const red = before.find((b) => b.colour === "red");
+        // Aimed east, left is north.
+        const [x, y] = px(23, 11);
+        expect(red?.x).toBeCloseTo(x, 6);
+        expect(red?.y).toBeCloseTo(y, 6);
+        const off = fromAim(place, { x: 26.6, y: 10 });
+        const framed = {
+            frames: [
+                { t: 0, lawn: balls },
+                { t: 2, lawn: [off, balls[1]] },
+            ],
+            finish: 2,
+            court: [{ deeds: [], left: null, placed: { x: 24, y: 10 } }, null],
+        } as unknown as FramedPlay;
+        const rings = (t: number) => circles({ place, balls, framed, t, large: false }).filter((b) => b.how === "ring");
+        expect(rings(1)).toHaveLength(0);
+        expect(rings(2)).toHaveLength(1);
+        expect(rings(2)[0]?.colour).toBe("blue");
+    });
+});

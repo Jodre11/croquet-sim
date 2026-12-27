@@ -32,6 +32,8 @@ export interface Flight {
     readonly rise: number;
     readonly peakAt: number;
     readonly landsAt: number;
+    /** The play time (s) by which it had come down. */
+    readonly landedBy: number;
     /** The nearest and furthest a like ball could lie on the line and be cleared; null where none is. */
     readonly clears: { readonly from: number; readonly to: number } | null;
 }
@@ -55,7 +57,8 @@ function landing(flight: readonly SidePoint[], radius: number): number {
 
 /** The striker's ball's first flight in `framed`, or null where it did not jump. */
 export function flightOf(framed: FramedPlay): Flight | null {
-    const path = framed.frames.map((f) => f.balls[0]).filter((b) => b !== undefined);
+    const seen = framed.frames.flatMap(({ t, balls: [ball] }) => (ball === undefined ? [] : [{ t, ball }]));
+    const path = seen.map(({ ball }) => ball);
     const [first] = path;
     if (first === undefined) {
         return null;
@@ -91,6 +94,7 @@ export function flightOf(framed: FramedPlay): Flight | null {
         rise: peak.z - ground,
         peakAt: peak.x - first.x,
         landsAt: lands - first.x,
+        landedBy: (seen[low] as (typeof seen)[number]).t,
         clears: from === null ? null : { from, to },
     };
 }

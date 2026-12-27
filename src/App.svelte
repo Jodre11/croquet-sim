@@ -5,16 +5,17 @@
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
-    import type { FramedPlay } from "./lab/frames";
+    import type { FramedPlay, LawnPoint } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
-    import { isCannon, openWorld, thirdPlace } from "./lab/index";
-    import { changeAim, changeStep, ownShot, playOf, standing, type OwnShot, type Stroke } from "./lab/setUp";
+    import { START, isCannon, openWorld, placeFor, targetAt, thirdPlace, type Place } from "./lab/index";
+    import { changeAim, changeStep, ownShot, playOf, standing, type Aim, type OwnShot, type Stroke } from "./lab/setUp";
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
     import { croquetGapAt } from "./lab/canonical";
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
+    import CourtMap from "./viewer/CourtMap.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
@@ -50,6 +51,11 @@
     let own = $state.raw<OwnShot>(ownShot(DRIVE.type, DRIVE.start(10)));
     let stroke = $state.raw<Stroke>(ownShot(DRIVE.type, DRIVE.start(10)));
     const play = $derived(playOf(own, stroke));
+    /** Where on the court the stroke is played, and whether the player put it there, so that another shot stays there. */
+    let place = $state.raw<Place>(START);
+    let placed = false;
+    /** Which view is large, the other in its corner. */
+    let large = $state<"stroke" | "court">("stroke");
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -79,15 +85,22 @@
     const rush = $derived(own.aim.rush ?? null);
     const third = $derived(own.aim.third ?? null);
     const goal = $derived(own.aim.goal ?? null);
-    const startBalls = $derived(
-        play.type === "single-ball"
-            ? [{ x: 0, z: RADIUS }, ...(rush === null ? [] : [{ x: rush.ahead, z: RADIUS }])]
-            : [
-                  { x: 0, z: RADIUS },
-                  { x: (2 * RADIUS + croquetGapAt(own.aim.split)) * Math.cos(own.aim.split), z: RADIUS },
-                  ...(third === null ? [] : [{ x: thirdPlace(third, own.aim.split, RADIUS).along, z: RADIUS }]),
-              ],
-    );
+    const lies = $derived.by((): LawnPoint[] => {
+        const striker = { along: 0, across: 0 };
+        if (play.type === "single-ball") {
+            return rush === null
+                ? [striker]
+                : [striker, { along: rush.ahead, across: 2 * RADIUS * Math.sin(rush.cut) }];
+        }
+        const { split } = own.aim;
+        const off = 2 * RADIUS + croquetGapAt(split);
+        return [
+            striker,
+            { along: off * Math.cos(split), across: off * Math.sin(split) },
+            ...(third === null ? [] : [thirdPlace(third, split, RADIUS)]),
+        ];
+    });
+    const startBalls = $derived(lies.map(({ along }) => ({ x: along, z: RADIUS })));
     const view: SideView = $derived({
         path: planned.path,
         framed,
@@ -147,11 +160,46 @@
     );
     onDestroy(() => runner.dispose());
 
-    /** A shot's start: every input set to its values on the lawn shown (user ruling 2026-11-23). */
+    /**
+     * A shot's start: every input set to its values on the lawn shown (user ruling 2026-11-23). A shot at a hoop or the
+     * peg is put before one; any other is played from where the player has put the ball, if they have.
+     */
     function pickShot(next: Shot): void {
         shot = next;
-        own = ownShot(next.type, next.start(lawn));
-        stroke = own;
+        const start = ownShot(next.type, next.start(lawn));
+        const { goal: ahead } = start.aim;
+        if (ahead !== undefined) {
+            place = placeFor(ahead, START);
+            placed = false;
+        } else if (!placed) {
+            place = START;
+        }
+        own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
+        stroke = start;
+        replay();
+    }
+
+    /** `aim` with the hoop or peg that `at` has ahead of it. */
+    function aimedFrom(aim: Aim, at: Place): Aim {
+        const { goal: _, ...rest } = aim;
+        const target = targetAt(at);
+        return target === null ? rest : { ...rest, goal: target.goal };
+    }
+
+    function moveTo(next: Place): void {
+        place = next;
+        placed = true;
+        own = { ...own, aim: aimedFrom(own.aim, next) };
+        replay();
+    }
+
+    /** Another aim; one that moves the hoop or peg ahead moves the ball, for they stand still. */
+    function aimAt(aim: Aim): void {
+        if (aim.goal !== own.aim.goal) {
+            place = aim.goal === undefined ? START : placeFor(aim.goal, place);
+            placed = placed && aim.goal !== undefined;
+        }
+        ({ own, stroke } = changeAim(own, stroke, aim));
         replay();
     }
 
@@ -159,7 +207,7 @@
         running = true;
         runError = "";
         playing = false;
-        const asked = { play, lawn };
+        const asked = { play, lawn, place };
         try {
             const { type, plan, power, extras, firmness } = asked.play;
             const result = await runner.run({
@@ -167,14 +215,14 @@
                 plan,
                 power,
                 lawn,
-                extras,
+                extras: { ...extras, court: asked.place },
                 firmness,
             });
             // A Run whose inputs have since changed is dropped: the swing shown is the inputs' own.
             if (result === "superseded") {
                 return;
             }
-            if (asked.play !== play || asked.lawn !== lawn) {
+            if (asked.play !== play || asked.lawn !== lawn || asked.place !== place) {
                 pending = true;
                 requests += 1;
                 return;
@@ -246,10 +294,9 @@
                     {own}
                     {stroke}
                     {lawn}
-                    onaim={(aim) => {
-                        ({ own, stroke } = changeAim(own, stroke, aim));
-                        replay();
-                    }}
+                    {place}
+                    onaim={aimAt}
+                    onplace={moveTo}
                     onstep={(step, value) => {
                         stroke = changeStep(own, stroke, step, value);
                         replay();
@@ -291,17 +338,40 @@
                     {departures}
                     timing={nearest?.grip ?? null}
                 />
-                <div class="canvases">
+                <div class="row">
+                    <button
+                        type="button"
+                        data-testid="swap"
+                        onclick={() => (large = large === "court" ? "stroke" : "court")}
+                    >
+                        {large === "court" ? "Show the stroke large" : "Show the court large"}
+                    </button>
+                    {#if large === "court"}
+                        <span class="note">Drag the blue ball to move the shot; press anywhere else to aim there.</span>
+                    {/if}
+                </div>
+                <div class={["canvases", { swapped: large === "court" }]}>
                     <SideOn {view} />
-                    <TopDown
-                        split={own.aim.split}
-                        departures={framed?.departures ?? null}
+                    <CourtMap
+                        {place}
+                        balls={lies}
                         {framed}
                         {t}
-                        {rush}
-                        {third}
-                        {goal}
+                        large={large === "court"}
+                        onplace={moveTo}
+                        onenlarge={() => (large = "court")}
                     />
+                    {#if large === "stroke"}
+                        <TopDown
+                            split={own.aim.split}
+                            departures={framed?.departures ?? null}
+                            {framed}
+                            {t}
+                            {rush}
+                            {third}
+                            {goal}
+                        />
+                    {/if}
                 </div>
                 {#if framed !== null && framed.rush !== null}
                     <Lift {framed} rush={framed.rush} {t} />

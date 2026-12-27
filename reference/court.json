@@ -15,6 +15,13 @@
         "provenance": "direct",
         "note": "28 yd (north and south boundaries, Diagram 1) × 0.9144 m/yd = 25.6032 m (the Laws round to 25.6 m). Law 4.1.2 tolerance ± 6 in = ± 0.1524 m gives the bounds. Exact yard conversion is used so that hoop and peg positions (multiples of 7 yd) stay exactly symmetric about x = width / 2."
     },
+    "yardLine": {
+        "value": 0.9144,
+        "unit": "m",
+        "source": "World Croquet Federation, The Laws of Association Croquet, 7th Edition (February 2021), Glossary, 'Yard-line', with Diagram 1; https://worldcroquet.org/wp-content/uploads/2021/02/Laws-7th-Edition-master-new.pdf",
+        "provenance": "direct",
+        "note": "The distance of the yard-line in from the boundary. Glossary: \"The unmarked line within the court one yard (0.914 metres) from and parallel to the nearest boundary.\" 1 yd = 0.9144 m, exact as for the court's sides. Laws 14 and 15 say which balls are placed on it and where."
+    },
     "hoopInnerWidth": {
         "value": 0.09525,
         "unit": "m",

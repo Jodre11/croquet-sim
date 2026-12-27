@@ -99,6 +99,7 @@ export const airReference = {
 export const courtReference = {
     length: readValue(courtJson, "length", "court"),
     width: readValue(courtJson, "width", "court"),
+    yardLine: readValue(courtJson, "yardLine", "court"),
     hoopInnerWidth: readValue(courtJson, "hoopInnerWidth", "court"),
     uprightDiameter: readValue(courtJson, "uprightDiameter", "court"),
     crownClearance: readValue(courtJson, "crownClearance", "court"),

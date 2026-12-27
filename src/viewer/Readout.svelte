@@ -1,11 +1,11 @@
 <!--
     The readout (side-on viewer spec §2): range achieved, ratio and its label, the angle between the balls, stroke effort, the press's impulse (primed
     push design §2.5), power, a jump's height and carry, a rush's meeting of the balls and what each does after it, a third ball, a hoop or the peg,
-    the events and faults.
+    what the balls did elsewhere on the court, the events and faults.
 -->
 <script lang="ts">
     import type { FramedPlay } from "../lab/frames";
-    import { flightOf, labelOf, type AtGoal } from "../lab/index";
+    import { flightOf, labelOf, nameOf, type AtGoal, type CourtBall } from "../lab/index";
 
     interface Props {
         lawn: number;
@@ -19,29 +19,51 @@
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
     const rush = $derived(framed?.rush ?? null);
     const goal = $derived(framed?.goal ?? null);
-    const goalStruck = $derived(goal !== null && goal.at < Infinity);
-    // A ball hops off another, a wire or the peg, which is no jump.
-    const flight = $derived(framed === null || rush !== null || goalStruck ? null : flightOf(framed));
+    const court = $derived(framed?.court ?? []);
+    /** When the striker's ball first met a hoop or the peg (s, as the frames). */
+    const struck = $derived.by(() => {
+        const own = goal?.balls[0];
+        const met = (court[0]?.deeds ?? []).filter((d) => d.did === "hit" || d.did === "crown").map((d) => d.at);
+        return (framed?.impactEnd ?? 0) + Math.min(own?.struck ?? Infinity, own?.crown ?? Infinity, ...met);
+    });
+    // A ball hops off another, a wire or the peg, which is no jump; a jump over before it met one is.
+    const flight = $derived.by(() => {
+        const flown = framed === null || rush !== null ? null : flightOf(framed);
+        return flown !== null && flown.landedBy <= struck ? flown : null;
+    });
     /** What each ball a frame lists is called. */
     const names = $derived(["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"]);
-    const atGoal = ({ struck, crown, run, past }: AtGoal): string => {
+    const atGoal = ({ struck, crown, run, past }: AtGoal, left: boolean): string => {
         if (crown !== null) {
             return "flies into the top of the hoop (not played)";
         }
-        const rest = `${Math.abs(past).toFixed(2)} m ${past < 0 ? "short" : "past"}`;
+        const end = left ? "goes off the court" : `stops ${Math.abs(past).toFixed(2)} m ${past < 0 ? "short" : "past"}`;
         const wire = struck === null ? "clean" : "off a wire";
         if (run === null) {
-            return `${struck === null ? "misses" : "hits"} the peg; stops ${rest}`;
+            return `${struck === null ? "misses" : "hits"} the peg; ${end}`;
         }
         if (run === "began past") {
-            return `starts past the hoop; stops ${rest}`;
+            return `starts past the hoop; ${end}`;
         }
         return run === "ran"
-            ? `runs the hoop ${wire}; stops ${rest}`
+            ? `runs the hoop ${wire}; ${end}`
             : run === "jaws"
               ? "stays in the jaws"
-              : `does not run the hoop${struck === null ? "" : ", off a wire"}; stops ${rest}`;
+              : `does not run the hoop${struck === null ? "" : ", off a wire"}; ${end}`;
     };
+    const DEEDS = {
+        hit: (id: string) => (id === "peg" ? "hits the peg" : `hits a wire of ${nameOf(id)}`),
+        ran: (id: string) => `runs ${nameOf(id)}`,
+        jaws: (id: string) => `stays in the jaws of ${nameOf(id)}`,
+        crown: (id: string) => `flies into the top of ${nameOf(id)} (not played)`,
+    } as const;
+    /** What a ball did on the court but at the hoop or peg the stroke is at, which is told apart; "" for nothing. */
+    const onCourt = ({ deeds, left, placed }: CourtBall): string =>
+        [
+            ...deeds.filter((d) => d.id !== goal?.id).map((d) => DEEDS[d.did](d.id)),
+            ...(left === null ? [] : [`goes off over the ${left.side} boundary`]),
+            ...(placed === null ? [] : ["is brought in to the yard-line"]),
+        ].join(", ");
     const third = $derived(framed?.third ?? null);
     /** `direction` (rad, left positive) off the aim. */
     const off = (direction: number): string => {
@@ -85,7 +107,7 @@
     {#if goal !== null}
         {#each goal.balls as ball, i (i)}
             <dt>{names[i]}</dt>
-            <dd data-testid={`at-goal-${i}`}>{atGoal(ball)}</dd>
+            <dd data-testid={`at-goal-${i}`}>{atGoal(ball, court[i] !== undefined && court[i].left !== null)}</dd>
         {/each}
         {#if goal.malletMeets}
             <dt>Mallet</dt>
@@ -106,7 +128,20 @@
             </dd>
         {/if}
     {/if}
-    <dt>{rush === null && goal === null ? "Range achieved" : "Range on an open lawn"}</dt>
+    {#if framed !== null && framed.malletMeets.length > 0}
+        <dt>Mallet on the court</dt>
+        <dd data-testid="mallet-meets">
+            follows through into {framed.malletMeets.map(nameOf).join(" and ")} (not played)
+        </dd>
+    {/if}
+    {#each court as ball, i (i)}
+        {@const told = onCourt(ball)}
+        {#if told !== ""}
+            <dt>{names[i]} on the court</dt>
+            <dd data-testid={`on-court-${i}`}>{told}</dd>
+        {/if}
+    {/each}
+    <dt>Range on an open lawn</dt>
     <dd data-testid="range-achieved">{fmt(read?.range, 2)} m</dd>
     <dt>Ratio</dt>
     <dd>

@@ -179,6 +179,39 @@ canvas.side-on {
     border-radius: 8px;
 }
 
+/* The court is about four wide to five long. */
+canvas.court {
+    display: block;
+    border: 1px solid var(--line);
+}
+
+canvas.court.large {
+    width: 100%;
+    height: min(75vh, 680px);
+    border-radius: 8px;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+canvas.court.corner {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    width: 172px;
+    height: 211px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.canvases.swapped canvas.side-on {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    width: 220px;
+    height: 180px;
+    border-radius: 6px;
+}
+
 canvas.lift {
     display: block;
     width: 100%;
@@ -196,6 +229,47 @@ canvas.top-down {
     height: 260px;
     border: 1px solid var(--line);
     border-radius: 6px;
+}
+
+/* Narrower than this the stroke's corner view would cover the large court: it lies below it. */
+@media (max-width: 1180px) {
+    .canvases.swapped {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .canvases.swapped canvas.side-on {
+        position: static;
+        box-sizing: border-box;
+        order: 1;
+        flex: 1 1 140px;
+        min-width: 0;
+        height: 211px;
+    }
+}
+
+/* On a phone the corner views have no corner to spare: they lie below the large one. */
+@media (max-width: 800px) {
+    .canvases {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .canvases canvas.court.corner,
+    .canvases canvas.top-down {
+        position: static;
+        box-sizing: border-box;
+        flex: 1 1 140px;
+        min-width: 0;
+        height: 211px;
+    }
+
+    .canvases canvas.court.large {
+        height: auto;
+        aspect-ratio: 28.6 / 35;
+    }
 }
 
 .time-bar input[type="range"] {
