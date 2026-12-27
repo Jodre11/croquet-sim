@@ -21,4 +21,5 @@ export { searchFirmness } from "./firmness";
 export { hammerStart } from "./hammer";
 export { flightOf, jumpStart, type Flight } from "./jump";
 export { openWorld } from "./lawn";
+export { topspinStart } from "./topspin";
 export { CUT_MOST, RUSH_LEAST, roquetStart, rushStart, type RushRead } from "./rush";

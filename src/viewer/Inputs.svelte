@@ -72,6 +72,7 @@
             settings: [
                 { key: "power", name: "Strength", shown: (v) => v.toFixed(3) },
                 { key: "carry", name: "Carried by the hands", shown: share },
+                { key: "handArc", name: "Hands' arc", shown: (v) => `${(v * 100).toFixed(0)} cm radius` },
                 { key: "leanHeld", name: "Lean held on the way down", shown: share },
             ],
         },

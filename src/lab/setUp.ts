@@ -78,6 +78,7 @@ export const SWING_SPANS = {
     dip: { least: -0.03, most: 0.03 },
     /** SwingMake's. */
     carry: { least: 0, most: 0.9 },
+    handArc: { least: 0.5, most: 2 },
     leanHeld: { least: 0, most: 1 },
     handGain: { least: 0, most: 0.5 },
     holdOn: { least: 0.005, most: 0.1 },
@@ -131,14 +132,14 @@ export const BOTTOM_LEAST = RING_HEIGHT + HAND_BREADTH / 2;
 
 /** How far behind and ahead of the hands' usual lean the mallet may lean (rad): assumptions, spanning every filmed shot. */
 const LEAN_BEHIND = 25 * DEG;
-const LEAN_AHEAD = 15 * DEG;
+const LEAN_AHEAD = 20 * DEG;
 /** The leans (rad) at which a ball may be met, whatever the hands. */
 const LEAN_LEAST = -10 * DEG;
 const LEAN_MOST = 45 * DEG;
 /** How far off the face's centre (m) the ball may be met: just inside the flat of the face. */
 export const UP_MOST = 0.025;
 /** The furthest (m) the feet are offered off their usual place, and the spacing at which their span is sought. */
-const FEET_MOST = 0.3;
+const FEET_MOST = 0.45;
 const FEET_STEP = 0.005;
 
 /** `value` kept in [`least`, `most`]. */
@@ -209,7 +210,7 @@ function played(aim: Aim, at: Pick<MapPlan, "lean" | "feet">, setUp: SetUp, swin
     const { top, bottom, up } = setUp;
     const { power, firmness, drive, handReach, window, onset, speedGain } = swing;
     const { gripTension, bottomGrip, followThrough, jab, dip } = swing;
-    const { carry, leanHeld, handGain, holdOn, dipTime, stopping } = swing;
+    const { carry, handArc, leanHeld, handGain, holdOn, dipTime, stopping } = swing;
     return {
         type,
         plan: { ...at, drive, handReach, window, onset, split, speedGain },
@@ -223,7 +224,7 @@ function played(aim: Aim, at: Pick<MapPlan, "lean" | "feet">, setUp: SetUp, swin
             dip,
             up,
             ...faced,
-            make: { carry, leanHeld, handGain, holdOn, dipTime, stopping },
+            make: { carry, handArc, leanHeld, handGain, holdOn, dipTime, stopping },
         },
         power,
         firmness,
@@ -235,6 +236,9 @@ const ANCHORS = (["drive", "half-roll", "full-roll", "pass-roll"] as const).map(
     const { setUp, swing } = ownShot(type, { plan: textBook(type), extras: {}, power: canonicalPower(type, WORLD) });
     return { share: shareOf(setUp.top, setUp.bottom), lean: setUp.lean, swing };
 });
+
+/** How far down the half roll's bottom hand is (shareOf). */
+const HALF_ROLL_SHARE = (ANCHORS[1] as (typeof ANCHORS)[number]).share;
 
 /**
  * The lean (rad) and swing that hands so placed usually give: straight lines between the anchors, by how far down the
@@ -282,6 +286,26 @@ function usualLow(own: OwnShot, setUp: SetUp): number {
     return handsAheadFor(lean, top, own.setUp.up, GEOMETRY) + ARC_LOW * usualSwing(own, top, bottom).handReach;
 }
 
+/** Whether `own`'s hands travel, so that the feet set the arc they follow; else they are only where the player stands. */
+const armsSwing = (own: OwnShot): boolean => own.swing.carry > 0 || own.swing.handReach > 0;
+
+/**
+ * How far ahead of the usual place `own`'s player stands (m) with `setUp`'s hands: the shot's own habit. Where it sets
+ * the hands' arc it goes with the shot's hold, and is gone once the bottom hand is as much lower as the half roll's.
+ */
+function standsOff(own: OwnShot, setUp: SetUp): number {
+    const off = own.feet - usualLow(own, own.setUp);
+    if (!armsSwing(own)) {
+        return off;
+    }
+    const moved = Math.abs(shareOf(setUp.top, setUp.bottom) - shareOf(own.setUp.top, own.setUp.bottom));
+    return off * Math.max(0, 1 - moved / HALF_ROLL_SHARE);
+}
+
+/** Where the hands' arc is lowest (m ahead of the ball) before the feet are moved: usualLow with the shot's habit. */
+const arcLow = (own: OwnShot, setUp: SetUp): number =>
+    usualLow(own, setUp) + (armsSwing(own) ? standsOff(own, setUp) : 0);
+
 /** From the shaft to the ball's centre along the head (m), the ball against the face. */
 const FACE_TO_BALL = GEOMETRY.ballRadius + START_GAP + GEOMETRY.headLength / 2;
 
@@ -296,7 +320,8 @@ function swingCentre(own: OwnShot, { setUp, swing }: Stroke): { readonly x: numb
     const x = handsAheadFor(lean, top, up, GEOMETRY);
     const z = (GEOMETRY.faceHalfHeight + top - up) * Math.cos(lean) + FACE_TO_BALL * Math.sin(lean);
     try {
-        const { type, plan, extras } = played(own.aim, { lean, feet: usualLow(own, setUp) }, { ...setUp, up }, swing);
+        const feet = arcLow(own, setUp);
+        const { type, plan, extras } = played(own.aim, { lean, feet }, { ...setUp, up }, swing);
         const setup = mapSetup(type, plan, 1, {}, 0, extras);
         const { omega, handsVelocity: v } = planDownswing(downswingInputOf(setup, WORLD));
         if (!(omega > 0)) {
@@ -450,12 +475,12 @@ export function changeAim(own: OwnShot, stroke: Stroke, aim: Aim): { readonly ow
 
 /** Where the player stands (m ahead of the ball): under the hands' arc's lowest point, but for the shot's own habit. */
 export function standing(own: OwnShot, stroke: Stroke): number {
-    return usualLow(own, stroke.setUp) + stroke.setUp.feet + (own.feet - usualLow(own, own.setUp));
+    return usualLow(own, stroke.setUp) + stroke.setUp.feet + standsOff(own, stroke.setUp);
 }
 
 /** `stroke` as the lab plays it. */
 export function playOf(own: OwnShot, stroke: Stroke): Played {
     const { setUp, swing } = stroke;
-    const at = { lean: meeting(own, stroke).lean, feet: usualLow(own, setUp) + setUp.feet };
+    const at = { lean: meeting(own, stroke).lean, feet: arcLow(own, setUp) + setUp.feet };
     return played(own.aim, at, setUp, swing);
 }

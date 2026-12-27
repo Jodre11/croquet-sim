@@ -79,6 +79,8 @@ export interface RushTarget {
 export interface SwingMake {
     /** The share of the backswing the hands' travel makes (0 to 1), the pendulum making the rest. */
     readonly carry: number;
+    /** The radius of the arc the hands travel (m), the profile's `handArcRadius`: the arms' reach where they swing. */
+    readonly handArc: number;
     /** How far the hands hold the lean on the way down (0 to 1), the profile's `slopeHold`. */
     readonly leanHeld: number;
     /** The hands' gain in pace over their push, a share of the head's, the profile's `handGain`. */
@@ -97,9 +99,10 @@ const HAND_TEMPO = defaultProfile.shape["full-roll"].handTempo;
 /** `type`'s own make of swing. */
 export function swingMakeOf(type: MapType): SwingMake {
     const { pendulumShare, slopeHold, settle } = defaultProfile.shape[type];
-    const { handGain, window, dropTime } = defaultProfile.drive[type];
+    const { handGain, window, dropTime, handArcRadius } = defaultProfile.drive[type];
     return {
         carry: 1 - pendulumShare,
+        handArc: handArcRadius,
         leanHeld: slopeHold,
         handGain,
         holdOn: window,
@@ -130,6 +133,7 @@ function withMake(profile: ShotSetup["profile"], type: MapType, make: SwingMake)
                 handGain: make.handGain,
                 window: make.holdOn,
                 dropTime: make.dipTime,
+                handArcRadius: make.handArc,
             },
         },
     };
