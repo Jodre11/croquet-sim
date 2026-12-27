@@ -147,6 +147,28 @@ describe("a ball against a hoop that moves", () => {
     });
 });
 
+describe("a ball met part-way through a passage", () => {
+    it("never leaves the two balls with more energy than they came with", () => {
+        const world = courtWith();
+        // Blue strikes the upright and red within the same half-millisecond, by red's distance past the first touch.
+        for (let gap = 0; gap <= 0.004; gap += 0.0002) {
+            const blue = shotAt(0.012, 0.2, 6, 1);
+            const touch = Math.sqrt((R + HOOP.uprightRadius) ** 2 - (hoopHalfSpan(HOOP) - 0.012) ** 2);
+            const red = shotAt(0.012, touch - 2 * R - gap, 0, 0);
+            const result = simulateFreeMotion({ blue, red }, world);
+            const [a, b] = [result.segments.blue, result.segments.red] as [readonly Segment[], readonly Segment[]];
+            const before = energyOf(blue) + energyOf(red);
+            const settled = [...a, ...b].filter((s) => s.hoopId !== undefined).reduce((t, s) => Math.max(t, s.t1), 0);
+            const at = (all: readonly Segment[]): number => {
+                const s = all.filter((x) => x.t0 <= settled).at(-1) as Segment;
+                return energyOf(segmentState(s, settled - s.t0));
+            };
+            expect(at(a) + at(b), `gap ${gap}`).toBeLessThanOrEqual(before);
+            expect(result.aborted).toBe(false);
+        }
+    });
+});
+
 /** Means of the runs past the hoop (m) over aims 0.6 mm apart about `aside` (m), a ball that fails counting 0. */
 function meanRun(aside: number, speed: number, roll: number, world: World): number {
     const runs = [-1.2, -0.6, 0, 0.6, 1.2].map((mm) => {

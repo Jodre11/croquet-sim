@@ -347,19 +347,28 @@ function reportStrikes(sim: Simulation, track: Track, stretch: Stretch): void {
     }
 }
 
+/** A ball that something met at some moment: its state then, and its passage so far, null if it was in none. */
+interface Met {
+    readonly state: BallState;
+    readonly passage: Passage | null;
+}
+
 /**
- * Where the track's passage has got to at `now`, which may be part-way through its stretch: another ball met it. Reports
- * its blows so far. Null if the track is in no passage.
+ * The track's ball at `now`, where another ball met it, perhaps part-way through a passage's stretch. Its place is the
+ * segment's, where the two touch; its motion and height are the stretch's as played, which the segment only joins the
+ * ends of. Reports the passage's blows so far.
  */
-function passageAt(sim: Simulation, track: Track, now: number): Passage | null {
+function metAt(sim: Simulation, track: Track, now: number): Met {
+    const state = stateAt(track, now);
     if (!track.passage) {
-        return null;
+        return { state, passage: null };
     }
     const { from, start, stretch } = track.passage;
     const elapsed = now - track.t0;
     const played = elapsed >= stretch.duration ? stretch : playPassage(from, start, sim.world, elapsed);
     reportStrikes(sim, track, played);
-    return played.passage;
+    const position = vec3(state.position.x, state.position.y, played.ball.position.z);
+    return { state: { ...played.ball, position }, passage: played.passage };
 }
 
 /**
@@ -1036,8 +1045,8 @@ export function simulateFreeMotion(
             }
             case "ball-ball": {
                 const { a, b } = next;
-                const sa = stateAt(a, now);
-                const sb = stateAt(b, now);
+                const { state: sa, passage: passageA } = metAt(sim, a, now);
+                const { state: sb, passage: passageB } = metAt(sim, b, now);
                 const resting =
                     !a.passage &&
                     !b.passage &&
@@ -1046,12 +1055,11 @@ export function simulateFreeMotion(
                 if (resting) {
                     settle(sim, [a, b], now);
                 } else {
-                    const passages = [passageAt(sim, a, now), passageAt(sim, b, now)] as const;
                     release(sim, [a, b], now);
                     // A ball driven into the turf reopens falling at its surface, so it lands next, at this instant.
                     const [na, nb] = resolveBallBall(sa, sb, world.ball, world.ballBall);
-                    carryOn(sim, a, passages[0], na, now);
-                    carryOn(sim, b, passages[1], nb, now);
+                    carryOn(sim, a, passageA, na, now);
+                    carryOn(sim, b, passageB, nb, now);
                 }
                 break;
             }
