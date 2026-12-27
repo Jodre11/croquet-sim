@@ -285,7 +285,9 @@
             </aside>
             <section class="stage">
                 <Badges
-                    outcome={framed === null ? null : { klass: framed.sample.klass, reason: framed.sample.reason }}
+                    outcome={framed === null
+                        ? null
+                        : { klass: framed.sample.klass, reason: framed.sample.reason, rejected: framed.rejected }}
                     {departures}
                     timing={nearest?.grip ?? null}
                 />

@@ -50,6 +50,7 @@ reaches 0.6 to 0.7 m, and so a hoop 40 cm on. The viewer says so, but does not p
   ball's on wood (`reference/friction.json`), and the peg stays rigid.
 - **A ball at the hoop while the mallet is still on it is refused:** hard rolls at the nearest hoops. The impact has
   rigid wires only.
-- **The mallet striking the hoop** is not played.
+- **The mallet striking the hoop** is not played, nor a jumped ball striking its top, the engine's hoop being two wires.
+  The viewer says where either happens.
 - **The glancing shot** needs a ball nearer the hoop than 40 cm: "the mallet is driven towards the ground and glances the
   striker's ball. Sort of cutting it forwards" (the user). It is the next piece of work.

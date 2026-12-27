@@ -14,7 +14,7 @@ import { stateAtTime } from "../engine/sample";
 import { simulateFreeMotion } from "../engine/simulate";
 import { strokeTrajectory } from "../engine/swing/trajectory";
 import { BALL_IDS, type BallId, type BallState } from "../engine/types";
-import { CROWN, GOAL_LEAST, atGoal, goalWorld, postsOf, reached, type AtGoal, type Goal } from "./goal";
+import { CROWN, GOAL_LEAST, atGoal, blocked, goalWorld, postsOf, type AtGoal, type Goal } from "./goal";
 import { openWorld } from "./lawn";
 import {
     THIRD_ID,
@@ -337,11 +337,10 @@ export function playFrames(
     // The balls from the handover on the lawn read, as the sample reads them (lawnReads), every ball to rest.
     const rolling = target === undefined ? handover : { ...handover, [targetId]: target };
     const world = goal === undefined ? openWorld(lawn) : goalWorld(openWorld(lawn), goal, start, aim);
-    if (goal !== undefined && reached(world, goal, rolling, aim)) {
-        return {
-            ...empty,
-            rejected: `a ball is at the ${goal.kind} before the stroke is over, which is not modelled yet`,
-        };
+    const from = target === undefined ? setup.balls : { ...setup.balls, [targetId]: target };
+    const barred = goal === undefined ? null : blocked(world, goal, from, rolling, aim);
+    if (barred !== null) {
+        return { ...empty, rejected: barred };
     }
     const rolled = simulateFreeMotion(rolling, world);
     const rolledIds = ids.filter((id) => handover[id] !== undefined);
@@ -356,7 +355,7 @@ export function playFrames(
     const played = [setup.striker, target === undefined ? setup.croqueted : targetId, thirdId]
         .filter((id) => id !== undefined)
         .map((id) => (goal === undefined ? null : atGoal(rolled, id, goal, world, aim)));
-    const meetings = [metAt, ...played.map((p) => (p === null || p.struck === null ? Infinity : end + p.struck))];
+    const meetings = [metAt, ...played.map((p) => end + Math.min(p?.struck ?? Infinity, p?.crown ?? Infinity))];
     const rollStep = (t: number): number =>
         meetings.some((at) => t + ROLL_STEP > at - RUSH_BEFORE && t < at + RUSH_AFTER) ? FOLLOW_STEP : ROLL_STEP;
     const after = whole.samples.filter((s) => s.t > end);

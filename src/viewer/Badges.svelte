@@ -6,7 +6,8 @@
     import type { GripPlan } from "../lab/judge";
 
     interface Props {
-        outcome: { klass: string | null; reason: string | null } | null;
+        /** `rejected`: why the play was not carried through, though the stroke itself may be admissible. */
+        outcome: { klass: string | null; reason: string | null; rejected: string | null } | null;
         departures: { timed: number; setUp: number } | null;
         timing: GripPlan | null;
     }
@@ -26,10 +27,15 @@
 
 <div class="badges" role="status" aria-live="polite">
     {#if outcome !== null}
-        <span class={`badge ${outcome.klass === null ? "viable" : "non-viable"}`} data-testid="badge-run">
-            Run: {outcome.klass === null
-                ? "admissible"
-                : `${outcome.klass}${outcome.reason ? `: ${outcome.reason}` : ""}`}
+        <span
+            class={`badge ${outcome.klass === null && outcome.rejected === null ? "viable" : "non-viable"}`}
+            data-testid="badge-run"
+        >
+            Run: {outcome.klass !== null
+                ? `${outcome.klass}${outcome.reason ? `: ${outcome.reason}` : ""}`
+                : outcome.rejected !== null
+                  ? `not played: ${outcome.rejected}`
+                  : "admissible"}
         </span>
     {/if}
     {#if departures !== null}

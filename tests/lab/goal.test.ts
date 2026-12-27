@@ -19,7 +19,8 @@ import {
     textBook,
     turnedTo,
 } from "../../src/lab/index";
-import type { ShotStart } from "../../src/lab/jump";
+import { jumpStart, type ShotStart } from "../../src/lab/jump";
+import { roquetStart } from "../../src/lab/rush";
 import type { MapType } from "../../src/lab/play";
 import { ownShot, playOf } from "../../src/lab/setUp";
 
@@ -116,6 +117,25 @@ describe("hoops", () => {
         expect(goal?.balls).toHaveLength(2);
         expect(goal?.balls[1]).toMatchObject({ run: "ran" });
         expect(goal?.balls[1]?.past).toBeGreaterThan(2);
+    });
+
+    it("plays on where another ball lies still beyond the hoop, and not where one lies on a wire", () => {
+        const { plan, extras, power } = roquetStart();
+        const roquet = (ahead: number, across = 0): FramedPlay =>
+            playFrames("single-ball", plan, power, 1, 10, { ...extras, goal: { ...HOOP, ahead, across } });
+        const through = roquet(2);
+        expect(through.rejected).toBeNull();
+        expect(through.goal?.balls.map((b) => b.run)).toEqual(["ran", "began past"]);
+        expect(roquet(extras.rush?.ahead as number, 0.05).rejected).toMatch(/lies where the hoop stands/);
+    });
+
+    it("says where a jumped ball meets the hoop's top, which is not played", () => {
+        const start = jumpStart();
+        const jumped = (power: number): AtGoal =>
+            played("single-ball", { ...start, power, extras: { ...start.extras, goal: HOOP } }).goal
+                ?.balls[0] as AtGoal;
+        expect(jumped(start.power)).toMatchObject({ run: "ran", crown: null });
+        expect(jumped(2).crown).not.toBeNull();
     });
 
     it("says where the mallet reaches the hoop, and will not play a ball that is there before the stroke is over", () => {

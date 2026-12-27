@@ -4,6 +4,7 @@
  */
 import { judgeHoopRun } from "../engine/hoopRun";
 import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
+import { segmentState, stateAtTime } from "../engine/sample";
 import type { BallId, BallStates, Hoop, ShotResult, World } from "../engine/types";
 import { defaultWorld, hoopHalfSpan, uprightsOf } from "../engine/world";
 
@@ -87,20 +88,67 @@ export function goalWorld(world: World, goal: Goal, start: Vec3, aim: Vec3): Wor
     return { ...world, hoops: [{ ...HOOP, id: HOOP_ID, centre, normal: vec3(n.x / long, n.y / long, 0) }] };
 }
 
-/** Whether any of `balls` lies against, or has already reached, `goal`, standing in `world` for a stroke along `aim`. */
-export function reached(world: World, goal: Goal, balls: BallStates, aim: Vec3): boolean {
+/**
+ * Why the balls cannot be played on from `now`, having started the stroke along `aim` at `from`, with `goal` standing in
+ * `world`; null where they can. A ball lying still beyond it is no bar.
+ */
+export function blocked(world: World, goal: Goal, from: BallStates, now: BallStates, aim: Vec3): string | null {
     const R = world.ball.radius;
     const posts = goal.kind === "peg" ? [world.peg] : uprightsOf(world.hoops[0] as Hoop, world.ballUpright);
     const nearest = Math.min(...posts.map((p) => dot(p.centre, aim) - p.radius));
-    return Object.values(balls).some((b) => dot(b.position, aim) + R > nearest);
+    const there = (p: Vec3): boolean => dot(p, aim) + R > nearest;
+    const inside = (p: Vec3): boolean =>
+        posts.some((post) => Math.hypot(p.x - post.centre.x, p.y - post.centre.y) < R + post.radius);
+    if (Object.values(from).some((b) => inside(b.position))) {
+        return `a ball lies where the ${goal.kind} stands`;
+    }
+    return Object.entries(now).some(([id, b]) => there(b.position) && !there((from[id as BallId] ?? b).position))
+        ? `a ball is at the ${goal.kind} before the stroke is over, which is not modelled yet`
+        : null;
+}
+
+/** Numerical: how often (s) a flight is tried against the crown: a hard jump goes 5 mm on. */
+const CROWN_STEP = 5e-4;
+
+/**
+ * When `ball` first meets the top of `hoop` in `motion`, null where it never does. The engine's hoop is two wires with
+ * no top, so the motion after it is not what a hoop would do.
+ */
+function crownMet(motion: ShotResult, ball: BallId, hoop: Hoop, world: World): number | null {
+    const [R, r] = [world.ball.radius, hoop.uprightRadius];
+    const meets = (p: Vec3): boolean => {
+        const off = sub(p, hoop.centre);
+        const on = dot(off, hoop.normal);
+        const wide = Math.abs(off.y * hoop.normal.x - off.x * hoop.normal.y);
+        return Math.hypot(on, Math.max(wide - SPAN, 0), p.z - CROWN - r) < R + r;
+    };
+    // The wires go on up for ever: one struck above the crown is its end, or not there.
+    const high = motion.events.find(
+        (e) => e.kind === "ball-obstacle" && e.ball === ball && stateAtTime(motion, ball, e.t).position.z > CROWN,
+    );
+    let first = high?.t ?? Infinity;
+    for (const segment of motion.segments[ball] ?? []) {
+        const { position, velocity } = segment.start;
+        if (position.z + Math.max(velocity.z, 0) ** 2 / (2 * world.gravity) + R <= CROWN) {
+            continue;
+        }
+        for (let t = segment.t0; t < Math.min(segment.t1, first); t += CROWN_STEP) {
+            if (meets(segmentState(segment, t - segment.t0).position)) {
+                first = t;
+            }
+        }
+    }
+    return first < Infinity ? first : null;
 }
 
 /** What one ball did at a goal. */
 export interface AtGoal {
     /** Whether it struck a wire or the peg, and when first (s from the start of the motion read). */
     readonly struck: number | null;
-    /** A hoop only: run, left in the jaws, or not run. */
-    readonly run: "ran" | "jaws" | "not run" | null;
+    /** When it first met the top of a hoop (s, likewise), which is not played: what it did after is not to be believed. */
+    readonly crown: number | null;
+    /** A hoop only: run, left in the jaws, not run, or already past it at the start. */
+    readonly run: "ran" | "jaws" | "not run" | "began past" | null;
     /** How far beyond the hoop, in the direction it is run, or the peg, along the aim, it came to rest (m). */
     readonly past: number;
 }
@@ -110,13 +158,15 @@ export function atGoal(motion: ShotResult, ball: BallId, goal: Goal, world: Worl
     const struck = motion.events.find((e) => e.kind === "ball-obstacle" && e.ball === ball)?.t ?? null;
     const rest = motion.rest[ball] as Vec3;
     if (goal.kind === "peg") {
-        return { struck, run: null, past: dot(sub(rest, world.peg.centre), aim) };
+        return { struck, crown: null, run: null, past: dot(sub(rest, world.peg.centre), aim) };
     }
     const hoop = world.hoops[0] as Hoop;
     const verdict = judgeHoopRun(motion, ball, { hoopId: hoop.id, direction: 1 }, world);
+    const runs = { ran: "ran", incomplete: "jaws", "no-passage": "not run", "not-eligible": "began past" } as const;
     return {
         struck,
-        run: verdict === "ran" ? "ran" : verdict === "incomplete" ? "jaws" : "not run",
+        crown: crownMet(motion, ball, hoop, world),
+        run: runs[verdict],
         past: dot(sub(rest, hoop.centre), hoop.normal),
     };
 }

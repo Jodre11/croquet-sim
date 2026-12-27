@@ -24,11 +24,17 @@
     const flight = $derived(framed === null || rush !== null || goalStruck ? null : flightOf(framed));
     /** What each ball a frame lists is called. */
     const names = $derived(["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"]);
-    const atGoal = ({ struck, run, past }: AtGoal): string => {
+    const atGoal = ({ struck, crown, run, past }: AtGoal): string => {
+        if (crown !== null) {
+            return "flies into the top of the hoop (not played)";
+        }
         const rest = `${Math.abs(past).toFixed(2)} m ${past < 0 ? "short" : "past"}`;
         const wire = struck === null ? "clean" : "off a wire";
         if (run === null) {
             return `${struck === null ? "misses" : "hits"} the peg; stops ${rest}`;
+        }
+        if (run === "began past") {
+            return `starts past the hoop; stops ${rest}`;
         }
         return run === "ran"
             ? `runs the hoop ${wire}; stops ${rest}`
