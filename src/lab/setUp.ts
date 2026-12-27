@@ -98,7 +98,10 @@ export type Aim = Pick<StrokeExtras, "away" | "jump" | "rush"> & {
     readonly split: number;
 };
 
-/** A named shot as the chain starts from it: the aim, the set-up, where the player stands (m ahead of the ball) and the swing. */
+/**
+ * A named shot as the chain starts from it: the aim, the set-up, where the player stands (m ahead of the ball) and the
+ * swing.
+ */
 export interface OwnShot {
     readonly aim: Aim;
     readonly setUp: SetUp;
@@ -434,9 +437,15 @@ export function changeStep(own: OwnShot, stroke: Stroke, step: SetUpStep, value:
  */
 export function changeAim(own: OwnShot, stroke: Stroke, aim: Aim): { readonly own: OwnShot; readonly stroke: Stroke } {
     const next = { ...own, aim };
-    const { least, most } = leanSpan(next, stroke.setUp);
-    const { lean } = stroke.setUp;
-    return { own: next, stroke: lean < least || lean > most ? changeStep(next, stroke, "lean", lean) : stroke };
+    let kept = stroke;
+    for (const step of ["lean", "feet"] as const) {
+        const value = kept.setUp[step];
+        const { least, most } = stepSpan(next, kept, step);
+        if (value < least || value > most) {
+            kept = changeStep(next, kept, step, value);
+        }
+    }
+    return { own: next, stroke: kept };
 }
 
 /** Where the player stands (m ahead of the ball): under the hands' arc's lowest point, but for the shot's own habit. */

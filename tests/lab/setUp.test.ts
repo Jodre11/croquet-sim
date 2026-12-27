@@ -172,6 +172,22 @@ describe("the chain (set-up chain design §2)", () => {
         }
     });
 
+    it("brings the lean and the feet back within reach when the striker turns to face the aim", () => {
+        for (const id of ["hammer", "full-roll", "pass-roll"]) {
+            const first = own(id);
+            const away = changeAim(first, first, { ...first.aim, away: true });
+            const leant = changeStep(away.own, away.stroke, "lean", 40 * DEG);
+            const moved = changeStep(away.own, leant, "feet", 0.3);
+            const faced = changeAim(away.own, moved, { ...away.own.aim, away: false });
+            expect(playOf(faced.own, faced.stroke).plan.lean, id).toBeLessThanOrEqual(45 * DEG);
+            for (const step of ["lean", "feet"] as const) {
+                const { least, most } = stepSpan(faced.own, faced.stroke, step);
+                expect(faced.stroke.setUp[step], `${id} ${step}`).toBeGreaterThanOrEqual(least);
+                expect(faced.stroke.setUp[step], `${id} ${step}`).toBeLessThanOrEqual(most);
+            }
+        }
+    });
+
     it("lets low hands play upright, as the GC stop's do", () => {
         const half = own("half-roll");
         expect(stepSpan(half, half, "lean").least).toBeLessThanOrEqual(0);

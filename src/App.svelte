@@ -64,7 +64,7 @@
     // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
     const SWEPT_SPLIT = (10 * Math.PI) / 180;
     const nearest = $derived(
-        play.plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, shot.type, play.plan, play.power) : null,
+        play.plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, play.type, play.plan, play.power) : null,
     );
     const planned = $derived.by((): { path: PathSample[] | null; why: string } => {
         try {
@@ -95,7 +95,7 @@
         feet: standing(own, stroke),
         ...(rush === null ? {} : { reach: RUSH_REACH }),
     });
-    const departures = $derived(departuresOf(shot.type, play.plan, framed?.sample.strokeEffort ?? 0));
+    const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
         if (framed !== null && framed.frames.length > 0) {
