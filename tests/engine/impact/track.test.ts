@@ -731,6 +731,21 @@ describe("the hands' arc after contact (P2b.2b.2b.2b design §4.1)", () => {
             expect(pathAt(track, arcStart + 1e-9).theta).toBeCloseTo(p.theta + 1e-9 * w, 9);
             expect(track.free?.tw).toBe(arcStart);
         });
+        it.each(["single-ball", "drive"] as const)("starts a push early from the %s's still hands", (type) => {
+            // The downswing leaves the hands still, so it has no slope for the pulse: it takes the push's arc's.
+            const setup = canonicalSetup(type, {
+                stroke: { drive: 1, handReach: 0.2, timing: { arc: 0, hands: -0.01, dip: 0 } },
+                drive: { handGain: 0.1 },
+            });
+            const c = buildContact(setup, WORLD);
+            const track = prepareTrack(c.drive as TrackDrive, c.head, WORLD.gravity);
+            const at = track.arc.contactAt;
+            const [before, after] = [handsAt(track, at - 1e-9), handsAt(track, at + 1e-9)];
+            expect(dot(before.velocity, track.arc.aim)).toBeGreaterThan(0.01);
+            expect(before.velocity.z).toBeLessThan(0);
+            expect(dist(after.velocity, before.velocity)).toBeLessThan(1e-6);
+            expect(dist(after.position, before.position)).toBeLessThan(1e-8);
+        });
         it("is continuous in θ, ω and the socket at the window's end", () => {
             const track = prepareTrack(trackDrive(swingArc), TEST_HEAD, STANDARD_GRAVITY);
             const end = swingArc.arcStart + swingArc.window;
