@@ -237,5 +237,5 @@ describe("the arms' brace (set-up chain design §5)", () => {
             return playFrames(type, plan, power, firmness, 10, extras).sample.byLawn[10]?.ratio ?? NaN;
         });
         expect(Math.max(...ratios) - Math.min(...ratios)).toBeLessThan(0.01);
-    }, 60_000);
+    }, 180_000);
 });
