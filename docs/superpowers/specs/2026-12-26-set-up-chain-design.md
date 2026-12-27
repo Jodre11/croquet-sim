@@ -92,8 +92,8 @@ The named pass roll's ratio is 0.94 because it is played with a 4° split, and t
 
 None of these has a source yet; each is for the user or a coaching text to correct.
 
-- The lean may stand 25° behind to 15° ahead of the hands' usual one, within −10° to 45° (70° facing away).
-- The feet are offered 0.3 m either way, while the ball is still met at a playable lean.
+- The lean may stand 25° behind to 20° ahead of the hands' usual one, within −10° to 45° (70° facing away).
+- The feet are offered 0.45 m either way, while the ball is still met at a playable lean.
 - The ball is met at most 25 mm off the face's centre: just inside the flat of the face.
 - The top hand goes no lower than the filmed rolls' fit at no power, 0.45 of the shaft. There is no model of the arms'
   reach.

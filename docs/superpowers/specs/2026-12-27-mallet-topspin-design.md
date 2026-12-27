@@ -4,7 +4,7 @@
 different, should leave with more topspin (the user's account, 2026-12-27). It should help at hoops, on rushes and in
 holding a line.
 
-**Status.** Evidence gathered on engine 0.73.0; nothing built.
+**Status.** Built as a named shot, "single ball with top" (`src/lab/topspin.ts`), on engine 0.73.0, which is unchanged.
 
 ## 1. What is measured
 
@@ -27,16 +27,8 @@ No film found compares a ball forward in the stance with one in its usual place.
 - **The feet do nothing.** `stroke.feet` leaves every figure of a single-ball stroke unchanged, from 5 to 25 cm back.
   A single ball is played as a pure pendulum about still hands, so the head's path is always square to the shaft. The
   viewer turns feet moved back into a shaft leaning back.
-- **The means to do it is there, unused.** Give the arms part of the swing (`pendulumShare` below 1, as the rolls have)
-  and the hands follow an arc that is lowest at the feet. The shaft stays upright and the path tilts with the feet:
-
-| Upright shaft, ball leaving at about 7.6 m/s | Ball over the feet | 20 cm ahead | 40 cm | 60 cm |
-|---|---|---|---|---|
-| Arms make 30% of the swing | 1% | 4% | 8% | 12% |
-| Arms make 60% | 1% | 1% | 7% | 18% |
-
-These are rolls off the mallet, with the engine's 1.5 m arc for the hands. So the stance does set the topspin once the
-arms swing, as the user describes, but modestly. How much of a real single-ball swing the arms make is not sourced.
+- **The means to do it was there, unused.** Give the arms part of the swing (`pendulumShare` below 1, as the rolls have)
+  and the hands follow an arc that is lowest at the feet. The shaft stays upright and the path tilts with the feet.
 
 ## 3. What that would do at a hoop from 2 m
 
@@ -57,9 +49,54 @@ centre. The turf does most of the spinning within 2 m, and a hard ball runs this
 The hoop tests that set the ground were all played at one gentle speed, about 3.75 m/s, so nothing measured checks the
 hoop against a hard ball.
 
-## 4. Design
+## 4. The shot
 
-1. **Give the single-ball swing its arms,** so that the feet set the topspin. The share is the user's or a source's to
-   give, never fitted to the outcome. The shaft keeps its lean, and the spin comes from the face's rub alone.
-2. **Check** that the usual stance still gives Gugan's 9 to 12%, and that the roll follows his formula as the feet move.
-3. **Hard balls at a hoop** are a separate question, for want of a measurement.
+The user, asked whether the arms swing with the mallet: "It's like a drive but I continue the stroke by letting my arms
+swing up through the contact with the ball."
+
+So the shot is the usual single ball's, the shaft upright, with these differences. The numbers are assumptions, for the
+user or a source to correct; none was fitted to the spin.
+
+| Setting | Usual | With top | Why |
+|---|---|---|---|
+| Carried by the hands | 0% | 30% | Arms and mallet swing about the shoulder as one: the hands go at about 0.4 of the head's pace |
+| Hands' arc | 1.5 m, unread | 0.6 m | Shoulder to hands, the arms nearly straight. New setting, `SwingMake.handArc` |
+| Feet | under the hands | 20 cm further back | "A little further back" |
+| Ball met | face's centre | 10 mm below it | The mallet held higher: a head still rising at the ball was lower before it |
+
+Held at the usual height the shot scuffs the lawn before the ball. It then shows 18% of rolling, but part of that is the
+scuff, the ball leaves about a sixth slower, and a hard one digs in.
+
+| Feet back, mallet 10 mm higher | Roll off the mallet, ball at 3.5 m/s | At 10 m/s |
+|---|---|---|
+| Usual single ball | 9% | 8% |
+| Arms swinging, feet as usual | 5% | 3% |
+| 10 cm | 9% | 8% |
+| 15 cm | 11% | 11% |
+| 20 cm (the shot) | 14% | 14% |
+
+Swinging arms flatten the head's arc, so the first 10 cm only win back what the usual stroke has.
+
+## 5. What it is worth
+
+At the same pace off the mallet, on a 10 s lawn:
+
+| Ball | | Roll at 0.5 m | 1 m | 2 m | Rush from 0.61 m: striker's ball follows | Rushed ball goes |
+|---|---|---|---|---|---|---|
+| 3.5 m/s | usual | 92% | 100% | 100% | 0.61 m | 1.84 m |
+| | with top | 100% | 100% | 100% | 0.65 m | 1.84 m |
+| 6 m/s | usual | 31% | 72% | 100% | 0.82 m | 8.43 m |
+| | with top | 31% | 62% | 100% | 1.00 m | 8.59 m |
+| 8.5 m/s | usual | 8% | 29% | 76% | 1.41 m | 16.77 m |
+| | with top | 14% | 31% | 60% | 1.87 m | 17.79 m |
+
+The ball with top leaves rising a little more, so a hard one skims further before the lawn grips it, and further on it
+can be rolling less than the usual one. The effect is right in kind and small. It does not give the user's hoop shot (§3).
+
+## 6. Open
+
+- **Hard balls at a hoop:** the user's account and the model disagree, and no hoop test was played that hard.
+- **The feet's slider** still leans the mallet, as it meets the same swing earlier or later (set-up chain design §3). From
+  this shot, feet further back lean it back, and the top stays at 14%.
+- **Reaching this shot from the others** by the controls needed wider spans: the feet 45 cm either way and the lean 20°
+  ahead of the hands' usual. The shot's feet go with its hold, and fade to a roll's as the bottom hand goes down.

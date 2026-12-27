@@ -67,7 +67,7 @@ function apart(a: unknown, b: unknown): { path: string; by: number } {
 
 /**
  * `from`'s controls moved to play `to`: the hands, the lean, then the feet, the height and the swing. Where a push
- * reads the feet they and the lean set each other's effect, and are closed on together.
+ * or the arms' swing reads the feet they and the lean set each other's effect, and are closed on together.
  */
 function reach(from: OwnShot, to: OwnShot): { own: OwnShot; stroke: Stroke } {
     // The balls alone are chosen; a croquet stroke keeps the name it had.
@@ -77,7 +77,7 @@ function reach(from: OwnShot, to: OwnShot): { own: OwnShot; stroke: Stroke } {
     const held = changeStep(aimed, changeStep(aimed, begun, "top", to.setUp.top), "bottom", to.setUp.bottom);
     const at = (lean: number): { stroke: Stroke; miss: number } => {
         let stroke: Stroke = { ...changeStep(aimed, held, "lean", lean), swing: to.swing };
-        if (to.swing.handReach > 0) {
+        if (to.swing.handReach > 0 || to.swing.carry > 0) {
             const feet = goal.feet - playOf(aimed, stroke).plan.feet;
             stroke = { ...stroke, setUp: { ...stroke.setUp, feet } };
         }

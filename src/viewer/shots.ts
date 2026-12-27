@@ -1,6 +1,6 @@
 /**
- * The shot picker's shots: every stroke type at its text book, and the jump, hammer, rush and roquet, single-ball strokes
- * set up so.
+ * The shot picker's shots: every stroke type at its text book, and the topspin shot, jump, hammer, rush and roquet,
+ * single-ball strokes set up so.
  */
 import {
     MAP_TYPES,
@@ -11,6 +11,7 @@ import {
     roquetStart,
     rushStart,
     textBook,
+    topspinStart,
     type MapPlan,
     type MapType,
 } from "../lab/index";
@@ -32,6 +33,12 @@ export const SHOTS: readonly Shot[] = [
         type,
         start: (lawn: number) => ({ plan: textBook(type), extras: {}, power: canonicalPower(type, openWorld(lawn)) }),
     })),
+    {
+        id: "topspin",
+        name: "single ball with top",
+        type: "single-ball",
+        start: (lawn) => topspinStart(openWorld(lawn)),
+    },
     { id: "jump", name: "jump shot", type: "single-ball", start: () => jumpStart() },
     { id: "hammer", name: "hammer shot", type: "single-ball", start: () => hammerStart() },
     { id: "rush", name: "rush", type: "single-ball", start: () => rushStart() },
