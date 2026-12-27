@@ -44,10 +44,18 @@ Balls sent straight at hoop 1 from 2 m, 1 mm between aims, clearance 0.8 mm:
 | | 25% | 55% | 13 mm |
 | | 100% | 100% | 13 mm |
 
-So more spin off the mallet cannot by itself give the user's outcome, a hard ball without top stopping dead unless dead
-centre. The turf does most of the spinning within 2 m, and a hard ball runs this hoop from 12 mm off whatever its spin.
-The hoop tests that set the ground were all played at one gentle speed, about 3.75 m/s, so nothing measured checks the
-hoop against a hard ball.
+The user's account is that a hard ball without top "will stun in the hoop and stop dead unless it is dead centre", with
+"some leeway on dead centre". The model does the same. Distances past the hoop at rest, at 9 m/s:
+
+| Off centre | 0 mm | 4 mm | 8 mm | 10 mm | 12 mm | 14 mm | 16 mm |
+|---|---|---|---|---|---|---|---|
+| Usual ball, clearance 0.8 mm | 24.4 m | 16.9 m | 11.3 m | 5.6 m | 0.2 m | stops in the hoop | bounces back |
+| Usual ball, clearance 3.2 mm | 24.4 m | 20.7 m | 14.4 m | 11.6 m | 4.9 m | 0.6 m | stops in the hoop |
+| Fully rolling, clearance 0.8 mm | 26.6 m | 26.6 m | 20.4 m | 16.7 m | 8.7 m | stops in the hoop | stops in the hoop |
+
+From 2 m, 12 mm is an aim a third of a degree out. A rolling ball carries on much further from the same aim, but runs
+the hoop from little wider. The turf does most of the spinning within 2 m, so the mallet's share changes little here.
+How much leeway a hard ball really has is not measured: the hoop tests were all played at about 3.75 m/s.
 
 ## 4. The shot
 
@@ -91,11 +99,12 @@ At the same pace off the mallet, on a 10 s lawn:
 | | with top | 14% | 31% | 60% | 1.87 m | 17.79 m |
 
 The ball with top leaves rising a little more, so a hard one skims further before the lawn grips it, and further on it
-can be rolling less than the usual one. The effect is right in kind and small. It does not give the user's hoop shot (§3).
+can be rolling less than the usual one. The effect is right in kind and small.
 
 ## 6. Open
 
-- **Hard balls at a hoop:** the user's account and the model disagree, and no hoop test was played that hard.
+- **Hard balls at a hoop:** the leeway either side of dead centre (§3) has no measurement to check it, for no hoop test
+  was played that hard.
 - **The feet's slider** still leans the mallet, as it meets the same swing earlier or later (set-up chain design §3). From
   this shot, feet further back lean it back, and the top stays at 14%.
 - **Reaching this shot from the others** by the controls needed wider spans: the feet 45 cm either way and the lean 20°
