@@ -879,12 +879,25 @@ function earlyPulse(arc: SwingArc): boolean {
 /**
  * An early pulse's along-aim term `v` tilted onto the hands' path at contact: its rise k·(v·aim), k the downswing's
  * slope there, which the push's arc takes on from (arcArrival), so the hands' velocity keeps its direction through
- * contact.
+ * contact. Hands the downswing leaves still have no slope of their own: k is then that of the push's arc, and 0 with
+ * no push.
  */
 function onPath(arc: SwingArc, v: Vec3): Vec3 {
     const c = beforeHands(arc, arc.contactAt).V;
-    const k = c.z / Math.sqrt(c.x * c.x + c.y * c.y);
+    const pace = Math.sqrt(c.x * c.x + c.y * c.y);
+    const k = pace > 0 ? c.z / pace : arc.handReach > 0 ? 0 - lowOf(arc) / levelOf(arc) : 0;
     return add(v, vec3(0, 0, k * dot(v, arc.aim)));
+}
+
+/** Where the push's arc is lowest (m along aim from its origin): where a shot's feet place it, else today's fraction. */
+function lowOf(arc: SwingArc): number {
+    return arc.lowPoint ?? arc.handArcLow * arc.handReach;
+}
+
+/** The height (m) of the push's arc's centre above its origin. */
+function levelOf(arc: SwingArc): number {
+    const low = lowOf(arc);
+    return Math.sqrt(arc.handArcRadius * arc.handArcRadius - low * low);
 }
 
 /**
@@ -1058,8 +1071,7 @@ function travelTime(track: PreparedTrack, distance: number, advance: Advance | n
 /** The push for `track` (design §4.1, §4.2; P2b.2b.2c.3a A2 item 8), its advance from the arc's. */
 function computePush(track: PreparedTrack, head: MalletHead): Push {
     const { arc } = track;
-    // A shot's feet place the low point directly; without them, today's fraction of the push.
-    const low = arc.lowPoint ?? arc.handArcLow * arc.handReach;
+    const low = lowOf(arc);
     const advance = arc.advance === undefined ? null : advanceOf(arc, arc.advance);
     const origin = planPivot(track, arc.contactAt).P;
     const end = travelTime(track, arc.handReach, advance);
@@ -1076,7 +1088,7 @@ function computePush(track: PreparedTrack, head: MalletHead): Push {
         end,
         pendulum: travelTime(track, arc.pendulumAt * arc.handReach, advance),
         low,
-        level: Math.sqrt(arc.handArcRadius * arc.handArcRadius - low * low),
+        level: levelOf(arc),
         advance,
         finishSpeed,
         finish,

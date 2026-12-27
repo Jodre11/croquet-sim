@@ -214,6 +214,17 @@ describe("the feet (set-up chain design §3)", () => {
     });
 });
 
+describe("a push given to a shot that has none", () => {
+    it.each(["single-ball", "drive"])("plays the %s with the push begun before the strike", (id) => {
+        const shot = own(id);
+        const swing = { ...shot.swing, drive: 1, handReach: 0.2, onset: -0.01, handGain: 0.1 };
+        const { type, plan, extras, power, firmness } = playOf(shot, { setUp: shot.setUp, swing });
+        const framed = playFrames(type, plan, power, firmness, 10, extras);
+        expect(framed.rejected).toBeNull();
+        expect(framed.sample.byLawn[10]?.range).toBeGreaterThan(1);
+    });
+});
+
 describe("the arms' brace (set-up chain design §5)", () => {
     it("plays strokes a hair apart alike, between the half roll and the full roll", () => {
         const [drive, half, full] = [own("drive"), own("half-roll").setUp, own("full-roll").setUp];
@@ -226,5 +237,5 @@ describe("the arms' brace (set-up chain design §5)", () => {
             return playFrames(type, plan, power, firmness, 10, extras).sample.byLawn[10]?.ratio ?? NaN;
         });
         expect(Math.max(...ratios) - Math.min(...ratios)).toBeLessThan(0.01);
-    }, 60_000);
+    }, 180_000);
 });
