@@ -58,7 +58,9 @@ within the range Parker gives.
 - **The corner cannon double-taps.** The striker's ball runs 39 mm, meets the third ball and slows, and the mallet
   reaches it again 12 ms after contact. The judge calls it a possible fault under Law 29.1.6.1. As a drive, aims 15° to
   30° off the croqueted ball all do it, and so does every brake and stop tried; at 35° the ball leaves the face's edge.
-  Whether players' corner cannons do the same is for the user.
+  The user does not know whether real ones do the same: they are "normally played with enough power that it's not
+  really obvious to the naked eye" (2026-12-27). So nothing contradicts the model, and nothing confirms it; the stroke
+  and the judge stay as they are until there is film or a source.
 - **The gap between touching balls matters more here.** The lab's 0.75 mm was fitted to straight stop shots. In a wafer
   at power 1.64 the croqueted ball goes 3.6 m with it and 6.4 m with the balls 0.05 mm apart; the third ball goes
   19.7 m and 18.1 m. The corner cannon's croqueted ball goes 22.0 m and 24.0 m. The one gap is kept for every croquet
