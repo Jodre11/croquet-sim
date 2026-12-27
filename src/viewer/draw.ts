@@ -3,8 +3,10 @@
  * the prototype drew it, its colours from the page's CSS variables.
  */
 import type { Departure, Frame, FramedPlay, LawnPoint, PlayedRush, SidePoint } from "../lab/frames";
-import type { RushTarget } from "../lab/index";
+import { isCannon, openWorld, thirdPlace, type RushTarget, type ThirdBall } from "../lab/index";
 import type { PathSample } from "./plannedPath";
+
+const RADIUS = openWorld(10).ball.radius;
 
 /** The page's colours (CSS variables, spec §3.4). */
 export interface Colours {
@@ -13,6 +15,7 @@ export interface Colours {
     readonly turf: string;
     readonly striker: string;
     readonly croqueted: string;
+    readonly third: string;
     readonly planned: string;
     readonly played: string;
     readonly flag: string;
@@ -29,6 +32,7 @@ export function coloursOf(element: Element): Colours {
         turf: v("turf"),
         striker: v("striker"),
         croqueted: v("croqueted"),
+        third: v("third"),
         planned: v("planned"),
         played: v("played"),
         flag: v("flag"),
@@ -198,7 +202,7 @@ export function drawSideOn(
     // The balls: in their set-up before a Run, else the frame's.
     const balls = frame?.balls ?? view.balls;
     balls.forEach((b, i) => {
-        ctx.fillStyle = i === 0 ? c.striker : c.croqueted;
+        ctx.fillStyle = [c.striker, c.croqueted, c.third][i] ?? c.ink;
         ctx.beginPath();
         ctx.arc(...px(b), view.radius * scale, 0, 2 * Math.PI);
         ctx.fill();
@@ -352,6 +356,8 @@ export function drawTopDown(
         readonly t?: number;
         /** The ball to rush, drawn in place of the croqueted ball. */
         readonly rush?: RushTarget | null;
+        /** The third ball, null where the stroke has none. */
+        readonly third?: ThirdBall | null;
     },
     c: Colours,
 ): void {
@@ -386,6 +392,13 @@ export function drawTopDown(
             ? { x: cx - 2 * r * Math.sin(off), y: cy - 2 * r * Math.cos(off), colour: c.croqueted }
             : { x: cx - 2 * r * Math.sin(off), y: cy - reach * 0.7, colour: c.croqueted },
     ];
+    const third = inset.third ?? null;
+    if (third !== null) {
+        // Touching balls to scale; one to bombard stands off along its line, not to scale.
+        const place = thirdPlace(isCannon(third) ? third : { ...third, apart: 5 * RADIUS }, off, RADIUS);
+        const scaled = r / RADIUS;
+        balls.push({ x: cx - place.across * scaled, y: cy - place.along * scaled, colour: c.third });
+    }
     for (const b of balls) {
         ctx.fillStyle = b.colour;
         ctx.beginPath();
@@ -546,7 +559,7 @@ function drawRollOut(
     if (now === undefined || first === undefined) {
         return;
     }
-    const colours = [c.striker, c.croqueted];
+    const colours = [c.striker, c.croqueted, c.third];
     const atRest = t >= framed.finish;
     ctx.font = "11px system-ui, sans-serif";
     now.lawn.forEach((ball, i) => {

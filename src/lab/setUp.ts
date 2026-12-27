@@ -94,7 +94,7 @@ export const SWING_SETTINGS = Object.keys(SWING_SPANS) as SwingSetting[];
 export type Swing = Readonly<Record<SwingSetting, number>>;
 
 /** What is settled before the set-up: the balls, the line, and whether the striker faces it. */
-export type Aim = Pick<StrokeExtras, "away" | "jump" | "rush"> & {
+export type Aim = Pick<StrokeExtras, "away" | "jump" | "rush" | "third"> & {
     readonly type: MapType;
     readonly split: number;
 };
@@ -157,7 +157,7 @@ function shareOf(top: number, bottom: number): number {
  */
 export function ownShot(type: MapType, start: ShotStart): OwnShot {
     const { plan, extras, power } = start;
-    const { away, jump, rush } = extras;
+    const { away, jump, rush, third } = extras;
     const setup = mapSetup(type, plan, power, {}, 0, extras);
     const { top, bottom, gripTension, bottomGrip } = handsOf(setup);
     const aim: Aim = {
@@ -166,6 +166,7 @@ export function ownShot(type: MapType, start: ShotStart): OwnShot {
         ...(away === undefined ? {} : { away }),
         ...(jump === undefined ? {} : { jump }),
         ...(rush === undefined ? {} : { rush }),
+        ...(third === undefined ? {} : { third }),
     };
     const setUp: SetUp = { top, bottom, lean: plan.lean, feet: 0, up: extras.up ?? canonicalUp(type) };
     const { drive, handReach, window, onset, speedGain } = plan;

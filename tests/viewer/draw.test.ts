@@ -31,6 +31,7 @@ const COLOURS: Colours = {
     turf: "#0a0",
     striker: "#00f",
     croqueted: "#f00",
+    third: "#111",
     planned: "#888",
     played: "#333",
     flag: "#f80",
