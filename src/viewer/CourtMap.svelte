@@ -5,9 +5,9 @@
 -->
 <script lang="ts">
     import type { FramedPlay, LawnPoint } from "../lab/frames";
-    import type { Place } from "../lab/index";
+    import { onCourt, type Place } from "../lab/index";
     import { dragged, drawCourt, fitCourt, heldAt, type Held } from "./courtMap";
-    import { coloursOf, fitCanvas } from "./draw";
+    import { coloursOf, fitCanvas, frameAt } from "./draw";
 
     interface Props {
         place: Place;
@@ -49,11 +49,11 @@
 
     function press(e: PointerEvent): void {
         if (!large) {
-            onenlarge();
             return;
         }
         canvas?.setPointerCapture(e.pointerId);
-        held = heldAt(fit, place, e.offsetX, e.offsetY);
+        const now = frameAt(framed?.frames ?? [], t)?.lawn[0];
+        held = heldAt(fit, [place, ...(now === undefined ? [] : [onCourt(place, now)])], e.offsetX, e.offsetY);
         if (held === "aim") {
             drag(e);
         }
@@ -61,6 +61,13 @@
     function drag(e: PointerEvent): void {
         if (held !== null) {
             onplace(dragged(fit, place, held, e.offsetX, e.offsetY));
+        }
+    }
+    /** A press on the small map enlarges it once released: a finger scrolling the page over it never gets here. */
+    function release(): void {
+        held = null;
+        if (!large) {
+            onenlarge();
         }
     }
 </script>
@@ -72,6 +79,6 @@
     aria-label="The court from above"
     onpointerdown={press}
     onpointermove={drag}
-    onpointerup={() => (held = null)}
+    onpointerup={release}
     onpointercancel={() => (held = null)}
 ></canvas>

@@ -50,9 +50,10 @@ export type Held = "ball" | "aim";
 /** How near (px) the striker's ball a press takes hold of it: a fingertip. */
 const GRASP = 16;
 
-export function heldAt(fit: Fit, place: Place, x: number, y: number): Held {
-    const [bx, by] = toCanvas(fit, place);
-    return Math.hypot(x - bx, y - by) <= GRASP ? "ball" : "aim";
+/** What a press at (`x`, `y`) holds, the striker's ball to be had at any of `balls`: where it starts and where it is. */
+export function heldAt(fit: Fit, balls: readonly CourtPoint[], x: number, y: number): Held {
+    const near = balls.map((ball) => toCanvas(fit, ball)).some(([bx, by]) => Math.hypot(x - bx, y - by) <= GRASP);
+    return near ? "ball" : "aim";
 }
 
 /** How near (px) a hoop's or the peg's middle an aim is taken to be at it: closer than a hand can point. */

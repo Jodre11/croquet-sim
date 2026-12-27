@@ -8,7 +8,7 @@ import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import type { BallId, BallState, BallStates, Hoop, ShotResult, World } from "../engine/types";
 import { defaultWorld, ruleThreshold, uprightsOf } from "../engine/world";
 import { courtReference } from "../reference/index";
-import { GOAL_LEAST, GOAL_MOST, OFF_MOST, TURN_MOST, crownMet, type Goal } from "./goal";
+import { GOAL_LEAST, GOAL_MOST, OFF_MOST, TURN_MOST, crownMet, postsOf, type Goal, type Post } from "./goal";
 import type { LawnPoint } from "./frames";
 
 /** The standard court: x east from the west boundary, y north from the south boundary (m). */
@@ -108,6 +108,16 @@ const wayOf = (hoop: Hoop, aim: Vec3): 1 | -1 => (dot(hoop.normal, aim) >= 0 ? 1
 
 /** Numerical: a goal at the end of its span, carried to the court and back, is still within it. */
 const ROUNDING = 1e-9;
+
+/**
+ * The posts ahead of `place`'s ball of every hoop and the peg, by whose they are. One beside or behind the ball is left
+ * out: the mallet's way to the ball is not looked at.
+ */
+export function postsAhead(place: Place): { readonly id: string; readonly posts: readonly Post[] }[] {
+    return seenFrom(place)
+        .map(({ id, goal }) => ({ id, posts: postsOf(goal).filter((p) => p.along - p.radius > 0) }))
+        .filter(({ posts }) => posts.length > 0);
+}
 
 /** The first hoop or peg on `place`'s line and within the shots' reach, null where there is none. */
 export function targetAt(place: Place): Target | null {

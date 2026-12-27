@@ -12,8 +12,10 @@ import {
     START,
     YARD,
     canonicalPower,
+    flightOf,
     fromAim,
     hoopStart,
+    jumpStart,
     onCourt,
     openWorld,
     peelStart,
@@ -72,9 +74,9 @@ describe("places on the court", () => {
 
     it("finds a place on the court for every hoop and peg the controls offer, and sees it from there", () => {
         for (const kind of ["hoop", "peg"] as const) {
-            for (const ahead of [0.06, 0.5, 2, 6, 10]) {
+            for (const ahead of [0.06, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
                 for (const across of [-0.08, 0, 0.03]) {
-                    for (const turn of kind === "peg" ? [0] : [-60, -20, 0, 35, 60]) {
+                    for (const turn of kind === "peg" ? [0] : [-60, -45, -30, -20, -10, 0, 5, 15, 25, 35, 50, 60]) {
                         const goal: Goal = { kind, ahead, across, turn: turn * DEG };
                         const place = placeFor(goal, START);
                         const seen = targetAt(place)?.goal;
@@ -151,6 +153,23 @@ describe("a stroke on the court", () => {
         expect(at(6.35, 6.4)).toMatch(/lies where hoop 1 stands/);
         expect(at(6.4008, 6.4008 - 0.16)).toMatch(/at hoop 1 before the stroke is over/);
         expect(at(6.4008, 6.4008 + 0.1)).toBeNull();
+    });
+
+    it("tells of the mallet swung into a hoop the stroke is not at", () => {
+        const start = { plan: textBook("single-ball"), extras: {}, power: 1 };
+        const meets = (x: number, y: number, bearing: number): readonly string[] =>
+            played("single-ball", start, { x, y, bearing }).malletMeets;
+        // Edge-on to hoop 1, its near wire 0.24 m ahead; then 1 m off, and with the hoop behind.
+        expect(meets(6.4008 - 0.3, 6.4008, 90 * DEG)).toEqual(["1"]);
+        expect(meets(6.4008 - 1, 6.4008, 90 * DEG)).toEqual([]);
+        expect(meets(6.4008 - 0.3, 6.4008, 270 * DEG)).toEqual([]);
+    });
+
+    it("still tells of a jump that is over before the ball hits a hoop", () => {
+        const framed = played("single-ball", jumpStart(), { x: 6.4008 - 0.09, y: 6.4008 - 5, bearing: 0 });
+        const [hit] = framed.court?.[0]?.deeds ?? [];
+        expect(hit).toMatchObject({ id: "1", did: "hit" });
+        expect(flightOf(framed)?.landedBy).toBeLessThan(framed.impactEnd + (hit?.at as number));
     });
 
     it("lets a ball lie in a hoop it does not move through", () => {

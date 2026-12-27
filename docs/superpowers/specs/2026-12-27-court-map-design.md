@@ -39,6 +39,8 @@ before the stroke is over, which the open lawn cannot show.
 to the yard-line (Laws 14 and 15: <https://worldcroquet.org/wp-content/uploads/2021/02/Laws-7th-Edition-master-new.pdf>).
 The striker's ball stays in the yard-line area unless it left the court (Law 14.1).
 
+**The mallet too:** a follow-through that would meet any hoop or the peg ahead of the ball is told, though not played.
+
 ## 3. The map
 
 North is up. The court is to scale; balls and hoops are drawn larger than they are, or they could not be seen, and
@@ -55,4 +57,4 @@ Three sliders do the same more finely, and from the keyboard. On a phone the cor
 - **Other balls lying on the court.** Only the stroke's own are there.
 - **Balls in each other's way on the yard-line** (Law 15.2): each is brought in as if alone.
 - **Whether a hoop was run in order.** It says a hoop was run, not that it scores.
-- **A hoop behind the player,** in the way of the backswing.
+- **A hoop beside or behind the ball,** in the way of the backswing.

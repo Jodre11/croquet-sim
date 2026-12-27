@@ -74,7 +74,9 @@ describe("the court map", () => {
     });
 
     it("moves the ball where it is dragged, and never off the court", () => {
-        expect(heldAt(FIT, START, ...px(START.x + 0.2, START.y))).toBe("ball");
+        expect(heldAt(FIT, [START], ...px(START.x + 0.2, START.y))).toBe("ball");
+        // Once it has rolled, where it is too.
+        expect(heldAt(FIT, [START, { x: 20, y: 25 }], ...px(20, 25.1))).toBe("ball");
         const moved = dragged(FIT, START, "ball", ...px(3, 20));
         expect(moved.x).toBeCloseTo(3, 9);
         expect(moved.y).toBeCloseTo(20, 9);
@@ -84,7 +86,7 @@ describe("the court map", () => {
 
     it("aims where it is pressed, and dead centre at a hoop pressed near", () => {
         const [x, y] = px(START.x + 5, START.y + 5);
-        expect(heldAt(FIT, START, x, y)).toBe("aim");
+        expect(heldAt(FIT, [START], x, y)).toBe("aim");
         expect(dragged(FIT, START, "aim", x, y).bearing).toBeCloseTo(45 * DEG, 9);
         expect(dragged(FIT, START, "aim", ...px(START.x - 5, START.y)).bearing).toBeCloseTo(270 * DEG, 9);
         const [hx, hy] = px(12.8016, 9.6012);

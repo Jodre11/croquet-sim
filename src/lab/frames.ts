@@ -15,8 +15,19 @@ import { simulateFreeMotion } from "../engine/simulate";
 import { strokeTrajectory } from "../engine/swing/trajectory";
 import { BALL_IDS, type BallId, type BallState, type BallStates } from "../engine/types";
 import { defaultWorld } from "../engine/world";
-import { barred, courtFrame, courtRead, targetAt, type CourtBall } from "./court";
-import { CROWN, GOAL_LEAST, HAMPERS_WITHIN, atGoal, blocked, goalWorld, postsOf, type AtGoal, type Goal } from "./goal";
+import { barred, courtFrame, courtRead, postsAhead, targetAt, type CourtBall } from "./court";
+import {
+    CROWN,
+    GOAL_LEAST,
+    HAMPERS_WITHIN,
+    atGoal,
+    blocked,
+    goalWorld,
+    postsOf,
+    type AtGoal,
+    type Goal,
+    type Post,
+} from "./goal";
 import { openWorld } from "./lawn";
 import {
     THIRD_ID,
@@ -125,6 +136,8 @@ export interface FramedPlay {
     readonly goal: PlayedGoal | null;
     /** What each ball did on the real court, in a frame's order; null on the open lawn. */
     readonly court: readonly CourtBall[] | null;
+    /** The court's hoops, or its peg, but `goal`'s own, that the mallet's follow-through meets, which is not played. */
+    readonly malletMeets: readonly string[];
 }
 
 /** A hoop or the peg as played: `balls` as a frame lists them, and `at` (s) the first strike on it, Infinity for none. */
@@ -276,6 +289,7 @@ export function playFrames(
         third: null,
         goal: null,
         court: null,
+        malletMeets: [],
     };
     if (kept === null) {
         return { ...empty, rejected: sample.reason ?? "not played" };
@@ -444,13 +458,16 @@ export function playFrames(
         return Math.hypot(past(ahead, head.length / 2), past(above, half), past(seen.across, half)) < WORLD.ball.radius;
     };
     // A straight head could just pass between the wires, but no player would swing it through them.
-    const posts = goal === undefined ? [] : postsOf(goal);
-    const nearest = Math.min(...posts.map((p) => p.along - p.radius));
-    const inWay =
-        Math.min(...posts.map((p) => p.across - p.radius)) < half &&
-        Math.max(...posts.map((p) => p.across + p.radius)) > -half;
-    const meetsGoal = (f: Frame): boolean =>
-        inWay && f.head.z < CROWN && f.head.x + (head.length / 2) * Math.cos(f.head.pitch) > nearest;
+    const swungInto = (posts: readonly Post[]): boolean => {
+        const nearest = Math.min(...posts.map((p) => p.along - p.radius));
+        const inWay =
+            Math.min(...posts.map((p) => p.across - p.radius)) < half &&
+            Math.max(...posts.map((p) => p.across + p.radius)) > -half;
+        return (
+            inWay &&
+            spun.some((f) => f.head.z < CROWN && f.head.x + (head.length / 2) * Math.cos(f.head.pitch) > nearest)
+        );
+    };
     const goalAt = Math.min(...meetings.slice(1));
     const sent =
         thirdId === undefined ? null : sub(rolled.rest[thirdId] as Vec3, (from[thirdId] as BallState).position);
@@ -490,7 +507,7 @@ export function playFrames(
                       id: aimedAt?.id ?? null,
                       at: goalAt,
                       balls: played.filter((p) => p !== null),
-                      malletMeets: spun.some(meetsGoal),
+                      malletMeets: swungInto(postsOf(goal)),
                       marksLawn:
                           goal.ahead < HAMPERS_WITHIN &&
                           (whole.flags.includes("follow-turf-yield") ||
@@ -498,5 +515,11 @@ export function playFrames(
                       ballReturns: spun.some((f) => f.t <= strokeEnd && meets(f, goalAt)),
                   },
         court: onCourt,
+        malletMeets:
+            court === undefined
+                ? []
+                : postsAhead(court)
+                      .filter(({ id, posts }) => id !== aimedAt?.id && swungInto(posts))
+                      .map(({ id }) => id),
     };
 }

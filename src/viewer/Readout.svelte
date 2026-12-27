@@ -20,11 +20,17 @@
     const rush = $derived(framed?.rush ?? null);
     const goal = $derived(framed?.goal ?? null);
     const court = $derived(framed?.court ?? []);
-    const struck = $derived(
-        (goal !== null && goal.at < Infinity) || court.some((ball) => ball.deeds.some((d) => d.did === "hit")),
-    );
-    // A ball hops off another, a wire or the peg, which is no jump.
-    const flight = $derived(framed === null || rush !== null || struck ? null : flightOf(framed));
+    /** When the striker's ball first met a hoop or the peg (s, as the frames). */
+    const struck = $derived.by(() => {
+        const own = goal?.balls[0];
+        const met = (court[0]?.deeds ?? []).filter((d) => d.did === "hit" || d.did === "crown").map((d) => d.at);
+        return (framed?.impactEnd ?? 0) + Math.min(own?.struck ?? Infinity, own?.crown ?? Infinity, ...met);
+    });
+    // A ball hops off another, a wire or the peg, which is no jump; a jump over before it met one is.
+    const flight = $derived.by(() => {
+        const flown = framed === null || rush !== null ? null : flightOf(framed);
+        return flown !== null && flown.landedBy <= struck ? flown : null;
+    });
     /** What each ball a frame lists is called. */
     const names = $derived(["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"]);
     const atGoal = ({ struck, crown, run, past }: AtGoal, left: boolean): string => {
@@ -121,6 +127,12 @@
                     : ""} (not played)
             </dd>
         {/if}
+    {/if}
+    {#if framed !== null && framed.malletMeets.length > 0}
+        <dt>Mallet on the court</dt>
+        <dd data-testid="mallet-meets">
+            follows through into {framed.malletMeets.map(nameOf).join(" and ")} (not played)
+        </dd>
     {/if}
     {#each court as ball, i (i)}
         {@const told = onCourt(ball)}
