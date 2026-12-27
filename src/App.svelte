@@ -74,10 +74,11 @@
         }
     });
     const runBlocked = $derived(planned.path === null ? planned.why : running ? "running" : "");
-    /** The furthest ahead (m) a rush's or a bombard's balls are kept on the side-on canvas: further, the stroke would be tiny. */
+    /** The furthest ahead (m) a rush's or a bombard's balls, a hoop or the peg are kept on the side-on canvas. */
     const RUSH_REACH = 1.5;
     const rush = $derived(own.aim.rush ?? null);
     const third = $derived(own.aim.third ?? null);
+    const goal = $derived(own.aim.goal ?? null);
     const startBalls = $derived(
         play.type === "single-ball"
             ? [{ x: 0, z: RADIUS }, ...(rush === null ? [] : [{ x: rush.ahead, z: RADIUS }])]
@@ -95,7 +96,8 @@
         radius: RADIUS,
         head: HEAD,
         feet: standing(own, stroke),
-        ...(rush === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
+        goal,
+        ...(rush === null && goal === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
     });
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
@@ -200,7 +202,7 @@
                 impact,
                 frameSpan.end,
                 framed?.strokeEnd ?? Infinity,
-                framed?.rush?.at ?? Infinity,
+                framed?.rush?.at ?? framed?.goal?.at ?? Infinity,
             );
             if (t >= frameSpan.end) {
                 playing = false;
@@ -296,6 +298,7 @@
                         {t}
                         {rush}
                         {third}
+                        {goal}
                     />
                 </div>
                 {#if framed !== null && framed.rush !== null}

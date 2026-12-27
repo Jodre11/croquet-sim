@@ -8,13 +8,18 @@
         BOMBARD_MOST,
         BOMBARD_TURN,
         CUT_MOST,
+        GOAL_LEAST,
         NEAR_LEAST,
         RUSH_LEAST,
+        TURN_MOST,
         isCannon,
         nearGap,
+        nearWireGap,
         openWorld,
         thirdAt,
         turnFor,
+        turnedTo,
+        type Goal,
         type ThirdBall,
     } from "../lab/index";
     import {
@@ -51,6 +56,10 @@
     const GAP_SHOWN = 0.03;
     /** The furthest (m) a ball to rush is offered. */
     const RUSH_MOST = 10;
+    /** The furthest (m) a hoop or the peg is offered, ahead and off the line: past both, the ball misses it. */
+    const GOAL_MOST = 10;
+    const OFF_MOST = 0.08;
+    const GOALS = { hoop: "Hoop", peg: "Peg" } as const;
 
     const degrees = (value: number): string => `${(value / DEG).toFixed(1)}°`;
     const mm = (value: number): string => `${(value * 1000).toFixed(1)} mm`;
@@ -66,6 +75,20 @@
         const side = sided(turn, degrees, "left", "right", "in line");
         return isCannon(third) && near < GAP_SHOWN ? `${side}, ${mm(near)} from the striker's` : side;
     };
+
+    /** How far a hoop or the peg stands off the line, and a hoop's room at the nearer wire. */
+    const placed = (goal: Goal): string => {
+        const side = sided(goal.across, mm, "left", "right", "on the line");
+        if (goal.kind === "peg") {
+            return side;
+        }
+        const gap = nearWireGap(goal, RADIUS);
+        return `${side}, ball ${gap < 0 ? `${mm(-gap)} onto` : `${mm(gap)} clear of`} the near wire`;
+    };
+    const goalAs = (choice: string): Goal | undefined =>
+        choice === "hoop" || choice === "peg"
+            ? { kind: choice, ahead: own.aim.goal?.ahead ?? 2, across: 0, turn: 0 }
+            : undefined;
 
     const STEPS: Record<SetUpStep, { name: string; shown: (value: number) => string }> = {
         top: { name: "Top hand", shown: (v) => `${(v * 100).toFixed(1)} cm above the head` },
@@ -208,6 +231,52 @@
             most={CUT_MOST}
             shown={(v) => sided(v, degrees, "left", "right", "none")}
             onmove={(cut) => onaim({ ...own.aim, rush: { ...rush, cut } })}
+        />
+    {/if}
+    <label class="input">
+        <span>Ahead</span>
+        <select
+            value={own.aim.goal?.kind ?? "none"}
+            data-testid="goal"
+            onchange={(e) => {
+                const { goal: _, ...rest } = own.aim;
+                const goal = goalAs(e.currentTarget.value);
+                onaim(goal === undefined ? rest : { ...rest, goal });
+            }}
+        >
+            <option value="none">Open lawn</option>
+            {#each Object.entries(GOALS) as [key, name] (key)}
+                <option value={key}>{name}</option>
+            {/each}
+        </select>
+    </label>
+    {#if own.aim.goal !== undefined}
+        {@const goal = own.aim.goal}
+        <Slider
+            name={`${GOALS[goal.kind]} ahead`}
+            value={goal.ahead}
+            least={GOAL_LEAST}
+            most={GOAL_MOST}
+            shown={(v) => `${v.toFixed(2)} m`}
+            onmove={(ahead) => onaim({ ...own.aim, goal: { ...goal, ahead } })}
+        />
+        {#if goal.kind === "hoop"}
+            <Slider
+                name="Hoop's angle"
+                value={goal.turn}
+                least={-TURN_MOST}
+                most={TURN_MOST}
+                shown={(v) => sided(v, degrees, "left", "right", "straight")}
+                onmove={(turn) => onaim({ ...own.aim, goal: turnedTo(goal, turn, RADIUS) })}
+            />
+        {/if}
+        <Slider
+            name={`${GOALS[goal.kind]} off the line`}
+            value={goal.across}
+            least={-OFF_MOST}
+            most={OFF_MOST}
+            shown={(across) => placed({ ...goal, across })}
+            onmove={(across) => onaim({ ...own.aim, goal: { ...goal, across } })}
         />
     {/if}
     <label class="input">

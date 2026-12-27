@@ -1,11 +1,11 @@
 <!--
     The readout (side-on viewer spec §2): range achieved, ratio and its label, the angle between the balls, stroke effort, the press's impulse (primed
-    push design §2.5), power, a jump's height and carry, a rush's meeting of the balls and what each does after it, a third ball,
+    push design §2.5), power, a jump's height and carry, a rush's meeting of the balls and what each does after it, a third ball, a hoop or the peg,
     the events and faults.
 -->
 <script lang="ts">
     import type { FramedPlay } from "../lab/frames";
-    import { flightOf, labelOf } from "../lab/index";
+    import { flightOf, labelOf, type AtGoal } from "../lab/index";
 
     interface Props {
         lawn: number;
@@ -18,8 +18,24 @@
     let { lawn, split, power, framed, firmness }: Props = $props();
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
     const rush = $derived(framed?.rush ?? null);
-    // A rush's striker's ball hops off the other ball, which is no jump.
-    const flight = $derived(framed === null || rush !== null ? null : flightOf(framed));
+    const goal = $derived(framed?.goal ?? null);
+    const goalStruck = $derived(goal !== null && goal.at < Infinity);
+    // A ball hops off another, a wire or the peg, which is no jump.
+    const flight = $derived(framed === null || rush !== null || goalStruck ? null : flightOf(framed));
+    /** What each ball a frame lists is called. */
+    const names = $derived(["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"]);
+    const atGoal = ({ struck, run, past }: AtGoal): string => {
+        const rest = `${Math.abs(past).toFixed(2)} m ${past < 0 ? "short" : "past"}`;
+        const wire = struck === null ? "clean" : "off a wire";
+        if (run === null) {
+            return `${struck === null ? "misses" : "hits"} the peg; stops ${rest}`;
+        }
+        return run === "ran"
+            ? `runs the hoop ${wire}; stops ${rest}`
+            : run === "jaws"
+              ? "stays in the jaws"
+              : `does not run the hoop${struck === null ? "" : ", off a wire"}; stops ${rest}`;
+    };
     const third = $derived(framed?.third ?? null);
     /** `direction` (rad, left positive) off the aim. */
     const off = (direction: number): string => {
@@ -60,7 +76,17 @@
             {third.travel < 0.005 ? "not moved" : `${third.travel.toFixed(2)} m, ${off(third.direction)}`}
         </dd>
     {/if}
-    <dt>{rush === null ? "Range achieved" : "Range with no ball there"}</dt>
+    {#if goal !== null}
+        {#each goal.balls as ball, i (i)}
+            <dt>{names[i]}</dt>
+            <dd data-testid={`at-goal-${i}`}>{atGoal(ball)}</dd>
+        {/each}
+        {#if goal.malletMeets}
+            <dt>Mallet</dt>
+            <dd>follows through into the {goal.kind} (not played)</dd>
+        {/if}
+    {/if}
+    <dt>{rush === null && goal === null ? "Range achieved" : "Range on an open lawn"}</dt>
     <dd data-testid="range-achieved">{fmt(read?.range, 2)} m</dd>
     <dt>Ratio</dt>
     <dd>

@@ -3,10 +3,22 @@
  * the prototype drew it, its colours from the page's CSS variables.
  */
 import type { Departure, Frame, FramedPlay, LawnPoint, PlayedRush, SidePoint } from "../lab/frames";
-import { isCannon, openWorld, thirdPlace, type RushTarget, type ThirdBall } from "../lab/index";
+import {
+    CROWN,
+    isCannon,
+    openWorld,
+    postsOf,
+    thirdPlace,
+    type Goal,
+    type RushTarget,
+    type ThirdBall,
+} from "../lab/index";
 import type { PathSample } from "./plannedPath";
 
 const RADIUS = openWorld(10).ball.radius;
+
+/** The peg's height (m) above the lawn, 18 inches: only drawn. */
+const PEG_HEIGHT = 0.4572;
 
 /** The page's colours (CSS variables, spec §3.4). */
 export interface Colours {
@@ -93,6 +105,8 @@ export interface SideView {
     readonly shown?: Frame | null;
     /** The furthest ahead (m) a ball is fitted on the canvas, further ones running off it; absent, every one is. */
     readonly reach?: number;
+    /** The hoop or peg ahead, null or absent where there is none. */
+    readonly goal?: Goal | null;
 }
 
 /** The plumb line from the top hand `top` (design §5.5): its x, and its distance ahead of the ball's centre `ball`. */
@@ -129,6 +143,10 @@ export function drawSideOn(
             points.push(f.top, f.bottom, f.head, ...f.balls.filter(near));
         }
     }
+    const goal = view.goal ?? null;
+    const posts = goal === null ? [] : postsOf(goal);
+    const postTop = goal?.kind === "peg" ? PEG_HEIGHT : CROWN;
+    points.push(...posts.map((p) => ({ x: p.along, z: postTop })).filter(near));
     const xs = points.map((p) => p.x);
     const zs = points.map((p) => p.z);
     const margin = 0.06;
@@ -197,6 +215,17 @@ export function drawSideOn(
             shown.forEach((f, i) => (i === 0 ? ctx.moveTo(...px(pick(f))) : ctx.lineTo(...px(pick(f)))));
             ctx.stroke();
         }
+    }
+
+    // The hoop's wires and crown, or the peg.
+    ctx.strokeStyle = c.muted;
+    for (const p of posts) {
+        ctx.lineWidth = Math.max(2, 2 * p.radius * scale);
+        line({ x: p.along, z: 0 }, { x: p.along, z: postTop });
+    }
+    if (goal?.kind === "hoop") {
+        const [a, b] = posts.map((p) => ({ x: p.along, z: postTop }));
+        line(a as SidePoint, b as SidePoint);
     }
 
     // The balls: in their set-up before a Run, else the frame's.
@@ -358,6 +387,8 @@ export function drawTopDown(
         readonly rush?: RushTarget | null;
         /** The third ball, null where the stroke has none. */
         readonly third?: ThirdBall | null;
+        /** The hoop or peg ahead, null where there is none. */
+        readonly goal?: Goal | null;
     },
     c: Colours,
 ): void {
@@ -367,7 +398,7 @@ export function drawTopDown(
     const off = rush === null ? inset.split : rush.cut;
     const label = `${rush === null ? "split" : "cut"} ${((off * 180) / Math.PI).toFixed(0)}°`;
     if (inset.framed && inset.framed.frames.length > 0) {
-        drawRollOut(ctx, width, height, inset.framed, inset.t ?? inset.framed.finish, c);
+        drawRollOut(ctx, width, height, inset.framed, inset.t ?? inset.framed.finish, inset.goal ?? null, c);
         ctx.fillStyle = c.ink;
         ctx.font = "11px system-ui, sans-serif";
         ctx.fillText(label, 6, 14);
@@ -398,6 +429,17 @@ export function drawTopDown(
         const place = thirdPlace(isCannon(third) ? third : { ...third, apart: 5 * RADIUS }, off, RADIUS);
         const scaled = r / RADIUS;
         balls.push({ x: cx - place.across * scaled, y: cy - place.along * scaled, colour: c.third });
+    }
+    if (inset.goal) {
+        // The wires to scale with the balls; their distance on is not.
+        const { goal } = inset;
+        ctx.fillStyle = c.ink;
+        for (const p of postsOf(goal)) {
+            const on = (p.along - goal.ahead) / RADIUS;
+            ctx.beginPath();
+            ctx.arc(cx - (p.across / RADIUS) * r, cy - reach - on * r, (p.radius / RADIUS) * r, 0, 2 * Math.PI);
+            ctx.fill();
+        }
     }
     for (const b of balls) {
         ctx.fillStyle = b.colour;
@@ -519,10 +561,12 @@ function drawRollOut(
     height: number,
     framed: FramedPlay,
     t: number,
+    goal: Goal | null,
     c: Colours,
 ): void {
     const frames = framed.frames;
-    const all = frames.flatMap((f) => f.lawn);
+    const posts = goal === null ? [] : postsOf(goal);
+    const all = [...frames.flatMap((f) => f.lawn), ...posts];
     const pad = 14;
     const [a0, a1] = [Math.min(...all.map((p) => p.along)) - 0.1, Math.max(...all.map((p) => p.along)) + 0.1];
     const half = Math.max(0.25, ...all.map((p) => Math.abs(p.across))) + 0.1;
@@ -551,6 +595,13 @@ function drawRollOut(
         if (m > 0) {
             ctx.fillText(`${m} m`, x - 6 - ctx.measureText(`${m} m`).width, y + 3);
         }
+    }
+
+    ctx.fillStyle = c.ink;
+    for (const p of posts) {
+        ctx.beginPath();
+        ctx.arc(...px(p), Math.max(1.5, p.radius * scaled), 0, 2 * Math.PI);
+        ctx.fill();
     }
 
     const shown = frames.filter((f) => f.t <= t);
