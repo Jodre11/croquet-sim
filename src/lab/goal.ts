@@ -19,8 +19,14 @@ export interface Goal {
     readonly turn: number;
 }
 
-/** The nearest (m) one is offered: closer, "the swing is blocked by the hoop" (the user, 2026-12-27). */
-export const GOAL_LEAST = 0.4;
+/** The nearest (m) one is offered: the ball all but touching a straight hoop's wires. */
+export const GOAL_LEAST = 0.06;
+
+/**
+ * Closer than this (m) one hampers the stroke: "the swing is blocked by the hoop" (the user, 2026-12-27), and it takes a
+ * stroke whose mallet stops short.
+ */
+export const HAMPERS_WITHIN = 0.4;
 
 /** The furthest off straight (rad) a hoop is offered: past where any ball runs it. */
 export const TURN_MOST = (60 * Math.PI) / 180;
@@ -90,7 +96,7 @@ export function goalWorld(world: World, goal: Goal, start: Vec3, aim: Vec3): Wor
 
 /**
  * Why the balls cannot be played on from `now`, having started the stroke along `aim` at `from`, with `goal` standing in
- * `world`; null where they can. A ball lying still beyond it is no bar.
+ * `world`; null where they can. A ball still lying beyond it is no bar.
  */
 export function blocked(world: World, goal: Goal, from: BallStates, now: BallStates, aim: Vec3): string | null {
     const R = world.ball.radius;
@@ -102,10 +108,17 @@ export function blocked(world: World, goal: Goal, from: BallStates, now: BallSta
     if (Object.values(from).some((b) => inside(b.position))) {
         return `a ball lies where the ${goal.kind} stands`;
     }
-    return Object.entries(now).some(([id, b]) => there(b.position) && !there((from[id as BallId] ?? b).position))
+    const moved = (id: BallId, p: Vec3): boolean => {
+        const before = from[id]?.position ?? p;
+        return Math.hypot(p.x - before.x, p.y - before.y) > STILL;
+    };
+    return Object.entries(now).some(([id, b]) => there(b.position) && moved(id as BallId, b.position))
         ? `a ball is at the ${goal.kind} before the stroke is over, which is not modelled yet`
         : null;
 }
+
+/** Numerical: a ball that has gone no further (m) than this in the stroke has not been moved by it. */
+const STILL = 1e-4;
 
 /** Numerical: how often (s) a flight is tried against the crown: a hard jump goes 5 mm on. */
 const CROWN_STEP = 5e-4;

@@ -14,7 +14,7 @@ import { stateAtTime } from "../engine/sample";
 import { simulateFreeMotion } from "../engine/simulate";
 import { strokeTrajectory } from "../engine/swing/trajectory";
 import { BALL_IDS, type BallId, type BallState } from "../engine/types";
-import { CROWN, GOAL_LEAST, atGoal, blocked, goalWorld, postsOf, type AtGoal, type Goal } from "./goal";
+import { CROWN, GOAL_LEAST, HAMPERS_WITHIN, atGoal, blocked, goalWorld, postsOf, type AtGoal, type Goal } from "./goal";
 import { openWorld } from "./lawn";
 import {
     THIRD_ID,
@@ -130,6 +130,13 @@ export interface PlayedGoal {
     readonly balls: readonly AtGoal[];
     /** Whether the mallet's follow-through meets it, which is not played. */
     readonly malletMeets: boolean;
+    /** Whether the striker's ball, sent back by it, meets the mallet before the stroke is over: likewise. */
+    readonly ballReturns: boolean;
+    /**
+     * Whether it hampers the stroke and the mallet marks the lawn: a fault if the mark could affect a later stroke (Law
+     * 29.1.14).
+     */
+    readonly marksLawn: boolean;
 }
 
 /** A third ball as played: how far it finished from where it lay (m), and in what direction off the aim (rad, left positive). */
@@ -387,10 +394,10 @@ export function playFrames(
     }
     const spun = turned(frames);
     const half = faceHalfHeight(head.shape);
-    // The follow-through is planned clear of the ball as struck, not as the rush checks it.
-    const meets = (f: Frame): boolean => {
+    // The follow-through is planned clear of the ball as struck, not as the rush or the hoop checks it at `from`.
+    const meets = (f: Frame, from: number): boolean => {
         const [ball, seen] = [f.balls[0], f.lawn[0]];
-        if (f.t <= metAt || ball === undefined || seen === undefined) {
+        if (f.t <= from || ball === undefined || seen === undefined) {
             return false;
         }
         const ahead = (ball.x - f.head.x) * Math.cos(f.head.pitch) + (ball.z - f.head.z) * Math.sin(f.head.pitch);
@@ -406,6 +413,7 @@ export function playFrames(
         Math.max(...posts.map((p) => p.across + p.radius)) > -half;
     const meetsGoal = (f: Frame): boolean =>
         inWay && f.head.z < CROWN && f.head.x + (head.length / 2) * Math.cos(f.head.pitch) > nearest;
+    const goalAt = Math.min(...meetings.slice(1));
     const sent =
         thirdId === undefined ? null : sub(rolled.rest[thirdId] as Vec3, (setup.balls[thirdId] as BallState).position);
     const departure = (b: BallState): Departure => ({
@@ -431,7 +439,7 @@ export function playFrames(
         departures: [hStriker, hOther, thirdId === undefined ? undefined : handover[thirdId]]
             .filter((b) => b !== undefined)
             .map(departure),
-        rush: met === null ? null : { ...met, at: metAt, malletMeets: spun.some(meets) },
+        rush: met === null ? null : { ...met, at: metAt, malletMeets: spun.some((f) => meets(f, metAt)) },
         third:
             sent === null
                 ? null
@@ -441,9 +449,14 @@ export function playFrames(
                 ? null
                 : {
                       kind: goal.kind,
-                      at: Math.min(...meetings.slice(1)),
+                      at: goalAt,
                       balls: played.filter((p) => p !== null),
                       malletMeets: spun.some(meetsGoal),
+                      marksLawn:
+                          goal.ahead < HAMPERS_WITHIN &&
+                          (whole.flags.includes("follow-turf-yield") ||
+                              run.result.events.some((e) => e.kind === "turf-yield")),
+                      ballReturns: spun.some((f) => f.t <= strokeEnd && meets(f, goalAt)),
                   },
     };
 }

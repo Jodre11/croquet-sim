@@ -91,6 +91,20 @@
             <dt>Mallet</dt>
             <dd>follows through into the {goal.kind} (not played)</dd>
         {/if}
+        {#if goal.marksLawn}
+            <dt>Lawn</dt>
+            <dd>
+                marked by the mallet: so near the {goal.kind}, a fault if it could affect a later stroke (Law 29.1.14)
+            </dd>
+        {/if}
+        {#if goal.ballReturns}
+            <dt>Second hit</dt>
+            <dd>
+                the ball comes back off the {goal.kind} onto the mallet, a fault{goal.kind === "peg"
+                    ? " unless it scores the peg point"
+                    : ""} (not played)
+            </dd>
+        {/if}
     {/if}
     <dt>{rush === null && goal === null ? "Range achieved" : "Range on an open lawn"}</dt>
     <dd data-testid="range-achieved">{fmt(read?.range, 2)} m</dd>

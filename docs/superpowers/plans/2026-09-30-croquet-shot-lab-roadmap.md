@@ -2866,7 +2866,8 @@ Design `specs/2026-11-11-side-on-viewer-design.md` (decisions 1–12, §7 and th
     mallet with the feet further forward"; it relies on the turf's rebound;
   - the glancing shot near a hoop (name not yet found): "the mallet is driven towards the ground and glances the
     striker's ball. Sort of cutting it forwards. This is only useful when the striker's ball is very close to the hoop
-    and it needs to be played towards the hoop without forming a push shot." Candidates to check, none confirmed: the
+    and it needs to be played towards the hoop without forming a push shot." Built 2026-12-27
+    (`specs/2026-12-27-glancing-shot-design.md`), still unnamed. Candidates to check, none confirmed: the
     stab shot (Croquet England's video, a hampered-backswing alternative to the jump and hammer shots), and the crush
     and hampered-hoop material (Oxford Croquet, "Crush Shots"; Croquet England, "Close hampered hoop shots");
   - a further type the user has yet to recall (possibly the hammer shot);

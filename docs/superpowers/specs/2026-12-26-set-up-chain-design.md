@@ -55,7 +55,7 @@ discount some unnecessary soft strokes like the 2cm pass roll."
 - The usual lean and swing for a pair of hands are straight lines between the drive and the filmed half, full and pass
   rolls, by how far down the bottom hand is. A shot's own habits (the AC stop's lean back, its brake, its jab) are its
   differences from those, and stay as its hands move.
-- `tests/lab/setUp.test.ts` checks that each of the eighteen presets starts exactly as it plays by name, and that the controls
+- `tests/lab/setUp.test.ts` checks that each of the nineteen presets starts exactly as it plays by name, and that the controls
   reach every preset from every other.
 - A push given to a stroke whose preset has none scales with speed as the rolls' does (`PUSH_REF_SPEED`).
 

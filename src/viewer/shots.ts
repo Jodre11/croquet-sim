@@ -8,6 +8,7 @@ import {
     bombardStart,
     canonicalPower,
     cornerCannonStart,
+    glanceStart,
     hammerStart,
     hoopStart,
     jumpStart,
@@ -65,6 +66,7 @@ export const SHOTS: readonly Shot[] = [
         type: "single-ball",
         start: (lawn) => angledHoopStart(openWorld(lawn)),
     },
+    { id: "glance", name: "glancing shot at a hoop", type: "single-ball", start: () => glanceStart() },
     { id: "peel", name: "straight peel", type: "drive", start: (lawn) => peelStart(openWorld(lawn)) },
     { id: "peg", name: "hitting the peg", type: "single-ball", start: (lawn) => pegStart(openWorld(lawn)) },
 ];
