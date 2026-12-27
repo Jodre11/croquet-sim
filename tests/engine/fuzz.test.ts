@@ -126,6 +126,13 @@ describe("seeded fuzz on the default world", () => {
                 let previous = Infinity;
                 for (let i = 0; i <= ENERGY_SAMPLES; i++) {
                     const t = (result.duration * i) / ENERGY_SAMPLES;
+                    // An upright that moves holds some of the energy while the ball is played against it.
+                    const held = BALL_IDS.some((id) =>
+                        result.segments[id]?.some((s) => s.hoopId !== undefined && s.t0 <= t && t <= s.t1),
+                    );
+                    if (held) {
+                        continue;
+                    }
                     const energy = BALL_IDS.filter((id) => result.segments[id]).reduce(
                         (sum, id) => sum + mechanicalEnergy(stateAtTime(result, id, t), world.ball, world.gravity),
                         0,

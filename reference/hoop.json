@@ -1,0 +1,48 @@
+{
+    "legDiameter": {
+        "value": 0.035,
+        "unit": "m",
+        "source": "Croquet England (then the Croquet Association), 'Hoop Tests 2014', reference hoop 1 (Aldridge), https://croquet.org.uk/?p=tech/equipment/HoopTests2014",
+        "provenance": "direct",
+        "note": "Diameter at the lawn of the leg ('carrot') of the Aldridge hoop, welded mild steel, from which it tapers to its tip. The tip is taken as the upright's diameter, 16 mm."
+    },
+    "legLength": {
+        "value": 0.215,
+        "unit": "m",
+        "source": "Croquet England (then the Croquet Association), 'Hoop Tests 2014', reference hoop 1 (Aldridge), https://croquet.org.uk/?p=tech/equipment/HoopTests2014",
+        "provenance": "direct",
+        "note": "Length of the same leg, all of it taken as in the ground."
+    },
+    "youngModulus": {
+        "value": 200000000000.0,
+        "unit": "Pa",
+        "bounds": [130000000000.0, 210000000000.0],
+        "source": "Engineering ToolBox, 'Young's Modulus of Elasticity – Values for Common Materials', https://www.engineeringtoolbox.com/young-modulus-d_417.html",
+        "provenance": "analogue",
+        "note": "Structural steel (ASTM A36), 200 GPa, standing for the mild steel of the tested hoops. Bounds: grey cast iron, 130, to iron, 210."
+    },
+    "density": {
+        "value": 7850,
+        "unit": "kg/m³",
+        "bounds": [6800, 7850],
+        "source": "Engineering ToolBox, 'Metals and Alloys - Densities', https://www.engineeringtoolbox.com/metal-alloys-densities-d_50.html",
+        "provenance": "analogue",
+        "note": "Steel. The lower bound is the page's lightest cast iron."
+    },
+    "groundModulus": {
+        "value": 10000000.0,
+        "unit": "Pa",
+        "bounds": [3000000.0, 30000000.0],
+        "source": "Fitted to every straight-hoop run of the Croquet Association's 'Hoop Tests 2014' (results spreadsheet, https://www.croquet.org.uk/infra/HoopTestsResults-2014-04.xlsx, fetched 2026-12-27, SHA-256 07d65727d7ef306c54cb1ab79c53a72313fe943bb2dfdeb128db8709723d7b12)",
+        "provenance": "derived",
+        "note": "The ground's Young's modulus, taken as its sideways stiffness per metre of leg. The one fitted figure of the moving hoop (engine 0.73.0; docs/superpowers/specs/2026-12-27-moving-hoop-design.md §5): of 3, 5, 10 and 20 MPa, with ballUprightFriction kept at 0.3, 10 MPa fits the six steel hoops' mean runs best (rms 48 cm). Bounds: the span played against the tests and the user's account. The Association's 2013 ramp runs, with heavy topspin on damp loam and a worn track, go further than any of these settings gives. Softer or firmer lawns and setting belong here, hoop by hoop."
+    },
+    "groundDensity": {
+        "value": 1760,
+        "unit": "kg/m³",
+        "bounds": [1280, 1760],
+        "source": "Engineering ToolBox, 'Dirt and Mud - Densities', https://www.engineeringtoolbox.com/dirt-mud-densities-d_1727.html",
+        "provenance": "analogue",
+        "note": "Wet clay; the lower bound is loam. It sets only how fast the ground carries a hoop's shaking away."
+    }
+}
