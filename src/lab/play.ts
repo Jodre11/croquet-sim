@@ -38,6 +38,7 @@ import { requiredCouple } from "../engine/swing/downswing";
 import { DEFAULT_DRIVE, DEFAULT_TIMING, DEFAULT_WINDOW, defaultProfile } from "../engine/swing/profile";
 import type { ShotSetup } from "../engine/swing/types";
 import { BALL_IDS, type BallId, type BallState, type ShotResult, type World } from "../engine/types";
+import type { Goal } from "./goal";
 import { nearGap, thirdPlace, type ThirdBall } from "./third";
 import { swingReference } from "../reference/index";
 import { CANONICAL_STRIKER, PASS_SPLIT, canonicalSetup, croquetGapAt, type CanonicalOptions } from "./canonical";
@@ -174,6 +175,8 @@ export interface StrokeExtras {
     readonly rush?: RushTarget;
     /** A croquet stroke's third ball: a cannon's, or one to bombard. */
     readonly third?: ThirdBall;
+    /** A hoop or the peg ahead: only playFrames reads it, for the impact is over before a ball gets there. */
+    readonly goal?: Goal;
 }
 
 /**

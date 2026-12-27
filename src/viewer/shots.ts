@@ -1,15 +1,19 @@
 /**
  * The shot picker's shots: every stroke type at its text book; the cannons and the bombard, croquet strokes with a third
- * ball; and the topspin shot, jump, hammer, rush and roquet, single-ball strokes set up so.
+ * ball; the topspin shot, jump, hammer, rush and roquet, single-ball strokes set up so; and shots at a hoop or the peg.
  */
 import {
     MAP_TYPES,
+    angledHoopStart,
     bombardStart,
     canonicalPower,
     cornerCannonStart,
     hammerStart,
+    hoopStart,
     jumpStart,
     openWorld,
+    peelStart,
+    pegStart,
     roquetStart,
     rushStart,
     textBook,
@@ -54,6 +58,15 @@ export const SHOTS: readonly Shot[] = [
     { id: "hammer", name: "hammer shot", type: "single-ball", start: () => hammerStart() },
     { id: "rush", name: "rush", type: "single-ball", start: () => rushStart() },
     { id: "roquet", name: "roquet", type: "single-ball", start: () => roquetStart() },
+    { id: "hoop", name: "hoop from 2 m, with top", type: "single-ball", start: (lawn) => hoopStart(openWorld(lawn)) },
+    {
+        id: "angled-hoop",
+        name: "angled hoop",
+        type: "single-ball",
+        start: (lawn) => angledHoopStart(openWorld(lawn)),
+    },
+    { id: "peel", name: "straight peel", type: "drive", start: (lawn) => peelStart(openWorld(lawn)) },
+    { id: "peg", name: "hitting the peg", type: "single-ball", start: (lawn) => pegStart(openWorld(lawn)) },
 ];
 
 /** The shot whose id is `id`; throws an Error where there is none. */

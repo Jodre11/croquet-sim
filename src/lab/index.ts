@@ -21,6 +21,19 @@ export { searchFirmness } from "./firmness";
 export { hammerStart } from "./hammer";
 export { flightOf, jumpStart, type Flight } from "./jump";
 export { openWorld } from "./lawn";
+export {
+    CROWN,
+    GOAL_LEAST,
+    TURN_MOST,
+    clearing,
+    nearWireGap,
+    postsOf,
+    turnedTo,
+    type AtGoal,
+    type Goal,
+    type Post,
+} from "./goal";
+export { angledHoopStart, hoopStart, peelStart, pegStart } from "./hoop";
 export { bombardStart, cornerCannonStart, waferStart } from "./cannon";
 export {
     BOMBARD_LEAST,

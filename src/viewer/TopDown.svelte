@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
     import type { Departure, FramedPlay } from "../lab/frames";
-    import type { RushTarget, ThirdBall } from "../lab/index";
+    import type { Goal, RushTarget, ThirdBall } from "../lab/index";
     import { coloursOf, drawTopDown, fitCanvas } from "./draw";
 
     interface Props {
@@ -17,8 +17,10 @@
         rush?: RushTarget | null;
         /** The third ball, null where the stroke has none. */
         third?: ThirdBall | null;
+        /** The hoop or peg ahead, null where there is none. */
+        goal?: Goal | null;
     }
-    let { split, departures, framed, t, rush = null, third = null }: Props = $props();
+    let { split, departures, framed, t, rush = null, third = null, goal = null }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
 
     $effect(() => {
@@ -26,7 +28,7 @@
             return;
         }
         const { ctx, width, height } = fitCanvas(canvas);
-        drawTopDown(ctx, width, height, { split, departures, framed, t, rush, third }, coloursOf(canvas));
+        drawTopDown(ctx, width, height, { split, departures, framed, t, rush, third, goal }, coloursOf(canvas));
     });
 </script>
 
