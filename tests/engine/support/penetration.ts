@@ -3,8 +3,12 @@ import { segmentState } from "../../../src/engine/sample";
 import { BALL_IDS, type Segment, type ShotResult, type World } from "../../../src/engine/types";
 import { obstaclesOf } from "../../../src/engine/world";
 
+/** How far (m) a ball may press an upright that moves back from its resting place: movingHoop.ts plays the contact. */
+const UPRIGHT_GIVE = 0.02;
+
 /**
- * Worst interpenetration (m) between balls or with obstacles, sampled every millisecond and at every segment's
+ * Worst interpenetration (m) between balls or with obstacles, less UPRIGHT_GIVE for a ball and an upright of the hoop
+ * its segment is played against, sampled every millisecond and at every segment's
  * t0 and t1 boundaries.
  *
  * The sample times are visited in ascending order with one cursor per ball, so each ball's segment is found by
@@ -29,6 +33,7 @@ export function worstPenetration(result: ShotResult, world: World): number {
     const cursors = ids.map(() => 0);
     let worst = 0;
     for (const t of times) {
+        const against: (string | undefined)[] = [];
         const centres: Vec3[] = tracks.map((segments, k) => {
             let i = cursors[k] as number;
             while (i + 1 < segments.length && (segments[i + 1] as Segment).t0 <= t) {
@@ -36,6 +41,7 @@ export function worstPenetration(result: ShotResult, world: World): number {
             }
             cursors[k] = i;
             const s = segments[i] as Segment;
+            against[k] = s.hoopId;
             return segmentState(s, Math.min(Math.max(t - s.t0, 0), s.t1 - s.t0)).position;
         });
         centres.forEach((a, i) => {
@@ -43,7 +49,8 @@ export function worstPenetration(result: ShotResult, world: World): number {
                 worst = Math.max(worst, 2 * R - length(sub(a, b)));
             });
             for (const o of obstacles) {
-                worst = Math.max(worst, R + o.radius - length(horizontal(sub(a, o.centre))));
+                const give = against[i] !== undefined && o.id.startsWith(`${against[i]}/`) ? UPRIGHT_GIVE : 0;
+                worst = Math.max(worst, R + o.radius - length(horizontal(sub(a, o.centre))) - give);
             }
         });
     }

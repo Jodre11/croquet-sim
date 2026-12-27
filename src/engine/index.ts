@@ -45,6 +45,7 @@ export {
     type ContactMaterial,
     type Cylinder,
     type Hoop,
+    type HoopMake,
     type Lawn,
     type MotionParams,
     type MotionPhase,

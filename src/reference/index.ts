@@ -7,6 +7,7 @@ import ballJson from "../../reference/ball.json";
 import contactJson from "../../reference/contact.json";
 import courtJson from "../../reference/court.json";
 import frictionJson from "../../reference/friction.json";
+import hoopJson from "../../reference/hoop.json";
 import lawnJson from "../../reference/lawn.json";
 import lawsJson from "../../reference/laws.json";
 import malletJson from "../../reference/mallet.json";
@@ -106,6 +107,16 @@ export const courtReference = {
     hoops: readHoops(courtJson),
     hoopsSource: readHoopsSource(courtJson),
     peg: readPeg(courtJson),
+} as const;
+
+/** How a hoop is made, and the ground it stands in (moving hoop design §3). */
+export const hoopReference = {
+    legDiameter: readValue(hoopJson, "legDiameter", "hoop"),
+    legLength: readValue(hoopJson, "legLength", "hoop"),
+    youngModulus: readValue(hoopJson, "youngModulus", "hoop"),
+    density: readValue(hoopJson, "density", "hoop"),
+    groundModulus: readValue(hoopJson, "groundModulus", "hoop"),
+    groundDensity: readValue(hoopJson, "groundDensity", "hoop"),
 } as const;
 
 /** Law 29 (faults) and the Glossary entries the fault judge relies on, keyed by Law number (reference/laws.json). */

@@ -105,6 +105,20 @@ export interface Cylinder {
     readonly contactTime: number;
 }
 
+/**
+ * How a hoop is made and set, which decides how far it gives when struck (moving hoop design §3): the leg below each
+ * upright, `legDiameter` (m) at the lawn and tapering to the upright's over `legLength` (m); the metal's Young's
+ * modulus (Pa) and density (kg/m³); and the ground's, as firm as the hoop is set.
+ */
+export interface HoopMake {
+    readonly legDiameter: number;
+    readonly legLength: number;
+    readonly youngModulus: number;
+    readonly density: number;
+    readonly groundModulus: number;
+    readonly groundDensity: number;
+}
+
 /** A hoop: two uprights either side of `centre` along the hoop plane; `normal` is perpendicular to that plane. */
 export interface Hoop {
     readonly id: string;
@@ -119,6 +133,8 @@ export interface Hoop {
      * setting stiffness can vary hoop by hoop or by lawn.
      */
     readonly contactTime: number;
+    /** What makes it give in free motion (movingHoop.ts); absent, it is rigid. The impact plays every hoop rigid. */
+    readonly make?: HoopMake;
 }
 
 /** A signed-offset threshold ballRadii × R + uprightRadii × r (see reference/README.md). */
@@ -167,6 +183,11 @@ export interface Segment {
     readonly start: BallState;
     readonly params: MotionParams;
     readonly push?: PushMotion;
+    /**
+     * The hoop the ball is being played against, moving (movingHoop.ts). `push` then only joins the played positions:
+     * the ball may press an upright back from where it stands at rest, and its speed steps at the segment's ends.
+     */
+    readonly hoopId?: string;
 }
 
 /** Something that happened during a shot. Times are seconds from the start of free motion. */

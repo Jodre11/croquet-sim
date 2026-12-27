@@ -25,6 +25,7 @@ import {
     isTouching,
     normalCurvature,
 } from "./detect";
+import { handover } from "./impact/handover";
 import { land, type Landing } from "./impact/landing";
 import { bedLawOf } from "./impact/turfBed";
 import { solveSystem } from "./linalg";
@@ -40,6 +41,7 @@ import {
     trajectory,
     type Trajectory,
 } from "./motion";
+import { playPassage, startPassage, type Passage, type Stretch } from "./movingHoop";
 import { observe } from "./observe";
 import {
     ACCELERATION_EPSILON,
@@ -63,6 +65,7 @@ import {
     type BallState,
     type BallStates,
     type Cylinder,
+    type Hoop,
     type MotionParams,
     type MotionPhase,
     type PushMotion,
@@ -74,7 +77,7 @@ import {
 import { motionParamsAt, obstaclesOf, turfAt, validateWorld } from "./world";
 
 /** Version of the physics; recorded in every result and share link. */
-export const ENGINE_VERSION = "0.72.1";
+export const ENGINE_VERSION = "0.73.0";
 
 /**
  * Work units (see linalg.ts) the resting-contact solver may spend in one shot (design §5). Fixed from the prototype's
@@ -134,9 +137,18 @@ interface Track {
     slipEnd: number;
     params: MotionParams;
     push: PushMotion | null;
+    /** The ball's passage against a hoop that moves, while it lasts. `push` is then its current stretch's. */
+    passage: PlayedPassage | null;
     /** A halted ball is out of play: it no longer moves or touches anything. */
     inert: boolean;
     readonly segments: Segment[];
+}
+
+/** A stretch of a passage (movingHoop.ts) as a segment holds it: what it started from, and what it comes to. */
+interface PlayedPassage {
+    readonly from: Passage;
+    readonly start: BallState;
+    readonly stretch: Stretch;
 }
 
 /** A coupled contact: ball `a` resting against ball `b` or against `obstacle`. */
@@ -166,6 +178,7 @@ type Candidate =
     | { readonly time: number; readonly kind: "regroup"; readonly track: Track }
     | { readonly time: number; readonly kind: "ball-ball"; readonly a: Track; readonly b: Track }
     | { readonly time: number; readonly kind: "obstacle"; readonly track: Track; readonly obstacle: Cylinder }
+    | { readonly time: number; readonly kind: "passage"; readonly track: Track }
     | { readonly time: number; readonly kind: "halt"; readonly track: Track }
     | { readonly time: number; readonly kind: "landing"; readonly track: Track };
 
@@ -186,6 +199,7 @@ function perched(track: Track): boolean {
     return (
         track.phase === "airborne" &&
         track.push !== null &&
+        track.passage === null &&
         length(track.start.velocity) === 0 &&
         length(track.push.acceleration) === 0
     );
@@ -237,6 +251,19 @@ function assertNoOverlap(tracks: readonly Track[], obstacles: readonly Cylinder[
     }
 }
 
+/** The track's current segment, ended at `now`. */
+function closedSegment(track: Track, now: number): Segment {
+    return {
+        t0: track.t0,
+        t1: now,
+        phase: track.phase,
+        start: track.start,
+        params: track.params,
+        ...(track.push ? { push: track.push } : {}),
+        ...(track.passage ? { hoopId: track.passage.from.hoop.id } : {}),
+    };
+}
+
 /**
  * Closes the track's current segment at `now` and opens a new one from `state`, moving freely or, when `motion` is
  * given, with that push. Records a phase event when the phase changes (or on the first segment).
@@ -247,16 +274,20 @@ function reopen(
     id: BallId,
     state: BallState,
     now: number,
-    motion: { readonly phase: MotionPhase; readonly push: PushMotion | null } | null = null,
+    motion: {
+        readonly phase: MotionPhase;
+        readonly push: PushMotion | null;
+        readonly passage?: PlayedPassage;
+    } | null = null,
 ): Track {
     const radius = sim.world.ball.radius;
     const phase = motion ? motion.phase : classify(state, radius);
     const push = motion ? motion.push : null;
+    const passage = motion?.passage ?? null;
     const start = phase === "stationary" ? atRest(state.position) : state;
     const params = motionParamsAt(sim.world, start.position, length(horizontal(start.velocity)));
     if (track && now > track.t0) {
-        const closed = { t0: track.t0, t1: now, phase: track.phase, start: track.start, params: track.params };
-        track.segments.push(track.push ? { ...closed, push: track.push } : closed);
+        track.segments.push(closedSegment(track, now));
     }
     if (!track || track.phase !== phase) {
         sim.events.push({ kind: "phase", t: now, ball: id, phase });
@@ -270,6 +301,7 @@ function reopen(
         slipEnd: Infinity,
         params,
         push,
+        passage,
         inert: false,
         segments: [],
     };
@@ -278,9 +310,93 @@ function reopen(
     next.t0 = now;
     next.params = params;
     next.push = push;
+    next.passage = passage;
     next.slipEnd = Infinity;
-    next.duration = push ? pushDuration(start, phase, push, radius) : phaseDuration(start, phase, params);
+    next.duration = passage
+        ? passage.stretch.duration
+        : push
+          ? pushDuration(start, phase, push, radius)
+          : phaseDuration(start, phase, params);
     return next;
+}
+
+/**
+ * Plays the next stretch of `passage` from `state` and opens it as the track's segment: the uniform accelerations that
+ * join its two ends. The ball's true speed at the end is the stretch's, which the next segment starts from.
+ */
+function openStretch(sim: Simulation, track: Track, passage: Passage, state: BallState, now: number): void {
+    const stretch = playPassage(passage, state, sim.world);
+    const t = stretch.duration;
+    const { ball } = stretch;
+    const moved = sub(sub(ball.position, state.position), scale(state.velocity, t));
+    const push: PushMotion = {
+        acceleration: scale(moved, 2 / (t * t)),
+        angularAcceleration: scale(sub(ball.angularVelocity, state.angularVelocity), 1 / t),
+        direction: ZERO,
+    };
+    const R = sim.world.ball.radius;
+    const phase = onTurf(state, R) && onTurf(ball, R) ? "sliding" : "airborne";
+    reopen(sim, track, track.id, state, now, { phase, push, passage: { from: passage, start: state, stretch } });
+}
+
+/** Records the blows dealt in `stretch`, the track's current one or as much of it as was played. */
+function reportStrikes(sim: Simulation, track: Track, stretch: Stretch): void {
+    for (const { after, upright } of stretch.strikes) {
+        const t = track.t0 + after;
+        sim.events.push({ kind: "ball-obstacle", t, ball: track.id, obstacleId: upright, resting: false });
+    }
+}
+
+/**
+ * Where the track's passage has got to at `now`, which may be part-way through its stretch: another ball met it. Reports
+ * its blows so far. Null if the track is in no passage.
+ */
+function passageAt(sim: Simulation, track: Track, now: number): Passage | null {
+    if (!track.passage) {
+        return null;
+    }
+    const { from, start, stretch } = track.passage;
+    const elapsed = now - track.t0;
+    const played = elapsed >= stretch.duration ? stretch : playPassage(from, start, sim.world, elapsed);
+    reportStrikes(sim, track, played);
+    return played.passage;
+}
+
+/**
+ * Opens the ball's motion after something met it at `now`: on through `passage` if it was in one, otherwise free.
+ */
+function carryOn(sim: Simulation, track: Track, passage: Passage | null, state: BallState, now: number): void {
+    if (passage) {
+        openStretch(sim, track, passage, state, now);
+    } else {
+        reopen(sim, track, track.id, state, now);
+    }
+}
+
+/**
+ * Ends the track's passage with the ball at `state`. It may still lean a hair into an upright, or into a ball its
+ * passage pressed it against: they are set exactly apart, as after an impact.
+ */
+function endPassage(sim: Simulation, track: Track, state: BallState, now: number): void {
+    reopen(sim, track, track.id, state, now);
+    const R = sim.world.ball.radius;
+    const pressed = sim.tracks.filter(
+        (t) =>
+            t !== track &&
+            !t.inert &&
+            t.passage === null &&
+            2 * R - length(sub(stateAt(t, now).position, state.position)) > CONTACT_TOLERANCE,
+    );
+    release(sim, pressed, now);
+    const group = [track, ...pressed];
+    const states = Object.fromEntries(group.map((t) => [t.id, stateAt(t, now)])) as BallStates;
+    const { balls } = handover(states, R, sim.obstacles);
+    for (const t of group) {
+        const placed = balls[t.id] as BallState;
+        if (length(sub(placed.position, (states[t.id] as BallState).position)) > 0) {
+            reopen(sim, t, t.id, placed, now);
+        }
+    }
 }
 
 function coupledPair(sim: Simulation, a: Track, b: Track): boolean {
@@ -344,7 +460,12 @@ function restingComponent(sim: Simulation, seeds: readonly Track[], now: number)
         const a = tracks[i] as Track;
         const sa = stateAt(a, now);
         for (const b of sim.tracks) {
-            if (b === a || b.inert || contacts.some((c) => !c.fixed && tracks[c.b] === a && tracks[c.a] === b)) {
+            if (
+                b === a ||
+                b.inert ||
+                b.passage ||
+                contacts.some((c) => !c.fixed && tracks[c.b] === a && tracks[c.a] === b)
+            ) {
                 continue;
             }
             const sb = stateAt(b, now);
@@ -705,6 +826,28 @@ function contactNow(
     return closing >= -RESTING_SPEED && driven > ACCELERATION_EPSILON;
 }
 
+/**
+ * Lands the ball, at `s`, on the turf's bed (impact/landing.ts), hands `then` the ball as it leaves, and records the
+ * landing.
+ */
+function landBall(sim: Simulation, track: Track, s: BallState, now: number, then: (ball: BallState) => void): void {
+    const { world } = sim;
+    const touchdown = { ...s, position: vec3(s.position.x, s.position.y, world.ball.radius) };
+    const law = bedLawOf(world.lawn.surfaceAt(touchdown.position));
+    const landing = land(touchdown, world.ball, world.gravity, law);
+    then(landing.state);
+    sim.events.push({ kind: "landing", t: now, ball: track.id });
+    if (landing.outcome === "capped") {
+        sim.events.push({ kind: "landing-cap", t: now, ball: track.id });
+    }
+    sim.landings?.({ t: now, ball: track.id, before: touchdown, landing });
+}
+
+/** The hoop `obstacle` is an upright of, or null for the peg. */
+function hoopOf(sim: Simulation, obstacle: Cylinder): Hoop | null {
+    return sim.world.hoops[Math.floor(sim.obstacles.indexOf(obstacle) / 2)] ?? null;
+}
+
 function findNextEvent(sim: Simulation, now: number): Candidate | null {
     const { world, obstacles } = sim;
     const R = world.ball.radius;
@@ -725,6 +868,10 @@ function findNextEvent(sim: Simulation, now: number): Candidate | null {
 
     for (const track of live) {
         const end = track.t0 + track.duration;
+        if (track.passage) {
+            best = earlier(best, { time: end, kind: "passage", track });
+            continue;
+        }
         // Landings are gathered last (below): simultaneous impulses go ball–ball, then obstacles, then landings.
         if (moving(track) && Number.isFinite(end) && track.phase !== "airborne") {
             best = earlier(best, { time: end, kind: track.push ? "regroup" : "transition", track });
@@ -757,6 +904,13 @@ function findNextEvent(sim: Simulation, now: number): Candidate | null {
             const offset = sub(sa.position, sb.position);
             const relative = sub(sa.velocity, sb.velocity);
             const closing = approachSpeed(offset, relative);
+            if ((a.passage || b.passage) && isTouching(offset, 2 * R)) {
+                // Judged again at the passage's next stretch: a push builds up closing speed there, and strikes.
+                if (closing > RESTING_SPEED) {
+                    best = earlier(best, { time: now, kind: "ball-ball", a, b });
+                }
+                continue;
+            }
             const driven = contactNow(
                 scale(offset, -1),
                 accelerationOf(a, sa),
@@ -779,6 +933,9 @@ function findNextEvent(sim: Simulation, now: number): Candidate | null {
         const s = states.get(track) as BallState;
         const horizon = (ends.get(track) as number) - now;
         for (const obstacle of obstacles) {
+            if (track.passage && hoopOf(sim, obstacle) === track.passage.from.hoop) {
+                continue;
+            }
             const distance = R + obstacle.radius;
             // A vertical cylinder: measured on the horizontal projection, at any height.
             const offset = horizontal(sub(p.c0, obstacle.centre));
@@ -815,7 +972,7 @@ function findNextEvent(sim: Simulation, now: number): Candidate | null {
     }
     for (const track of live) {
         const end = track.t0 + track.duration;
-        if (track.phase === "airborne" && Number.isFinite(end)) {
+        if (track.phase === "airborne" && !track.passage && Number.isFinite(end)) {
             best = earlier(best, { time: end, kind: "landing", track });
         }
     }
@@ -882,16 +1039,19 @@ export function simulateFreeMotion(
                 const sa = stateAt(a, now);
                 const sb = stateAt(b, now);
                 const resting =
+                    !a.passage &&
+                    !b.passage &&
                     approachSpeed(sub(sa.position, sb.position), sub(sa.velocity, sb.velocity)) <= RESTING_SPEED;
                 sim.events.push({ kind: "ball-ball", t: now, balls: [a.id, b.id], resting });
                 if (resting) {
                     settle(sim, [a, b], now);
                 } else {
+                    const passages = [passageAt(sim, a, now), passageAt(sim, b, now)] as const;
                     release(sim, [a, b], now);
                     // A ball driven into the turf reopens falling at its surface, so it lands next, at this instant.
                     const [na, nb] = resolveBallBall(sa, sb, world.ball, world.ballBall);
-                    reopen(sim, a, a.id, na, now);
-                    reopen(sim, b, b.id, nb, now);
+                    carryOn(sim, a, passages[0], na, now);
+                    carryOn(sim, b, passages[1], nb, now);
                 }
                 break;
             }
@@ -900,6 +1060,14 @@ export function simulateFreeMotion(
                 const s = stateAt(track, now);
                 const offset = horizontal(sub(s.position, obstacle.centre));
                 const resting = approachSpeed(offset, s.velocity) <= RESTING_SPEED;
+                const hoop = hoopOf(sim, obstacle);
+                const passage = resting || hoop === null ? null : startPassage(hoop);
+                if (passage) {
+                    // Its first stretch reports this blow.
+                    release(sim, [track], now);
+                    openStretch(sim, track, passage, s, now);
+                    break;
+                }
                 sim.events.push({ kind: "ball-obstacle", t: now, ball: track.id, obstacleId: obstacle.id, resting });
                 if (resting) {
                     settle(sim, [track], now);
@@ -907,6 +1075,20 @@ export function simulateFreeMotion(
                     release(sim, [track], now);
                     const bounced = resolveBallCylinder(s, obstacle.centre, world.ball, obstacle.material, sim.turf);
                     reopen(sim, track, track.id, bounced, now);
+                }
+                break;
+            }
+            case "passage": {
+                const { track } = next;
+                const { stretch } = track.passage as PlayedPassage;
+                const { ball, passage, touchdown, over } = stretch;
+                reportStrikes(sim, track, stretch);
+                if (over) {
+                    endPassage(sim, track, ball, now);
+                } else if (touchdown) {
+                    landBall(sim, track, ball, now, (left) => openStretch(sim, track, passage, left, now));
+                } else {
+                    openStretch(sim, track, passage, ball, now);
                 }
                 break;
             }
@@ -926,16 +1108,7 @@ export function simulateFreeMotion(
                 const previous = couplingsOf(sim, group);
                 const s = stateAt(track, now);
                 release(sim, group, now);
-                const R = world.ball.radius;
-                const touchdown = { ...s, position: vec3(s.position.x, s.position.y, R) };
-                const law = bedLawOf(world.lawn.surfaceAt(touchdown.position));
-                const landing = land(touchdown, world.ball, world.gravity, law);
-                reopen(sim, track, track.id, landing.state, now);
-                sim.events.push({ kind: "landing", t: now, ball: track.id });
-                if (landing.outcome === "capped") {
-                    sim.events.push({ kind: "landing-cap", t: now, ball: track.id });
-                }
-                sim.landings?.({ t: now, ball: track.id, before: touchdown, landing });
+                landBall(sim, track, s, now, (ball) => reopen(sim, track, track.id, ball, now));
                 if (previous.length > 0) {
                     settle(sim, group, now, previous);
                 }
@@ -947,8 +1120,7 @@ export function simulateFreeMotion(
     const segments: Partial<Record<BallId, readonly Segment[]>> = {};
     const rest: Partial<Record<BallId, Vec3>> = {};
     for (const track of sim.tracks) {
-        const closed = { t0: track.t0, t1: now, phase: track.phase, start: track.start, params: track.params };
-        track.segments.push(track.push ? { ...closed, push: track.push } : closed);
+        track.segments.push(closedSegment(track, now));
         segments[track.id] = track.segments;
         rest[track.id] = stateAt(track, now).position;
     }

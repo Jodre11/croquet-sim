@@ -9,6 +9,7 @@ import {
     contactReference,
     courtReference,
     frictionReference,
+    hoopReference,
     lawnReference,
     lawsReference,
 } from "../reference/index";
@@ -172,6 +173,14 @@ export function validateWorld(world: World): void {
         requirePositive(hoop.uprightRadius, `hoop ${hoop.id} uprightRadius`);
         requirePositive(hoop.crownClearance, `hoop ${hoop.id} crownClearance`);
         requirePositive(hoop.contactTime, `hoop ${hoop.id} contactTime`);
+        if (hoop.make !== undefined) {
+            requirePositive(hoop.make.legDiameter, `hoop ${hoop.id} make.legDiameter`);
+            requirePositive(hoop.make.legLength, `hoop ${hoop.id} make.legLength`);
+            requirePositive(hoop.make.youngModulus, `hoop ${hoop.id} make.youngModulus`);
+            requirePositive(hoop.make.density, `hoop ${hoop.id} make.density`);
+            requirePositive(hoop.make.groundModulus, `hoop ${hoop.id} make.groundModulus`);
+            requirePositive(hoop.make.groundDensity, `hoop ${hoop.id} make.groundDensity`);
+        }
         if (Math.abs(length(hoop.normal) - 1) > 1e-12 || hoop.normal.z !== 0) {
             throw new RangeError(`hoop ${hoop.id} normal must be a horizontal unit vector`);
         }
@@ -240,6 +249,14 @@ export function defaultWorld(lawnSpeedSeconds: number = lawnReference.defaultSpe
             uprightRadius,
             crownClearance: courtReference.crownClearance.value,
             contactTime: contactReference.ballObstacleContactTime.value,
+            make: {
+                legDiameter: hoopReference.legDiameter.value,
+                legLength: hoopReference.legLength.value,
+                youngModulus: hoopReference.youngModulus.value,
+                density: hoopReference.density.value,
+                groundModulus: hoopReference.groundModulus.value,
+                groundDensity: hoopReference.groundDensity.value,
+            },
         })),
         peg: {
             id: "peg",

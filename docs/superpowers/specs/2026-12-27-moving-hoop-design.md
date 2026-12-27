@@ -4,7 +4,8 @@
 The user's account is the outcome to meet: from about 2 m a hard hit without top stuns in the hoop and stops dead unless
 it is dead centre; with top the ball may bounce back and still run the hoop as the spin takes over.
 
-**Status.** Evidence gathered on engine 0.72.1; nothing in the engine has changed yet.
+**Status.** Built in engine 0.73.0 (`src/engine/movingHoop.ts`). §1 and §2 are the evidence on 0.72.1; §5 is what was
+built and how it compares.
 
 ## 1. What is wrong now
 
@@ -61,8 +62,8 @@ the worn track may explain; that is not shown.
    uprights in small steps until it is clear, as `impact/landing.ts` does for a landing, and hands the ball back.
 2. **Each upright is a rod in turf,** reduced to the few modes that matter so that the viewer stays quick. The reduced
    rod must match the full one's bounce and the tables above.
-3. **Hoops carry their own make and setting:** leg, metal, friction and the ground's stiffness, so that hoops can later
-   be set firm or loose.
+3. **Hoops carry their own make and setting:** leg, metal and the ground's stiffness, so that hoops can later be set
+   firm or loose. Friction stays the world's, one figure for every hoop.
 4. **Nothing is scripted for spin.** Topspin must help only through its grip on the turf and the uprights.
 
 ## 4. Checks
@@ -71,11 +72,49 @@ the worn track may explain; that is not shown.
 - From 2 m, hard: without top the ball stuns off centre; with top more of the same aims run.
 - Strokes that meet no hoop stay bit-identical (`tests/lab/playPin.test.ts`), and energy is never gained.
 
-## 5. Assumptions and open points
+## 5. As built (engine 0.73.0)
 
-- The default ground and friction are not settled. The 2014 results are published as a spreadsheet with every run, which
-  would settle them better than the report's summary.
-- Other balls near the hoop during a passage: the first version may keep today's rigid hoop when a second ball is in
-  the jaws.
-- The peg, and a hoop met while the mallet is still on the ball, stay rigid for now.
-- Spin off the mallet is the next piece of work, not part of this one.
+**The ground.** The 2014 results spreadsheet (https://www.croquet.org.uk/infra/HoopTestsResults-2014-04.xlsx, fetched
+2026-12-27, SHA-256 `07d65727d7ef306c54cb1ab79c53a72313fe943bb2dfdeb128db8709723d7b12`) gives every run. Straight shots
+at the six steel hoops, unpainted and without lead weights, the range of the hoops' means against the engine's mean of
+five aims 0.6 mm apart, cm past the hoop:
+
+| Offset | Real, means of the hoops | Engine, 10 MPa | Engine, 3 MPa |
+|---|---|---|---|
+| 1.6 mm | 473 to 758 | 637 | 641 |
+| 3.4 mm | 338 to 655 | 522 | 536 |
+| 6 mm | 135 to 353 | 229 | 365 |
+| 9 mm | 29 to 188 | 8 | 125 |
+| 12.4 mm | 0 to 36 | 0 | 6 |
+
+Friction keeps its sourced 0.3, and the ground is the one fitted figure. 10 MPa was chosen of 3, 5, 10 and 20: at that
+friction it has the smallest rms error against the hoops' means (48 cm; 65 at 3 MPa). Painted uprights ran further than
+bare ones (335 against 166 cm at 9 mm), which a lower friction gives.
+
+**Where it falls short.** At 9 mm real hoops let more through. The 2013 ramp runs, with heavy topspin, go much further
+than the engine's: 483, 350 and 215 cm at 5, 10 and 12 mm, against 235, 21 and 0. 3 MPa halves the gap at 5 mm but does
+not close it, and it lets hard shots without top run from 15 mm off, which the user's account rules out. The ramp's
+worn track and damp ground may explain it; that is not shown.
+
+**With and without top,** a hoop set 1/8 in wide, aims 1 to 19 mm off centre in 1.5 mm steps:
+
+| Shot | Without top | Fully rolling |
+|---|---|---|
+| From 0.3 m at 4 m/s | runs to 10 mm, then stops at the hoop to 16 mm | runs to 13 mm |
+| From 0.3 m at 7 m/s | runs to 11.5 mm, then stops at the hoop to 14.5 mm | runs to 16 mm |
+| From 2 m at 4 or 7 m/s | runs to 11.5 and 13 mm | the same |
+
+From 2 m the turf has rolled the ball by the time it arrives, whatever it started with, so the difference the user
+describes there needs top beyond full roll, off the mallet. That is the next piece of work.
+
+**Numerical settings.** Twice the modes, half the node spacing or half the time step move the means above by at most
+14 cm. A passage costs 10 to 90 ms.
+
+## 6. Assumptions
+
+- Two balls in the jaws each meet their own copy of the uprights' swing; a ball pushed slowly against one in a passage
+  is played as small blows, 0.5 ms apart.
+- The peg, and a hoop met while the mallet is still on the ball, stay rigid.
+- An upright is met at the height of a ball on the turf, however high the ball is, and the two uprights swing apart from
+  one another.
+- A landing inside a passage takes no time, as everywhere in free motion.
