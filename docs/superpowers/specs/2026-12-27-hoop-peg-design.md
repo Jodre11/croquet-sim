@@ -12,7 +12,8 @@ viewer played every stroke on an open lawn, so no stroke could be tried at eithe
 Nothing was added to the engine. The lab gains one input, `StrokeExtras.goal`, for any stroke:
 
 - `kind`: a hoop or the peg.
-- `ahead`: how far on along the aim it stands, 0.4 m or more. Closer, the user says, "the swing is blocked by the hoop".
+- `ahead`: how far on along the aim it stands. Closer than about 0.4 m, the user says, "the swing is blocked by the
+  hoop", and it takes the glancing shot (2026-12-27-glancing-shot-design.md).
 - `across`: how far off the aim it stands.
 - `turn`: how far off straight the hoop is. Turning it keeps the ball as far clear of the near wire.
 
@@ -52,5 +53,3 @@ reaches 0.6 to 0.7 m, and so a hoop 40 cm on. The viewer says so, but does not p
   rigid wires only.
 - **The mallet striking the hoop** is not played, nor a jumped ball striking its top, the engine's hoop being two wires.
   The viewer says where either happens.
-- **The glancing shot** needs a ball nearer the hoop than 40 cm: "the mallet is driven towards the ground and glances the
-  striker's ball. Sort of cutting it forwards" (the user). It is the next piece of work.

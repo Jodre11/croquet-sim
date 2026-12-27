@@ -5,7 +5,7 @@
 import type { World } from "../engine/types";
 import { clearing, type Goal } from "./goal";
 import type { ShotStart } from "./jump";
-import { canonicalPower, textBook } from "./play";
+import { canonicalPower, swingMakeOf, textBook } from "./play";
 import { topspinStart } from "./topspin";
 
 const DEG = Math.PI / 180;
@@ -27,6 +27,26 @@ export function angledHoopStart(world: World): ShotStart {
 /** A straight peel: a drive sending the croqueted ball through a hoop half a metre on. */
 export function peelStart(world: World): ShotStart {
     return { plan: textBook("drive"), extras: { goal: straight("hoop", 0.5) }, power: canonicalPower("drive", world) };
+}
+
+/**
+ * A glancing shot at a hoop 15 cm on, too near for a swing: "the mallet is driven towards the ground and glances the
+ * striker's ball. Sort of cutting it forwards" (the user). The mallet leans on and the hands dip as the ball is met, so
+ * that it stops in the turf where the ball lay. The account gives no numbers: every one here is an assumption
+ * (docs/superpowers/specs/2026-12-27-glancing-shot-design.md).
+ */
+export function glanceStart(): ShotStart {
+    return {
+        plan: { ...textBook("single-ball"), lean: 20 * DEG },
+        extras: {
+            goal: straight("hoop", 0.15),
+            up: 0.012,
+            jab: 0.006,
+            dip: -0.005,
+            make: { ...swingMakeOf("single-ball"), dipTime: 0.03 },
+        },
+        power: 0.3,
+    };
 }
 
 /** The peg, hit from 5 m. */

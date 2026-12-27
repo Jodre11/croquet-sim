@@ -33,7 +33,7 @@ export {
     type Goal,
     type Post,
 } from "./goal";
-export { angledHoopStart, hoopStart, peelStart, pegStart } from "./hoop";
+export { angledHoopStart, glanceStart, hoopStart, peelStart, pegStart } from "./hoop";
 export { bombardStart, cornerCannonStart, waferStart } from "./cannon";
 export {
     BOMBARD_LEAST,
