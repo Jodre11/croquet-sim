@@ -47,7 +47,7 @@ for (const roll of ROLLS) {
         power: 1,
         lawn: 13,
         extras: {},
-        grip: { source: "player", firmness: defaultProfile.shape["single-ball"].holdFirmness },
+        firmness: defaultProfile.shape["single-ball"].holdFirmness,
         target: roll.U,
     });
     if (framed.rejected !== null) console.log(`${roll.name} not clean: ${JSON.stringify(framed.rejected)}`);

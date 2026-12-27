@@ -72,6 +72,24 @@ fieldset.panel label {
     font-size: 0.9rem;
 }
 
+fieldset.panel label.tick {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+}
+
+fieldset.panel h2 {
+    margin: 12px 0 2px;
+    font-size: 0.9rem;
+    color: var(--muted);
+}
+
+fieldset.panel summary {
+    margin-top: 10px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
 .input input[type="range"] {
     width: 100%;
 }

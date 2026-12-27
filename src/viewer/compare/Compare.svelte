@@ -244,7 +244,7 @@
                 power: 1,
                 lawn,
                 extras: base.extras,
-                grip: { source: "player", firmness: defaultProfile.shape[type].holdFirmness },
+                firmness: defaultProfile.shape[type].holdFirmness,
                 target: U,
             });
             if (result === "superseded") return;

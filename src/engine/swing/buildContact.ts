@@ -141,11 +141,12 @@ export const PRESS_REF_SPEED = 1.2;
 
 /**
  * The contact speed (m/s) at or above which a preset's handReach is travelled whole (soft follow-through design §2.2),
- * null where the preset has no reach: each roll text book's canonical contactSpeed (scripts/scratchReachRef.ts,
- * 2026-11-20: 3.000 m/s each, the half roll's an ulp under, the pass roll's too at 36°, 2026-12-26), rounded down to
- * 1e-3 m/s, so the canonical strokes keep their reach to the bit. Below it the reach scales with the contact speed: a softer stroke is the same stroke played
- * slower ("If you're not hitting the ball hard, you don't need to follow through or push through", the user,
- * 2026-11-20). The linear scale is an assumption.
+ * null where the preset has no reach (a shot that gives one takes PUSH_REF_SPEED): each roll text book's canonical
+ * contactSpeed (scripts/scratchReachRef.ts, 2026-11-20: 3.000 m/s each, the half roll's an ulp under, the pass
+ * roll's too at 36°, 2026-12-26), rounded down to 1e-3 m/s, so the canonical strokes keep their reach to the bit.
+ * Below it the reach scales with the contact speed: a softer stroke is the same stroke played slower ("If you're not
+ * hitting the ball hard, you don't need to follow through or push through", the user, 2026-11-20). The linear scale is
+ * an assumption.
  */
 export const REACH_REF_SPEED: Readonly<Record<StrokeType, number | null>> = {
     "single-ball": null,
@@ -156,6 +157,9 @@ export const REACH_REF_SPEED: Readonly<Record<StrokeType, number | null>> = {
     "full-roll": 3,
     "pass-roll": 2.999,
 };
+
+/** REACH_REF_SPEED for a push given to a stroke whose preset has none: the rolls' (set-up chain design §4). */
+const PUSH_REF_SPEED = 2.999;
 
 function fail(message: string): never {
     throw new RangeError(message);
@@ -982,8 +986,8 @@ export function planStroke(setup: ShotSetup, world: World): StrokePlan {
     // Soft follow-through design §2.2: below REACH_REF_SPEED the push travels less, in proportion to the contact speed.
     // The reach given, the shot's or the preset's, is the reach at full pace. The low point keeps it, as the
     // downswing's arrival was planned with it.
-    const reachRef = REACH_REF_SPEED[type];
     const fullReach = stroke.handReach ?? push.handReach;
+    const reachRef = REACH_REF_SPEED[type] ?? (fullReach > 0 ? PUSH_REF_SPEED : null);
     const handReach = reachRef === null ? fullReach : fullReach * Math.min(1, contactSpeed / reachRef);
     const low = lowPointOf(setup, pose) ?? (handReach === fullReach ? undefined : push.handArcLow * fullReach);
     // Steps 3 and 4, the arc expressed from the start, L before contact.

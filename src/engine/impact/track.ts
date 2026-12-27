@@ -2676,6 +2676,8 @@ export interface GripState {
      * and from the face. They press no more (pushIntent), whatever the face touches after it.
      */
     letGo: boolean;
+    /** Whether the arms have taken up their share of the push's brace (bracedShare), once, as the ball is met. */
+    braced: boolean;
     topChain: ArmChain | null;
     bottomChain: ArmChain | null;
     departedAt: number | null;
@@ -2698,6 +2700,7 @@ export function newGripState(): GripState {
         striker: null,
         onBall: false,
         letGo: false,
+        braced: false,
         topChain: null,
         bottomChain: null,
         departedAt: null,
@@ -2867,6 +2870,34 @@ function holdChain(
 }
 
 /**
+ * How early (s) a push begun before the strike has the arms braced with the whole of it as the ball is met: the full and
+ * pass rolls' 10 ms (DEFAULT_TIMING).
+ */
+const BRACE_LEAD = 0.01;
+
+/**
+ * The share of the push the arms already bear as the ball is met (set-up chain design §5): none for a push begun with
+ * the strike or after it, which builds up through the arms, all of it for one begun BRACE_LEAD before, and in proportion
+ * between (assumption). Until engine 0.72.0 it was all or none by whether the ball was met a step before the planned
+ * contact, so that strokes a hair apart could differ by 5 % in ratio.
+ */
+function bracedShare(track: PreparedTrack): number {
+    return Math.min(1, Math.max(0, (track.coupling.relaxAt - track.arc.handStart) / BRACE_LEAD));
+}
+
+/** `held` with its rest moved to bear `share` (N) more, as holdChain would have set it. */
+function braceChain(chain: HandChain, held: ArmChain, share: Vec3): ArmChain {
+    const by = holdChain(chain, ZERO, ZERO, share, ZERO, 0);
+    const moved = (m: ChainMass, d: ChainMass): ChainMass => ({ ...m, position: add(m.position, d.position) });
+    return {
+        forearm: moved(held.forearm, by.forearm),
+        hand: moved(held.hand, by.hand),
+        fingers: moved(held.fingers, by.fingers),
+        preload: add(held.preload, by.preload),
+    };
+}
+
+/**
  * The push intent at time t (primed push design, amendment 1, 2026-11-18, the user's ruling "Press while on the ball"):
  * through the push, until the pendulum phase starts, the hands press along aim at the arm's push, P = F_push·aim, while
  * the striker's face–ball pair was closed at the start of the step. Null where it is nil: off the ball (before the
@@ -2971,6 +3002,8 @@ interface CarryStep {
     readonly dip: Vec3;
     readonly bottom: Vec3;
     readonly whole: Vec3;
+    /** The push intent's part of the top and bottom hands' shares (N); null where it is nil. */
+    readonly press: { readonly top: Vec3; readonly bottom: Vec3 } | null;
     /** True inside a check (inCheck), where the bottom hand flexes in full whatever its guideEffort. */
     readonly checking: boolean;
     /** The feed-forward's twist about the shaft (N·m). */
@@ -3080,9 +3113,26 @@ function carryLoad(
     const topAnchor = grip.topOffset === null ? topAt : add(topAt, rotate(q, grip.topOffset));
     const bottomAnchor = grip.bottomOffset === null ? bottomAt : add(bottomAt, rotate(q, grip.bottomOffset));
     if (grip.topChain === null) {
-        grip.topChain = holdChain(chain, topAnchor, topVelocity, topFed, step.topAcceleration, g);
+        // A ball already met brings its push with it: the arms start with their braced share of it, no more.
+        const unbraced = step.press === null ? 0 : 1 - bracedShare(track);
+        const start = (fed: Vec3, press: Vec3, by: number): Vec3 =>
+            unbraced > 0 ? sub(fed, scale(press, unbraced * by)) : fed;
+        const topStart = start(topFed, step.press?.top ?? ZERO, topGrip);
+        grip.topChain = holdChain(chain, topAnchor, topVelocity, topStart, step.topAcceleration, g);
         if (!opened) {
-            grip.bottomChain = holdChain(chain, bottomAnchor, bottomVelocity, bottomFed, step.bottomAcceleration, g);
+            const bottomStart = start(bottomFed, step.press?.bottom ?? ZERO, hands.bottomGrip);
+            grip.bottomChain = holdChain(chain, bottomAnchor, bottomVelocity, bottomStart, step.bottomAcceleration, g);
+        }
+        grip.braced = step.press !== null;
+    } else if (!grip.braced && step.press !== null) {
+        grip.braced = true;
+        const braced = bracedShare(track);
+        if (braced > 0) {
+            grip.topChain = braceChain(chain, grip.topChain, scale(step.press.top, braced * topGrip));
+            if (grip.bottomChain !== null) {
+                const share = scale(step.press.bottom, braced * hands.bottomGrip);
+                grip.bottomChain = braceChain(chain, grip.bottomChain, share);
+            }
         }
     }
     // Each arm's flex drives its chain's forearm, feeding it its share and the chain's own m·a and weight in full, so
@@ -3397,6 +3447,13 @@ export function handLoad(
         dip,
         bottom: bottomShare,
         whole: fed,
+        press:
+            intent === null
+                ? null
+                : {
+                      top: sub(intent, scale(across(intent, s), a / (a - b))),
+                      bottom: scale(across(intent, s), a / (a - b)),
+                  },
         checking,
         twist: twistShare,
         pitchInertia: body.inertia.y + body.mass * a * a,

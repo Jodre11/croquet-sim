@@ -1,92 +1,164 @@
 <!--
-    The inputs, the shot's one set (user ruling 2026-11-23): power, lawn and split; then (side-on viewer spec §2;
-    hands-from-lean design §5.1) lean, feet, push length, after contact and push window, each continuous over the playable range with the picked type's graded values as ticks; then each hand's
-    grip tension, the follow-through, the jab and the strike's height on the face, from the type's defaults.
+    The inputs in the player's order (set-up chain design §2): the aim; the set-up, each step setting the usual value and
+    the span of those after it, and moving one resetting them; then the swing, in the order it happens.
 -->
 <script lang="ts">
-    import type { MapPlan } from "../lab/index";
-    import type { StrokeExtras } from "../lab/play";
-    import { EXTRA_SPANS, INPUTS, RUSH_SPANS, clampTo, type ExtraValues, type Input, type Span } from "./spans";
+    import { CUT_MOST, RUSH_LEAST } from "../lab/index";
+    import {
+        SET_UP_STEPS,
+        SWING_SPANS,
+        stepSpan,
+        usualSwing,
+        type Aim,
+        type OwnShot,
+        type SetUpStep,
+        type Stroke,
+        type SwingSetting,
+    } from "../lab/setUp";
+    import Slider from "./Slider.svelte";
+    import { BALLS, ballsOf, withBalls, type Balls } from "./balls";
 
     interface Props {
-        plan: MapPlan;
-        spans: Readonly<Record<Input, Span>> | null;
-        extras: StrokeExtras;
-        defaults: ExtraValues;
-        power: number;
+        own: OwnShot;
+        stroke: Stroke;
         lawn: number;
-        onchange: (plan: MapPlan) => void;
-        onextras: (extras: StrokeExtras) => void;
-        onpower: (power: number) => void;
+        onaim: (aim: Aim) => void;
+        onstep: (step: SetUpStep, value: number) => void;
+        onswing: (setting: SwingSetting, value: number) => void;
         onlawn: (lawn: number) => void;
     }
-    let { plan, spans, extras, defaults, power, lawn, onchange, onextras, onpower, onlawn }: Props = $props();
+    let { own, stroke, lawn, onaim, onstep, onswing, onlawn }: Props = $props();
 
-    const POWER = { least: 0.2, most: 2 };
     const LAWNS = [6, 10, 14];
     const DEG = Math.PI / 180;
-    /** The widest split offered, a take-off that barely moves the croqueted ball, and the slider's step. */
+    /** The widest split offered: a take-off that barely moves the croqueted ball. */
     const SPLIT_MOST = 89 * DEG;
-    const SPLIT_STEP = 0.5 * DEG;
+    /** The furthest (m) a ball to rush is offered. */
+    const RUSH_MOST = 10;
 
-    type Extra = keyof ExtraValues;
-    const EXTRAS = Object.keys(EXTRA_SPANS) as Extra[];
-    const EXTRA_NAMES: Record<Extra, string> = {
-        gripTension: "Top hand's grip",
-        bottomGrip: "Bottom hand's grip",
-        followThrough: "Follow-through",
-        jab: "Jab",
-        up: "Struck above the face's centre",
-    };
-    const extraShown = (extra: Extra, value: number): string =>
-        extra === "followThrough"
-            ? `${(value * 1000).toFixed(0)} ms`
-            : extra === "jab" || extra === "up"
-              ? `${(value * 1000).toFixed(1)} mm`
-              : value.toFixed(2);
+    const degrees = (value: number): string => `${(value / DEG).toFixed(1)}°`;
+    const mm = (value: number): string => `${(value * 1000).toFixed(1)} mm`;
+    const ms = (value: number): string => `${(value * 1000).toFixed(0)} ms`;
+    const share = (value: number): string => `${(value * 100).toFixed(0)}%`;
+    /** `value` with the word for its side, or `none` where it shows as nothing. */
+    const sided = (value: number, show: (value: number) => string, more: string, less: string, none: string): string =>
+        show(Math.abs(value)) === show(0) ? none : `${show(Math.abs(value))} ${value > 0 ? more : less}`;
 
-    const RUSH = ["ahead", "cut"] as const;
-    const RUSH_NAMES = { ahead: "Other ball ahead", cut: "Cut" } as const;
-    const rushShown = (key: (typeof RUSH)[number], value: number): string =>
-        key === "ahead"
-            ? `${value.toFixed(2)} m`
-            : `${Math.abs(value / DEG).toFixed(0)}°${Math.abs(value) < DEG / 2 ? "" : value > 0 ? " left" : " right"}`;
+    const STEPS: Record<SetUpStep, { name: string; shown: (value: number) => string }> = {
+        top: { name: "Top hand", shown: (v) => `${(v * 100).toFixed(1)} cm above the head` },
+        bottom: { name: "Bottom hand", shown: (v) => `${(v * 100).toFixed(1)} cm above the head` },
+        lean: { name: "Lean", shown: (v) => sided(v, degrees, "forward", "back", "upright") },
+        feet: { name: "Feet", shown: (v) => sided(v, (x) => ms(x).replace("ms", "mm"), "forward", "back", "usual") },
+        up: { name: "Ball met", shown: (v) => sided(v, mm, "above centre", "below centre", "at the face's centre") },
+    };
 
-    const NAMES: Record<Input, string> = {
-        lean: "Lean",
-        feet: "Feet",
-        handReach: "Push length",
-        drive: "After contact",
-        window: "Push window",
-    };
-    /** Each input's shown unit: the factor from its model unit, the unit's name and the digits shown. */
-    const SHOWN: Record<Input, { factor: number; unit: string; digits: number }> = {
-        lean: { factor: 180 / Math.PI, unit: "°", digits: 1 },
-        feet: { factor: 1000, unit: " mm", digits: 0 },
-        handReach: { factor: 1000, unit: " mm", digits: 0 },
-        drive: { factor: 1, unit: "", digits: 2 },
-        window: { factor: 1000, unit: " ms", digits: 0 },
-    };
-    const shown = (input: Input, value: number): string =>
-        `${(value * SHOWN[input].factor).toFixed(SHOWN[input].digits)}${SHOWN[input].unit}`;
-    const describe = (input: Input, value: number): string =>
-        input === "drive" ? (value < 0 ? "brake" : value > 0 ? "accelerate" : "natural") : "";
+    interface Shown {
+        readonly key: SwingSetting;
+        readonly name: string;
+        readonly shown: (value: number) => string;
+    }
+    const onTime = (value: number): string => sided(value, ms, "late", "early", "on time");
+    const SWING: readonly { readonly title: string; readonly settings: readonly Shown[] }[] = [
+        {
+            title: "Grip",
+            settings: [
+                { key: "gripTension", name: "Top hand's grip", shown: share },
+                { key: "bottomGrip", name: "Bottom hand's grip", shown: share },
+                { key: "firmness", name: "Lean held at the strike", shown: share },
+            ],
+        },
+        {
+            title: "Back and down",
+            settings: [
+                { key: "power", name: "Strength", shown: (v) => v.toFixed(3) },
+                { key: "carry", name: "Carried by the hands", shown: share },
+                { key: "leanHeld", name: "Lean held on the way down", shown: share },
+            ],
+        },
+        {
+            title: "Through the ball",
+            settings: [
+                { key: "drive", name: "Push or brake", shown: (v) => sided(v, share, "push", "brake", "neither") },
+                { key: "handReach", name: "Push length", shown: (v) => `${(v * 1000).toFixed(0)} mm` },
+                { key: "window", name: "Push lasts", shown: ms },
+                { key: "onset", name: "Push starts", shown: onTime },
+                { key: "jab", name: "Jab", shown: mm },
+            ],
+        },
+        {
+            title: "Finish",
+            settings: [
+                { key: "followThrough", name: "Follow-through", shown: ms },
+                { key: "stopping", name: "Mallet stopped", shown: (v) => (v < 0.05 ? "no" : `in ${ms(1 / v)}`) },
+            ],
+        },
+    ];
+    const FINE: readonly Shown[] = [
+        { key: "speedGain", name: "Swing's share of the push or brake", shown: share },
+        { key: "handGain", name: "Hands' share of the push", shown: share },
+        { key: "holdOn", name: "Hold after the push", shown: ms },
+        { key: "dip", name: "Jab starts", shown: onTime },
+        { key: "dipTime", name: "Jab lasts", shown: ms },
+    ];
+
+    const balls = $derived(ballsOf(own.aim));
+    const usual = $derived(usualSwing(own, stroke.setUp.top, stroke.setUp.bottom));
 </script>
 
+{#snippet setting({ key, name, shown }: Shown)}
+    <Slider
+        {name}
+        value={stroke.swing[key]}
+        {...SWING_SPANS[key]}
+        usual={usual[key]}
+        {shown}
+        onmove={(value) => onswing(key, value)}
+    />
+{/snippet}
+
 <fieldset class="panel">
-    <legend>Inputs</legend>
+    <legend>1. Aim</legend>
     <label class="input">
-        <span>Power: <strong>{power.toFixed(3)}</strong></span>
-        <input
-            type="range"
-            min={POWER.least}
-            max={POWER.most}
-            step="0.005"
-            value={power}
-            aria-valuetext={power.toFixed(3)}
-            oninput={(e) => onpower(Math.min(POWER.most, Math.max(POWER.least, Number(e.currentTarget.value))))}
-        />
+        <span>Balls</span>
+        <select
+            value={balls}
+            data-testid="balls"
+            onchange={(e) => onaim(withBalls(own.aim, e.currentTarget.value as Balls))}
+        >
+            {#each Object.entries(BALLS) as [key, name] (key)}
+                <option value={key}>{name}</option>
+            {/each}
+        </select>
     </label>
+    {#if balls === "croquet"}
+        <Slider
+            name="Split"
+            value={own.aim.split}
+            least={0}
+            most={SPLIT_MOST}
+            shown={degrees}
+            onmove={(split) => onaim({ ...own.aim, split })}
+        />
+    {/if}
+    {#if own.aim.rush !== undefined}
+        {@const rush = own.aim.rush}
+        <Slider
+            name="Other ball ahead"
+            value={rush.ahead}
+            least={RUSH_LEAST}
+            most={RUSH_MOST}
+            shown={(v) => `${v.toFixed(2)} m`}
+            onmove={(ahead) => onaim({ ...own.aim, rush: { ...rush, ahead } })}
+        />
+        <Slider
+            name="Cut"
+            value={rush.cut}
+            least={-CUT_MOST}
+            most={CUT_MOST}
+            shown={(v) => sided(v, degrees, "left", "right", "none")}
+            onmove={(cut) => onaim({ ...own.aim, rush: { ...rush, cut } })}
+        />
+    {/if}
     <label class="input">
         <span>Lawn</span>
         <select value={String(lawn)} onchange={(e) => onlawn(Number(e.currentTarget.value))}>
@@ -95,88 +167,50 @@
             {/each}
         </select>
     </label>
-    <label class="input">
-        <span>Split: <strong>{(plan.split / DEG).toFixed(1)}°</strong></span>
+    <label class="tick">
         <input
-            type="range"
-            min="0"
-            max={SPLIT_MOST}
-            step={SPLIT_STEP}
-            value={plan.split}
-            aria-valuetext={`${(plan.split / DEG).toFixed(1)}°`}
-            oninput={(e) =>
-                onchange({ ...plan, split: Math.min(SPLIT_MOST, Math.max(0, Number(e.currentTarget.value))) })}
+            type="checkbox"
+            checked={own.aim.away ?? false}
+            onchange={(e) => onaim({ ...own.aim, away: e.currentTarget.checked })}
         />
+        Facing away from the aim
     </label>
-    {#if extras.rush !== undefined}
-        {@const rush = extras.rush}
-        {#each RUSH as key (key)}
-            {@const span = RUSH_SPANS[key]}
-            <label class="input">
-                <span>{RUSH_NAMES[key]}: <strong>{rushShown(key, rush[key])}</strong></span>
-                <input
-                    type="range"
-                    min={span.least}
-                    max={span.most}
-                    step={span.step}
-                    value={rush[key]}
-                    aria-valuetext={rushShown(key, rush[key])}
-                    oninput={(e) => {
-                        const value = Math.min(span.most, Math.max(span.least, Number(e.currentTarget.value)));
-                        onextras({ ...extras, rush: { ...rush, [key]: value } });
-                    }}
-                />
-            </label>
+    <label class="tick">
+        <input
+            type="checkbox"
+            checked={own.aim.jump ?? false}
+            onchange={(e) => onaim({ ...own.aim, jump: e.currentTarget.checked })}
+        />
+        Trying to jump the ball
+    </label>
+</fieldset>
+
+<fieldset class="panel" data-testid="set-up">
+    <legend>2. Set-up</legend>
+    <p class="note">Moving one sets everything after it, the swing too, back to usual.</p>
+    {#each SET_UP_STEPS as step (step)}
+        <Slider
+            name={STEPS[step].name}
+            value={stroke.setUp[step]}
+            {...stepSpan(own, stroke, step)}
+            shown={STEPS[step].shown}
+            onmove={(value) => onstep(step, value)}
+        />
+    {/each}
+</fieldset>
+
+<fieldset class="panel" data-testid="swing">
+    <legend>3. Swing</legend>
+    {#each SWING as { title, settings } (title)}
+        <h2>{title}</h2>
+        {#each settings as shown (shown.key)}
+            {@render setting(shown)}
         {/each}
-    {/if}
-    {#if spans === null}
-        <p class="note">Loading the envelope…</p>
-    {:else}
-        {#each INPUTS as input (input)}
-            {@const span = spans[input]}
-            <label class="input">
-                <span>{NAMES[input]}: <strong>{shown(input, plan[input])}</strong> {describe(input, plan[input])}</span>
-                <input
-                    type="range"
-                    min={span.least}
-                    max={span.most}
-                    step={(span.most - span.least) / 200 || 1}
-                    value={plan[input]}
-                    aria-valuetext={`${shown(input, plan[input])} ${describe(input, plan[input])}`.trim()}
-                    disabled={span.most === span.least}
-                    list={`ticks-${input}`}
-                    oninput={(e) => onchange({ ...plan, [input]: clampTo(span, Number(e.currentTarget.value)) })}
-                />
-                <datalist id={`ticks-${input}`}>
-                    {#each span.ticks as tick (tick)}
-                        <option value={tick}></option>
-                    {/each}
-                </datalist>
-            </label>
+    {/each}
+    <details>
+        <summary>Fine tuning</summary>
+        {#each FINE as shown (shown.key)}
+            {@render setting(shown)}
         {/each}
-        {#each EXTRAS as extra (extra)}
-            {@const span = EXTRA_SPANS[extra]}
-            {@const value = extras[extra] ?? defaults[extra]}
-            <label class="input">
-                <span>{EXTRA_NAMES[extra]}: <strong>{extraShown(extra, value)}</strong></span>
-                <input
-                    type="range"
-                    min={span.least}
-                    max={span.most}
-                    step={span.step}
-                    {value}
-                    aria-valuetext={extraShown(extra, value)}
-                    list={`ticks-${extra}`}
-                    oninput={(e) =>
-                        onextras({
-                            ...extras,
-                            [extra]: Math.min(span.most, Math.max(span.least, Number(e.currentTarget.value))),
-                        })}
-                />
-                <datalist id={`ticks-${extra}`}>
-                    <option value={defaults[extra]}></option>
-                </datalist>
-            </label>
-        {/each}
-    {/if}
+    </details>
 </fieldset>

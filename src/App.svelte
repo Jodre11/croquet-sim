@@ -1,21 +1,20 @@
 <!--
     The side-on viewer, the app's first screen (side-on viewer spec §2, decision 10): one set of inputs decides the
-    shot, a stroke's pick only setting their defaults (user ruling 2026-11-23); each change runs in the worker and plays
-    the swing, contact and roll-out side on.
+    shot, a shot's pick only setting them (user ruling 2026-11-23), and each set-up step those after it (set-up chain
+    design); each change runs in the worker and plays the swing, contact and roll-out side on.
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
     import type { FramedPlay } from "./lab/frames";
-    import { nearestGripAt, type BandTable, type GripPlan } from "./lab/judge";
-    import { MAP_TYPES, canonicalPower, openWorld, textBook, type MapPlan, type MapType } from "./lab/index";
-    import type { StrokeExtras } from "./lab/play";
+    import { nearestGripAt, type GripPlan } from "./lab/judge";
+    import { openWorld } from "./lab/index";
+    import { changeAim, changeStep, ownShot, playOf, standing, type OwnShot, type Stroke } from "./lab/setUp";
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
     import { croquetGapAt } from "./lab/canonical";
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
-    import Grip from "./viewer/Grip.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
@@ -23,14 +22,12 @@
     import SideOn from "./viewer/SideOn.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
-    import { loadData, loadTable } from "./viewer/data";
+    import { loadData } from "./viewer/data";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
-    import { stepGrip } from "./viewer/grip";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
     import { SHOTS, shotOf, type Shot } from "./viewer/shots";
-    import { extraDefaults, playableSpans, sameExtras } from "./viewer/spans";
     import { advance } from "./viewer/time";
 
     const RADIUS = openWorld(10).ball.radius;
@@ -41,34 +38,22 @@
     };
 
     let grips = $state<readonly GripPlan[]>([]);
-    let table = $state<BandTable | null>(null);
-    let tables = $state<readonly BandTable[]>([]);
     let loadError = $state("");
 
     let lawn = $state(10);
     /** The screen shown: the viewer, or the comparison mode beside a filmed clip (comparison mode design). */
     let mode = $state<"viewer" | "compare">("viewer");
-    let power = $state(canonicalPower("drive", openWorld(10)));
 
-    let shot = $state.raw<Shot>(shotOf("drive"));
-    const type = $derived<MapType>(shot.type);
-    let plan = $state<MapPlan>(textBook("drive"));
-    /** The inputs beyond the plan the player moved; each absent one is the type's default. */
-    let extras = $state<StrokeExtras>({});
-    let playerGrip = $state<number | null>(null);
-    /** The found hold's firmness and the set-up it was found for: a Run's search. */
-    let foundHold = $state<{
-        plan: MapPlan;
-        extras: StrokeExtras;
-        power: number;
-        lawn: number;
-        firmness: number;
-    } | null>(null);
+    const DRIVE = shotOf("drive");
+    let shot = $state.raw<Shot>(DRIVE);
+    /** The shot picked, on the aim as it stands, and the set-up and swing as the player has them. */
+    let own = $state.raw<OwnShot>(ownShot(DRIVE.type, DRIVE.start(10)));
+    let stroke = $state.raw<Stroke>(ownShot(DRIVE.type, DRIVE.start(10)));
+    const play = $derived(playOf(own, stroke));
 
     let framed = $state<FramedPlay | null>(null);
-    let played = $state<{ firmness: number; searched: boolean } | null>(null);
+    let played = $state<number | null>(null);
     let running = $state(false);
-    let searching = $state(false);
     let runError = $state("");
 
     let t = $state(0);
@@ -76,50 +61,28 @@
     let speed = $state(0.25);
     let slow = $state(true);
 
-    const spans = $derived(
-        table === null || tables.length < MAP_TYPES.length ? null : playableSpans(tables, table, extras),
-    );
-    const typeDefaults = $derived(extraDefaults(type));
     // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
     const SWEPT_SPLIT = (10 * Math.PI) / 180;
-    const nearest = $derived(plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, type, plan, power) : null);
-    // The found hold's firmness while the set-up is the one it was found for (gate ruling 1); null, searched on Run.
-    const foundFirmness = $derived(
-        foundHold !== null &&
-            foundHold.power === power &&
-            foundHold.lawn === lawn &&
-            JSON.stringify(foundHold.plan) === JSON.stringify(plan) &&
-            sameExtras(foundHold.extras, extras, typeDefaults)
-            ? foundHold.firmness
-            : null,
-    );
-    const firmness = $derived(playerGrip ?? foundFirmness);
-    // The grip spans the whole playable range (hands-from-lean design §5.1); the nearest swept plan's is shown beside.
-    const bounds = { least: 0, firmest: 1 };
-    const swept = $derived(
-        nearest !== null && nearest.grip.least !== null && nearest.grip.firmest !== null
-            ? { least: nearest.grip.least, firmest: nearest.grip.firmest }
-            : null,
+    const nearest = $derived(
+        play.plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, play.type, play.plan, play.power) : null,
     );
     const planned = $derived.by((): { path: PathSample[] | null; why: string } => {
         try {
-            return { path: plannedPath(type, plan, power, extras), why: "" };
+            return { path: plannedPath(play.type, play.plan, play.power, play.extras), why: "" };
         } catch (error) {
             return { path: null, why: error instanceof Error ? error.message : String(error) };
         }
     });
-    const runBlocked = $derived(
-        table === null ? "loading" : planned.path === null ? planned.why : running ? "running" : "",
-    );
+    const runBlocked = $derived(planned.path === null ? planned.why : running ? "running" : "");
     /** The furthest ahead (m) a rush's balls are kept on the side-on canvas: further, the stroke would be tiny. */
     const RUSH_REACH = 1.5;
-    const rush = $derived(extras.rush ?? null);
+    const rush = $derived(own.aim.rush ?? null);
     const startBalls = $derived(
-        type === "single-ball"
+        play.type === "single-ball"
             ? [{ x: 0, z: RADIUS }, ...(rush === null ? [] : [{ x: rush.ahead, z: RADIUS }])]
             : [
                   { x: 0, z: RADIUS },
-                  { x: (2 * RADIUS + croquetGapAt(plan.split)) * Math.cos(plan.split), z: RADIUS },
+                  { x: (2 * RADIUS + croquetGapAt(own.aim.split)) * Math.cos(own.aim.split), z: RADIUS },
               ],
     );
     const view: SideView = $derived({
@@ -129,10 +92,10 @@
         balls: startBalls,
         radius: RADIUS,
         head: HEAD,
-        feet: plan.feet,
+        feet: standing(own, stroke),
         ...(rush === null ? {} : { reach: RUSH_REACH }),
     });
-    const departures = $derived(departuresOf(type, plan, framed?.sample.strokeEffort ?? 0));
+    const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
         if (framed !== null && framed.frames.length > 0) {
@@ -160,11 +123,11 @@
     }
     $effect(() => {
         void requests;
-        if (!pending || runBlocked === "loading") {
+        if (!pending) {
             return;
         }
         if (runBlocked !== "" && runBlocked !== "running") {
-            // Blocked (a type's table still loading, say): the planned swing plays, and the Run waits on the block.
+            // Blocked: the planned swing plays, and the Run waits on the block.
             playing = true;
             return;
         }
@@ -180,76 +143,46 @@
     );
     onDestroy(() => runner.dispose());
 
-    /**
-     * A shot's defaults (user ruling 2026-11-23): every input set to its start values, a stroke's being its text book
-     * at its canonical power on the lawn shown, and its preset hold, as the scorecard plays it. The inputs alone
-     * decide the shot from there.
-     */
+    /** A shot's start: every input set to its values on the lawn shown (user ruling 2026-11-23). */
     function pickShot(next: Shot): void {
         shot = next;
-        const start = next.start(lawn);
-        plan = start.plan;
-        extras = start.extras;
-        playerGrip = defaultProfile.shape[next.type].holdFirmness;
-        foundHold = null;
-        power = start.power;
+        own = ownShot(next.type, next.start(lawn));
+        stroke = own;
         replay();
-        void loadTable(next.type).then((loaded) => {
-            if (type === next.type) {
-                table = loaded;
-            }
-        });
     }
 
     async function run(): Promise<void> {
         running = true;
-        searching = false;
         runError = "";
         playing = false;
-        const asked = { type, plan: $state.snapshot(plan), extras: $state.snapshot(extras), power, lawn };
-        const stillAsked = (): boolean =>
-            asked.type === type &&
-            asked.power === power &&
-            asked.lawn === lawn &&
-            JSON.stringify(asked.plan) === JSON.stringify(plan) &&
-            sameExtras(asked.extras, extras, typeDefaults);
+        const asked = { play, lawn };
         try {
-            const result = await runner.run(
-                {
-                    type,
-                    plan: asked.plan,
-                    power,
-                    lawn,
-                    extras: asked.extras,
-                    grip:
-                        playerGrip === null
-                            ? { source: "found", firmness: foundFirmness }
-                            : { source: "player", firmness: playerGrip },
-                },
-                () => (searching = true),
-            );
+            const { type, plan, power, extras, firmness } = asked.play;
+            const result = await runner.run({
+                type,
+                plan,
+                power,
+                lawn,
+                extras,
+                firmness,
+            });
             // A Run whose inputs have since changed is dropped: the swing shown is the inputs' own.
             if (result === "superseded") {
                 return;
             }
-            if (!stillAsked()) {
-                // An input settled after the Run began (a loaded table's snap, say): run the inputs as they now stand.
+            if (asked.play !== play || asked.lawn !== lawn) {
                 pending = true;
                 requests += 1;
                 return;
             }
             framed = result.framed;
-            played = { firmness: result.firmness, searched: result.searched };
-            if (result.searched) {
-                foundHold = { ...asked, firmness: result.firmness };
-            }
+            played = result.firmness;
             t = frameSpan.start;
             playing = true;
         } catch (error) {
             runError = error instanceof Error ? error.message : String(error);
         } finally {
             running = false;
-            searching = false;
         }
     }
 
@@ -277,17 +210,10 @@
     let frame = requestAnimationFrame(tick);
     onDestroy(() => cancelAnimationFrame(frame));
 
-    // The drive's text book plays first; every type's table spans the sliders once all have landed.
-    Promise.all(MAP_TYPES.map(loadTable))
-        .then((loaded) => (tables = loaded))
+    loadData()
+        .then((data) => (grips = data.grips))
         .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
-    Promise.all([loadData(), loadTable("drive")])
-        .then(([data, drive]) => {
-            grips = data.grips;
-            table = drive;
-            pickShot(shotOf("drive"));
-        })
-        .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
+    pickShot(DRIVE);
 </script>
 
 <main>
@@ -313,43 +239,24 @@
             <aside>
                 <ShotPicker shots={SHOTS} {shot} onpick={pickShot} />
                 <Inputs
-                    {plan}
-                    {spans}
-                    {extras}
-                    defaults={typeDefaults}
-                    {power}
+                    {own}
+                    {stroke}
                     {lawn}
-                    onchange={(next) => {
-                        plan = next;
+                    onaim={(aim) => {
+                        ({ own, stroke } = changeAim(own, stroke, aim));
                         replay();
                     }}
-                    onextras={(next) => {
-                        extras = next;
+                    onstep={(step, value) => {
+                        stroke = changeStep(own, stroke, step, value);
                         replay();
                     }}
-                    onpower={(next) => {
-                        power = next;
+                    onswing={(setting, value) => {
+                        stroke = { ...stroke, swing: { ...stroke.swing, [setting]: value } };
                         replay();
                     }}
                     onlawn={(next) => {
                         lawn = next;
                         replay();
-                    }}
-                />
-                <Grip
-                    {firmness}
-                    source={playerGrip === null ? "found" : "player"}
-                    {bounds}
-                    {swept}
-                    distance={nearest?.distance ?? null}
-                    searched={(played?.searched ?? false) && foundFirmness !== null}
-                    onstep={(dir) => {
-                        if (bounds !== null) {
-                            // Stepping starts from the grip shown, else the nearest swept plan's reliable grip.
-                            const from = firmness ?? nearest?.grip.reliable ?? (bounds.least + bounds.firmest) / 2;
-                            playerGrip = stepGrip(from, bounds, dir);
-                            replay();
-                        }
                     }}
                 />
                 <div class="row">
@@ -362,11 +269,9 @@
                         Run
                     </button>
                     <span class="note" data-testid="run-status">
-                        {#if searching}
-                            The chosen grip does not play: searching for one that does…
-                        {:else if running}
+                        {#if running}
                             Playing…
-                        {:else if runBlocked !== "" && runBlocked !== "loading"}
+                        {:else if runBlocked !== ""}
                             Run is disabled: {runBlocked}
                         {:else if runError !== ""}
                             {runError}
@@ -382,7 +287,7 @@
                 />
                 <div class="canvases">
                     <SideOn {view} />
-                    <TopDown split={plan.split} departures={framed?.departures ?? null} {framed} {t} {rush} />
+                    <TopDown split={own.aim.split} departures={framed?.departures ?? null} {framed} {t} {rush} />
                 </div>
                 {#if framed !== null && framed.rush !== null}
                     <Lift {framed} rush={framed.rush} {t} />
@@ -408,7 +313,7 @@
                     onspeed={(next) => (speed = next)}
                     onslow={(next) => (slow = next)}
                 />
-                <Readout {lawn} split={plan.split} {power} {framed} firmness={played?.firmness ?? null} />
+                <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} />
             </section>
         </div>
     {/if}

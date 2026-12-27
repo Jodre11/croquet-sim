@@ -5,6 +5,9 @@
 reviewed parts (the fault at the head, the ring and finger placeholders, the miss recorded) carry over. **Follows:** the
 side-on viewer (`2026-11-11-side-on-viewer-design.md`).
 
+**Amended:** in the viewer (§5) the hands now set the lean, not the lean the hands; see
+`2026-12-26-set-up-chain-design.md`. The hands' law (§2) still sets the named strokes.
+
 ## 1. Why
 
 Seen side on, the rolls' hands were wrong, and the user's account (2026-11-12) makes the hands a function of the

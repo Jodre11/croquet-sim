@@ -1,0 +1,230 @@
+import { describe, expect, it } from "vitest";
+import { planStroke } from "../../src/engine/swing/buildContact";
+import { playFrames } from "../../src/lab/frames";
+import { openWorld } from "../../src/lab/index";
+import { mapSetup } from "../../src/lab/play";
+import {
+    BOTTOM_LEAST,
+    SET_UP_STEPS,
+    SWING_SETTINGS,
+    SWING_SPANS,
+    TOP_LEAST,
+    TOP_MOST,
+    changeAim,
+    changeStep,
+    ownShot,
+    playOf,
+    stepSpan,
+    type OwnShot,
+    type Played,
+    type Stroke,
+} from "../../src/lab/setUp";
+import { HAND_BREADTH } from "../../src/engine/swing/hands";
+import { ballsOf, withBalls } from "../../src/viewer/balls";
+import { SHOTS } from "../../src/viewer/shots";
+
+const WORLD = openWorld(10);
+const DEG = Math.PI / 180;
+const owns = SHOTS.map((shot) => ({ id: shot.id, start: shot.start(10), own: ownShot(shot.type, shot.start(10)) }));
+const own = (id: string): OwnShot => (owns.find((o) => o.id === id) as (typeof owns)[number]).own;
+
+/** The contact the engine plans for `play`, less the hands' arc's low point where they have no push to travel it. */
+function contactOf({ type, plan, extras, power, firmness }: Played): unknown {
+    const setup = mapSetup(type, plan, power, {}, 0, extras);
+    const { contact } = planStroke({ ...setup, stroke: { ...setup.stroke, holdFirmness: firmness } }, WORLD);
+    if (contact.drive.kind !== "track" || plan.handReach > 0) {
+        return contact;
+    }
+    const { lowPoint: _, ...arc } = contact.drive.arc;
+    return { ...contact, drive: { ...contact.drive, arc } };
+}
+
+/** Every number in `value`, by its path. */
+function numbers(value: unknown, path = "", out: Record<string, number> = {}): Record<string, number> {
+    if (typeof value === "number") {
+        out[path] = value;
+    } else if (typeof value === "object" && value !== null) {
+        for (const [key, inner] of Object.entries(value)) {
+            numbers(inner, `${path}.${key}`, out);
+        }
+    }
+    return out;
+}
+
+/** The largest difference between two contacts' numbers, with its path; a number only one has counts as infinite. */
+function apart(a: unknown, b: unknown): { path: string; by: number } {
+    const [x, y] = [numbers(a), numbers(b)];
+    let most = { path: "", by: 0 };
+    for (const path of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        const [p, q] = [x[path] ?? NaN, y[path] ?? NaN];
+        const by = Object.is(p, q) || p === q ? 0 : Number.isNaN(p - q) ? Infinity : Math.abs(p - q);
+        if (by > most.by) {
+            most = { path, by };
+        }
+    }
+    return most;
+}
+
+/**
+ * `from`'s controls moved to play `to`: the hands, the lean, then the feet, the height and the swing. Where a push
+ * reads the feet they and the lean set each other's effect, and are closed on together.
+ */
+function reach(from: OwnShot, to: OwnShot): { own: OwnShot; stroke: Stroke } {
+    // The balls alone are chosen; a croquet stroke keeps the name it had.
+    const { type } = withBalls(from.aim, ballsOf(to.aim));
+    const { own: aimed, stroke: begun } = changeAim(from, from, { ...to.aim, type });
+    const goal = playOf(to, to).plan;
+    const held = changeStep(aimed, changeStep(aimed, begun, "top", to.setUp.top), "bottom", to.setUp.bottom);
+    const at = (lean: number): { stroke: Stroke; miss: number } => {
+        let stroke: Stroke = { ...changeStep(aimed, held, "lean", lean), swing: to.swing };
+        if (to.swing.handReach > 0) {
+            const feet = goal.feet - playOf(aimed, stroke).plan.feet;
+            stroke = { ...stroke, setUp: { ...stroke.setUp, feet } };
+        }
+        return { stroke, miss: goal.lean - playOf(aimed, stroke).plan.lean };
+    };
+    let [a, b] = [to.setUp.lean, to.setUp.lean + 0.01];
+    let [pa, pb] = [at(a), at(b)];
+    for (let i = 0; i < 20 && Math.abs(pa.miss) > 1e-12 && pa.miss !== pb.miss; i++) {
+        const next = a - (pa.miss * (b - a)) / (pb.miss - pa.miss);
+        [b, pb] = [a, pa];
+        [a, pa] = [next, at(next)];
+    }
+    return { own: aimed, stroke: { ...pa.stroke, setUp: { ...pa.stroke.setUp, up: to.setUp.up } } };
+}
+
+describe("a named shot is a preset (set-up chain design §4)", () => {
+    it.each(owns)("$id: starts as it is played by name", ({ own: shot, start }) => {
+        const play = playOf(shot, shot);
+        const named: Played = {
+            type: shot.aim.type,
+            plan: start.plan,
+            extras: start.extras,
+            power: start.power,
+            firmness: shot.swing.firmness,
+        };
+        expect(apart(contactOf(play), contactOf(named)).by).toBeLessThan(1e-9);
+    });
+
+    const pairs = owns.flatMap((from) => owns.filter((to) => to !== from).map((to) => ({ from, to })));
+    it.each(pairs.map((p) => ({ ...p, name: `${p.from.id} to ${p.to.id}` })))(
+        "$name: every preset is reached from every other by the controls",
+        ({ from, to }) => {
+            const reached = reach(from.own, to.own);
+            const { setUp, swing } = reached.stroke;
+            // Each control is within its span where it ends.
+            for (const step of SET_UP_STEPS) {
+                const { least, most } = stepSpan(reached.own, reached.stroke, step);
+                expect(setUp[step], step).toBeGreaterThanOrEqual(least - 1e-12);
+                expect(setUp[step], step).toBeLessThanOrEqual(most + 1e-12);
+            }
+            for (const key of SWING_SETTINGS) {
+                expect(swing[key], key).toBeGreaterThanOrEqual(SWING_SPANS[key].least);
+                expect(swing[key], key).toBeLessThanOrEqual(SWING_SPANS[key].most);
+            }
+            const played = apart(contactOf(playOf(reached.own, reached.stroke)), contactOf(playOf(to.own, to.own)));
+            expect(played.by, played.path).toBeLessThan(1e-6);
+        },
+    );
+});
+
+describe("the chain (set-up chain design §2)", () => {
+    it("gives the filmed rolls' lean and swing to a drive whose hands go where theirs do", () => {
+        const drive = own("drive");
+        for (const id of ["half-roll", "full-roll", "pass-roll"]) {
+            const roll = own(id);
+            const moved = changeStep(
+                drive,
+                changeStep(drive, drive, "top", roll.setUp.top),
+                "bottom",
+                roll.setUp.bottom,
+            );
+            for (const step of SET_UP_STEPS) {
+                expect(moved.setUp[step], `${id} ${step}`).toBeCloseTo(roll.setUp[step], 9);
+            }
+            for (const key of SWING_SETTINGS) {
+                expect(moved.swing[key], `${id} ${key}`).toBeCloseTo(roll.swing[key], 9);
+            }
+            expect(playOf(drive, moved).plan.feet, id).toBeCloseTo(roll.feet, 9);
+        }
+    });
+
+    it("resets every later setting, the swing's included, and no earlier one", () => {
+        const roll = own("full-roll");
+        const swing = { ...roll.swing, drive: -0.5, power: 0.4 };
+        const played: Stroke = { setUp: { ...roll.setUp, lean: 0.4, feet: 0.05, up: 0.01 }, swing };
+        const feet = changeStep(roll, played, "feet", 0.02);
+        expect(feet.setUp).toMatchObject({ top: roll.setUp.top, bottom: roll.setUp.bottom, lean: 0.4, feet: 0.02 });
+        expect(feet.setUp.up).not.toBe(0.01);
+        expect(feet.swing).toEqual(roll.swing);
+        const back = changeStep(roll, played, "top", roll.setUp.top);
+        expect(back).toEqual({ setUp: roll.setUp, swing: roll.swing });
+    });
+
+    it("keeps the bottom hand below the top one and off the head", () => {
+        const drive = own("drive");
+        for (const top of [0, 0.5, 0.7, 1]) {
+            const held = changeStep(drive, drive, "top", top);
+            expect(held.setUp.top).toBeGreaterThanOrEqual(TOP_LEAST);
+            expect(held.setUp.top).toBeLessThanOrEqual(TOP_MOST);
+            expect(changeStep(drive, held, "bottom", 1).setUp.bottom).toBeCloseTo(held.setUp.top - HAND_BREADTH, 12);
+            expect(changeStep(drive, held, "bottom", 0).setUp.bottom).toBe(BOTTOM_LEAST);
+        }
+    });
+
+    it("brings the lean and the feet back within reach when the striker turns to face the aim", () => {
+        for (const id of ["hammer", "full-roll", "pass-roll"]) {
+            const first = own(id);
+            const away = changeAim(first, first, { ...first.aim, away: true });
+            const leant = changeStep(away.own, away.stroke, "lean", 40 * DEG);
+            const moved = changeStep(away.own, leant, "feet", 0.3);
+            const faced = changeAim(away.own, moved, { ...away.own.aim, away: false });
+            expect(playOf(faced.own, faced.stroke).plan.lean, id).toBeLessThanOrEqual(45 * DEG);
+            for (const step of ["lean", "feet"] as const) {
+                const { least, most } = stepSpan(faced.own, faced.stroke, step);
+                expect(faced.stroke.setUp[step], `${id} ${step}`).toBeGreaterThanOrEqual(least);
+                expect(faced.stroke.setUp[step], `${id} ${step}`).toBeLessThanOrEqual(most);
+            }
+        }
+    });
+
+    it("lets low hands play upright, as the GC stop's do", () => {
+        const half = own("half-roll");
+        expect(stepSpan(half, half, "lean").least).toBeLessThanOrEqual(0);
+    });
+});
+
+describe("the feet (set-up chain design §3)", () => {
+    const single = own("single-ball");
+    const at = (feet: number): Played => playOf(single, changeStep(single, single, "feet", feet));
+
+    it("meets a ball too close to the player leaning forward, low on the ball's side of the swing", () => {
+        const close = at(0.12);
+        expect(close.plan.lean).toBeGreaterThan(5 * DEG);
+        expect(close.extras.up as number).toBeGreaterThan(0.01);
+        const far = at(-0.04);
+        expect(far.plan.lean).toBeLessThan(-2 * DEG);
+        expect(far.extras.up as number).toBeLessThan(-0.005);
+    });
+
+    it("turns the mallet about the hands where they are still: the top hand moves only as the feet do", () => {
+        const [usual, close] = [at(0), at(0.12)];
+        const pivot = (play: Played): number => play.plan.feet;
+        expect(pivot(close) - pivot(usual)).toBeCloseTo(0.12, 12);
+    });
+});
+
+describe("the arms' brace (set-up chain design §5)", () => {
+    it("plays strokes a hair apart alike, between the half roll and the full roll", () => {
+        const [drive, half, full] = [own("drive"), own("half-roll").setUp, own("full-roll").setUp];
+        // Shares of the way at which engine 0.71.0's ratios were 1.460, 1.385 and 1.458.
+        const ratios = [0.623, 0.6245, 0.626].map((share) => {
+            const at = (a: number, b: number): number => a + share * (b - a);
+            const held = changeStep(drive, drive, "top", at(half.top, full.top));
+            const stroke = changeStep(drive, held, "bottom", at(half.bottom, full.bottom));
+            const { type, plan, power, firmness, extras } = playOf(drive, stroke);
+            return playFrames(type, plan, power, firmness, 10, extras).sample.byLawn[10]?.ratio ?? NaN;
+        });
+        expect(Math.max(...ratios) - Math.min(...ratios)).toBeLessThan(0.01);
+    }, 60_000);
+});

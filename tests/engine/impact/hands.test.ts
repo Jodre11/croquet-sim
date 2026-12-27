@@ -881,8 +881,8 @@ describe("the push intent (primed push design, amendment 1, 2026-11-18: press wh
         // hand's force is its feed-forward share. P along aim is perpendicular to the shaft and carries no moment
         // about the swung body's centre, so the sharing rule puts −P·b/(a − b) on the top hand and P·a/(a − b) on the
         // bottom, a and b the grips' distances from that centre (δ above the head's, the hands' skin in a carry's
-        // body).
-        const track = prepareAt(PUSHING(), STANDARD_GRAVITY);
+        // body). The push begins 10 ms before the strike, so the arms are braced with the whole of it.
+        const track = prepareAt(PUSHING({ handStart: -0.01 }), STANDARD_GRAVITY);
         const t = 0.002;
         const on = headOnPath(track, TEST_HEAD, t);
         const off = gripOn(false);
@@ -910,6 +910,22 @@ describe("the push intent (primed push design, amendment 1, 2026-11-18: press wh
         expect(grip.bottomStiffness).toBeCloseTo(k(load.bottom), 9);
         expect(grip.topStiffness).toBeGreaterThan(off.topStiffness);
         expect(grip.bottomStiffness).toBeGreaterThan(off.bottomStiffness);
+    });
+
+    it.each([
+        [0, 0],
+        [0.005, 0.5],
+        [0.01, 1],
+        [0.02, 1],
+    ])("reaches the shaft at once by the share the arms are braced with: begun %d s early, %d of it", (lead, share) => {
+        // Set-up chain design §5: the rest builds up through the arms.
+        const track = prepareAt(PUSHING({ handStart: -lead }), STANDARD_GRAVITY);
+        const t = 0.002;
+        const on = headOnPath(track, TEST_HEAD, t);
+        const plain = handLoad(track, on, TEST_HEAD, t, gripOn(false), IMPACT_DT);
+        const pressed = scale(track.arc.aim, share * TEST_PUSH_FORCE);
+        const met = handLoad(track, on, TEST_HEAD, t, gripOn(true), IMPACT_DT);
+        expect(dist(sub(met.force, plain.force), pressed)).toBeLessThan(1e-9);
     });
 
     it("ends with the push: no intent in the pendulum phase", () => {

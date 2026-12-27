@@ -73,10 +73,76 @@ export interface RushTarget {
 }
 
 /**
+ * What a stroke's name otherwise sets of its swing (set-up chain design §4): each named stroke is a preset of these, so
+ * giving them all plays any stroke under any other's name.
+ */
+export interface SwingMake {
+    /** The share of the backswing the hands' travel makes (0 to 1), the pendulum making the rest. */
+    readonly carry: number;
+    /** How far the hands hold the lean on the way down (0 to 1), the profile's `slopeHold`. */
+    readonly leanHeld: number;
+    /** The hands' gain in pace over their push, a share of the head's, the profile's `handGain`. */
+    readonly handGain: number;
+    /** How long the hands hold on after the push (s), the profile's `window`. */
+    readonly holdOn: number;
+    /** How long the dip takes (s), the profile's `dropTime`. */
+    readonly dipTime: number;
+    /** How sharply the hands stop the mallet after contact (1/s), one over the profile's `settle`; 0: they do not. */
+    readonly stopping: number;
+}
+
+/** The hands' downswing time where they carry the mallet, the same for every filmed roll. */
+const HAND_TEMPO = defaultProfile.shape["full-roll"].handTempo;
+
+/** `type`'s own make of swing. */
+export function swingMakeOf(type: MapType): SwingMake {
+    const { pendulumShare, slopeHold, settle } = defaultProfile.shape[type];
+    const { handGain, window, dropTime } = defaultProfile.drive[type];
+    return {
+        carry: 1 - pendulumShare,
+        leanHeld: slopeHold,
+        handGain,
+        holdOn: window,
+        dipTime: dropTime,
+        stopping: settle === undefined ? 0 : 1 / settle,
+    };
+}
+
+/** `profile` with `type`'s swing made as `make`. */
+function withMake(profile: ShotSetup["profile"], type: MapType, make: SwingMake): ShotSetup["profile"] {
+    const { settle: _, ...shape } = profile.shape[type];
+    return {
+        ...profile,
+        shape: {
+            ...profile.shape,
+            [type]: {
+                ...shape,
+                pendulumShare: 1 - make.carry,
+                handTempo: make.carry > 0 ? HAND_TEMPO : null,
+                slopeHold: make.leanHeld,
+                ...(make.stopping > 0 ? { settle: 1 / make.stopping } : {}),
+            },
+        },
+        drive: {
+            ...profile.drive,
+            [type]: {
+                ...profile.drive[type],
+                handGain: make.handGain,
+                window: make.holdOn,
+                dropTime: make.dipTime,
+            },
+        },
+    };
+}
+
+/**
  * The viewer's inputs beyond the map's plan (hands-from-lean design §5.2): each given replaces the type's default in
  * the stroke; none given leaves the play bit-identical.
  */
 export interface StrokeExtras {
+    /** Where the top and the bottom hand hold the shaft (m from the socket), the stroke's `grip`; absent: by the lean. */
+    readonly top?: number;
+    readonly bottom?: number;
     readonly gripTension?: number;
     readonly bottomGrip?: number;
     readonly followThrough?: number;
@@ -97,6 +163,8 @@ export interface StrokeExtras {
      * stroke hampered.
      */
     readonly away?: boolean;
+    /** The make of the swing, in place of the type's. */
+    readonly make?: SwingMake;
     /** The ball to rush: only playFrames reads it, for the impact is over before the balls meet. */
     readonly rush?: RushTarget;
 }
@@ -116,13 +184,15 @@ export const AWAY_HOLD = { top: 0.805, bottom: 0.58 * 0.805 } as const;
 
 /** The stroke fields `extras` gives, to spread over a stroke (none for none). */
 function extrasStroke(extras: StrokeExtras, grip: ShotSetup["stroke"]["grip"]): Partial<ShotSetup["stroke"]> {
-    const { gripTension, bottomGrip, followThrough, fist, jab } = extras;
+    const { top, bottom, gripTension, bottomGrip, followThrough, fist, jab } = extras;
     const gripped =
-        gripTension === undefined && bottomGrip === undefined && extras.away !== true
+        [top, bottom, gripTension, bottomGrip].every((value) => value === undefined) && extras.away !== true
             ? {}
             : {
                   grip: {
                       ...grip,
+                      ...(top === undefined ? {} : { top }),
+                      ...(bottom === undefined ? {} : { bottom }),
                       ...(gripTension === undefined ? {} : { gripTension }),
                       ...(bottomGrip === undefined ? {} : { bottomGrip }),
                   },
@@ -266,7 +336,11 @@ export function mapSetup(
     if (over.world !== undefined || over.stroke !== undefined) {
         throw new Error("mapSetup: `over` gives the profile and stance only, not a world or a stroke");
     }
-    const base = canonicalSetup(type, over);
+    const canonical = canonicalSetup(type, over);
+    const base =
+        extras.make === undefined
+            ? canonical
+            : { ...canonical, profile: withMake(canonical.profile, type, extras.make) };
     const R = IMPACT_WORLD.ball.radius;
     const line = base.stroke.aim + plan.split;
     const reach = 2 * R + (extras.gap ?? over.croquetGap ?? croquetGapAt(plan.split));
@@ -621,10 +695,16 @@ function maxPowerOf(type: MapType, plan: MapPlan, stance: StrokeExtras): number 
 
 /**
  * The stroke's effort (%; decision 1): plannedSpeed at `setup` over plannedSpeed at the plan's p_max; NaN where the
- * plan has no p_max. Of `extras` only the stance (`away`) sets the hardest stroke's limits.
+ * plan has no p_max. Of `extras` only the stance, the hands and the swing's make set the hardest stroke's limits.
  */
 function strokeEffortOf(type: MapType, plan: MapPlan, setup: ShotSetup, extras: StrokeExtras): number {
-    const stance: StrokeExtras = extras.away === true ? { away: true } : {};
+    const { away, top, bottom, make } = extras;
+    const stance: StrokeExtras = {
+        ...(away === true ? { away } : {}),
+        ...(top === undefined ? {} : { top }),
+        ...(bottom === undefined ? {} : { bottom }),
+        ...(make === undefined ? {} : { make }),
+    };
     const pMax = maxPowerOf(type, plan, stance);
     if (Number.isNaN(pMax)) {
         return NaN;

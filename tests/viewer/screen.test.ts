@@ -8,16 +8,7 @@ import { departuresOf } from "../../src/viewer/departures";
 import { followFlags, plumbOf } from "../../src/viewer/draw";
 import type { FramedPlay } from "../../src/lab/frames";
 import { labelsOf, lookupDefault, snapRange, splitsOf, type DefaultEntry } from "../../src/viewer/defaults";
-import {
-    INPUTS,
-    clampPlan,
-    extraDefaults,
-    inputSpans,
-    offGrid,
-    playableSpans,
-    sameExtras,
-} from "../../src/viewer/spans";
-import { SHOTS } from "../../src/viewer/shots";
+import { BALLS, ballsOf, withBalls, type Balls } from "../../src/viewer/balls";
 import { EASE, IMPACT_WALL, RUSH_SPAN, SLOW_RATE, advance, playbackRate } from "../../src/viewer/time";
 
 /** The Node file calls the test uses (the project has no Node types). */
@@ -96,70 +87,17 @@ describe("playbackRate (spec §2's slow-down)", () => {
     });
 });
 
-describe("inputSpans (spec §2)", () => {
-    it.each(MAP_TYPES)("%s: each input's span and ticks are the band table's graded axis", async (type) => {
-        const t = await table(type);
-        const spans = inputSpans(t);
-        for (const input of INPUTS) {
-            const graded = t.axes[input].values.filter((_, i) => t.axes[input].graded[i]);
-            expect(spans[input].ticks).toEqual(graded);
-            expect(spans[input].least).toBe(graded[0]);
-            expect(spans[input].most).toBe(graded[graded.length - 1]);
+describe("the balls a stroke is played with (set-up chain design §2)", () => {
+    it("reads back what is chosen, keeps a croquet stroke's name, and gives a rush its other ball", () => {
+        const roll = { type: "full-roll", split: 0.3, away: true } as const;
+        expect(withBalls(roll, "croquet")).toBe(roll);
+        for (const balls of Object.keys(BALLS) as Balls[]) {
+            expect(ballsOf(withBalls(roll, balls))).toBe(balls);
         }
-    });
-});
-
-describe("playableSpans (hands-from-lean design §5.1)", () => {
-    it("spans every type's values, the picked type's graded values as ticks", async () => {
-        const tables = await Promise.all(MAP_TYPES.map(table));
-        const half = tables[MAP_TYPES.indexOf("half-roll")] as Awaited<ReturnType<typeof table>>;
-        const spans = playableSpans(tables, half);
-        const every = (input: "lean" | "feet" | "handReach") => tables.flatMap((t) => t.axes[input].values);
-        expect(spans.lean.least).toBe(Math.min(...every("lean")));
-        expect(spans.lean.most).toBe(Math.PI / 4);
-        // A striker facing away (the hammer) may lean the mallet further.
-        const away = playableSpans(tables, half, { away: true });
-        expect(away.lean.most).toBeCloseTo((70 * Math.PI) / 180, 12);
-        // Every shot's start values lie on its sliders.
-        for (const shot of SHOTS) {
-            const { plan, extras } = shot.start(10);
-            expect(clampPlan(playableSpans(tables, half, extras), plan), shot.id).toEqual(plan);
-        }
-        for (const input of ["feet", "handReach"] as const) {
-            expect(spans[input].least).toBe(Math.min(...every(input)));
-            expect(spans[input].most).toBe(Math.max(...every(input)));
-        }
-        expect([spans.drive.least, spans.drive.most]).toEqual([-1, 1]);
-        expect([spans.window.least, spans.window.most]).toEqual([0.001, 0.1]);
-        expect(spans.lean.ticks).toEqual(inputSpans(half).lean.ticks);
-    });
-
-    it("judges a set-up off the grid where an input leaves the type's span or an extra moves", async () => {
-        const half = await table("half-roll");
-        const book = textBook("half-roll");
-        const defaults = extraDefaults("half-roll");
-        expect(offGrid(half, book, {}, defaults)).toBe(false);
-        expect(offGrid(half, book, { bottomGrip: defaults.bottomGrip }, defaults)).toBe(false);
-        expect(offGrid(half, book, { bottomGrip: 0.5 }, defaults)).toBe(true);
-        expect(offGrid(half, { ...book, lean: inputSpans(half).lean.most + 0.01 }, {}, defaults)).toBe(true);
-        expect(clampPlan(inputSpans(half), { ...book, lean: 1 }).lean).toBe(inputSpans(half).lean.most);
-    });
-
-    it("compares extras by value, an absent one as its default, whatever the keys' order", () => {
-        const defaults = extraDefaults("drive");
-        expect(sameExtras({}, { bottomGrip: defaults.bottomGrip }, defaults)).toBe(true);
-        expect(
-            sameExtras({ bottomGrip: 0.5, followThrough: 0.1 }, { followThrough: 0.1, bottomGrip: 0.5 }, defaults),
-        ).toBe(true);
-        expect(sameExtras({}, { bottomGrip: 0.5 }, defaults)).toBe(false);
-        expect(sameExtras({ away: false }, {}, defaults)).toBe(true);
-        expect(sameExtras({ away: true }, {}, defaults)).toBe(false);
-        expect(sameExtras({ jump: true }, {}, defaults)).toBe(false);
-        const rush = { ahead: 1, cut: 0 };
-        expect(sameExtras({ rush }, { rush: { ...rush } }, defaults)).toBe(true);
-        expect(sameExtras({ rush }, {}, defaults)).toBe(false);
-        expect(sameExtras({ rush }, { rush: { ...rush, cut: 0.1 } }, defaults)).toBe(false);
-        expect(sameExtras({ rush }, { rush: { ...rush, ahead: 2 } }, defaults)).toBe(false);
+        expect(withBalls(roll, "single")).toEqual({ type: "single-ball", split: 0, away: true });
+        const rush = withBalls(roll, "rush");
+        expect(rush.rush?.ahead).toBeGreaterThan(0);
+        expect(withBalls(rush, "croquet")).toEqual({ type: "drive", split: 0, away: true });
     });
 });
 

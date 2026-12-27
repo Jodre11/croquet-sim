@@ -24,5 +24,5 @@
             {/each}
         </select>
     </label>
-    <p class="note">Sets every input to this stroke's text book; change any input from there.</p>
+    <p class="note">Sets every input to this shot's usual values; change any from there.</p>
 </fieldset>
