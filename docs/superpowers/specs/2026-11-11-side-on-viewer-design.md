@@ -4,6 +4,9 @@
 (the push-map design's A2 item 3, A7 item 12). **Roadmap:** "Decisions deferred to the relevant plan", the side-on
 stroke view.
 
+**Amended:** the inputs, the grip and the found hold (§2) are now a chain of set-up steps; see
+`2026-12-26-set-up-chain-design.md`.
+
 ## Intent
 
 The user (2026-10-26): "whenever we demonstrate a shot, I would like to have a side-on rendering of the stroke. This

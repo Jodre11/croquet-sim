@@ -40,7 +40,7 @@ export default defineConfig(
     {
         files: ["**/*.ts", "**/*.js", "**/*.svelte"],
         rules: {
-            "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+            "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", ignoreRestSiblings: true }],
         },
     },
     svelte.configs.recommended,

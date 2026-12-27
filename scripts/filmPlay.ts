@@ -22,7 +22,7 @@ export function filmPlay(name: string, from: number, to: number, U?: number) {
         power: 1,
         lawn: LAWN,
         extras,
-        grip: { source: "player", firmness: defaultProfile.shape[preset.type].holdFirmness },
+        firmness: defaultProfile.shape[preset.type].holdFirmness,
         target: U ?? preset.U,
     });
     const { impactEnd, radius } = framed;

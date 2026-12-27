@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { canonicalPower, openWorld, textBook } from "../../src/lab/index";
-import { stepGrip } from "../../src/viewer/grip";
 import { plannedPath } from "../../src/viewer/plannedPath";
 
 /**
@@ -42,16 +41,5 @@ describe("plannedPath (spec §1 item 4, §3.2)", () => {
 
     it("throws the planner's RangeError for a set-up it rejects", () => {
         expect(() => plannedPath("drive", { ...textBook("drive"), lean: 1.2 }, 1)).toThrow(RangeError);
-    });
-});
-
-describe("stepGrip (spec §2)", () => {
-    it("steps by 0.0625 and clamps at the bounds", () => {
-        const bounds = { least: 0.25, firmest: 0.75 };
-        expect(stepGrip(0.5, bounds, 1)).toBe(0.5625);
-        expect(stepGrip(0.5, bounds, -1)).toBe(0.4375);
-        expect(stepGrip(0.75, bounds, 1)).toBe(0.75);
-        expect(stepGrip(0.25, bounds, -1)).toBe(0.25);
-        expect(stepGrip(0.3, bounds, -1)).toBe(0.25);
     });
 });
