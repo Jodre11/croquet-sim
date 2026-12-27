@@ -7,7 +7,7 @@
     import { onDestroy } from "svelte";
     import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
-    import { openWorld } from "./lab/index";
+    import { isCannon, openWorld, thirdPlace } from "./lab/index";
     import { changeAim, changeStep, ownShot, playOf, standing, type OwnShot, type Stroke } from "./lab/setUp";
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
@@ -74,15 +74,17 @@
         }
     });
     const runBlocked = $derived(planned.path === null ? planned.why : running ? "running" : "");
-    /** The furthest ahead (m) a rush's balls are kept on the side-on canvas: further, the stroke would be tiny. */
+    /** The furthest ahead (m) a rush's or a bombard's balls are kept on the side-on canvas: further, the stroke would be tiny. */
     const RUSH_REACH = 1.5;
     const rush = $derived(own.aim.rush ?? null);
+    const third = $derived(own.aim.third ?? null);
     const startBalls = $derived(
         play.type === "single-ball"
             ? [{ x: 0, z: RADIUS }, ...(rush === null ? [] : [{ x: rush.ahead, z: RADIUS }])]
             : [
                   { x: 0, z: RADIUS },
                   { x: (2 * RADIUS + croquetGapAt(own.aim.split)) * Math.cos(own.aim.split), z: RADIUS },
+                  ...(third === null ? [] : [{ x: thirdPlace(third, own.aim.split, RADIUS).along, z: RADIUS }]),
               ],
     );
     const view: SideView = $derived({
@@ -93,7 +95,7 @@
         radius: RADIUS,
         head: HEAD,
         feet: standing(own, stroke),
-        ...(rush === null ? {} : { reach: RUSH_REACH }),
+        ...(rush === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
     });
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
@@ -287,7 +289,14 @@
                 />
                 <div class="canvases">
                     <SideOn {view} />
-                    <TopDown split={own.aim.split} departures={framed?.departures ?? null} {framed} {t} {rush} />
+                    <TopDown
+                        split={own.aim.split}
+                        departures={framed?.departures ?? null}
+                        {framed}
+                        {t}
+                        {rush}
+                        {third}
+                    />
                 </div>
                 {#if framed !== null && framed.rush !== null}
                     <Lift {framed} rush={framed.rush} {t} />

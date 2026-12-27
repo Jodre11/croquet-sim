@@ -21,5 +21,19 @@ export { searchFirmness } from "./firmness";
 export { hammerStart } from "./hammer";
 export { flightOf, jumpStart, type Flight } from "./jump";
 export { openWorld } from "./lawn";
+export { bombardStart, cornerCannonStart, waferStart } from "./cannon";
+export {
+    BOMBARD_LEAST,
+    BOMBARD_MOST,
+    BOMBARD_TURN,
+    NEAR_LEAST,
+    TOUCHING,
+    isCannon,
+    nearGap,
+    thirdAt,
+    thirdPlace,
+    turnFor,
+    type ThirdBall,
+} from "./third";
 export { topspinStart } from "./topspin";
 export { CUT_MOST, RUSH_LEAST, roquetStart, rushStart, type RushRead } from "./rush";

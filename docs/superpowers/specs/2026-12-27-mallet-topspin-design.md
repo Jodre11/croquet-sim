@@ -85,6 +85,10 @@ scuff, the ball leaves about a sixth slower, and a hard one digs in.
 
 Swinging arms flatten the head's arc, so the first 10 cm only win back what the usual stroke has.
 
+The user on the 20 cm: it "sounds feasible", but it varies, and "too far forward risks a weaker contact". The model's
+ball does the same: at one strength it leaves at 3.58 m/s from 20 cm, 3.53 from 25 cm and 3.48 from 30 cm, lifting more
+and with no more top. The feet's slider covers the variation.
+
 ## 5. What it is worth
 
 At the same pace off the mallet, on a 10 s lawn:

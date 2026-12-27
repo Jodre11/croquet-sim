@@ -1,10 +1,12 @@
 /**
- * The shot picker's shots: every stroke type at its text book, and the topspin shot, jump, hammer, rush and roquet,
- * single-ball strokes set up so.
+ * The shot picker's shots: every stroke type at its text book; the cannons and the bombard, croquet strokes with a third
+ * ball; and the topspin shot, jump, hammer, rush and roquet, single-ball strokes set up so.
  */
 import {
     MAP_TYPES,
+    bombardStart,
     canonicalPower,
+    cornerCannonStart,
     hammerStart,
     jumpStart,
     openWorld,
@@ -12,6 +14,7 @@ import {
     rushStart,
     textBook,
     topspinStart,
+    waferStart,
     type MapPlan,
     type MapType,
 } from "../lab/index";
@@ -33,6 +36,14 @@ export const SHOTS: readonly Shot[] = [
         type,
         start: (lawn: number) => ({ plan: textBook(type), extras: {}, power: canonicalPower(type, openWorld(lawn)) }),
     })),
+    { id: "wafer", name: "wafer cannon", type: "drive", start: (lawn) => waferStart(openWorld(lawn)) },
+    {
+        id: "corner-cannon",
+        name: "corner cannon for hoop 1",
+        type: "drive",
+        start: (lawn) => cornerCannonStart(openWorld(lawn)),
+    },
+    { id: "bombard", name: "bombard", type: "drive", start: (lawn) => bombardStart(openWorld(lawn)) },
     {
         id: "topspin",
         name: "single ball with top",

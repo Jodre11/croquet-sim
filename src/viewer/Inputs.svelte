@@ -3,7 +3,20 @@
     the span of those after it, and moving one resetting them; then the swing, in the order it happens.
 -->
 <script lang="ts">
-    import { CUT_MOST, RUSH_LEAST } from "../lab/index";
+    import {
+        BOMBARD_LEAST,
+        BOMBARD_MOST,
+        BOMBARD_TURN,
+        CUT_MOST,
+        NEAR_LEAST,
+        RUSH_LEAST,
+        isCannon,
+        nearGap,
+        openWorld,
+        thirdAt,
+        turnFor,
+        type ThirdBall,
+    } from "../lab/index";
     import {
         SET_UP_STEPS,
         SWING_SPANS,
@@ -33,6 +46,9 @@
     const DEG = Math.PI / 180;
     /** The widest split offered: a take-off that barely moves the croqueted ball. */
     const SPLIT_MOST = 89 * DEG;
+    const RADIUS = openWorld(10).ball.radius;
+    /** The widest gap (m) between a cannon's third ball and the striker's that is worth reading out. */
+    const GAP_SHOWN = 0.03;
     /** The furthest (m) a ball to rush is offered. */
     const RUSH_MOST = 10;
 
@@ -43,6 +59,13 @@
     /** `value` with the word for its side, or `none` where it shows as nothing. */
     const sided = (value: number, show: (value: number) => string, more: string, less: string, none: string): string =>
         show(Math.abs(value)) === show(0) ? none : `${show(Math.abs(value))} ${value > 0 ? more : less}`;
+
+    /** A third ball's turn off the line of the first two, and a cannon's gap to the striker's ball where it is small. */
+    const turned = (third: ThirdBall, split: number, turn: number): string => {
+        const near = nearGap({ ...third, turn }, split, RADIUS);
+        const side = sided(turn, degrees, "left", "right", "in line");
+        return isCannon(third) && near < GAP_SHOWN ? `${side}, ${mm(near)} from the striker's` : side;
+    };
 
     const STEPS: Record<SetUpStep, { name: string; shown: (value: number) => string }> = {
         top: { name: "Top hand", shown: (v) => `${(v * 100).toFixed(1)} cm above the head` },
@@ -131,14 +154,41 @@
             {/each}
         </select>
     </label>
-    {#if balls === "croquet"}
+    {#if own.aim.type !== "single-ball"}
         <Slider
             name="Split"
             value={own.aim.split}
             least={0}
             most={SPLIT_MOST}
             shown={degrees}
-            onmove={(split) => onaim({ ...own.aim, split })}
+            onmove={(split) =>
+                onaim({
+                    ...own.aim,
+                    split,
+                    ...(own.aim.third === undefined ? {} : { third: thirdAt(own.aim.third, split, RADIUS) }),
+                })}
+        />
+    {/if}
+    {#if own.aim.third !== undefined}
+        {@const third = own.aim.third}
+        {@const most = isCannon(third) ? turnFor(NEAR_LEAST, own.aim.split, RADIUS) : BOMBARD_TURN}
+        {#if !isCannon(third)}
+            <Slider
+                name="Third ball beyond"
+                value={third.apart}
+                least={BOMBARD_LEAST}
+                most={BOMBARD_MOST}
+                shown={(v) => `${v.toFixed(2)} m`}
+                onmove={(apart) => onaim({ ...own.aim, third: { ...third, apart } })}
+            />
+        {/if}
+        <Slider
+            name="Third ball off the line"
+            value={third.turn}
+            least={-most}
+            {most}
+            shown={(turn) => turned(third, own.aim.split, turn)}
+            onmove={(turn) => onaim({ ...own.aim, third: { ...third, turn } })}
         />
     {/if}
     {#if own.aim.rush !== undefined}

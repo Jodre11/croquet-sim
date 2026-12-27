@@ -1,6 +1,6 @@
 <!--
     The readout (side-on viewer spec §2): range achieved, ratio and its label, the angle between the balls, stroke effort, the press's impulse (primed
-    push design §2.5), power, a jump's height and carry, a rush's meeting of the balls and what each does after it,
+    push design §2.5), power, a jump's height and carry, a rush's meeting of the balls and what each does after it, a third ball,
     the events and faults.
 -->
 <script lang="ts">
@@ -20,6 +20,12 @@
     const rush = $derived(framed?.rush ?? null);
     // A rush's striker's ball hops off the other ball, which is no jump.
     const flight = $derived(framed === null || rush !== null ? null : flightOf(framed));
+    const third = $derived(framed?.third ?? null);
+    /** `direction` (rad, left positive) off the aim. */
+    const off = (direction: number): string => {
+        const degrees = Math.abs((direction * 180) / Math.PI).toFixed(0);
+        return degrees === "0" ? "along the aim" : `${degrees}° ${direction > 0 ? "left" : "right"} of the aim`;
+    };
     const mm = (x: number): string => `${(x * 1000).toFixed(1)} mm`;
     /** The widest split (rad) a stroke is still named by its ratio at: the names are the straight strokes'. */
     const NAMED_SPLIT = (10 * Math.PI) / 180;
@@ -48,12 +54,20 @@
             <dd>follows through into the striker's ball again (not played)</dd>
         {/if}
     {/if}
+    {#if third !== null}
+        <dt>Third ball</dt>
+        <dd data-testid="third-ball">
+            {third.travel < 0.005 ? "not moved" : `${third.travel.toFixed(2)} m, ${off(third.direction)}`}
+        </dd>
+    {/if}
     <dt>{rush === null ? "Range achieved" : "Range with no ball there"}</dt>
     <dd data-testid="range-achieved">{fmt(read?.range, 2)} m</dd>
     <dt>Ratio</dt>
     <dd>
         {fmt(read?.ratio, 2)}
-        {read !== null && Number.isFinite(read.ratio) && split <= NAMED_SPLIT ? `(${labelOf(read.ratio)})` : ""}
+        {read !== null && Number.isFinite(read.ratio) && split <= NAMED_SPLIT && third === null
+            ? `(${labelOf(read.ratio)})`
+            : ""}
     </dd>
     <dt>Angle between the balls</dt>
     <dd>{fmt(read === null ? null : (read.splitAtRest * 180) / Math.PI, 0)}°</dd>
