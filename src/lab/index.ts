@@ -22,8 +22,27 @@ export { hammerStart } from "./hammer";
 export { flightOf, jumpStart, type Flight } from "./jump";
 export { openWorld } from "./lawn";
 export {
+    COURT,
+    EAST_SPAN,
+    NORTH_SPAN,
+    START,
+    YARD,
+    bearingOf,
+    fromAim,
+    keptOn,
+    nameOf,
+    onCourt,
+    placeFor,
+    targetAt,
+    type CourtBall,
+    type CourtPoint,
+    type Place,
+} from "./court";
+export {
     CROWN,
     GOAL_LEAST,
+    GOAL_MOST,
+    OFF_MOST,
     TURN_MOST,
     clearing,
     nearWireGap,

@@ -13,7 +13,9 @@ import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import { stateAtTime } from "../engine/sample";
 import { simulateFreeMotion } from "../engine/simulate";
 import { strokeTrajectory } from "../engine/swing/trajectory";
-import { BALL_IDS, type BallId, type BallState } from "../engine/types";
+import { BALL_IDS, type BallId, type BallState, type BallStates } from "../engine/types";
+import { defaultWorld } from "../engine/world";
+import { barred, courtFrame, courtRead, targetAt, type CourtBall } from "./court";
 import { CROWN, GOAL_LEAST, HAMPERS_WITHIN, atGoal, blocked, goalWorld, postsOf, type AtGoal, type Goal } from "./goal";
 import { openWorld } from "./lawn";
 import {
@@ -121,11 +123,15 @@ export interface FramedPlay {
     readonly third: PlayedThird | null;
     /** What the balls did at a hoop or the peg; null where there is none. */
     readonly goal: PlayedGoal | null;
+    /** What each ball did on the real court, in a frame's order; null on the open lawn. */
+    readonly court: readonly CourtBall[] | null;
 }
 
 /** A hoop or the peg as played: `balls` as a frame lists them, and `at` (s) the first strike on it, Infinity for none. */
 export interface PlayedGoal {
     readonly kind: Goal["kind"];
+    /** Which of the court's it is; null on the open lawn. */
+    readonly id: string | null;
     readonly at: number;
     readonly balls: readonly AtGoal[];
     /** Whether the mallet's follow-through meets it, which is not played. */
@@ -228,7 +234,8 @@ function frameWatch(): { readonly watch: PlayWatch; readonly watched: () => Watc
  * FOLLOW_STEP, and the balls' roll-out to rest every ROLL_STEP, the balls rolled from the handover on `lawn` throughout
  * (simulateFreeMotion, as the sample's read). The sample is
  * playSample(type, plan, power, [lawn], firmness)'s: the impact on the 10 s lawn, the roll read on `lawn` (s).
- * `extras` are mapSetup's (the viewer's inputs beyond the plan).
+ * `extras` are mapSetup's (the viewer's inputs beyond the plan). With `extras.court` the balls roll out on the real court
+ * from there, among its hoops, peg and boundary.
  */
 export function playFrames(
     type: MapType,
@@ -241,8 +248,10 @@ export function playFrames(
     if (extras.rush !== undefined && (type !== "single-ball" || extras.rush.ahead < RUSH_LEAST)) {
         throw new RangeError(`playFrames: a rush is a single-ball stroke on a ball at least ${RUSH_LEAST} m ahead`);
     }
-    const { goal } = extras;
-    if (goal !== undefined && goal.ahead < GOAL_LEAST) {
+    const { court } = extras;
+    const aimedAt = court === undefined ? null : targetAt(court);
+    const goal = court === undefined ? extras.goal : aimedAt?.goal;
+    if (court === undefined && goal !== undefined && goal.ahead < GOAL_LEAST) {
         throw new RangeError(`playFrames: a hoop or the peg stands at least ${GOAL_LEAST} m ahead`);
     }
     const { watch, watched } = frameWatch();
@@ -266,6 +275,7 @@ export function playFrames(
         rush: null,
         third: null,
         goal: null,
+        court: null,
     };
     if (kept === null) {
         return { ...empty, rejected: sample.reason ?? "not played" };
@@ -342,29 +352,57 @@ export function playFrames(
     const hStriker = handover[setup.striker] as BallState;
     const hOther = setup.croqueted === undefined ? undefined : (handover[setup.croqueted] as BallState);
     // The balls from the handover on the lawn read, as the sample reads them (lawnReads), every ball to rest.
-    const rolling = target === undefined ? handover : { ...handover, [targetId]: target };
-    const world = goal === undefined ? openWorld(lawn) : goalWorld(openWorld(lawn), goal, start, aim);
-    const from = target === undefined ? setup.balls : { ...setup.balls, [targetId]: target };
-    const barred = goal === undefined ? null : blocked(world, goal, from, rolling, aim);
-    if (barred !== null) {
-        return { ...empty, rejected: barred };
+    const frame = court === undefined ? null : courtFrame(court, start, aim);
+    const placed = (states: BallStates): BallStates =>
+        frame === null
+            ? states
+            : (Object.fromEntries(Object.entries(states).map(([id, b]) => [id, frame.to(b)])) as BallStates);
+    const rolling = placed(target === undefined ? handover : { ...handover, [targetId]: target });
+    const from = placed(target === undefined ? setup.balls : { ...setup.balls, [targetId]: target });
+    const world =
+        frame !== null
+            ? defaultWorld(lawn)
+            : goal === undefined
+              ? openWorld(lawn)
+              : goalWorld(openWorld(lawn), goal, start, aim);
+    const refused =
+        frame !== null
+            ? barred(world, from, rolling)
+            : goal === undefined
+              ? null
+              : blocked(world, goal, from, rolling, aim);
+    if (refused !== null) {
+        return { ...empty, rejected: refused };
     }
+    // The aim, and across it to the left, in the world the balls roll in.
+    const on = frame?.aim ?? aim;
+    const across = vec3(-on.y, on.x, 0);
     const rolled = simulateFreeMotion(rolling, world);
     const rolledIds = ids.filter((id) => handover[id] !== undefined);
+    const rolledAt = (id: BallId, dt: number): BallState => {
+        const state = stateAtTime(rolled, id, dt);
+        return frame === null ? state : frame.back(state);
+    };
     const rollAt = (dt: number): Pick<Frame, "balls" | "lawn" | "spin"> =>
         both(
-            ids.map((id) => (rolledIds.includes(id) ? stateAtTime(rolled, id, dt) : undefined)),
-            target === undefined ? undefined : stateAtTime(rolled, targetId, dt),
+            ids.map((id) => (rolledIds.includes(id) ? rolledAt(id, dt) : undefined)),
+            target === undefined ? undefined : rolledAt(targetId, dt),
         );
     const met =
-        target === undefined ? null : rushRead(rolled, setup.striker, targetId, aim, WORLD.ball.radius, WORLD.gravity);
+        target === undefined ? null : rushRead(rolled, setup.striker, targetId, on, WORLD.ball.radius, WORLD.gravity);
     const metAt = met === null ? Infinity : end + met.at;
-    const played = [setup.striker, target === undefined ? setup.croqueted : targetId, thirdId]
-        .filter((id) => id !== undefined)
-        .map((id) => (goal === undefined ? null : atGoal(rolled, id, goal, world, aim)));
+    const listed = [setup.striker, target === undefined ? setup.croqueted : targetId, thirdId].filter(
+        (id) => id !== undefined,
+    );
+    const hoop = aimedAt === null ? undefined : world.hoops.find((h) => h.id === aimedAt.id);
+    const played = listed.map((id) => (goal === undefined ? null : atGoal(rolled, id, goal, world, on, hoop)));
+    const onCourt = frame === null ? null : listed.map((id) => courtRead(rolled, id, world, id === setup.striker));
+    const deeds = (onCourt ?? []).flatMap((ball) => ball.deeds.map((deed) => end + deed.at));
     const meetings = [metAt, ...played.map((p) => end + Math.min(p?.struck ?? Infinity, p?.crown ?? Infinity))];
     const rollStep = (t: number): number =>
-        meetings.some((at) => t + ROLL_STEP > at - RUSH_BEFORE && t < at + RUSH_AFTER) ? FOLLOW_STEP : ROLL_STEP;
+        [...meetings, ...deeds].some((at) => t + ROLL_STEP > at - RUSH_BEFORE && t < at + RUSH_AFTER)
+            ? FOLLOW_STEP
+            : ROLL_STEP;
     const after = whole.samples.filter((s) => s.t > end);
     last = end;
     for (const s of after) {
@@ -415,7 +453,7 @@ export function playFrames(
         inWay && f.head.z < CROWN && f.head.x + (head.length / 2) * Math.cos(f.head.pitch) > nearest;
     const goalAt = Math.min(...meetings.slice(1));
     const sent =
-        thirdId === undefined ? null : sub(rolled.rest[thirdId] as Vec3, (setup.balls[thirdId] as BallState).position);
+        thirdId === undefined ? null : sub(rolled.rest[thirdId] as Vec3, (from[thirdId] as BallState).position);
     const departure = (b: BallState): Departure => ({
         along: dot(b.velocity, aim),
         across: dot(b.velocity, left),
@@ -443,12 +481,13 @@ export function playFrames(
         third:
             sent === null
                 ? null
-                : { travel: Math.hypot(sent.x, sent.y), direction: Math.atan2(dot(sent, left), dot(sent, aim)) },
+                : { travel: Math.hypot(sent.x, sent.y), direction: Math.atan2(dot(sent, across), dot(sent, on)) },
         goal:
             goal === undefined
                 ? null
                 : {
                       kind: goal.kind,
+                      id: aimedAt?.id ?? null,
                       at: goalAt,
                       balls: played.filter((p) => p !== null),
                       malletMeets: spun.some(meetsGoal),
@@ -458,5 +497,6 @@ export function playFrames(
                               run.result.events.some((e) => e.kind === "turf-yield")),
                       ballReturns: spun.some((f) => f.t <= strokeEnd && meets(f, goalAt)),
                   },
+        court: onCourt,
     };
 }

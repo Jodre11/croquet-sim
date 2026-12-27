@@ -8,18 +8,24 @@
         BOMBARD_MOST,
         BOMBARD_TURN,
         CUT_MOST,
+        EAST_SPAN,
         GOAL_LEAST,
+        GOAL_MOST,
         NEAR_LEAST,
+        NORTH_SPAN,
+        OFF_MOST,
         RUSH_LEAST,
         TURN_MOST,
         isCannon,
         nearGap,
         nearWireGap,
         openWorld,
+        targetAt,
         thirdAt,
         turnFor,
         turnedTo,
         type Goal,
+        type Place,
         type ThirdBall,
     } from "../lab/index";
     import {
@@ -35,17 +41,20 @@
     } from "../lab/setUp";
     import Slider from "./Slider.svelte";
     import { BALLS, ballsOf, withBalls, type Balls } from "./balls";
+    import { bearingText } from "./courtMap";
 
     interface Props {
         own: OwnShot;
         stroke: Stroke;
         lawn: number;
+        place: Place;
         onaim: (aim: Aim) => void;
+        onplace: (place: Place) => void;
         onstep: (step: SetUpStep, value: number) => void;
         onswing: (setting: SwingSetting, value: number) => void;
         onlawn: (lawn: number) => void;
     }
-    let { own, stroke, lawn, onaim, onstep, onswing, onlawn }: Props = $props();
+    let { own, stroke, lawn, place, onaim, onplace, onstep, onswing, onlawn }: Props = $props();
 
     const LAWNS = [6, 10, 14];
     const DEG = Math.PI / 180;
@@ -56,10 +65,9 @@
     const GAP_SHOWN = 0.03;
     /** The furthest (m) a ball to rush is offered. */
     const RUSH_MOST = 10;
-    /** The furthest (m) a hoop or the peg is offered, ahead and off the line: past both, the ball misses it. */
-    const GOAL_MOST = 10;
-    const OFF_MOST = 0.08;
     const GOALS = { hoop: "Hoop", peg: "Peg" } as const;
+    /** The bearings (rad) offered: once round, north to north. */
+    const ROUND = 2 * Math.PI;
 
     const degrees = (value: number): string => `${(value / DEG).toFixed(1)}°`;
     const mm = (value: number): string => `${(value * 1000).toFixed(1)} mm`;
@@ -148,7 +156,11 @@
         { key: "dipTime", name: "Jab lasts", shown: ms },
     ];
 
+    const metres = (value: number): string => `${value.toFixed(2)} m`;
     const balls = $derived(ballsOf(own.aim));
+    const target = $derived(targetAt(place));
+    /** What the hoop or peg ahead is called. */
+    const ahead = $derived(target === null || target.goal.kind === "peg" ? "Peg" : `Hoop ${target.id}`);
     const usual = $derived(usualSwing(own, stroke.setUp.top, stroke.setUp.bottom));
 </script>
 
@@ -244,7 +256,7 @@
                 onaim(goal === undefined ? rest : { ...rest, goal });
             }}
         >
-            <option value="none">Open lawn</option>
+            <option value="none">Nothing on the line</option>
             {#each Object.entries(GOALS) as [key, name] (key)}
                 <option value={key}>{name}</option>
             {/each}
@@ -253,7 +265,7 @@
     {#if own.aim.goal !== undefined}
         {@const goal = own.aim.goal}
         <Slider
-            name={`${GOALS[goal.kind]} ahead`}
+            name={`${ahead} ahead`}
             value={goal.ahead}
             least={GOAL_LEAST}
             most={GOAL_MOST}
@@ -271,7 +283,7 @@
             />
         {/if}
         <Slider
-            name={`${GOALS[goal.kind]} off the line`}
+            name={`${ahead} off the line`}
             value={goal.across}
             least={-OFF_MOST}
             most={OFF_MOST}
@@ -279,6 +291,29 @@
             onmove={(across) => onaim({ ...own.aim, goal: { ...goal, across } })}
         />
     {/if}
+    <h2>On the court</h2>
+    <Slider
+        name="From the west boundary"
+        value={place.x}
+        {...EAST_SPAN}
+        shown={metres}
+        onmove={(x) => onplace({ ...place, x })}
+    />
+    <Slider
+        name="From the south boundary"
+        value={place.y}
+        {...NORTH_SPAN}
+        shown={metres}
+        onmove={(y) => onplace({ ...place, y })}
+    />
+    <Slider
+        name="Aimed"
+        value={place.bearing}
+        least={0}
+        most={ROUND}
+        shown={bearingText}
+        onmove={(bearing) => onplace({ ...place, bearing })}
+    />
     <label class="input">
         <span>Lawn</span>
         <select value={String(lawn)} onchange={(e) => onlawn(Number(e.currentTarget.value))}>

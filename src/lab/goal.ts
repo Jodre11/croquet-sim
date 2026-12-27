@@ -22,6 +22,10 @@ export interface Goal {
 /** The nearest (m) one is offered: the ball all but touching a straight hoop's wires. */
 export const GOAL_LEAST = 0.06;
 
+/** The furthest (m) one is offered, ahead and off the line: past both, the ball misses it. */
+export const GOAL_MOST = 10;
+export const OFF_MOST = 0.08;
+
 /**
  * Closer than this (m) one hampers the stroke: "the swing is blocked by the hoop" (the user, 2026-12-27), and it takes a
  * stroke whose mallet stops short.
@@ -127,7 +131,7 @@ const CROWN_STEP = 5e-4;
  * When `ball` first meets the top of `hoop` in `motion`, null where it never does. The engine's hoop is two wires with
  * no top, so the motion after it is not what a hoop would do.
  */
-function crownMet(motion: ShotResult, ball: BallId, hoop: Hoop, world: World): number | null {
+export function crownMet(motion: ShotResult, ball: BallId, hoop: Hoop, world: World): number | null {
     const [R, r] = [world.ball.radius, hoop.uprightRadius];
     const meets = (p: Vec3): boolean => {
         const off = sub(p, hoop.centre);
@@ -136,8 +140,13 @@ function crownMet(motion: ShotResult, ball: BallId, hoop: Hoop, world: World): n
         return Math.hypot(on, Math.max(wide - SPAN, 0), p.z - CROWN - r) < R + r;
     };
     // The wires go on up for ever: one struck above the crown is its end, or not there.
+    const wires = uprightsOf(hoop, world.ballUpright).map((p) => p.id);
     const high = motion.events.find(
-        (e) => e.kind === "ball-obstacle" && e.ball === ball && stateAtTime(motion, ball, e.t).position.z > CROWN,
+        (e) =>
+            e.kind === "ball-obstacle" &&
+            e.ball === ball &&
+            wires.includes(e.obstacleId) &&
+            stateAtTime(motion, ball, e.t).position.z > CROWN,
     );
     let first = high?.t ?? Infinity;
     for (const segment of motion.segments[ball] ?? []) {
@@ -166,20 +175,30 @@ export interface AtGoal {
     readonly past: number;
 }
 
-/** What `ball` did at `goal`, standing in `world`, over `motion`. */
-export function atGoal(motion: ShotResult, ball: BallId, goal: Goal, world: World, aim: Vec3): AtGoal {
-    const struck = motion.events.find((e) => e.kind === "ball-obstacle" && e.ball === ball)?.t ?? null;
+/** What `ball` did at `goal`, standing in `world` as its peg or `hoop`, over `motion`. */
+export function atGoal(
+    motion: ShotResult,
+    ball: BallId,
+    goal: Goal,
+    world: World,
+    aim: Vec3,
+    hoop = world.hoops[0] as Hoop,
+): AtGoal {
+    const posts = goal.kind === "peg" ? [world.peg.id] : uprightsOf(hoop, world.ballUpright).map((p) => p.id);
+    const struck =
+        motion.events.find((e) => e.kind === "ball-obstacle" && e.ball === ball && posts.includes(e.obstacleId))?.t ??
+        null;
     const rest = motion.rest[ball] as Vec3;
     if (goal.kind === "peg") {
         return { struck, crown: null, run: null, past: dot(sub(rest, world.peg.centre), aim) };
     }
-    const hoop = world.hoops[0] as Hoop;
-    const verdict = judgeHoopRun(motion, ball, { hoopId: hoop.id, direction: 1 }, world);
+    const direction = dot(hoop.normal, aim) >= 0 ? 1 : -1;
+    const verdict = judgeHoopRun(motion, ball, { hoopId: hoop.id, direction }, world);
     const runs = { ran: "ran", incomplete: "jaws", "no-passage": "not run", "not-eligible": "began past" } as const;
     return {
         struck,
         crown: crownMet(motion, ball, hoop, world),
         run: runs[verdict],
-        past: dot(sub(rest, hoop.centre), hoop.normal),
+        past: direction * dot(sub(rest, hoop.centre), hoop.normal),
     };
 }
