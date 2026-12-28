@@ -4,7 +4,7 @@
     design); each change runs in the worker, and Play shows the swing, contact and roll-out side on.
 -->
 <script lang="ts">
-    import { onDestroy, type Snippet } from "svelte";
+    import { onDestroy, untrack, type Snippet } from "svelte";
     import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
     import {
@@ -42,7 +42,7 @@
     import type { SideView } from "./viewer/draw";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { aimCamera, arrowheadCamera } from "./viewer/scene";
+    import { aimCamera, arrowheadCamera, isTakeOff } from "./viewer/scene";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import { STAGES, type Large, type Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
@@ -109,13 +109,32 @@
     const laid = $derived<Laid>({ place, aim: own.aim, others });
     const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
     const notch = $derived(arrowheadCamera(laid));
-    /** The aim's views, the first the one it is made on (user ruling 2026-12-28), and the one the player has enlarged. */
+    /**
+     * The aim's views, and the one shown large: the aim line, or for a take-off the arrowhead (user rulings 2026-12-28),
+     * until the player swaps them or enlarges another. That holds until the stroke becomes a take-off, or stops being one.
+     */
     const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
     type AimView = keyof typeof AIM_VIEWS;
     let enlarged = $state<AimView>("line");
+    /** Whether a pointer is down, but on a list, which may keep its release: the views change places once it is let go. */
+    let holding = $state(false);
+    const takeOff = $derived(isTakeOff(laid));
+    let wasTakeOff = false;
+    $effect(() => {
+        if (holding || takeOff === wasTakeOff) {
+            return;
+        }
+        wasTakeOff = takeOff;
+        // The lawn enlarged is being worked on, and stays.
+        if (untrack(() => enlarged) !== "lawn") {
+            enlarged = takeOff ? "arrowhead" : "line";
+        }
+    });
     /** Whether the lawn is close up on the balls. */
     let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && notch === null ? "line" : enlarged);
+    /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
+    const swappable = $derived(notch !== null && mainView !== "lawn");
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -188,7 +207,6 @@
     function layOut(next: Shot): void {
         shot = shotOf(next.plays ?? next.id);
         position = next.id;
-        enlarged = "line";
         const start = ownShot(next.type, next.start(lawn));
         const { goal: ahead } = start.aim;
         const somewhere = ahead === undefined ? next.place?.(start.aim.split) : placeFor(ahead, START);
@@ -201,6 +219,8 @@
         own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
         stroke = start;
         others = roomMade({ place, aim: own.aim, others: MATCH_START.slice(ballsAt(own.aim).length) }).others ?? [];
+        wasTakeOff = takeOff;
+        enlarged = takeOff ? "arrowhead" : "line";
         replay();
     }
 
@@ -342,6 +362,12 @@
     layOut(FIRST);
 </script>
 
+<svelte:window
+    onpointerdown={({ target }) => (holding = !(target instanceof HTMLSelectElement))}
+    onpointerup={() => (holding = false)}
+    onpointercancel={() => (holding = false)}
+/>
+
 <main>
     <header>
         <h1>Croquet Shot Lab</h1>
@@ -409,6 +435,20 @@
                             {@render aimView("arrowhead", arrowhead)}
                         {/if}
                         {@render aimView("lawn", lawnMap)}
+                        {#if swappable}
+                            <button
+                                type="button"
+                                class="swap"
+                                data-testid="swap-aim"
+                                aria-label="Swap the aim line and the arrowhead"
+                                title="Swap the aim line and the arrowhead"
+                                onclick={() => (enlarged = mainView === "line" ? "arrowhead" : "line")}
+                            >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M3 12H21M8 7L3 12L8 17M16 7L21 12L16 17" />
+                                </svg>
+                            </button>
+                        {/if}
                     </div>
                 {:else}
                     <div class="row">
@@ -520,7 +560,7 @@
                     {close ? "Whole lawn" : "Zoom to the balls"}
                 </button>
             {/if}
-            {#if key !== mainView}
+            {#if key !== mainView && (key === "lawn" || !swappable)}
                 <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => (enlarged = key)}>
                     Enlarge
                 </button>

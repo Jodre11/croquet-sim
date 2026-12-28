@@ -264,6 +264,7 @@ canvas.court.corner {
  * others beside it.
  */
 .aiming {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(250px, 32%, 400px);
     grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
@@ -291,6 +292,30 @@ canvas.court.corner {
 /* With no arrowhead the one view beside it has the whole height. */
 .aiming:not(.pair) figure:not(.main) {
     grid-row: 1 / -1;
+}
+
+/* Over the gap between the aim line and the arrowhead. */
+.aiming .swap {
+    position: absolute;
+    top: 50%;
+    left: -4px;
+    z-index: 1;
+    grid-column: 2;
+    grid-row: 1;
+    width: 40px;
+    height: 40px;
+    padding: 7px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.aiming .swap svg {
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .aiming canvas.scene,
@@ -421,6 +446,12 @@ canvas.top-down {
     .aiming figure.main {
         order: -1;
         height: min(60vh, 460px);
+    }
+
+    .aiming .swap {
+        top: calc(min(60vh, 460px) + 4px);
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(90deg);
     }
 
     /* The map is no use smaller. */

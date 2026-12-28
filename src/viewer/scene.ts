@@ -44,6 +44,12 @@ export function arrowheadCamera(laid: Laid): Camera | null {
     return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.42, up: 0.26 };
 }
 
+/** The split (rad) from which a croquet stroke is a take-off, read by where the notch points and not down the aim. */
+const TAKE_OFF = (70 * Math.PI) / 180;
+
+/** Whether `laid` is a take-off. */
+export const isTakeOff = ({ aim }: Laid): boolean => aim.type !== "single-ball" && Math.abs(aim.split) >= TAKE_OFF;
+
 /** The view a share `u` of the way from `a` to `b`, turning the shorter way. */
 export function between(a: Camera, b: Camera, u: number): Camera {
     const part = (from: number, to: number): number => from + u * (to - from);
