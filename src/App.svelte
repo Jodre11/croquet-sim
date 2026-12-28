@@ -4,7 +4,7 @@
     design); each change runs in the worker, and Play shows the swing, contact and roll-out side on.
 -->
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, type Snippet } from "svelte";
     import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
     import {
@@ -104,6 +104,11 @@
     const laid = $derived<Laid>({ place, aim: own.aim });
     const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
     const notch = $derived(arrowheadCamera(laid));
+    /** The aim's views, the first the one it is made on (user ruling 2026-12-28), and the one the player has enlarged. */
+    const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
+    type AimView = keyof typeof AIM_VIEWS;
+    let enlarged = $state<AimView>("line");
+    const mainView = $derived(enlarged === "arrowhead" && notch === null ? "line" : enlarged);
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -175,6 +180,7 @@
     function layOut(next: Shot): void {
         shot = shotOf(next.plays ?? next.id);
         position = next.id;
+        enlarged = "line";
         const start = ownShot(next.type, next.start(lawn));
         const { goal: ahead } = start.aim;
         if (ahead !== undefined) {
@@ -376,33 +382,21 @@
             </aside>
             <section class="stage">
                 {#if stage === "aim"}
+                    <div class={["aiming", { pair: notch !== null }]}>
+                        {@render aimView("line", aimLine)}
+                        {#if notch !== null}
+                            {@render aimView("arrowhead", arrowhead)}
+                        {/if}
+                        {@render aimView("lawn", lawnMap)}
+                    </div>
                     <p class="note">
                         {#if notch !== null}
                             Drag the blue ball round the red one; drag the red one to move them together.
                         {:else}
                             Drag a ball to move it.
                         {/if}
-                        Then aim: press the map where you want to aim, or drag the lawn sideways in the aim line view.
+                        Then aim: drag the lawn sideways in the aim line view, or press the map where you want to aim.
                     </p>
-                    <div class={["aiming", { pair: notch !== null }]}>
-                        <CourtMap {laid} framed={null} t={0} large onlay={lay} onenlarge={() => undefined} />
-                        <SceneView
-                            name="Aim line"
-                            {laid}
-                            camera={aimCamera(laid)}
-                            onlay={lay}
-                            onturn={(angle) => lay(aimedAt(laid, place.bearing + angle))}
-                        />
-                        {#if notch !== null}
-                            <SceneView
-                                name="Arrowhead"
-                                {laid}
-                                camera={notch}
-                                onlay={lay}
-                                onturn={(angle) => lay(goneRound(laid, angle))}
-                            />
-                        {/if}
-                    </div>
                 {:else}
                     <div class="row">
                         <button
@@ -477,3 +471,41 @@
         </div>
     {/if}
 </main>
+
+{#snippet aimLine()}
+    <SceneView
+        name={AIM_VIEWS.line}
+        {laid}
+        camera={aimCamera(laid)}
+        onlay={lay}
+        onturn={(angle) => lay(aimedAt(laid, place.bearing + angle))}
+    />
+{/snippet}
+
+{#snippet arrowhead()}
+    {#if notch !== null}
+        <SceneView
+            name={AIM_VIEWS.arrowhead}
+            {laid}
+            camera={notch}
+            onlay={lay}
+            onturn={(angle) => lay(goneRound(laid, angle))}
+        />
+    {/if}
+{/snippet}
+
+{#snippet lawnMap()}
+    <CourtMap {laid} framed={null} t={0} large onlay={lay} onenlarge={() => undefined} />
+{/snippet}
+
+{#snippet aimView(key: AimView, body: Snippet)}
+    <figure class={{ main: key === mainView }}>
+        {@render body()}
+        {#if key !== mainView}
+            <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => (enlarged = key)}>
+                Enlarge
+            </button>
+        {/if}
+        <figcaption>{AIM_VIEWS[key]}</figcaption>
+    </figure>
+{/snippet}

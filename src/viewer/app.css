@@ -37,6 +37,13 @@ main {
     padding: 12px 16px 24px;
 }
 
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 16px;
+}
+
 header h1 {
     margin: 0;
     font-size: 1.4rem;
@@ -245,57 +252,82 @@ canvas.court.corner {
     border-radius: 6px;
 }
 
-/* The aim's views: the whole lawn, and beside it the view down the aim over the arrowhead's. */
+/*
+ * The aim's views: the main one as tall as the window allows, for its height is what sizes the balls in it, and the
+ * others beside it.
+ */
 .aiming {
     display: grid;
-    grid-template-columns: minmax(0, 11fr) minmax(0, 12fr);
+    grid-template-columns: minmax(0, 1fr) clamp(180px, 26%, 300px);
+    grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
     gap: 8px;
+    height: max(420px, calc(100vh - 134px));
 }
 
-.aiming.pair canvas.court {
-    grid-row: span 2;
+.aiming.pair {
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 36%, 460px);
 }
 
-.aiming canvas.court.large {
-    box-sizing: border-box;
-    height: min(80vh, 720px);
-}
-
-.scene {
+.aiming figure {
     position: relative;
+    grid-column: 2;
     min-width: 0;
     min-height: 0;
     margin: 0;
 }
 
-.scene canvas {
-    display: block;
+.aiming figure.main {
+    grid-column: 1;
+    grid-row: 1 / -1;
+}
+
+.aiming canvas.scene,
+.aiming canvas.court.large {
+    position: absolute;
+    inset: 0;
     box-sizing: border-box;
     width: 100%;
     height: 100%;
     border: 1px solid var(--line);
     border-radius: 8px;
-    cursor: grab;
     touch-action: none;
 }
 
-.scene canvas.held {
+/* Its name and button stand clear of the map, where a ball may lie in any corner. */
+.aiming canvas.court.large {
+    top: 32px;
+    height: calc(100% - 32px);
+}
+
+.aiming figure:has(canvas.court) > :not(canvas) {
+    top: 4px;
+}
+
+canvas.scene {
+    cursor: grab;
+}
+
+canvas.scene.held {
     cursor: grabbing;
 }
 
-.scene figcaption {
+.aiming figcaption,
+.aiming figure button {
     position: absolute;
-    left: 8px;
     top: 8px;
     padding: 1px 8px;
     border-radius: 999px;
     background: var(--panel);
     font-size: 0.8rem;
+}
+
+.aiming figcaption {
+    left: 8px;
     pointer-events: none;
 }
 
-.aiming.pair .scene canvas {
-    height: calc((min(80vh, 720px) - 8px) / 2);
+.aiming figure button {
+    right: 8px;
 }
 
 canvas.lift {
@@ -357,17 +389,25 @@ canvas.top-down {
         aspect-ratio: 28.6 / 35;
     }
 
-    .aiming {
-        grid-template-columns: minmax(0, 1fr);
+    .aiming,
+    .aiming.pair {
+        display: flex;
+        flex-direction: column;
+        height: auto;
     }
 
-    .aiming canvas.court.large {
-        height: 340px;
-    }
-
-    .aiming .scene canvas,
-    .aiming.pair .scene canvas {
+    .aiming figure {
         height: 260px;
+    }
+
+    .aiming figure.main {
+        order: -1;
+        height: min(60vh, 460px);
+    }
+
+    /* The map is no use smaller. */
+    .aiming figure:has(canvas.court) {
+        height: 340px;
     }
 }
 

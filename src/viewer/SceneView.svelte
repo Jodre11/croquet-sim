@@ -95,15 +95,12 @@
     };
 </script>
 
-<figure class="scene">
-    <canvas
-        bind:this={canvas}
-        class={{ held: held !== null }}
-        aria-label={name}
-        onpointerdown={press}
-        onpointermove={drag}
-        onpointerup={release}
-        onpointercancel={release}
-    ></canvas>
-    <figcaption>{name}</figcaption>
-</figure>
+<canvas
+    bind:this={canvas}
+    class={["scene", { held: held !== null }]}
+    aria-label={name}
+    onpointerdown={press}
+    onpointermove={drag}
+    onpointerup={release}
+    onpointercancel={release}
+></canvas>
