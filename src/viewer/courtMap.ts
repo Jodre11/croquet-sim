@@ -209,10 +209,9 @@ export function drawCourt(
     box(YARD);
 
     // The guides, each to the boundary.
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
     for (const guide of guidesOf(laid)) {
-        const marked = guide.of === "aim" && chosen === "aim";
-        ctx.lineWidth = marked ? 2.5 : 1;
-        ctx.setLineDash(marked ? [] : [4, 4]);
         const from = { ...guide.from, bearing: guide.bearing };
         ctx.strokeStyle = guideColour(guide, c, c.muted);
         line(from, onCourt(from, { along: toBoundary(from), across: 0 }));

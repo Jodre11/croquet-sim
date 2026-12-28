@@ -216,21 +216,18 @@ export function drawScene(
     const edge = corners(0, 0, EAST, NORTH);
     edge.forEach((p, i) => line(p, edge[(i + 1) % edge.length] as Point));
 
-    /** `guide` along the lawn to the boundary, in dashes; the aim, where it is chosen, whole and broad. */
+    /** `guide` along the lawn to the boundary, in dashes. */
     const drawGuide = (guide: Guide): void => {
-        const marked = guide.of === "aim" && chosen === "aim";
         const way = wayOf(guide.bearing);
         const end = toBoundary({ ...guide.from, bearing: guide.bearing });
         const at = (m: number): Point => ({ x: guide.from.x + m * way.x, y: guide.from.y + m * way.y, z: 0 });
         ctx.strokeStyle = guideColour(guide, c, c.panel);
         for (let m = 0; m < end; m += 2 * DASH) {
-            ctx.lineWidth = wideAt(at(m), marked ? 2 * CHALK : CHALK, marked ? 2 : 1);
-            line(at(m), at(Math.min(end, m + (marked ? 2 * DASH : DASH))));
+            ctx.lineWidth = wideAt(at(m), CHALK, 1);
+            line(at(m), at(Math.min(end, m + DASH)));
         }
     };
-    const guides = guidesOf(laid);
-    // The aim is listed first, and is drawn over the rest where it is chosen.
-    (chosen === "aim" ? guides.reverse() : guides).forEach(drawGuide);
+    guidesOf(laid).forEach(drawGuide);
 
     const ball = (lie: CourtPoint, colour: string, marked: boolean): void => {
         const at = ballSeen(camera, width, height, lie);

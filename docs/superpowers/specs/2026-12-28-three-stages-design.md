@@ -69,8 +69,9 @@ the lawn makes that the main view. Only the player changes it: a switch made by 
 disconcerting, hard to keep track of (the user, 2026-12-28).
 
 The player chooses what a drag moves, one of the balls or the aim, the same in all the views (the user, 2026-12-28): on
-the main view, or by pressing a ball. What is chosen is named there and marked in each view, a ball by a ring and the aim
-by a whole, broad line. A drag then moves it wherever it starts (`src/lab/laid.ts`):
+the main view, or by pressing a ball. What is chosen is named there, and a chosen ball has a ring in each view. The aim's
+line stays dashed, chosen or not: drawn whole it was disliked (the user, 2026-12-28). A drag then moves what is chosen
+wherever it starts (`src/lab/laid.ts`):
 
 | Chosen         | A drag moves                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------- |
