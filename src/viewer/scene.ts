@@ -2,7 +2,18 @@
  * The court in three dimensions (three stages design §3): a player's view of the balls where they lie, the hoops, the
  * peg and the guides along the lawn, with no mallet in it. x is east, y north and z up (m), as the court's.
  */
-import { COURT, CROWN, guidesOf, liesOf, turnOf, type CourtPoint, type Guide, type Laid } from "../lab/index";
+import {
+    COURT,
+    CROWN,
+    aimedAt,
+    goneRound,
+    guidesOf,
+    liesOf,
+    turnOf,
+    type CourtPoint,
+    type Guide,
+    type Laid,
+} from "../lab/index";
 import { FIRST_HOOP, GRASP, ROVER, guideColour, toBoundary, type Held } from "./courtMap";
 import { PEG_HEIGHT, type Colours } from "./draw";
 
@@ -57,6 +68,16 @@ export function between(a: Camera, b: Camera, u: number): Camera {
 
 /** How far (rad) a view turns as the lawn in it is dragged `dx` (px) across a canvas of `height`. */
 export const turnBy = (dx: number, height: number): number => -dx / (FOCAL * height);
+
+/**
+ * `laid` once the lawn of a view `height` high is dragged `dx` (px) across, to move what is `held`: the striker's ball
+ * round the croqueted, or the aim. The lawn follows the finger; in a view not `down` the aim, that keeps still as the aim
+ * turns, the aim's line does.
+ */
+export function swept(laid: Laid, held: "aim" | 0, dx: number, height: number, down: boolean): Laid {
+    const turn = turnBy(dx, height);
+    return held === 0 ? goneRound(laid, turn) : aimedAt(laid, laid.place.bearing + (down ? turn : -turn));
+}
 
 function eyeOf({ at, bearing, back, up }: Camera): Point {
     const way = wayOf(bearing);
@@ -151,6 +172,7 @@ export function drawScene(
     camera: Camera,
     laid: Laid,
     c: Colours,
+    chosen: Held | null = null,
 ): void {
     const trace = (points: readonly Point[], open: boolean): void => {
         ctx.beginPath();
@@ -194,20 +216,23 @@ export function drawScene(
     const edge = corners(0, 0, EAST, NORTH);
     edge.forEach((p, i) => line(p, edge[(i + 1) % edge.length] as Point));
 
-    /** `guide` in dashes along the lawn to the boundary. */
-    const dashes = (guide: Guide): void => {
+    /** `guide` along the lawn to the boundary, in dashes; the aim, where it is chosen, whole and broad. */
+    const drawGuide = (guide: Guide): void => {
+        const marked = guide.of === "aim" && chosen === "aim";
         const way = wayOf(guide.bearing);
         const end = toBoundary({ ...guide.from, bearing: guide.bearing });
         const at = (m: number): Point => ({ x: guide.from.x + m * way.x, y: guide.from.y + m * way.y, z: 0 });
         ctx.strokeStyle = guideColour(guide, c, c.panel);
         for (let m = 0; m < end; m += 2 * DASH) {
-            ctx.lineWidth = wideAt(at(m), CHALK, 1);
-            line(at(m), at(Math.min(end, m + DASH)));
+            ctx.lineWidth = wideAt(at(m), marked ? 2 * CHALK : CHALK, marked ? 2 : 1);
+            line(at(m), at(Math.min(end, m + (marked ? 2 * DASH : DASH))));
         }
     };
-    guidesOf(laid).forEach(dashes);
+    const guides = guidesOf(laid);
+    // The aim is listed first, and is drawn over the rest where it is chosen.
+    (chosen === "aim" ? guides.reverse() : guides).forEach(drawGuide);
 
-    const ball = (lie: CourtPoint, colour: string): void => {
+    const ball = (lie: CourtPoint, colour: string, marked: boolean): void => {
         const at = ballSeen(camera, width, height, lie);
         const under = project(camera, width, height, { ...lie, z: 0 });
         if (at === null || under === null) {
@@ -226,6 +251,13 @@ export function drawScene(
         // The light on it, from above and to the left.
         disc(at[0] - 0.35 * r, at[1] - 0.4 * r, 0.3 * r, 0.3 * r, c.panel, 0.35);
         ctx.globalAlpha = 1;
+        if (marked) {
+            ctx.strokeStyle = c.panel;
+            ctx.lineWidth = Math.max(2, 0.12 * r);
+            ctx.beginPath();
+            ctx.ellipse(...at, 1.12 * r, 1.12 * r, 0, 0, 2 * Math.PI);
+            ctx.stroke();
+        }
     };
     const hoops = COURT.hoops.map(({ id, centre, normal, innerWidth, uprightRadius }) => ({
         at: centre,
@@ -255,7 +287,7 @@ export function drawScene(
         },
     };
     const colours = [c.striker, c.croqueted, c.third, c.fourth];
-    const balls = liesOf(laid).map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink) }));
+    const balls = liesOf(laid).map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
     // The furthest first.
     const far = ({ at }: { readonly at: CourtPoint }): number => seen(camera, { ...at, z: 0 }).z;
     [...hoops, pegged, ...balls].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());

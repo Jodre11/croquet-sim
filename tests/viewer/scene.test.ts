@@ -10,6 +10,7 @@ import {
     drawScene,
     heldIn,
     project,
+    swept,
     turnBy,
     type Camera,
 } from "../../src/viewer/scene";
@@ -95,6 +96,29 @@ describe("the views of the balls", () => {
         expect(x - W / 2).toBeLessThan(33);
     });
 
+    it("sweeps the aim across either view of a pair, the balls lying still, and the aim's line following the finger", () => {
+        const camera = arrowheadCamera(PAIR) as Camera;
+        const on = swept(PAIR, "aim", 30, H, false);
+        expect(on.place.bearing - PAIR.place.bearing).toBeCloseTo(-turnBy(30, H), 9);
+        liesOf(on).forEach((p, i) => {
+            const was = liesOf(PAIR)[i] as CourtPoint;
+            expect(Math.hypot(p.x - was.x, p.y - was.y)).toBeLessThan(0.005);
+        });
+        const endOf = (laid: Laid): number => seenAt(camera, onCourt(laid.place, { along: 0.2, across: 0 }))[0];
+        expect(endOf(on)).toBeGreaterThan(endOf(PAIR));
+        // Down the aim it is the lawn that follows, and the aim turns the other way.
+        const down = swept(PAIR, "aim", 30, H, true);
+        expect(down.place.bearing - PAIR.place.bearing).toBeCloseTo(turnBy(30, H), 9);
+    });
+
+    it("sweeps the striker's ball round the croqueted, its aim with it", () => {
+        const round = swept(PAIR, 0, 30, H, false);
+        expect(round.aim.split).toBe(PAIR.aim.split);
+        expect(round.place.bearing - PAIR.place.bearing).toBeCloseTo(turnBy(30, H), 9);
+        const [was, is] = [liesOf(PAIR)[1], liesOf(round)[1]] as [CourtPoint, CourtPoint];
+        expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeLessThan(1e-9);
+    });
+
     it("moves from one view to another the shorter way round", () => {
         const at = (bearing: number): Camera => ({ at: { x: 1, y: 1 }, bearing: bearing * DEG, back: 1, up: 1 });
         expect(Math.cos(between(at(350), at(20), 0.5).bearing - 5 * DEG)).toBeCloseTo(1, 9);
@@ -119,10 +143,13 @@ describe("the views of the balls", () => {
             const laid = { place, aim: PAIR.aim };
             for (const camera of [aimCamera(laid), arrowheadCamera(laid) as Camera]) {
                 points.length = 0;
-                drawScene(ctx, W, H, camera, laid, {} as Colours);
-                // Looking out of a corner there is little but the balls.
-                expect(points.length).toBeGreaterThan(20);
-                expect(points.every(Number.isFinite)).toBe(true);
+                for (const chosen of ["aim", 1] as const) {
+                    points.length = 0;
+                    drawScene(ctx, W, H, camera, laid, {} as Colours, chosen);
+                    // Looking out of a corner there is little but the balls.
+                    expect(points.length).toBeGreaterThan(20);
+                    expect(points.every(Number.isFinite)).toBe(true);
+                }
             }
         }
     });

@@ -67,7 +67,7 @@ export function fitBalls(width: number, height: number, laid: Laid): Fit {
 }
 
 /** `point` of the court on the canvas. */
-const toCanvas = (fit: Fit, { x, y }: CourtPoint): [number, number] => [
+export const toCanvas = (fit: Fit, { x, y }: CourtPoint): [number, number] => [
     fit.left + x * fit.scale,
     fit.base - y * fit.scale,
 ];
@@ -158,6 +158,8 @@ export interface CourtView {
     readonly t: number;
     /** Whether there is room for the balls' distances. */
     readonly large: boolean;
+    /** What a drag moves, to be marked. */
+    readonly chosen?: Held | undefined;
     /** How the court lies, where it is not whole. */
     readonly fit?: Fit | undefined;
 }
@@ -182,7 +184,7 @@ export function drawCourt(
     view: CourtView,
     c: Colours,
 ): void {
-    const { laid, framed, t, large } = view;
+    const { laid, framed, t, large, chosen } = view;
     const { place } = laid;
     const fit = view.fit ?? fitCourt(width, height, large);
     const at = (p: CourtPoint): [number, number] => toCanvas(fit, p);
@@ -207,9 +209,10 @@ export function drawCourt(
     box(YARD);
 
     // The guides, each to the boundary.
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
     for (const guide of guidesOf(laid)) {
+        const marked = guide.of === "aim" && chosen === "aim";
+        ctx.lineWidth = marked ? 2.5 : 1;
+        ctx.setLineDash(marked ? [] : [4, 4]);
         const from = { ...guide.from, bearing: guide.bearing };
         ctx.strokeStyle = guideColour(guide, c, c.muted);
         line(from, onCourt(from, { along: toBoundary(from), across: 0 }));
@@ -256,6 +259,13 @@ export function drawCourt(
         ctx.beginPath();
         ctx.arc(...ball, radius, 0, 2 * Math.PI);
         ctx.fill();
+        if (i === chosen) {
+            ctx.strokeStyle = c.ink;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(...ball, radius + 3, 0, 2 * Math.PI);
+            ctx.stroke();
+        }
         const placed = framed?.court?.[i]?.placed ?? null;
         if (done && placed !== null) {
             // Where it is brought in to.

@@ -1,12 +1,12 @@
 <!--
     The court from above (docs/superpowers/specs/2026-12-27-court-map-design.md): in a corner of the stroke, or large.
-    Large, a ball is dragged to where it is to lie, and a press anywhere else aims the stroke there; in the corner, a press
-    makes it large.
+    Large, a ball is dragged to where it is to lie, and a press anywhere else aims the stroke there, or moves the ball
+    chosen; in the corner, a press makes it large.
 -->
 <script lang="ts">
     import type { FramedPlay } from "../lab/frames";
     import { liesOf, type Laid } from "../lab/index";
-    import { dragged, drawCourt, fitBalls, fitCourt, heldAt, lawnOf, type Fit, type Held } from "./courtMap";
+    import { dragged, drawCourt, fitBalls, fitCourt, heldAt, lawnOf, toCanvas, type Fit, type Held } from "./courtMap";
     import { coloursOf, fitCanvas, frameAt } from "./draw";
     import { redraws } from "./redraws.svelte";
 
@@ -18,13 +18,18 @@
         large: boolean;
         /** Whether it is close up on the balls, and not the whole lawn. */
         close?: boolean;
+        /** What a drag moves, where there is a choice: else the aim, or the ball pressed. */
+        chosen?: Held;
+        onchoose?: (chosen: Held) => void;
         onlay: (laid: Laid) => void;
         onenlarge: () => void;
     }
-    let { laid, framed, t, large, close = false, onlay, onenlarge }: Props = $props();
+    let { laid, framed, t, large, close = false, chosen, onchoose, onlay, onenlarge }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
+    /** How far (px) from the ball it moves a press took hold. */
+    let grip = { x: 0, y: 0 };
     /** How the court lay when a press took hold: it keeps still until let go. */
     let kept = $state.raw<Fit | null>(null);
     const fit = $derived(
@@ -49,7 +54,7 @@
         }
         void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
-        drawCourt(ctx, width, height, { laid, framed, t, large, fit }, coloursOf(canvas));
+        drawCourt(ctx, width, height, { laid, framed, t, large, chosen, fit }, coloursOf(canvas));
     });
 
     function press(e: PointerEvent): void {
@@ -59,15 +64,20 @@
         canvas?.setPointerCapture(e.pointerId);
         const now = frameAt(framed?.frames ?? [], t);
         const sets = [liesOf(laid), ...(now === null ? [] : [lawnOf(now, laid.place)])];
-        held = heldAt(fit, sets, e.offsetX, e.offsetY);
+        const on = heldAt(fit, sets, e.offsetX, e.offsetY);
+        held = on === "aim" ? (chosen ?? on) : on;
+        onchoose?.(held);
         kept = fit;
+        const lie = on === "aim" && held !== "aim" ? liesOf(laid)[held] : undefined;
+        const [x, y] = lie === undefined ? [e.offsetX, e.offsetY] : toCanvas(fit, lie);
+        grip = { x: e.offsetX - x, y: e.offsetY - y };
         if (held === "aim") {
             drag(e);
         }
     }
     function drag(e: PointerEvent): void {
         if (held !== null) {
-            onlay(dragged(fit, laid, held, e.offsetX, e.offsetY));
+            onlay(dragged(fit, laid, held, e.offsetX - grip.x, e.offsetY - grip.y));
         }
     }
     function letGo(): void {

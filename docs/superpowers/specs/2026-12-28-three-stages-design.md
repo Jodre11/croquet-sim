@@ -68,19 +68,21 @@ view may be the arrowhead instead, as for a take-off: a double-headed arrow betw
 the lawn makes that the main view. Only the player changes it: a switch made by itself at a take-off was tried, and was
 disconcerting, hard to keep track of (the user, 2026-12-28).
 
-What is dragged, in any of them (`src/lab/laid.ts`):
+The player chooses what a drag moves, one of the balls or the aim, the same in all the views (the user, 2026-12-28): on
+the main view, or by pressing a ball. What is chosen is named there and marked in each view, a ball by a ring and the aim
+by a whole, broad line. A drag then moves it wherever it starts (`src/lab/laid.ts`):
 
-| Dragged            | Moves                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| striker's ball     | round the croqueted ball, its aim with it, so that it starts straight through both; or freely |
-| croqueted ball     | the pair, and a cannon's third ball                                                          |
-| any other ball     | alone                                                                                        |
-| the lawn, sideways | the aim, or in the arrowhead view the striker's ball round the croqueted                      |
-| the map, elsewhere | the aim, to the point pressed                                                                |
+| Chosen         | A drag moves                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| striker's ball | round the croqueted ball, its aim with it, so that it starts straight through both; or freely |
+| croqueted ball | the pair, and a cannon's third ball                                                           |
+| any other ball | alone                                                                                         |
+| the aim        | the aim, swept sideways; on the map, to the point pressed                                     |
 
-The aim stops at a split of 89°, to either side, and for a rush at a cut of 75°. A view keeps still while a ball in it is
-dragged, and then turns to its new place; but the arrowhead goes round with the striker's ball, so that the notch's line
-stays up the view (the user, 2026-12-28). The sliders are kept, folded away, for exact figures and for the keyboard.
+The aim stops at a split of 89°, to either side, and for a rush at a cut of 75°. A view keeps still during a drag, and
+then turns to its new place; but the aim line's and the arrowhead go round with the striker's ball, so that the notch's
+line stays up the view (the user, 2026-12-28), and the aim line's turns with the aim. The sliders are kept, folded away,
+for exact figures and for the keyboard.
 
 The guidelines are the aim, the line through the centres of the balls that meet, and where the notch points. They are
 lines of the set-up, as a player reads it on the lawn, and not of the play: the balls leave closer to the aim than these.

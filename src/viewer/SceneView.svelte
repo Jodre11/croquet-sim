@@ -1,42 +1,47 @@
 <!--
-    A view of the balls on the court in three dimensions (three stages design §3). A ball in it is dragged to where it is
-    to lie, the view keeping still until it is let go, or going round with the striker's; the lawn dragged sideways turns
-    the view, and what it looks along.
+    A view of the balls on the court in three dimensions (three stages design §3). A drag moves what is chosen, a ball or
+    the aim, and a ball pressed is chosen. The view turns with the striker's ball going round the croqueted, and down the
+    aim with the aim; else it keeps still until the drag is let go.
 -->
 <script lang="ts">
     import { untrack } from "svelte";
     import { cubicOut } from "svelte/easing";
     import { Tween } from "svelte/motion";
-    import { ballTo, liesOf, turnOf, type Laid } from "../lab/index";
+    import { ballTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
     import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
-    import { ballAt, ballSeen, between, drawScene, heldIn, turnBy, type Camera } from "./scene";
+    import { ballAt, ballSeen, between, drawScene, heldIn, swept, type Camera } from "./scene";
     import { redraws } from "./redraws.svelte";
 
     interface Props {
         name: string;
         laid: Laid;
         camera: Camera;
-        /** Whether the view goes round with the striker's ball while that is dragged. */
-        follows?: boolean;
+        /** Whether the view is down the aim. */
+        down?: boolean;
+        /** What a drag moves. */
+        chosen: Held;
+        onchoose: (chosen: Held) => void;
         onlay: (laid: Laid) => void;
-        /** The view turned by `angle` (rad), clockwise from above. */
-        onturn: (angle: number) => void;
     }
-    let { name, laid, camera, follows = false, onlay, onturn }: Props = $props();
+    let { name, laid, camera, down = false, chosen, onchoose, onlay }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
-    /** Where the pointer last was, and how far (px) from the middle of the ball it took hold. */
+    const paired = $derived(laid.aim.type !== "single-ball");
+    /** Whether the drag sweeps the lawn across, and where the pointer last was. */
+    let sweeps = false;
     let last = 0;
+    /** How far (px) from where a ball is seen it is held, and how far (m) from there it lies: apart only if out of view. */
     let grip = { x: 0, y: 0 };
+    let beyond: CourtPoint = { x: 0, y: 0 };
     /** The view as it was pressed: a drag is read in it, so that a view going round does not carry the ball on. */
     let pressed = untrack(() => camera);
 
     /** How long (ms) the view takes to move where a drag did not take it, and the least such move (rad or m). */
     const EASE = 350;
     const JUMP = 0.1;
-    /** JUMP while the view goes round with a ball, which a quick drag takes far at each step. */
+    /** JUMP while the view turns with a drag, a quick one going far at each step. */
     const HELD_JUMP = 1;
     const shown = new Tween(
         untrack(() => camera),
@@ -46,13 +51,13 @@
     let behind = false;
     $effect(() => {
         const to = camera;
-        const following = follows && held === 0;
-        if (typeof held === "number" && !following) {
+        const follows = held === "aim" ? down : held === 0 && paired;
+        if (held !== null && !follows) {
             behind = true;
             return;
         }
         const from = untrack(() => shown.target);
-        const jump = following ? HELD_JUMP : JUMP;
+        const jump = held === null ? JUMP : HELD_JUMP;
         const jumps =
             Math.abs(turnOf(to.bearing - from.bearing)) > jump ||
             Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) > jump;
@@ -78,27 +83,40 @@
         }
         void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
-        drawScene(ctx, width, height, shown.current, laid, coloursOf(canvas));
+        drawScene(ctx, width, height, shown.current, laid, coloursOf(canvas), chosen);
     });
 
     function press(e: PointerEvent): void {
         canvas?.setPointerCapture(e.pointerId);
         const { width, height } = size;
         pressed = shown.current;
-        held = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
+        const on = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
+        held = on === "aim" ? chosen : on;
+        onchoose(held);
+        sweeps = held === "aim" || (held === 0 && on !== 0 && paired);
         last = e.offsetX;
         const lie = held === "aim" ? undefined : liesOf(laid)[held];
-        const at = lie === undefined ? null : ballSeen(pressed, width, height, lie);
-        grip = at === null ? { x: 0, y: 0 } : { x: e.offsetX - at[0], y: e.offsetY - at[1] };
+        if (lie === undefined) {
+            return;
+        }
+        const seen = ballSeen(pressed, width, height, lie);
+        const inView = seen !== null && seen[0] >= 0 && seen[0] <= width && seen[1] >= 0 && seen[1] <= height;
+        const by = inView ? lie : pressed.at;
+        const [x, y] = ballSeen(pressed, width, height, by) ?? [e.offsetX, e.offsetY];
+        grip = { x: e.offsetX - x, y: e.offsetY - y };
+        beyond = { x: lie.x - by.x, y: lie.y - by.y };
     }
     function drag(e: PointerEvent): void {
-        if (held === "aim") {
-            onturn(turnBy(e.offsetX - last, size.height));
+        if (held === null) {
+            return;
+        }
+        if (sweeps) {
+            onlay(swept(laid, held === "aim" ? held : 0, e.offsetX - last, size.height, down));
             last = e.offsetX;
-        } else if (held !== null) {
+        } else if (held !== "aim") {
             const to = ballAt(pressed, size.width, size.height, e.offsetX - grip.x, e.offsetY - grip.y);
             if (to !== null) {
-                onlay(ballTo(laid, held, to));
+                onlay(ballTo(laid, held, { x: to.x + beyond.x, y: to.y + beyond.y }));
             }
         }
     }

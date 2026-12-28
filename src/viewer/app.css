@@ -367,8 +367,56 @@ canvas.scene.held {
     pointer-events: none;
 }
 
+.aiming .chooser {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 3px 2px 10px;
+    border-radius: 999px;
+    background: var(--panel);
+    font-size: 0.8rem;
+}
+
+.aiming .chooser span {
+    margin-right: 4px;
+}
+
+.aiming .chooser button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--panel);
+}
+
+.aiming .chooser button.ball {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 3px solid var(--panel);
+    background: var(--ball);
+}
+
+.aiming .chooser button.ball[aria-pressed="true"] {
+    outline: 2px solid var(--ink);
+}
+
+.aiming .ball.blue {
+    --ball: var(--striker);
+}
+
+.aiming .ball.red {
+    --ball: var(--croqueted);
+}
+
+.aiming .ball.black {
+    --ball: var(--third);
+}
+
+.aiming .ball.yellow {
+    --ball: var(--fourth);
+}
+
 .aiming .tools {
     display: flex;
+    align-items: center;
     gap: 6px;
     right: 8px;
 }
@@ -452,6 +500,10 @@ canvas.top-down {
         top: calc(min(60vh, 460px) + 4px);
         left: 50%;
         transform: translate(-50%, -50%) rotate(90deg);
+    }
+
+    .aiming .chooser span {
+        display: none;
     }
 
     /* The map is no use smaller. */

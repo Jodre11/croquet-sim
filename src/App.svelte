@@ -10,9 +10,7 @@
     import {
         MATCH_START,
         START,
-        aimedAt,
         ballsAt,
-        goneRound,
         isCannon,
         openWorld,
         placeFor,
@@ -37,6 +35,8 @@
     import SideOn from "./viewer/SideOn.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
+    import { NAMES } from "./viewer/balls";
+    import type { Held } from "./viewer/courtMap";
     import { loadData } from "./viewer/data";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
@@ -113,6 +113,11 @@
     const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
     type AimView = keyof typeof AIM_VIEWS;
     let enlarged = $state<AimView>("line");
+    /** What a drag in any of them moves, which only the player changes too. */
+    let chosen = $state<Held>("aim");
+    const choose = (next: Held): void => {
+        chosen = next;
+    };
     /** Whether the lawn is close up on the balls. */
     let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && notch === null ? "line" : enlarged);
@@ -501,36 +506,55 @@
 </main>
 
 {#snippet aimLine()}
-    <SceneView
-        name={AIM_VIEWS.line}
-        {laid}
-        camera={aimCamera(laid)}
-        onlay={lay}
-        onturn={(angle) => lay(aimedAt(laid, place.bearing + angle))}
-    />
+    <SceneView name={AIM_VIEWS.line} {laid} camera={aimCamera(laid)} down {chosen} onchoose={choose} onlay={lay} />
 {/snippet}
 
 {#snippet arrowhead()}
     {#if notch !== null}
-        <SceneView
-            name={AIM_VIEWS.arrowhead}
-            {laid}
-            camera={notch}
-            follows
-            onlay={lay}
-            onturn={(angle) => lay(goneRound(laid, angle))}
-        />
+        <SceneView name={AIM_VIEWS.arrowhead} {laid} camera={notch} {chosen} onchoose={choose} onlay={lay} />
     {/if}
 {/snippet}
 
 {#snippet lawnMap()}
-    <CourtMap {laid} framed={null} t={0} large {close} onlay={lay} onenlarge={() => undefined} />
+    <CourtMap
+        {laid}
+        framed={null}
+        t={0}
+        large
+        {close}
+        {chosen}
+        onchoose={choose}
+        onlay={lay}
+        onenlarge={() => undefined}
+    />
+{/snippet}
+
+{#snippet chooser()}
+    <div class="chooser" role="group" aria-label="What a drag moves">
+        <span data-testid="chosen">{chosen === "aim" ? "Turning the aim" : `Moving the ${NAMES[chosen]} ball`}</span>
+        {#each NAMES as name, i (name)}
+            <button
+                type="button"
+                class="ball {name}"
+                aria-pressed={chosen === i}
+                aria-label={`Move the ${name} ball`}
+                title={`Move the ${name} ball`}
+                onclick={() => choose(i)}
+            ></button>
+        {/each}
+        <button type="button" aria-pressed={chosen === "aim"} title="Turn the aim" onclick={() => choose("aim")}>
+            Aim
+        </button>
+    </div>
 {/snippet}
 
 {#snippet aimView(key: AimView, body: Snippet)}
     <figure class={{ main: key === mainView }}>
         {@render body()}
         <div class="tools">
+            {#if key === mainView}
+                {@render chooser()}
+            {/if}
             {#if key === "lawn"}
                 <button type="button" onclick={() => (close = !close)}>
                     {close ? "Whole lawn" : "Zoom to the balls"}

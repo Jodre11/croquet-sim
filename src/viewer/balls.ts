@@ -2,6 +2,9 @@
 import type { Aim } from "../lab/setUp";
 import { TOUCHING, isCannon, rushStart, type ThirdBall } from "../lab/index";
 
+/** The balls' colours, the striker's first. */
+export const NAMES = ["blue", "red", "black", "yellow"] as const;
+
 /** The choices, each with its name. */
 export const BALLS = {
     croquet: "Croquet stroke: two balls touching",

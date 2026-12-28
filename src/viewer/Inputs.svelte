@@ -45,7 +45,7 @@
         type SwingSetting,
     } from "../lab/setUp";
     import Slider from "./Slider.svelte";
-    import { BALLS, ballsOf, withBalls, type Balls } from "./balls";
+    import { BALLS, NAMES, ballsOf, withBalls, type Balls } from "./balls";
     import { bearingText } from "./courtMap";
     import { POSITIONS, shotOf, shotsOn, type Shot } from "./shots";
     import { STAGES, nextStage, type Stage } from "./stages";
@@ -95,8 +95,6 @@
     }: Props = $props();
 
     const LAWNS = [6, 10, 14];
-    /** The balls' colours, the striker's first. */
-    const NAMES = ["blue", "red", "black", "yellow"] as const;
     const DEG = Math.PI / 180;
     const RADIUS = openWorld(10).ball.radius;
     /** The widest gap (m) between a cannon's third ball and the striker's that is worth reading out. */
@@ -331,21 +329,19 @@
 
 {#snippet aim()}
     <p class="note">
-        {#if own.aim.type === "single-ball"}
-            Drag a ball to move it.
-        {:else}
-            Drag the {NAMES[0]} ball round the {NAMES[1]} one; drag the {NAMES[1]} one to move them together. Any other moves
-            alone.
-        {/if}
+        Choose a ball or the aim, at the top of the large view, and drag in any view to move it. Pressing a ball chooses
+        it too.
     </p>
+    {#if own.aim.type !== "single-ball"}
+        <p class="note">The {NAMES[0]} ball goes round the {NAMES[1]}; the {NAMES[1]} takes the {NAMES[0]} with it.</p>
+    {/if}
     {#if own.aim.third !== undefined && isCannon(own.aim.third)}
         <p class="note">
-            Drag the {NAMES[2]} one round the {NAMES[1]} one: it is
+            The {NAMES[2]} ball goes round the {NAMES[1]}: it is
             <strong data-testid="near-gap">{mm(nearGap(own.aim.third, own.aim.split, RADIUS))}</strong>
             from the {NAMES[0]}.
         </p>
     {/if}
-    <p class="note">Then aim: drag the lawn sideways in the aim line view, or press the map where you want to aim.</p>
     <details>
         <summary>Exact figures</summary>
         {@render exact()}
