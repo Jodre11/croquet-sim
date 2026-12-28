@@ -6,7 +6,7 @@
 <script lang="ts">
     import type { FramedPlay } from "../lab/frames";
     import { liesOf, onCourt, type Laid } from "../lab/index";
-    import { dragged, drawCourt, fitCourt, heldAt, type Held } from "./courtMap";
+    import { dragged, drawCourt, fitBalls, fitCourt, heldAt, type Fit, type Held } from "./courtMap";
     import { coloursOf, fitCanvas, frameAt } from "./draw";
 
     interface Props {
@@ -15,13 +15,20 @@
         framed: FramedPlay | null;
         t: number;
         large: boolean;
+        /** Whether it is close up on the balls, and not the whole lawn. */
+        close?: boolean;
         onlay: (laid: Laid) => void;
         onenlarge: () => void;
     }
-    let { laid, framed, t, large, onlay, onenlarge }: Props = $props();
+    let { laid, framed, t, large, close = false, onlay, onenlarge }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
-    let held: Held | null = null;
+    let held: Held | null = $state(null);
+    /** How the court lay when a press took hold: it keeps still until let go. */
+    let kept = $state.raw<Fit | null>(null);
+    const fit = $derived(
+        kept ?? (close ? fitBalls(size.width, size.height, laid) : fitCourt(size.width, size.height, large)),
+    );
 
     $effect(() => {
         if (canvas === undefined) {
@@ -40,10 +47,8 @@
             return;
         }
         const { ctx, width, height } = fitCanvas(canvas);
-        drawCourt(ctx, width, height, { laid, framed, t, large }, coloursOf(canvas));
+        drawCourt(ctx, width, height, { laid, framed, t, large, fit }, coloursOf(canvas));
     });
-
-    const fit = $derived(fitCourt(size.width, size.height, large));
 
     function press(e: PointerEvent): void {
         if (!large) {
@@ -52,6 +57,7 @@
         canvas?.setPointerCapture(e.pointerId);
         const now = frameAt(framed?.frames ?? [], t)?.lawn ?? [];
         held = heldAt(fit, [liesOf(laid), now.map((p) => onCourt(laid.place, p))], e.offsetX, e.offsetY);
+        kept = fit;
         if (held === "aim") {
             drag(e);
         }
@@ -61,9 +67,13 @@
             onlay(dragged(fit, laid, held, e.offsetX, e.offsetY));
         }
     }
+    function letGo(): void {
+        held = null;
+        kept = null;
+    }
     /** A press on the small map enlarges it once released: a finger scrolling the page over it never gets here. */
     function release(): void {
-        held = null;
+        letGo();
         if (!large) {
             onenlarge();
         }
@@ -78,5 +88,5 @@
     onpointerdown={press}
     onpointermove={drag}
     onpointerup={release}
-    onpointercancel={() => (held = null)}
+    onpointercancel={letGo}
 ></canvas>

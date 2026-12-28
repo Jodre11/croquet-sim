@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { COURT, EAST_SPAN, START, ballsAt, fromAim, targetAt, type Laid } from "../../src/lab/index";
+import {
+    COURT,
+    EAST_SPAN,
+    START,
+    TOUCHING,
+    ballsAt,
+    fromAim,
+    goneRound,
+    liesOf,
+    targetAt,
+    type Laid,
+} from "../../src/lab/index";
 import type { FramedPlay } from "../../src/lab/frames";
 import type { Colours } from "../../src/viewer/draw";
 import {
     bearingText,
     dragged,
     drawCourt,
+    fitBalls,
     fitCourt,
     fromCanvas,
     heldAt,
@@ -110,6 +122,35 @@ describe("the court map", () => {
         const [x, y] = px(10, 10);
         expect(heldAt(FIT, [lies], x - 2, y)).toBe(0);
         expect(heldAt(FIT, [lies], x + 7, y)).toBe(1);
+    });
+
+    it("closes up on the balls, the croqueted ball in the middle and the others to be picked up finely", () => {
+        const pair: Laid = { place: { x: 9, y: 12, bearing: 1 }, aim: { type: "drive", split: 0.4 } };
+        const cannon: Laid = { ...pair, aim: { ...pair.aim, third: { apart: TOUCHING, turn: -1.5 } } };
+        const rush: Laid = { ...pair, aim: { type: "single-ball", split: 0, rush: { ahead: 0.61, cut: 0 } } };
+        const roquet: Laid = { ...rush, aim: { ...rush.aim, rush: { ahead: 5, cut: 0 } } };
+        for (const [laid, shown] of [
+            [SINGLE, 1],
+            [pair, 2],
+            [cannon, 3],
+            [rush, 2],
+            [roquet, 1],
+        ] as const) {
+            const fit = fitBalls(300, 340, laid);
+            const seen = liesOf(laid).map((p) => [fit.left + p.x * fit.scale, fit.base - p.y * fit.scale] as const);
+            const middle = seen[laid.aim.type === "single-ball" ? 0 : 1];
+            expect(middle?.[0]).toBeCloseTo(150, 6);
+            expect(middle?.[1]).toBeCloseTo(170, 6);
+            seen.forEach(([x, y], i) => {
+                const inView = x > 0 && x < 300 && y > 0 && y < 340;
+                expect(inView).toBe(i < shown);
+                expect(heldAt(fit, [liesOf(laid)], x + 5, y)).toBe(i);
+            });
+        }
+        // The croqueted ball keeps its place as the striker's goes round it.
+        const [a, b] = [pair, goneRound(pair, 1)].map((laid) => fitBalls(300, 340, laid));
+        expect(b?.left).toBeCloseTo(a?.left ?? NaN, 6);
+        expect(b?.scale).toBeCloseTo(a?.scale ?? NaN, 6);
     });
 
     it("aims where it is pressed, and dead centre at a hoop pressed near", () => {

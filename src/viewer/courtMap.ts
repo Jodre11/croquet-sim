@@ -11,6 +11,7 @@ import {
     ballsAt,
     bearingOf,
     guidesOf,
+    liesOf,
     onCourt,
     type CourtPoint,
     type Guide,
@@ -49,6 +50,23 @@ export function fitCourt(width: number, height: number, large: boolean): Fit {
     return { scale, left: large ? MARGIN * scale : (width - EAST * scale) / 2, base: (height + NORTH * scale) / 2 };
 }
 
+/** How near (m) the stroke's middle ball another is shown with it close up, the lawn shown about them, and the least. */
+const CLUSTER = 1;
+const ROOM = 0.12;
+const CLOSE = 0.2;
+
+/**
+ * Close up on a canvas of `width` by `height`: the croqueted ball in the middle, for it lies still as the others are
+ * moved, or a single ball, with every ball near it in view.
+ */
+export function fitBalls(width: number, height: number, laid: Laid): Fit {
+    const lies = liesOf(laid);
+    const middle = (laid.aim.type === "single-ball" ? lies[0] : lies[1]) as CourtPoint;
+    const near = lies.map((p) => Math.hypot(p.x - middle.x, p.y - middle.y)).filter((off) => off <= CLUSTER);
+    const scale = Math.min(width, height) / 2 / Math.max(CLOSE, Math.max(...near) + ROOM);
+    return { scale, left: width / 2 - middle.x * scale, base: height / 2 + middle.y * scale };
+}
+
 /** `point` of the court on the canvas. */
 const toCanvas = (fit: Fit, { x, y }: CourtPoint): [number, number] => [
     fit.left + x * fit.scale,
@@ -79,7 +97,7 @@ export function heldAt(fit: Fit, sets: readonly (readonly CourtPoint[])[], x: nu
                 sizeOf(fit),
             ).map(([bx, by], i) => ({ i, off: Math.hypot(x - bx, y - by) })),
         )
-        .filter(({ off }) => off <= GRASP)
+        .filter(({ off }) => off <= Math.max(GRASP, sizeOf(fit)))
         .sort((a, b) => a.off - b.off)[0];
     return near?.i ?? "aim";
 }
@@ -137,6 +155,8 @@ export interface CourtView {
     readonly t: number;
     /** Whether there is room for the balls' distances. */
     readonly large: boolean;
+    /** How the court lies, where it is not whole. */
+    readonly fit?: Fit | undefined;
 }
 
 /** What a guide is drawn in: its ball's colour, or the notch's own. */
@@ -161,7 +181,7 @@ export function drawCourt(
 ): void {
     const { laid, framed, t, large } = view;
     const { place } = laid;
-    const fit = fitCourt(width, height, large);
+    const fit = view.fit ?? fitCourt(width, height, large);
     const at = (p: CourtPoint): [number, number] => toCanvas(fit, p);
     const line = (...points: readonly CourtPoint[]): void => {
         ctx.beginPath();
@@ -199,7 +219,7 @@ export function drawCourt(
         const [x, y] = at(hoop.centre);
         const half = Math.max(HOOP_LEAST, (hoop.innerWidth + 4 * hoop.uprightRadius) * fit.scale) / 2;
         ctx.strokeStyle = hoop.id === FIRST_HOOP ? c.firstHoop : hoop.id === ROVER ? c.rover : c.ink;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = Math.max(3, 2 * hoop.uprightRadius * fit.scale);
         ctx.beginPath();
         ctx.moveTo(x - half * hoop.normal.y, y - half * hoop.normal.x);
         ctx.lineTo(x + half * hoop.normal.y, y + half * hoop.normal.x);

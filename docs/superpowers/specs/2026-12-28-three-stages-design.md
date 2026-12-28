@@ -47,7 +47,7 @@ player (the user, 2026-12-28):
 - the aim line, from behind the striker's ball, turning with the aim: the only one for a single ball;
 - the arrowhead, in a croquet stroke: square across the line between the two balls, on the side the aim is, so that the
   notch between them points up the view. It turns as the striker's ball goes round;
-- the lawn, useful but secondary.
+- the lawn, useful but secondary: whole, or close up on the balls, for placing a cannon finely.
 
 The aim line is the main view, as tall as the window; the others lie beside it, and a button on each makes it the main
 one in its place.

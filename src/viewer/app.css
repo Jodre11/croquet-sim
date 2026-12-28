@@ -312,9 +312,13 @@ canvas.scene.held {
 }
 
 .aiming figcaption,
-.aiming figure button {
+.aiming .tools {
     position: absolute;
     top: 8px;
+}
+
+.aiming figcaption,
+.aiming .tools button {
     padding: 1px 8px;
     border-radius: 999px;
     background: var(--panel);
@@ -326,7 +330,9 @@ canvas.scene.held {
     pointer-events: none;
 }
 
-.aiming figure button {
+.aiming .tools {
+    display: flex;
+    gap: 6px;
     right: 8px;
 }
 

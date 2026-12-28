@@ -13,6 +13,7 @@
         ballsAt,
         goneRound,
         isCannon,
+        nearGap,
         openWorld,
         placeFor,
         targetAt,
@@ -108,6 +109,8 @@
     const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
     type AimView = keyof typeof AIM_VIEWS;
     let enlarged = $state<AimView>("line");
+    /** Whether the lawn is close up on the balls. */
+    let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && notch === null ? "line" : enlarged);
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
@@ -392,6 +395,13 @@
                     <p class="note">
                         {#if notch !== null}
                             Drag the blue ball round the red one; drag the red one to move them together.
+                            {#if third !== null && isCannon(third)}
+                                Drag the black one round the red one: it is
+                                <strong data-testid="near-gap">
+                                    {(nearGap(third, own.aim.split, RADIUS) * 1000).toFixed(1)} mm
+                                </strong>
+                                from the blue.
+                            {/if}
                         {:else}
                             Drag a ball to move it.
                         {/if}
@@ -495,17 +505,24 @@
 {/snippet}
 
 {#snippet lawnMap()}
-    <CourtMap {laid} framed={null} t={0} large onlay={lay} onenlarge={() => undefined} />
+    <CourtMap {laid} framed={null} t={0} large {close} onlay={lay} onenlarge={() => undefined} />
 {/snippet}
 
 {#snippet aimView(key: AimView, body: Snippet)}
     <figure class={{ main: key === mainView }}>
         {@render body()}
-        {#if key !== mainView}
-            <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => (enlarged = key)}>
-                Enlarge
-            </button>
-        {/if}
+        <div class="tools">
+            {#if key === "lawn"}
+                <button type="button" onclick={() => (close = !close)}>
+                    {close ? "Whole lawn" : "Zoom to the balls"}
+                </button>
+            {/if}
+            {#if key !== mainView}
+                <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => (enlarged = key)}>
+                    Enlarge
+                </button>
+            {/if}
+        </div>
         <figcaption>{AIM_VIEWS[key]}</figcaption>
     </figure>
 {/snippet}
