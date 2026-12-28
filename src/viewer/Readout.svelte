@@ -14,8 +14,10 @@
         power: number | null;
         framed: FramedPlay | null;
         firmness: number | null;
+        /** The balls by name, in the order a frame lists them, those not in the stroke last. */
+        balls: readonly (string | undefined)[];
     }
-    let { lawn, split, power, framed, firmness }: Props = $props();
+    let { lawn, split, power, framed, firmness, balls }: Props = $props();
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
     const rush = $derived(framed?.rush ?? null);
     const goal = $derived(framed?.goal ?? null);
@@ -31,8 +33,21 @@
         const flown = framed === null || rush !== null ? null : flightOf(framed);
         return flown !== null && flown.landedBy <= struck ? flown : null;
     });
+    /** The balls not in the stroke, by name: the play's own ids go by a ball's part, whichever ball has it. */
+    const others = $derived(
+        (framed?.others ?? []).map(({ travel }, i, { length }) => {
+            const name = balls[court.length - length + i] ?? "";
+            return { name: `${name.charAt(0).toUpperCase()}${name.slice(1)} ball`, travel };
+        }),
+    );
     /** What each ball a frame lists is called. */
-    const names = $derived(["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"]);
+    const names = $derived([
+        ...["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball", "Fourth ball"].slice(
+            0,
+            Math.max(0, court.length - others.length),
+        ),
+        ...others.map(({ name }) => name),
+    ]);
     const atGoal = ({ struck, crown, run, past }: AtGoal, left: boolean): string => {
         if (crown !== null) {
             return "flies into the top of the hoop (not played)";
@@ -64,7 +79,10 @@
             ...(left === null ? [] : [`goes off over the ${left.side} boundary`]),
             ...(placed === null ? [] : ["is brought in to the yard-line"]),
         ].join(", ");
-    const third = $derived(framed?.third ?? null);
+    const further = $derived([
+        { name: "Third ball", id: "third-ball", ball: framed?.third ?? null },
+        { name: "Fourth ball", id: "fourth-ball", ball: framed?.fourth ?? null },
+    ]);
     /** `direction` (rad, left positive) off the aim. */
     const off = (direction: number): string => {
         const degrees = Math.abs((direction * 180) / Math.PI).toFixed(0);
@@ -98,12 +116,18 @@
             <dd>follows through into the striker's ball again (not played)</dd>
         {/if}
     {/if}
-    {#if third !== null}
-        <dt>Third ball</dt>
-        <dd data-testid="third-ball">
-            {third.travel < 0.005 ? "not moved" : `${third.travel.toFixed(2)} m, ${off(third.direction)}`}
-        </dd>
-    {/if}
+    {#each further as { name, id, ball } (id)}
+        {#if ball !== null}
+            <dt>{name}</dt>
+            <dd data-testid={id}>
+                {ball.travel < 0.005 ? "not moved" : `${ball.travel.toFixed(2)} m, ${off(ball.direction)}`}
+            </dd>
+        {/if}
+    {/each}
+    {#each others.filter(({ travel }) => travel >= 0.005) as { name, travel } (name)}
+        <dt>{name}</dt>
+        <dd data-testid={`other-${name}`}>hit: goes {travel.toFixed(2)} m</dd>
+    {/each}
     {#if goal !== null}
         {#each goal.balls as ball, i (i)}
             <dt>{names[i]}</dt>
@@ -146,7 +170,7 @@
     <dt>Ratio</dt>
     <dd>
         {fmt(read?.ratio, 2)}
-        {read !== null && Number.isFinite(read.ratio) && split <= NAMED_SPLIT && third === null
+        {read !== null && Number.isFinite(read.ratio) && Math.abs(split) <= NAMED_SPLIT && framed?.third == null
             ? `(${labelOf(read.ratio)})`
             : ""}
     </dd>

@@ -24,6 +24,7 @@ export { openWorld } from "./lawn";
 export {
     COURT,
     EAST_SPAN,
+    MATCH_START,
     NORTH_SPAN,
     START,
     YARD,
@@ -39,6 +40,27 @@ export {
     type Place,
 } from "./court";
 export {
+    BROUGHT,
+    SPLIT_MOST,
+    aimedAt,
+    ballOf,
+    ballTo,
+    ballsAt,
+    broughtOn,
+    draggedTo,
+    goneRound,
+    guidesOf,
+    joinedIn,
+    liesOf,
+    lineOf,
+    parted,
+    relaid,
+    roomMade,
+    turnOf,
+    type Guide,
+    type Laid,
+} from "./laid";
+export {
     CROWN,
     GOAL_LEAST,
     GOAL_MOST,
@@ -53,18 +75,24 @@ export {
     type Post,
 } from "./goal";
 export { angledHoopStart, glanceStart, hoopStart, peelStart, pegStart } from "./hoop";
-export { bombardStart, cornerCannonStart, waferStart } from "./cannon";
+export { bombardStart, cornerCannonPlace, cornerCannonStart, waferPlace, waferStart } from "./cannon";
 export {
     BOMBARD_LEAST,
     BOMBARD_MOST,
     BOMBARD_TURN,
     NEAR_LEAST,
     TOUCHING,
+    fourthPlace,
+    fourthTo,
+    fourthTurned,
     isCannon,
+    leastGap,
     nearGap,
     thirdAt,
     thirdPlace,
+    thirdTurned,
     turnFor,
+    type FourthBall,
     type ThirdBall,
 } from "./third";
 export { topspinStart } from "./topspin";

@@ -1,0 +1,152 @@
+<!--
+    A view of the balls on the court in three dimensions (three stages design §3). A drag moves what is chosen, a ball or
+    the aim, and a ball pressed is chosen. The view turns with the striker's ball going round the croqueted, and down the
+    aim with the aim; else it keeps still until the drag is let go.
+-->
+<script lang="ts">
+    import { untrack } from "svelte";
+    import { cubicOut } from "svelte/easing";
+    import { Tween } from "svelte/motion";
+    import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
+    import type { Held } from "./courtMap";
+    import { coloursOf, fitCanvas } from "./draw";
+    import { ballAt, ballSeen, between, drawScene, heldIn, reachIn, swept, type Camera } from "./scene";
+    import { redraws } from "./redraws.svelte";
+
+    interface Props {
+        name: string;
+        laid: Laid;
+        camera: Camera;
+        /** Whether the view is down the aim. */
+        down?: boolean;
+        /** What a drag moves. */
+        chosen: Held;
+        onchoose: (chosen: Held) => void;
+        onlay: (laid: Laid) => void;
+    }
+    let { name, laid, camera, down = false, chosen, onchoose, onlay }: Props = $props();
+    let canvas: HTMLCanvasElement | undefined = $state();
+    let size = $state({ width: 0, height: 0 });
+    let held: Held | null = $state(null);
+    /** The pointer that holds it: another finger put down meanwhile is let be. */
+    let pointer = -1;
+    const paired = $derived(laid.aim.type !== "single-ball");
+    /** Whether the drag sweeps the lawn across, and where the pointer last was. */
+    let sweeps = false;
+    let last = 0;
+    /** How far (px) from where a ball is seen it is held, and how far (m) from there it lies: apart only if out of view. */
+    let grip = { x: 0, y: 0 };
+    let beyond: CourtPoint = { x: 0, y: 0 };
+    /** The view as it was pressed: a drag is read in it, so that a view going round does not carry the ball on. */
+    let pressed = untrack(() => camera);
+    /** The balls as they lay then, and whether the striker's was held, to go round the croqueted. */
+    let start = untrack(() => laid);
+    let round = false;
+
+    /** How long (ms) the view takes to move where a drag did not take it, and the least such move (rad or m). */
+    const EASE = 350;
+    const JUMP = 0.1;
+    /** JUMP while the view turns with a drag, a quick one going far at each step. */
+    const HELD_JUMP = 1;
+    const shown = new Tween(
+        untrack(() => camera),
+        { easing: cubicOut, interpolate: (a, b) => (u) => between(a, b, u) },
+    );
+    /** Whether the view was kept still for a ball, and has yet to catch up. */
+    let behind = false;
+    $effect(() => {
+        const to = camera;
+        const follows = held === "aim" ? down : round;
+        if (held !== null && !follows) {
+            behind = true;
+            return;
+        }
+        const from = untrack(() => shown.target);
+        const jump = held === null ? JUMP : HELD_JUMP;
+        const jumps =
+            Math.abs(turnOf(to.bearing - from.bearing)) > jump ||
+            Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) > jump;
+        void shown.set(to, { duration: behind || jumps ? EASE : 0 });
+        behind = false;
+    });
+
+    $effect(() => {
+        if (canvas === undefined) {
+            return;
+        }
+        const observer = new ResizeObserver(() => {
+            const box = canvas?.getBoundingClientRect();
+            size = { width: box?.width ?? 0, height: box?.height ?? 0 };
+        });
+        observer.observe(canvas);
+        return () => observer.disconnect();
+    });
+
+    $effect(() => {
+        if (canvas === undefined || size.width === 0) {
+            return;
+        }
+        void redraws();
+        const { ctx, width, height } = fitCanvas(canvas);
+        drawScene(ctx, width, height, shown.current, laid, coloursOf(canvas), chosen);
+    });
+
+    function press(e: PointerEvent): void {
+        if (held !== null && e.pointerId !== pointer) {
+            return;
+        }
+        pointer = e.pointerId;
+        canvas?.setPointerCapture(e.pointerId);
+        const { width, height } = size;
+        pressed = shown.current;
+        const on = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
+        const holds = on === "aim" ? chosen : on;
+        start = laid;
+        round = holds === 0 && paired;
+        held = holds;
+        onchoose(held);
+        sweeps = held === "aim" || (round && on !== 0);
+        last = e.offsetX;
+        const lie = held === "aim" ? undefined : liesOf(laid)[held];
+        if (lie === undefined) {
+            return;
+        }
+        const seen = ballSeen(pressed, width, height, lie);
+        const inView = seen !== null && seen[0] >= 0 && seen[0] <= width && seen[1] >= 0 && seen[1] <= height;
+        const by = inView ? lie : pressed.at;
+        const [x, y] = ballSeen(pressed, width, height, by) ?? [e.offsetX, e.offsetY];
+        grip = { x: e.offsetX - x, y: e.offsetY - y };
+        beyond = { x: lie.x - by.x, y: lie.y - by.y };
+    }
+    function drag(e: PointerEvent): void {
+        if (held === null || e.pointerId !== pointer) {
+            return;
+        }
+        if (sweeps) {
+            onlay(swept(laid, held === "aim" ? held : 0, e.offsetX - last, size.height, down));
+            last = e.offsetX;
+        } else if (held !== "aim") {
+            const to = ballAt(pressed, size.width, size.height, e.offsetX - grip.x, e.offsetY - grip.y);
+            if (to !== null) {
+                const point = { x: to.x + beyond.x, y: to.y + beyond.y };
+                const reach = reachIn(pressed, size.width, size.height, start, held, point);
+                onlay(draggedTo(start, laid, held, point, reach));
+            }
+        }
+    }
+    const release = (e: PointerEvent): void => {
+        if (e.pointerId === pointer) {
+            held = null;
+        }
+    };
+</script>
+
+<canvas
+    bind:this={canvas}
+    class={["scene", { held: held !== null }]}
+    aria-label={name}
+    onpointerdown={press}
+    onpointermove={drag}
+    onpointerup={release}
+    onpointercancel={release}
+></canvas>

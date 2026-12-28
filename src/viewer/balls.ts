@@ -2,12 +2,15 @@
 import type { Aim } from "../lab/setUp";
 import { TOUCHING, isCannon, rushStart, type ThirdBall } from "../lab/index";
 
+/** The balls' colours, the striker's first. */
+export const NAMES = ["blue", "red", "black", "yellow"] as const;
+
 /** The choices, each with its name. */
 export const BALLS = {
     croquet: "Croquet stroke: two balls touching",
-    cannon: "Cannon: three balls touching",
+    cannon: "Cannon: three or four balls touching",
     bombard: "Bombard: a croquet stroke at a third ball",
-    single: "One ball",
+    single: "Single ball, clear of the others",
     rush: "One ball at another",
 } as const;
 export type Balls = keyof typeof BALLS;

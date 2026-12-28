@@ -4,31 +4,51 @@
     design); each change runs in the worker, and Play shows the swing, contact and roll-out side on.
 -->
 <script lang="ts">
-    import { onDestroy } from "svelte";
-    import type { FramedPlay, LawnPoint } from "./lab/frames";
+    import { onDestroy, type Snippet } from "svelte";
+    import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
-    import { START, isCannon, openWorld, placeFor, targetAt, thirdPlace, type Place } from "./lab/index";
+    import {
+        MATCH_START,
+        START,
+        ballOf,
+        ballsAt,
+        broughtOn,
+        isCannon,
+        joinedIn,
+        openWorld,
+        parted,
+        placeFor,
+        relaid,
+        roomMade,
+        targetAt,
+        type CourtPoint,
+        type Laid,
+        type Place,
+    } from "./lab/index";
     import { changeAim, changeStep, ownShot, playOf, standing, type Aim, type OwnShot, type Stroke } from "./lab/setUp";
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
-    import { croquetGapAt } from "./lab/canonical";
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import CourtMap from "./viewer/CourtMap.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
-    import ShotPicker from "./viewer/ShotPicker.svelte";
+    import SceneView from "./viewer/SceneView.svelte";
     import SideOn from "./viewer/SideOn.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
+    import { NAMES } from "./viewer/balls";
+    import type { Held } from "./viewer/courtMap";
     import { loadData } from "./viewer/data";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { SHOTS, shotOf, type Shot } from "./viewer/shots";
+    import { aimCamera, arrowheadCamera } from "./viewer/scene";
+    import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
+    import { STAGES, type Large, type Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
 
     const RADIUS = openWorld(10).ball.radius;
@@ -45,17 +65,24 @@
     /** The screen shown: the viewer, or the comparison mode beside a filmed clip (comparison mode design). */
     let mode = $state<"viewer" | "compare">("viewer");
 
-    const DRIVE = shotOf("drive");
-    let shot = $state.raw<Shot>(DRIVE);
+    let shot = $state.raw<Shot>(FIRST);
+    /** The lawn laid out, by its shot's id; null once the player has changed it. */
+    let position = $state<string | null>(null);
     /** The shot picked, on the aim as it stands, and the set-up and swing as the player has them. */
-    let own = $state.raw<OwnShot>(ownShot(DRIVE.type, DRIVE.start(10)));
-    let stroke = $state.raw<Stroke>(ownShot(DRIVE.type, DRIVE.start(10)));
+    let own = $state.raw<OwnShot>(ownShot(FIRST.type, FIRST.start(10)));
+    let stroke = $state.raw<Stroke>(ownShot(FIRST.type, FIRST.start(10)));
     const play = $derived(playOf(own, stroke));
     /** Where on the court the stroke is played, and whether the player put it there, so that another shot stays there. */
     let place = $state.raw<Place>(START);
     let placed = false;
-    /** Which view is large, the other in its corner. */
-    let large = $state<"stroke" | "court">("stroke");
+    /** Where the balls not in the stroke lie: every one of the four is always on the lawn. */
+    let others = $state.raw<readonly CourtPoint[]>([]);
+    /** Which of the four each ball is, the striker's first. */
+    const IN_TURN: readonly number[] = NAMES.map((_, i) => i);
+    let order = $state.raw(IN_TURN);
+    /** The stage of the shot open, and which view is large, the other in its corner: the stage's until swapped. */
+    let stage = $state<Stage>("aim");
+    let large = $state<Large>(STAGES.aim.large);
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -70,7 +97,7 @@
     // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
     const SWEPT_SPLIT = (10 * Math.PI) / 180;
     const nearest = $derived(
-        play.plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, play.type, play.plan, play.power) : null,
+        Math.abs(play.plan.split) <= SWEPT_SPLIT ? nearestGripAt(grips, play.type, play.plan, play.power) : null,
     );
     const planned = $derived.by((): { path: PathSample[] | null; why: string } => {
         try {
@@ -85,33 +112,62 @@
     const rush = $derived(own.aim.rush ?? null);
     const third = $derived(own.aim.third ?? null);
     const goal = $derived(own.aim.goal ?? null);
-    const lies = $derived.by((): LawnPoint[] => {
-        const striker = { along: 0, across: 0 };
-        if (play.type === "single-ball") {
-            return rush === null
-                ? [striker]
-                : [striker, { along: rush.ahead, across: 2 * RADIUS * Math.sin(rush.cut) }];
+    /** The balls where they lie on the court, and the aim. */
+    const laid = $derived<Laid>({ place, aim: own.aim, others, order });
+    const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
+    const notch = $derived(arrowheadCamera(laid));
+    /** The aim's views, and the one shown large, which only the player changes (user ruling 2026-12-28). */
+    const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
+    type AimView = keyof typeof AIM_VIEWS;
+    let enlarged = $state<AimView>("line");
+    /** What a drag in any of them moves, one of the four balls or the aim, which only the player changes too. */
+    let moving = $state<Held>("aim");
+    /** The same as the views have it: a ball by its place in the stroke. */
+    const chosen = $derived<Held>(moving === "aim" ? moving : order.indexOf(moving));
+    const choose = (next: Held): void => {
+        moving = next === "aim" ? next : ballOf(laid, next);
+    };
+    /** The balls by name, the striker's first, and how many lie joined. */
+    const named = $derived(order.map((ball) => NAMES[ball]));
+    const joined = $derived(joinedIn(laid));
+    const movingText = $derived.by(() => {
+        if (chosen === "aim") {
+            return "Turning the aim";
         }
-        const { split } = own.aim;
-        const off = 2 * RADIUS + croquetGapAt(split);
-        return [
-            striker,
-            { along: off * Math.cos(split), across: off * Math.sin(split) },
-            ...(third === null ? [] : [thirdPlace(third, split, RADIUS)]),
-        ];
+        if (chosen < joined && joined > 1) {
+            if (chosen === 1) {
+                return `Moving ${joined === 4 ? "all four" : joined === 3 ? "all three" : "both"} balls`;
+            }
+            return chosen === 3 ? `Turning ${named[3]} round the others` : `Turning ${named[chosen]} round ${named[1]}`;
+        }
+        return `Moving the ${named[chosen]} ball`;
     });
-    const startBalls = $derived(lies.map(({ along }) => ({ x: along, z: RADIUS })));
-    const view: SideView = $derived({
-        path: planned.path,
-        framed,
-        t,
-        balls: startBalls,
-        radius: RADIUS,
-        head: HEAD,
-        feet: standing(own, stroke),
-        goal,
-        ...(rush === null && goal === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
+    /** The shot as it was when a pointer went down, null once it is up: for balls joined and taken off again in passing. */
+    let before = $state.raw<{ by: number; shot: Shot; own: OwnShot; stroke: Stroke } | null>(null);
+    function pointerDown({ pointerId, isPrimary }: PointerEvent): void {
+        // Another finger put down leaves the first one's drag as it is.
+        if (before === null || isPrimary) {
+            before = { by: pointerId, shot, own, stroke };
+        }
+    }
+    function pointerUp({ pointerId }: PointerEvent): void {
+        if (pointerId === before?.by) {
+            before = null;
+        }
+    }
+    /** Whether the views are laid out for joined balls: not until the drag that joins them is over, lest they shift. */
+    let forPair = $state(false);
+    $effect.pre(() => {
+        if (before === null) {
+            forPair = joined > 1;
+        }
     });
+    const pairShown = $derived(forPair && notch !== null);
+    /** Whether the lawn is close up on the balls. */
+    let close = $state(false);
+    const mainView = $derived(enlarged === "arrowhead" && !pairShown ? "line" : enlarged);
+    /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
+    const swappable = $derived(pairShown && mainView !== "lawn");
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -121,6 +177,26 @@
         const path = planned.path ?? [];
         const [first, final] = [path[0], path[path.length - 1]];
         return first === undefined || final === undefined ? { start: 0, end: 0 } : { start: first.t, end: final.t };
+    });
+    /** Before the swing, the mallet is shown at the ball, and not yet how the shot comes out. */
+    const waiting = $derived(stage !== "swing");
+    /** The furthest ahead (m) a ball, a hoop or the peg is kept on the canvas then. */
+    const STANCE_REACH = 0.6;
+    const view: SideView = $derived({
+        path: planned.path,
+        framed: waiting ? null : framed,
+        address: waiting,
+        t,
+        balls: startBalls,
+        radius: RADIUS,
+        head: HEAD,
+        feet: standing(own, stroke),
+        goal,
+        ...(waiting
+            ? { reach: STANCE_REACH }
+            : rush === null && goal === null && (third === null || isCannon(third))
+              ? {}
+              : { reach: RUSH_REACH }),
     });
     const impact = $derived(
         framed === null ? { start: Infinity, end: Infinity } : { start: framed.impactStart, end: framed.impactEnd },
@@ -157,21 +233,36 @@
     onDestroy(() => runner.dispose());
 
     /**
-     * A shot's start: every input set to its values on the lawn shown (user ruling 2026-11-23). A shot at a hoop or the
-     * peg is put before one; any other is played from where the player has put the ball, if they have.
+     * Lays out `next`'s lawn, with the shot it is for: every input set to its values (user ruling 2026-11-23). One at a
+     * hoop or the peg is put before one, a cannon in its corner and a match on its baulk; any other is played from where the
+     * player has put the ball, if they have. The balls not in it go back to where a match starts them.
      */
-    function pickShot(next: Shot): void {
-        shot = next;
+    function layOut(next: Shot): void {
+        shot = shotOf(next.plays ?? next.id);
+        position = next.id;
         const start = ownShot(next.type, next.start(lawn));
         const { goal: ahead } = start.aim;
-        if (ahead !== undefined) {
-            place = placeFor(ahead, START);
+        const somewhere = ahead === undefined ? next.place?.(start.aim.split) : placeFor(ahead, START);
+        if (somewhere !== undefined) {
+            place = somewhere;
             placed = false;
         } else if (!placed) {
             place = START;
+        } else {
+            place = broughtOn({ place, aim: start.aim }).place;
         }
         own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
         stroke = start;
+        order = IN_TURN;
+        others = roomMade({ place, aim: own.aim, others: MATCH_START.slice(ballsAt(own.aim).length) }).others ?? [];
+        replay();
+    }
+
+    /** `next` on the lawn as it lies, the set-up and swing at its usual values. */
+    function pickShot(next: Shot): void {
+        shot = next;
+        own = ownShot(next.type, startOn(next, own.aim, lawn));
+        stroke = own;
         replay();
     }
 
@@ -182,19 +273,60 @@
         return target === null ? rest : { ...rest, goal: target.goal };
     }
 
-    function moveTo(next: Place): void {
-        place = next;
+    /**
+     * The balls laid, and aimed, as the player has just moved them, with whatever hoop or peg is then ahead. Balls joined
+     * or parted take their usual shot, or the one from before the drag where it is back to those.
+     */
+    function lay(next: Laid): void {
+        if (next === laid) {
+            return;
+        }
+        place = next.place;
         placed = true;
-        own = { ...own, aim: aimedFrom(own.aim, next) };
-        replay();
+        others = roomMade(next).others ?? [];
+        order = next.order ?? IN_TURN;
+        position = null;
+        const aim = aimedFrom(next.aim, next.place);
+        if (playable(shot, aim)) {
+            standAt(aim);
+        } else if (before !== null && playable(before.shot, aim)) {
+            ({ shot, own, stroke } = before);
+            standAt(aim);
+        } else {
+            own = { ...own, aim };
+            pickShot(usualShot(aim));
+        }
     }
 
-    /** Another aim; one that moves the hoop or peg ahead moves the ball, for they stand still. */
+    /**
+     * Another aim; one that moves the hoop or peg ahead moves the ball, for they stand still, and one with balls the
+     * shot is not played with takes their usual shot.
+     */
     function aimAt(aim: Aim): void {
         if (aim.goal !== own.aim.goal) {
             place = aim.goal === undefined ? START : placeFor(aim.goal, place);
             placed = placed && aim.goal !== undefined;
+            others = roomMade({ place, aim, others }).others ?? [];
+        } else {
+            const next = relaid(laid, aim);
+            others = next.others ?? [];
+            if (next.place !== place) {
+                place = next.place;
+                placed = true;
+                aim = aimedFrom(next.aim, place);
+            }
         }
+        position = null;
+        if (!playable(shot, aim)) {
+            own = { ...own, aim };
+            pickShot(usualShot(aim));
+            return;
+        }
+        standAt(aim);
+    }
+
+    /** `aim` with all after it as it was. */
+    function standAt(aim: Aim): void {
         ({ own, stroke } = changeAim(own, stroke, aim));
         replay();
     }
@@ -202,7 +334,7 @@
     async function run(): Promise<void> {
         running = true;
         runError = "";
-        const asked = { play, lawn, place };
+        const asked = { play, lawn, place, others };
         try {
             const { type, plan, power, extras, firmness } = asked.play;
             const result = await runner.run({
@@ -210,14 +342,15 @@
                 plan,
                 power,
                 lawn,
-                extras: { ...extras, court: asked.place },
+                extras: { ...extras, court: asked.place, others: asked.others },
                 firmness,
             });
             // A Run whose inputs have since changed is dropped: the swing shown is the inputs' own.
             if (result === "superseded") {
                 return;
             }
-            if (asked.play !== play || asked.lawn !== lawn || asked.place !== place) {
+            const { play: p, lawn: l, place: at, others: about } = asked;
+            if (p !== play || l !== lawn || at !== place || about !== others) {
                 pending = true;
                 requests += 1;
                 return;
@@ -231,6 +364,18 @@
         } finally {
             running = false;
         }
+    }
+
+    /** Opens `next`, on its view, with the shot back at its start. */
+    function openStage(next: Stage): void {
+        stage = next;
+        large = STAGES[next].large;
+        playing = false;
+        t = frameSpan.start;
+    }
+    function playShot(): void {
+        t = frameSpan.start;
+        playing = true;
     }
 
     let last: number | null = null;
@@ -261,8 +406,10 @@
     loadData()
         .then((data) => (grips = data.grips))
         .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
-    pickShot(DRIVE);
+    layOut(FIRST);
 </script>
+
+<svelte:window onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={pointerUp} />
 
 <main>
     <header>
@@ -285,14 +432,19 @@
     {:else}
         <div class="layout">
             <aside>
-                <ShotPicker shots={SHOTS} {shot} onpick={pickShot} />
                 <Inputs
+                    {stage}
+                    {position}
+                    {shot}
                     {own}
                     {stroke}
                     {lawn}
-                    {place}
+                    {laid}
+                    onposition={layOut}
+                    onshot={pickShot}
                     onaim={aimAt}
-                    onplace={moveTo}
+                    onstand={standAt}
+                    onlay={lay}
                     onstep={(step, value) => {
                         stroke = changeStep(own, stroke, step, value);
                         replay();
@@ -305,6 +457,8 @@
                         lawn = next;
                         replay();
                     }}
+                    onstage={openStage}
+                    onplay={frameSpan.end > frameSpan.start ? playShot : null}
                 />
                 <p class="note" data-testid="run-status">
                     {#if running}
@@ -316,75 +470,176 @@
                     {/if}
                 </p>
             </aside>
-            <section class="stage">
-                <Badges
-                    outcome={framed === null
-                        ? null
-                        : { klass: framed.sample.klass, reason: framed.sample.reason, rejected: framed.rejected }}
-                    {departures}
-                    timing={nearest?.grip ?? null}
-                />
-                <div class="row">
-                    <button
-                        type="button"
-                        data-testid="swap"
-                        onclick={() => (large = large === "court" ? "stroke" : "court")}
-                    >
-                        {large === "court" ? "Show the stroke large" : "Show the court large"}
-                    </button>
-                    {#if large === "court"}
-                        <span class="note">Drag the blue ball to move the shot; press anywhere else to aim there.</span>
-                    {/if}
-                </div>
-                <div class={["canvases", { swapped: large === "court" }]}>
-                    <SideOn {view} />
-                    <CourtMap
-                        {place}
-                        balls={lies}
-                        {framed}
-                        {t}
-                        large={large === "court"}
-                        onplace={moveTo}
-                        onenlarge={() => (large = "court")}
-                    />
-                    {#if large === "stroke"}
-                        <TopDown
-                            split={own.aim.split}
-                            departures={framed?.departures ?? null}
+            <section
+                class="stage"
+                style:--striker="var(--{named[0]})"
+                style:--croqueted="var(--{named[1]})"
+                style:--third="var(--{named[2]})"
+                style:--fourth="var(--{named[3]})"
+            >
+                {#if stage === "aim"}
+                    <div class={["aiming", { pair: pairShown }]}>
+                        {@render aimView("line", aimLine)}
+                        {#if pairShown}
+                            {@render aimView("arrowhead", arrowhead)}
+                        {/if}
+                        {@render aimView("lawn", lawnMap)}
+                        {#if swappable}
+                            <button
+                                type="button"
+                                class="swap"
+                                data-testid="swap-aim"
+                                aria-label="Swap the aim line and the arrowhead"
+                                title="Swap the aim line and the arrowhead"
+                                onclick={() => (enlarged = mainView === "line" ? "arrowhead" : "line")}
+                            >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M3 12H21M8 7L3 12L8 17M16 7L21 12L16 17" />
+                                </svg>
+                            </button>
+                        {/if}
+                    </div>
+                {:else}
+                    <div class="row">
+                        <button
+                            type="button"
+                            data-testid="swap"
+                            onclick={() => (large = large === "court" ? "stroke" : "court")}
+                        >
+                            {large === "court" ? "Show the stroke large" : "Show the court large"}
+                        </button>
+                    </div>
+                    <div class={["canvases", { swapped: large === "court" }]}>
+                        <SideOn {view} />
+                        <CourtMap
+                            {laid}
                             {framed}
                             {t}
-                            {rush}
-                            {third}
-                            {goal}
+                            large={large === "court"}
+                            onlay={lay}
+                            onenlarge={() => (large = "court")}
                         />
-                    {/if}
-                </div>
-                {#if framed !== null && framed.rush !== null}
-                    <Lift {framed} rush={framed.rush} {t} />
+                        {#if large === "stroke" && !waiting}
+                            <TopDown
+                                split={own.aim.split}
+                                departures={framed?.departures ?? null}
+                                {framed}
+                                {t}
+                                {rush}
+                                {third}
+                                {goal}
+                            />
+                        {/if}
+                    </div>
                 {/if}
-                <TimeBar
-                    {t}
-                    start={frameSpan.start}
-                    end={frameSpan.end}
-                    {playing}
-                    {speed}
-                    {slow}
-                    disabled={frameSpan.end <= frameSpan.start}
-                    onseek={(next) => {
-                        t = next;
-                        playing = false;
-                    }}
-                    ontoggle={() => {
-                        if (!playing && t >= frameSpan.end) {
-                            t = frameSpan.start;
-                        }
-                        playing = !playing;
-                    }}
-                    onspeed={(next) => (speed = next)}
-                    onslow={(next) => (slow = next)}
-                />
-                <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} />
+                {#if stage === "swing"}
+                    <TimeBar
+                        {t}
+                        start={frameSpan.start}
+                        end={frameSpan.end}
+                        {playing}
+                        {speed}
+                        {slow}
+                        disabled={frameSpan.end <= frameSpan.start}
+                        onseek={(next) => {
+                            t = next;
+                            playing = false;
+                        }}
+                        ontoggle={() => {
+                            if (!playing && t >= frameSpan.end) {
+                                playShot();
+                            } else {
+                                playing = !playing;
+                            }
+                        }}
+                        onspeed={(next) => (speed = next)}
+                        onslow={(next) => (slow = next)}
+                    />
+                {/if}
+                {#if !waiting || (framed?.rejected ?? null) !== null}
+                    <Badges
+                        outcome={framed === null
+                            ? null
+                            : { klass: framed.sample.klass, reason: framed.sample.reason, rejected: framed.rejected }}
+                        {departures}
+                        timing={nearest?.grip ?? null}
+                    />
+                    {#if framed !== null && framed.rush !== null}
+                        <Lift {framed} rush={framed.rush} {t} />
+                    {/if}
+                    <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} balls={named} />
+                {/if}
             </section>
         </div>
     {/if}
 </main>
+
+{#snippet aimLine()}
+    <SceneView name={AIM_VIEWS.line} {laid} camera={aimCamera(laid)} down {chosen} onchoose={choose} onlay={lay} />
+{/snippet}
+
+{#snippet arrowhead()}
+    {#if notch !== null}
+        <SceneView name={AIM_VIEWS.arrowhead} {laid} camera={notch} {chosen} onchoose={choose} onlay={lay} />
+    {/if}
+{/snippet}
+
+{#snippet lawnMap()}
+    <CourtMap
+        {laid}
+        framed={null}
+        t={0}
+        large
+        {close}
+        {chosen}
+        onchoose={choose}
+        onlay={lay}
+        onenlarge={() => undefined}
+    />
+{/snippet}
+
+{#snippet chooser()}
+    <div class="chooser" role="group" aria-label="What a drag moves">
+        <span data-testid="chosen">{movingText}</span>
+        {#each NAMES as name, i (name)}
+            <button
+                type="button"
+                class="ball {name}"
+                aria-pressed={moving === i}
+                aria-label={`Move the ${name} ball`}
+                title={`Move the ${name} ball`}
+                onclick={() => (moving = i)}
+            ></button>
+        {/each}
+        <button type="button" aria-pressed={moving === "aim"} title="Turn the aim" onclick={() => (moving = "aim")}>
+            Aim
+        </button>
+    </div>
+{/snippet}
+
+{#snippet aimView(key: AimView, body: Snippet)}
+    <figure class={{ main: key === mainView }}>
+        {@render body()}
+        <div class="tools">
+            {#if key === mainView}
+                {@render chooser()}
+            {/if}
+            {#if key === "lawn"}
+                <button type="button" onclick={() => (close = !close)}>
+                    {close ? "Whole lawn" : "Zoom in"}
+                </button>
+            {/if}
+            {#if key !== mainView && (key === "lawn" || !swappable)}
+                <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => (enlarged = key)}>
+                    Enlarge
+                </button>
+            {/if}
+        </div>
+        {#if key === mainView && pairShown}
+            <button type="button" class="part" data-testid="part" onclick={() => lay(parted(laid))}>
+                {joined > 2 ? `Take ${named[joined - 1]} away` : `Separate ${named[0]} and ${named[1]}`}
+            </button>
+        {/if}
+        <figcaption>{AIM_VIEWS[key]}</figcaption>
+    </figure>
+{/snippet}

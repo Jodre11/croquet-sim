@@ -2,8 +2,23 @@
  * The court from above, north up (docs/superpowers/specs/2026-12-27-court-map-design.md): its boundary, yard-line, hoops
  * and peg, the stroke's balls where they lie and their paths, and where the striker's ball is aimed.
  */
-import type { FramedPlay, LawnPoint } from "../lab/frames";
-import { COURT, YARD, bearingOf, keptOn, onCourt, type CourtPoint, type Place } from "../lab/index";
+import type { Frame, FramedPlay } from "../lab/frames";
+import {
+    BROUGHT,
+    COURT,
+    YARD,
+    aimedAt,
+    bearingOf,
+    draggedTo,
+    guidesOf,
+    joinedIn,
+    liesOf,
+    onCourt,
+    type CourtPoint,
+    type Guide,
+    type Laid,
+    type Place,
+} from "../lab/index";
 import { frameAt, type Colours } from "./draw";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
@@ -17,8 +32,8 @@ const BALL_LEAST = 4;
 const HOOP_LEAST = 9;
 
 /** The hoops drawn in a colour of their own, by id: the first, and the one run last of all, as rover. */
-const FIRST_HOOP = "1";
-const ROVER = "5";
+export const FIRST_HOOP = "1";
+export const ROVER = "5";
 
 /** How the court lies on a canvas: `scale` pixels a metre, its south-west corner at (`left`, `base`). */
 export interface Fit {
@@ -36,8 +51,25 @@ export function fitCourt(width: number, height: number, large: boolean): Fit {
     return { scale, left: large ? MARGIN * scale : (width - EAST * scale) / 2, base: (height + NORTH * scale) / 2 };
 }
 
+/** How near (m) the stroke's middle ball another is shown with it close up, the lawn shown about them, and the least. */
+const CLUSTER = 1;
+const ROOM = 0.12;
+const CLOSE = 0.2;
+
+/**
+ * Close up on a canvas of `width` by `height`: the croqueted ball in the middle, for it lies still as the others are
+ * moved, or a single ball, with every ball near it in view.
+ */
+export function fitBalls(width: number, height: number, laid: Laid): Fit {
+    const lies = liesOf(laid);
+    const middle = (laid.aim.type === "single-ball" ? lies[0] : lies[1]) as CourtPoint;
+    const near = lies.map((p) => Math.hypot(p.x - middle.x, p.y - middle.y)).filter((off) => off <= CLUSTER);
+    const scale = Math.min(width, height) / 2 / Math.max(CLOSE, Math.max(...near) + ROOM);
+    return { scale, left: width / 2 - middle.x * scale, base: height / 2 + middle.y * scale };
+}
+
 /** `point` of the court on the canvas. */
-const toCanvas = (fit: Fit, { x, y }: CourtPoint): [number, number] => [
+export const toCanvas = (fit: Fit, { x, y }: CourtPoint): [number, number] => [
     fit.left + x * fit.scale,
     fit.base - y * fit.scale,
 ];
@@ -48,29 +80,47 @@ export const fromCanvas = (fit: Fit, x: number, y: number): CourtPoint => ({
     y: (fit.base - y) / fit.scale,
 });
 
-/** What a press on the map takes hold of: the striker's ball, or, anywhere else, the aim. */
-export type Held = "ball" | "aim";
+/** What a press on a view takes hold of: a ball, by its place among them, or, anywhere else, the aim. */
+export type Held = number | "aim";
 
-/** How near (px) the striker's ball a press takes hold of it: a fingertip. */
-const GRASP = 16;
+/** How near (px) a ball a press takes hold of it: a fingertip. */
+export const GRASP = 22;
 
-/** What a press at (`x`, `y`) holds, the striker's ball to be had at any of `balls`: where it starts and where it is. */
-export function heldAt(fit: Fit, balls: readonly CourtPoint[], x: number, y: number): Held {
-    const near = balls.map((ball) => toCanvas(fit, ball)).some(([bx, by]) => Math.hypot(x - bx, y - by) <= GRASP);
-    return near ? "ball" : "aim";
+/** The size (px) a ball is drawn at. */
+const sizeOf = (fit: Fit): number => Math.max(BALL_LEAST, RADIUS * fit.scale);
+
+/** What a press at (`x`, `y`) holds: the nearest ball, to be had in any of `sets`, as where it starts and where it is. */
+export function heldAt(fit: Fit, sets: readonly (readonly CourtPoint[])[], x: number, y: number): Held {
+    const near = sets
+        .flatMap((lies) =>
+            spread(
+                lies.map((p) => toCanvas(fit, p)),
+                sizeOf(fit),
+            ).map(([bx, by], i) => ({ i, off: Math.hypot(x - bx, y - by) })),
+        )
+        .filter(({ off }) => off <= Math.max(GRASP, sizeOf(fit)))
+        .sort((a, b) => a.off - b.off)[0];
+    return near?.i ?? "aim";
 }
+
+/** How far (px) from touching balls are drawn and still join, for a hand that is not so steady. */
+export const SLACK = 4;
 
 /** How near (px) a hoop's or the peg's middle an aim is taken to be at it: closer than a hand can point. */
 const SNAP = 10;
 
 /**
- * `place` once what is `held` is dragged to (`x`, `y`) on the canvas: the ball moved there, or aimed there, or at the
- * middle of a hoop or the peg close by.
+ * `laid` once what is `held`, in a drag begun at `start`, is dragged to (`x`, `y`) on the canvas: the ball moved there,
+ * and joined to one it is drawn all but touching; or aimed there, or at the middle of a hoop or the peg close by.
  */
-export function dragged(fit: Fit, place: Place, held: Held, x: number, y: number): Place {
+export function dragged(fit: Fit, laid: Laid, held: Held, x: number, y: number, start = laid): Laid {
+    const { place } = laid;
     const to = fromCanvas(fit, x, y);
-    if (held === "ball") {
-        return keptOn({ ...to, bearing: place.bearing });
+    if (held !== "aim") {
+        const size = sizeOf(fit);
+        // Joined balls drawn larger than they are are drawn apart too, up to so far from where they lie.
+        const aside = joinedIn(start) === 1 ? 0 : 2 * (size - RADIUS * fit.scale);
+        return draggedTo(start, laid, held, to, Math.max(BROUGHT, (2 * size + SLACK + aside) / fit.scale));
     }
     const near = [...COURT.hoops, COURT.peg]
         .map(({ centre }) => ({ centre, off: Math.hypot(centre.x - to.x, centre.y - to.y) * fit.scale }))
@@ -79,7 +129,7 @@ export function dragged(fit: Fit, place: Place, held: Held, x: number, y: number
     const target = near?.centre ?? to;
     const [east, north] = [target.x - place.x, target.y - place.y];
     // On the ball itself there is no direction to aim in.
-    return Math.hypot(east, north) < RADIUS ? place : { ...place, bearing: bearingOf(Math.atan2(east, north)) };
+    return Math.hypot(east, north) < RADIUS ? laid : aimedAt(laid, bearingOf(Math.atan2(east, north)));
 }
 
 /**
@@ -104,20 +154,38 @@ export function spread(points: readonly (readonly [number, number])[], radius: n
     return out;
 }
 
+/** Where every ball of `frame`, of a stroke played at `place`, is on the court, as liesOf lists them. */
+export const lawnOf = (frame: Pick<Frame, "lawn" | "others">, place: Place): CourtPoint[] =>
+    [...frame.lawn, ...(frame.others ?? [])].map((p) => onCourt(place, p));
+
 /** What the map shows. */
 export interface CourtView {
-    readonly place: Place;
-    /** The balls in their set-up as the aim sees them, the striker's first. */
-    readonly balls: readonly LawnPoint[];
+    readonly laid: Laid;
     /** The Run's play and the play time (s) shown; null before a Run. */
     readonly framed: FramedPlay | null;
     readonly t: number;
     /** Whether there is room for the balls' distances. */
     readonly large: boolean;
+    /** What a drag moves, to be marked. */
+    readonly chosen?: Held | undefined;
+    /** How the court lies, where it is not whole. */
+    readonly fit?: Fit | undefined;
 }
 
-/** How far (m) the aim's line runs from `place` to the boundary. */
-function toBoundary(place: Place): number {
+/** What a guide is drawn in: its ball's colour, or the notch's own. */
+export const guideColour = (guide: Guide, c: Colours, notch: string): string =>
+    guide.of === "aim"
+        ? c.striker
+        : guide.of === "notch"
+          ? notch
+          : guide.of === 1
+            ? c.croqueted
+            : guide.of === 2
+              ? c.third
+              : c.fourth;
+
+/** How far (m) a line runs from `place` along its bearing to the boundary. */
+export function toBoundary(place: Place): number {
     const [east, north] = [Math.sin(place.bearing), Math.cos(place.bearing)];
     const along = (from: number, most: number, way: number): number =>
         way > 1e-12 ? (most - from) / way : way < -1e-12 ? -from / way : Infinity;
@@ -132,8 +200,9 @@ export function drawCourt(
     view: CourtView,
     c: Colours,
 ): void {
-    const { place, framed, t, large } = view;
-    const fit = fitCourt(width, height, large);
+    const { laid, framed, t, large, chosen } = view;
+    const { place } = laid;
+    const fit = view.fit ?? fitCourt(width, height, large);
     const at = (p: CourtPoint): [number, number] => toCanvas(fit, p);
     const line = (...points: readonly CourtPoint[]): void => {
         ctx.beginPath();
@@ -155,11 +224,14 @@ export function drawCourt(
     ctx.setLineDash([2, 4]);
     box(YARD);
 
-    // The aim, to the boundary.
-    ctx.strokeStyle = c.striker;
+    // The guides, each to the boundary.
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
-    line(place, onCourt(place, { along: toBoundary(place), across: 0 }));
+    for (const guide of guidesOf(laid)) {
+        const from = { ...guide.from, bearing: guide.bearing };
+        ctx.strokeStyle = guideColour(guide, c, c.muted);
+        line(from, onCourt(from, { along: toBoundary(from), across: 0 }));
+    }
     ctx.setLineDash([]);
 
     ctx.fillStyle = c.ink;
@@ -168,7 +240,7 @@ export function drawCourt(
         const [x, y] = at(hoop.centre);
         const half = Math.max(HOOP_LEAST, (hoop.innerWidth + 4 * hoop.uprightRadius) * fit.scale) / 2;
         ctx.strokeStyle = hoop.id === FIRST_HOOP ? c.firstHoop : hoop.id === ROVER ? c.rover : c.ink;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = Math.max(3, 2 * hoop.uprightRadius * fit.scale);
         ctx.beginPath();
         ctx.moveTo(x - half * hoop.normal.y, y - half * hoop.normal.x);
         ctx.lineTo(x + half * hoop.normal.y, y + half * hoop.normal.x);
@@ -179,21 +251,19 @@ export function drawCourt(
     ctx.arc(...at(peg.centre), Math.max(2.5, peg.radius * fit.scale), 0, 2 * Math.PI);
     ctx.fill();
 
-    const colours = [c.striker, c.croqueted, c.third];
-    const radius = Math.max(BALL_LEAST, RADIUS * fit.scale);
+    const colours = [c.striker, c.croqueted, c.third, c.fourth];
+    const radius = sizeOf(fit);
     const frames = framed?.frames ?? [];
     const now = frameAt(frames, t);
-    const shown = frames.filter((f) => f.t <= t);
-    const lies = now?.lawn ?? view.balls;
-    const balls = spread(
-        lies.map((p) => at(onCourt(place, p))),
-        radius,
-    );
+    const shown = frames.filter((f) => f.t <= t).map((f) => lawnOf(f, place));
+    const first = frames[0] === undefined ? [] : lawnOf(frames[0], place);
+    const lies = now === null ? liesOf(laid) : lawnOf(now, place);
+    const balls = spread(lies.map(at), radius);
     // The striker's ball's path and the ball last, so that nothing hides them.
     for (const i of [...lies.keys()].reverse()) {
         ctx.strokeStyle = colours[i] ?? c.ink;
         ctx.lineWidth = 1.5;
-        const path = shown.flatMap((f) => f.lawn[i] ?? []).map((p) => onCourt(place, p));
+        const path = shown.flatMap((f) => f[i] ?? []);
         if (path.length > 1) {
             line(...path);
         }
@@ -204,6 +274,13 @@ export function drawCourt(
         ctx.beginPath();
         ctx.arc(...ball, radius, 0, 2 * Math.PI);
         ctx.fill();
+        if (i === chosen) {
+            ctx.strokeStyle = c.ink;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(...ball, radius + 3, 0, 2 * Math.PI);
+            ctx.stroke();
+        }
         const placed = framed?.court?.[i]?.placed ?? null;
         if (done && placed !== null) {
             // Where it is brought in to.
@@ -213,9 +290,11 @@ export function drawCourt(
             ctx.arc(...at(placed), radius, 0, 2 * Math.PI);
             ctx.stroke();
         }
-        const [from, to] = [frames[0]?.lawn[i], lies[i]];
-        if (done && large && from !== undefined && to !== undefined) {
-            const label = `${Math.hypot(to.along - from.along, to.across - from.across).toFixed(1)} m`;
+        const [from, to] = [first[i], lies[i]];
+        const run = from === undefined || to === undefined ? 0 : Math.hypot(to.x - from.x, to.y - from.y);
+        // A ball not in the stroke is told of only if it was hit.
+        if (done && large && from !== undefined && (i < (now?.lawn.length ?? 0) || run >= 0.05)) {
+            const label = `${run.toFixed(1)} m`;
             const wide = ctx.measureText(label).width;
             const right = ball[0] + radius + 4;
             ctx.fillStyle = c.ink;

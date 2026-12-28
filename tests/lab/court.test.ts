@@ -215,3 +215,51 @@ describe("what a ball did on the court", () => {
         expect(speeds.some((v) => read(rolling(6.4008, 5, 0, v)).deeds.at(-1)?.did === "jaws")).toBe(true);
     });
 });
+
+/** Every one of the four balls is on the lawn, whatever the stroke (the user, 2026-12-28). */
+describe("the balls lying about a stroke", () => {
+    const place = { ...START, bearing: 30 * DEG };
+    const start = { plan: textBook("single-ball"), extras: {}, power: canonicalPower("single-ball", WORLD) };
+    const alone = played("single-ball", start, place);
+    const among = (...points: { along: number; across: number }[]): FramedPlay =>
+        played("single-ball", { ...start, extras: { others: points.map((p) => onCourt(place, p)) } }, place);
+
+    it("leaves a stroke that meets none as it was, and them where they lie", () => {
+        const framed = among({ along: 2, across: 1 }, { along: -1, across: 0 }, { along: 4, across: -2 });
+        expect(framed.rejected).toBeNull();
+        expect(framed.others.map(({ id }) => id)).toEqual(["red", "black", "yellow"]);
+        expect(framed.others.map(({ travel }) => travel)).toEqual([0, 0, 0]);
+        expect(framed.frames.at(-1)?.lawn).toEqual(alone.frames.at(-1)?.lawn);
+        expect(framed.court).toHaveLength(4);
+        for (const frame of [framed.frames[0], framed.frames.at(-1)]) {
+            expect(frame?.others?.[0]?.along).toBeCloseTo(2, 3);
+            expect(frame?.others?.[0]?.across).toBeCloseTo(1, 3);
+        }
+    });
+
+    it("hits one in its way as the balls roll, and says how far that goes", () => {
+        const framed = among({ along: 2, across: 1 }, { along: 3, across: 0 });
+        const [missed, hit] = framed.others;
+        expect(missed?.travel).toBe(0);
+        expect(hit?.id).toBe("black");
+        expect(hit?.travel).toBeGreaterThan(0.5);
+        const end = (f: FramedPlay): number => f.frames.at(-1)?.lawn[0]?.along ?? NaN;
+        expect(end(framed)).toBeLessThan(end(alone));
+        expect(framed.frames.at(-1)?.others?.[1]?.along).toBeCloseTo(3 + (hit?.travel ?? NaN), 1);
+    });
+
+    it("refuses one met before the stroke is over, and one lying where another does", () => {
+        expect(among({ along: 2 * R + 1e-3, across: 0 }).rejected).toMatch(/before the stroke is over/);
+        expect(among({ along: 0, across: R }).rejected).toMatch(/one place/);
+    });
+
+    it("lies about croquet strokes and cannons too", () => {
+        const drive = { plan: textBook("drive"), extras: { others: [{ x: 3, y: 3 }] }, power: 0.5 };
+        const third = { apart: 5e-5, turn: -90 * DEG };
+        expect(played("drive", drive, START).others.map(({ id }) => id)).toEqual(["black"]);
+        const cannon = { ...drive, extras: { ...drive.extras, third } };
+        expect(played("drive", cannon, START).others.map(({ id }) => id)).toEqual(["yellow"]);
+        const rush = { ...start, extras: { rush: { ahead: 1, cut: 0 }, others: [{ x: 3, y: 3 }] } };
+        expect(played("single-ball", rush, START).others.map(({ id }) => id)).toEqual(["black"]);
+    });
+});

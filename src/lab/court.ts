@@ -67,6 +67,12 @@ const isInside = (point: CourtPoint, margin: number): boolean => {
     return kept.x === point.x && kept.y === point.y;
 };
 
+/**
+ * Whether a ball at `point` lies on the court: all but as the Law has it, and not to EDGE's millimetre further in, for
+ * a croqueted ball's place there is worked out from the striker's, and shifts by as much as the gap between them.
+ */
+export const staysOn = (point: CourtPoint): boolean => isInside(point, EDGE - 9e-4);
+
 /** `place` with its ball brought back onto the court. */
 export const keptOn = (place: Place): Place => ({ ...place, ...inside(place, EDGE) });
 
@@ -76,6 +82,18 @@ export const NORTH_SPAN = { least: EDGE, most: COURT.lawn.length - EDGE } as con
 
 /** Where a shot at nothing starts from: a clear line up the court, midway between two rows of hoops. */
 export const START: Place = { x: 9.6, y: 4, bearing: 0 };
+
+/** How far apart (m) the balls lie as a match starts: seen to be separate on the smallest map. */
+const MATCH_GAP = 1.8;
+
+/**
+ * Where the four balls lie as a match starts, in the engine's order: the first on A-baulk, the yard-line's half by the
+ * south boundary that balls are played in from, straight in front of hoop 1; the rest waiting on the boundary, just in.
+ */
+export const MATCH_START: readonly CourtPoint[] = [0, 1, 2, 3].map((i) => ({
+    x: (COURT.hoops.find((h) => h.id === "1") as Hoop).centre.x + i * MATCH_GAP,
+    y: i === 0 ? YARD : EDGE,
+}));
 
 /** The hoop or peg a stroke is at: the hoop's id, or "peg", with where it stands from the aim. */
 export interface Target {
@@ -205,7 +223,7 @@ function apart(a: CourtPoint, b: CourtPoint, c: CourtPoint, d: CourtPoint): numb
 }
 
 /** Numerical: a ball that has gone no further (m) than this in the stroke has not been moved by it. */
-const STILL = 1e-4;
+export const STILL = 1e-4;
 
 /** What `id` is called. */
 export const nameOf = (id: string): string => (id === PEG ? "the peg" : `hoop ${id}`);
@@ -241,6 +259,31 @@ export function barred(world: World, from: BallStates, now: BallStates): string 
         }
     }
     return null;
+}
+
+/**
+ * Why the stroke's balls cannot be played on from `now`, having started at `from`, with `others` lying still about them;
+ * null where they can. The stroke is worked out without those, so none may be met until the balls are rolling.
+ */
+export function crowded(world: World, from: BallStates, now: BallStates, others: readonly CourtPoint[]): string | null {
+    const reach = 2 * world.ball.radius;
+    const pairs = others.flatMap((other) =>
+        Object.entries(now).map(([id, { position }]) => ({
+            other,
+            before: from[id as BallId]?.position ?? position,
+            position,
+        })),
+    );
+    if (pairs.some(({ other, before }) => Math.hypot(before.x - other.x, before.y - other.y) < reach)) {
+        return "two balls lie in one place";
+    }
+    return pairs.some(
+        ({ other, before, position }) =>
+            Math.hypot(position.x - before.x, position.y - before.y) > STILL &&
+            apart(before, position, other, other) < reach,
+    )
+        ? "a ball meets one lying by it before the stroke is over, which is not modelled yet"
+        : null;
 }
 
 export type Side = "north" | "south" | "east" | "west";

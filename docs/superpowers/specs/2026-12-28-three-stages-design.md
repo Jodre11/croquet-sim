@@ -1,0 +1,117 @@
+# A shot in three stages
+
+**Status:** design, 2026-12-28. **Follows:** the court map (`2026-12-27-court-map-design.md`) and the set-up chain
+(`2026-12-26-set-up-chain-design.md`), whose order of inputs it keeps.
+
+## 1. The user's decisions (2026-12-28)
+
+- A shot is made in three stages, as in a wizard: the aim, the set-up and the swing.
+- One stage is open at a time; the others are collapsed.
+- The view changes with the stage.
+- In the simulator the lawn may be laid out freely, by moving the balls in the aim.
+- The shot is chosen in the set-up, and the choices depend on how the aim has laid out the lawn.
+- Nothing plays until Play is pressed.
+- A fourth stage, the shot animated, is to come last.
+- The mallet comes in with the set-up: the aim shows none.
+- In a croquet stroke the croqueted ball stays where it lies and the striker's ball goes round it, always touching it.
+  Only then does the player aim, from the striker's ball, anywhere that still moves the croqueted ball.
+- The app opens as a match starts: blue on the baulk line, and the other three balls on the south boundary.
+- As far as possible the balls and the aim are moved by dragging in the views, not by sliders.
+- The simulator shows guidelines on every view. In a later game a player's ability decides how far along them they see.
+
+## 2. The stages
+
+| Stage   | Holds                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------- |
+| Aim     | where the balls lie, the split and the line |
+| Set-up  | the shot, how the player faces, the hands, the lean, the feet, where the ball is met      |
+| Swing   | the grip, the strength and the rest of the swing, and Play                                |
+
+Before them stand the simulator's presets, which are no part of aiming (the user, 2026-12-28): a lawn laid out, which
+balls, what stands ahead and the lawn's speed. They fold away once the player is past the aim.
+
+A closed stage shows itself in a line. Any stage can be opened at any time, for every input starts at a usual value.
+
+**The lawn and the shot are apart.** Laying out a lawn also picks the shot it is for. Choosing a shot leaves the lawn as
+it lies, and sets the set-up and swing to that shot's usual values. The choices are:
+
+- two balls touching, or a third to bombard: the drive, the stop and the rolls;
+- three balls touching: those, and the two cannons;
+- a ball on its own: the single ball, with top or without, the jump and the hammer;
+- one ball at another: those, the rush and the roquet;
+- a hoop or the peg closer than 40 cm: the glancing shot too.
+
+Changing to balls the shot cannot be played with takes their usual shot.
+
+**All four balls are always on the lawn**, blue the striker's until another is brought to a ball (§3). Those not in the stroke lie where they are, may be dragged,
+and are hit as the balls roll. A ball is croqueted or rushed from where it lies: the striker's ball goes to it, or is aimed
+at it. Assumptions, and what is left out:
+
+- as a match starts blue is straight in front of hoop 1, and the others 1.8 m apart to its right, just inside the
+  boundary, so that they are on the court;
+- laying out another lawn sends the balls not in its stroke back there;
+- a ball met before the stroke is over is refused, and the mallet's meeting one is not looked at;
+- the side-on view and its inset show the stroke's own balls only.
+
+## 3. The views
+
+**The aim** has one or two views in three dimensions, and the whole lawn from above. In the order of their use to the
+player (the user, 2026-12-28):
+
+- the aim line, from behind the striker's ball, turning with the aim: the only one for a single ball;
+- the arrowhead, in a croquet stroke: square across the line between the two balls, on the side the aim is, so that the
+  notch between them points up the view. It turns as the striker's ball goes round, while it is dragged too;
+- the lawn, useful but secondary: whole, or close up on the balls, for placing a cannon finely.
+
+The main view, the aim line at first, is as tall as the window, and the others lie beside it. In a croquet stroke the key
+view may be the arrowhead instead, as for a take-off: a double-headed arrow between the two swaps them, and a button on
+the lawn makes that the main view. Only the player changes it: a switch made by itself at a take-off was tried, and was
+disconcerting, hard to keep track of (the user, 2026-12-28).
+
+The player chooses what a drag moves, one of the balls or the aim, the same in all the views (the user, 2026-12-28): on
+the main view, or by pressing a ball. What is chosen is named there, and a chosen ball has a ring in each view. The aim's
+line stays dashed, chosen or not: drawn whole it was disliked (the user, 2026-12-28). A drag then moves what is chosen
+wherever it starts (`src/lab/laid.ts`):
+
+| Chosen         | A drag moves                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| striker's ball | round the croqueted ball, its aim with it, so that it starts straight through both; or freely |
+| croqueted ball | all that are joined                                                                           |
+| any other ball | alone                                                                                         |
+| the aim        | the aim, swept sideways; on the map, to the point pressed                                     |
+
+**Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
+whatever colour, the other the croqueted, and the shot becomes a croquet stroke. A ball brought to those two, or that they
+are brought to, is the third, as in a cannon, and the last ball the fourth. Taken on past before it is let go, a ball comes off again and all is as it
+was. Once let go they are locked, and a button on the main view parts them, the last joined first: "Separate blue and
+red", or "Take black away". Assumptions, and what is left out:
+
+- the croqueted ball moves the group, and any other ball in it goes round the croqueted (confirmed by the user);
+- the third ball touches the croqueted ball and not the striker's, wherever it is brought to (Law 18.4.1);
+- two balls cannot be joined while another two are;
+- the fourth touches the croqueted ball, the third or both, but not the striker's (Law 18.4.2 of the [7th edition,
+  2021][laws]), so it goes round either, and drops in against both when brought within 1 cm of there;
+- the third and fourth change places by dragging alone (the user: "it would likely be desirable to be able to swap" them):
+  while both touch the croqueted ball, whichever is dragged goes round the other as well. Where only one does, it takes the
+  other along;
+- balls join when seen all but touching in the view they are dragged in, though on the whole lawn they lie up to 1.5 m
+  apart then: closer than that, they are placed with it zoomed in;
+- the views change for the pair only once the drag that joined it is over.
+
+**Who it is for** (the user, 2026-12-28): older people who are not good with computers, on a touchscreen. In the
+aim's views what is touched is a finger's width or more, 44 px, and says in plain words what it does. The panels at the
+side are yet to follow.
+
+The aim stops at a split of 89°, to either side, and for a rush at a cut of 75°. A view keeps still during a drag, and
+then turns to its new place; but the aim line's and the arrowhead go round with the striker's ball, so that the notch's
+line stays up the view (the user, 2026-12-28), and the aim line's turns with the aim. The sliders are kept, folded away,
+for exact figures and for the keyboard.
+
+The guidelines are the aim, the line through the centres of the balls that meet, and where the notch points. They are
+lines of the set-up, as a player reads it on the lawn, and not of the play: the balls leave closer to the aim than these.
+
+**The set-up and the swing** are to be described by the user. Until then the set-up has the mallet at the ball, side on,
+and the swing the whole stroke, side on, with the court in the corner and a button to swap them. The time bar and how the
+shot comes out are in the swing until the fourth stage has them.
+
+[laws]: https://croquet.org.nz/wp-content/uploads/2021/05/Laws-7th-Edition-master-new.pdf

@@ -9,20 +9,27 @@ import {
     BOMBARD_TURN,
     NEAR_LEAST,
     TOUCHING,
+    COURT,
+    YARD,
     bombardStart,
+    cornerCannonPlace,
     cornerCannonStart,
     isCannon,
+    liesOf,
     nearGap,
+    onCourt,
     openWorld,
     textBook,
     thirdAt,
     thirdPlace,
     turnFor,
+    waferPlace,
     waferStart,
+    type ThirdBall,
 } from "../../src/lab/index";
 import { WAFER } from "../../src/lab/cannon";
 import type { ShotStart } from "../../src/lab/jump";
-import { THIRD_ID, mapSetup } from "../../src/lab/play";
+import { FOURTH_ID, THIRD_ID, mapSetup } from "../../src/lab/play";
 import { ownShot, playOf } from "../../src/lab/setUp";
 
 const WORLD = openWorld(10);
@@ -37,6 +44,26 @@ function ends(framed: FramedPlay, i: number): { from: LawnPoint; to: LawnPoint; 
     const to = framed.frames[framed.frames.length - 1]?.lawn[i] as LawnPoint;
     return { from, to, travel: Math.hypot(to.along - from.along, to.across - from.across) };
 }
+
+describe("a cannon laid out in corner 1", () => {
+    const hoop = (id: string): { x: number; y: number } =>
+        COURT.hoops.find((h) => h.id === id)?.centre ?? { x: NaN, y: NaN };
+
+    it.each([
+        ["corner cannon", cornerCannonStart(WORLD), cornerCannonPlace, { 1: "2", 2: "1" }],
+        ["wafer cannon", waferStart(WORLD), waferPlace, { 2: "4" }],
+    ] as const)("sends the %s's balls to their hoops from the corner spot", (_, start, placeOf, hoops) => {
+        const place = placeOf(start.plan.split);
+        const lies = liesOf({ place, aim: ownShot("drive", start).aim });
+        expect(lies[1]?.x).toBeCloseTo(YARD, 3);
+        expect(lies[1]?.y).toBeCloseTo(YARD, 3);
+        const framed = played({ ...start, extras: { ...start.extras, court: place } });
+        for (const [ball, id] of Object.entries(hoops)) {
+            const end = onCourt(place, ends(framed, Number(ball)).to);
+            expect(Math.hypot(end.x - hoop(id).x, end.y - hoop(id).y)).toBeLessThan(4);
+        }
+    });
+});
 
 describe("where the third ball lies", () => {
     it("lies in line at no turn, and beside the striker's ball at a cannon's most", () => {
@@ -104,6 +131,48 @@ describe("cannons", () => {
         const [croqueted, third] = [place(ends(framed, 1).to), place(ends(framed, 2).to)];
         expect(Math.hypot(croqueted.east - 5.486, croqueted.north - 24.689)).toBeLessThan(4);
         expect(Math.hypot(third.east - 5.486, third.north - 5.486)).toBeLessThan(3);
+    });
+});
+
+describe("a four-ball cannon", () => {
+    /** The corner cannon with a fourth ball on the ball `on`, `turn` (degrees) off the first two's line. */
+    const withFourth = (on: "croqueted" | "third", turn: number): ShotStart => {
+        const start = cornerCannonStart(WORLD);
+        const third = { ...(start.extras.third as ThirdBall), fourth: { on, turn: turn * DEG } };
+        return { ...start, extras: { ...start.extras, third } };
+    };
+
+    it("places the fourth ball where fourthPlace has it, clear of the striker's", () => {
+        const { plan, extras, power } = withFourth("third", -90);
+        const setup = mapSetup("drive", plan, power, {}, 0, extras);
+        const [t, f] = [setup.balls[THIRD_ID] as BallState, setup.balls[FOURTH_ID] as BallState];
+        const gap = Math.hypot(t.position.x - f.position.x, t.position.y - f.position.y) - 2 * R;
+        expect(gap).toBeCloseTo(TOUCHING, 9);
+        const over = withFourth("croqueted", 180);
+        expect(() => mapSetup("drive", over.plan, power, {}, 0, over.extras)).toThrow(RangeError);
+    });
+
+    it("sends on a fourth ball lying where the third would go, and the third not so far as without it", () => {
+        const start = cornerCannonStart(WORLD);
+        const alone = played(start);
+        const framed = played(withFourth("third", ((alone.third?.direction ?? NaN) - start.plan.split) / DEG));
+        expect(framed.rejected).toBeNull();
+        expect(framed.frames.every((f) => f.lawn.length === 4)).toBe(true);
+        expect(framed.departures).toHaveLength(4);
+        expect(alone.fourth).toBeNull();
+        expect(framed.fourth?.travel).toBeGreaterThan(framed.third?.travel ?? NaN);
+        expect(framed.third?.travel).toBeLessThan(alone.third?.travel ?? NaN);
+        expect(framed.fourth?.travel).toBeCloseTo(ends(framed, 3).travel, 2);
+    });
+
+    it("plays on the court with no ball left over", () => {
+        const start = withFourth("croqueted", 0);
+        const place = cornerCannonPlace(start.plan.split);
+        const framed = played({ ...start, extras: { ...start.extras, court: place, others: [] } });
+        expect(framed.rejected).toBeNull();
+        expect(framed.others).toEqual([]);
+        expect(framed.court).toHaveLength(4);
+        expect(framed.fourth?.travel).toBeGreaterThan(1);
     });
 });
 

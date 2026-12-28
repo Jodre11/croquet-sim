@@ -38,6 +38,11 @@ bombard may lie up to 90° off the line, so that a split shot's striker's ball c
 
 Three shots start from it: the wafer, the corner cannon for hoop 1, and a bombard 3 m on.
 
+"Cannons normally occur in a corner but, not exclusively" (the user, 2026-12-28). So both cannons are laid out in
+corner 1, the croqueted ball on the corner spot, and may be dragged anywhere from there. The corner cannon's first two
+balls point a yard and a half left of hoop 2, within Parker's range; the wafer's third ball is rushed to hoop 4. That
+the wafer is for hoop 4 is an assumption.
+
 ## 4. Against the source
 
 On the 10 s lawn, from each shot's start:
@@ -65,4 +70,5 @@ within the range Parker gives.
   at power 1.64 the croqueted ball goes 3.6 m with it and 6.4 m with the balls 0.05 mm apart; the third ball goes
   19.7 m and 18.1 m. The corner cannon's croqueted ball goes 22.0 m and 24.0 m. The one gap is kept for every croquet
   stroke.
-- **Four-ball cannons** are not offered.
+- **Four-ball cannons** are played too (the user, 2026-12-28): `third.fourth` lies `turn` off the line, touching the
+  croqueted ball or the third. The impact took a fourth ball as it was. Nothing it does has been held against a source.

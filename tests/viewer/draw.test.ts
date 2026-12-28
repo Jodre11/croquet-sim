@@ -31,6 +31,7 @@ const COLOURS: Colours = {
     turf: "#0a0",
     striker: "#00f",
     croqueted: "#f00",
+    fourth: "#ff0",
     third: "#111",
     firstHoop: "#00e",
     rover: "#e00",
@@ -38,6 +39,11 @@ const COLOURS: Colours = {
     played: "#333",
     flag: "#f80",
     background: "#fff",
+    panel: "#fefefe",
+    sky: "#def",
+    rough: "#474",
+    grass: "#585",
+    mown: "#696",
 };
 const R = 0.046;
 

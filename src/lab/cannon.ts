@@ -3,6 +3,8 @@
  * Parker's articles; sources and measurements: docs/superpowers/specs/2026-12-27-cannons-bombards-design.md.
  */
 import type { World } from "../engine/types";
+import { croquetGapAt } from "./canonical";
+import { COURT, YARD, bearingOf, type CourtPoint, type Place } from "./court";
 import type { ShotStart } from "./jump";
 import { canonicalPower, textBook } from "./play";
 import { TOUCHING, turnFor } from "./third";
@@ -35,6 +37,32 @@ export function cornerCannonStart(world: World): ShotStart {
         power: 1.75 * canonicalPower("drive", world),
     };
 }
+
+/** The spot of corner 1, the south-west, a yard in from both boundaries: where a cannon's croqueted ball lies. */
+const SPOT: CourtPoint = { x: YARD, y: YARD };
+
+/** The bearing (rad) from the corner spot to the point `east` and `north` (m) of the middle of hoop `id`. */
+function fromSpot(id: string, east: number, north: number): number {
+    const hoop = COURT.hoops.find((h) => h.id === id);
+    if (hoop === undefined) {
+        throw new Error(`no hoop ${id}`);
+    }
+    return bearingOf(Math.atan2(hoop.centre.x + east - SPOT.x, hoop.centre.y + north - SPOT.y));
+}
+
+/** Where the striker's ball lies with the croqueted on the corner spot, aimed at `bearing` at split `split` (rad). */
+function inCorner(bearing: number, split: number): Place {
+    const off = 2 * COURT.ball.radius + croquetGapAt(split);
+    const line = bearing - split;
+    return { x: SPOT.x - off * Math.sin(line), y: SPOT.y - off * Math.cos(line), bearing };
+}
+
+/** The corner cannon's place: the line of the first two balls a yard and a half left of hoop 2, as Parker points it. */
+export const cornerCannonPlace = (split: number): Place =>
+    inCorner(bearingOf(fromSpot("2", -1.5 * YARD, 0) + split), split);
+
+/** The wafer cannon's place: the third ball rushed across the court to a yard before hoop 4. */
+export const waferPlace = (split: number): Place => inCorner(fromSpot("4", 0, -YARD), split);
 
 /** The bombard: a straight drive whose croqueted ball meets another 3 m on. */
 export function bombardStart(world: World): ShotStart {

@@ -5,6 +5,7 @@
 import type { Departure, Frame, FramedPlay, LawnPoint, PlayedRush, SidePoint } from "../lab/frames";
 import {
     CROWN,
+    fourthPlace,
     isCannon,
     openWorld,
     postsOf,
@@ -18,7 +19,7 @@ import type { PathSample } from "./plannedPath";
 const RADIUS = openWorld(10).ball.radius;
 
 /** The peg's height (m) above the lawn, 18 inches: only drawn. */
-const PEG_HEIGHT = 0.4572;
+export const PEG_HEIGHT = 0.4572;
 
 /** The page's colours (CSS variables, spec §3.4). */
 export interface Colours {
@@ -28,12 +29,19 @@ export interface Colours {
     readonly striker: string;
     readonly croqueted: string;
     readonly third: string;
+    /** The yellow ball, never one of the stroke's. */
+    readonly fourth: string;
     readonly firstHoop: string;
     readonly rover: string;
     readonly planned: string;
     readonly played: string;
     readonly flag: string;
     readonly background: string;
+    readonly panel: string;
+    readonly sky: string;
+    readonly rough: string;
+    readonly grass: string;
+    readonly mown: string;
 }
 
 /** The colours from `element`'s CSS variables. */
@@ -47,12 +55,18 @@ export function coloursOf(element: Element): Colours {
         striker: v("striker"),
         croqueted: v("croqueted"),
         third: v("third"),
+        fourth: v("fourth"),
         firstHoop: v("first-hoop"),
         rover: v("rover"),
         planned: v("planned"),
         played: v("played"),
         flag: v("flag"),
         background: v("surface"),
+        panel: v("panel"),
+        sky: v("sky"),
+        rough: v("rough"),
+        grass: v("grass"),
+        mown: v("mown"),
     };
 }
 
@@ -111,6 +125,8 @@ export interface SideView {
     readonly reach?: number;
     /** The hoop or peg ahead, null or absent where there is none. */
     readonly goal?: Goal | null;
+    /** Whether only the stance is shown, the mallet at the ball: no swing's path, and fitted to the player's set-up. */
+    readonly address?: boolean;
 }
 
 /** The plumb line from the top hand `top` (design §5.5): its x, and its distance ahead of the ball's centre `ball`. */
@@ -126,6 +142,17 @@ function faceOf(head: SidePoint & { readonly pitch: number }, length: number): S
     return { x: head.x + (Math.cos(head.pitch) * length) / 2, z: head.z + (Math.sin(head.pitch) * length) / 2 };
 }
 
+/** The shaft's far end in `pose`: through the top hand, and past it. */
+function shaftEnd(
+    { head, top }: { readonly head: SidePoint; readonly top: SidePoint },
+    { halfHeight, shaft }: SideView["head"],
+): SidePoint {
+    const [x, z] = [top.x - head.x, top.z - head.z];
+    const reach = Math.hypot(x, z);
+    const end = halfHeight + shaft;
+    return reach > 0 ? { x: head.x + (x / reach) * end, z: head.z + (z / reach) * end } : top;
+}
+
 /** The side-on scene (spec §2, §3.4; decisions 1, 5, 6). */
 export function drawSideOn(
     ctx: CanvasRenderingContext2D,
@@ -138,8 +165,13 @@ export function drawSideOn(
     ctx.fillRect(0, 0, width, height);
     const near = (b: SidePoint): boolean => b.x <= (view.reach ?? Infinity);
     const points: SidePoint[] = [...view.balls.filter(near), { x: view.feet, z: 0 }];
-    for (const s of view.path ?? []) {
+    const path = view.address === true ? null : view.path;
+    for (const s of path ?? []) {
         points.push(s.top, s.bottom, s.head, s.face);
+    }
+    const stance = view.address !== true || view.path === null ? null : frameAt(view.path, 0);
+    if (stance !== null) {
+        points.push(stance.head, stance.face, shaftEnd(stance, view.head));
     }
     // Fitted to the stroke: the balls' roll-out runs off the canvas, the top-down inset showing it.
     for (const f of view.framed?.frames ?? []) {
@@ -181,17 +213,17 @@ export function drawSideOn(
     };
     const tickLength = 0.03;
     // The planned path: the top hand's, ticked with the shaft's angle, and the leading face's, ticked with the face's.
-    if (view.path !== null) {
+    if (path !== null) {
         ctx.setLineDash([3, 4]);
         ctx.strokeStyle = c.planned;
         ctx.lineWidth = 1.5;
         for (const key of ["top", "face"] as const) {
             ctx.beginPath();
-            view.path.forEach((s, i) => (i === 0 ? ctx.moveTo(...px(s[key])) : ctx.lineTo(...px(s[key]))));
+            path.forEach((s, i) => (i === 0 ? ctx.moveTo(...px(s[key])) : ctx.lineTo(...px(s[key]))));
             ctx.stroke();
         }
         ctx.setLineDash([]);
-        view.path.forEach((s, i) => {
+        path.forEach((s, i) => {
             if (i % 8 !== 0) {
                 return;
             }
@@ -235,7 +267,7 @@ export function drawSideOn(
     // The balls: in their set-up before a Run, else the frame's.
     const balls = frame?.balls ?? view.balls;
     balls.forEach((b, i) => {
-        ctx.fillStyle = [c.striker, c.croqueted, c.third][i] ?? c.ink;
+        ctx.fillStyle = [c.striker, c.croqueted, c.third, c.fourth][i] ?? c.ink;
         ctx.beginPath();
         ctx.arc(...px(b), view.radius * scale, 0, 2 * Math.PI);
         ctx.fill();
@@ -256,7 +288,7 @@ export function drawSideOn(
 
     // The mallet: before a Run, along the planned path at the play time (decision 1; hands-from-lean design §5.2), else
     // the frame's; both hands on the shaft.
-    const pose = frame ?? (view.path === null ? null : frameAt(view.path, view.t));
+    const pose = stance ?? frame ?? (view.path === null ? null : frameAt(view.path, view.t));
 
     // The feet and the hands (design §5.5): a foot marker at the feet's reading, and a dotted plumb line from the top
     // hand to the lawn, each labelled with its distance ahead of the striker's ball's centre.
@@ -304,10 +336,7 @@ export function drawSideOn(
         ctx.strokeStyle = c.ink;
         ctx.lineWidth = 3;
         // The whole shaft, to its end, so hands low on it read as low.
-        const toTop = { x: pose.top.x - head.x, z: pose.top.z - head.z };
-        const reach = Math.hypot(toTop.x, toTop.z);
-        const end = halfHeight + view.head.shaft;
-        line(head, reach > 0 ? { x: head.x + (toTop.x / reach) * end, z: head.z + (toTop.z / reach) * end } : pose.top);
+        line(head, shaftEnd(pose, view.head));
         for (const hand of [pose.top, pose.bottom]) {
             ctx.fillStyle = c.played;
             ctx.beginPath();
@@ -389,7 +418,7 @@ export function drawTopDown(
         readonly t?: number;
         /** The ball to rush, drawn in place of the croqueted ball. */
         readonly rush?: RushTarget | null;
-        /** The third ball, null where the stroke has none. */
+        /** The third ball, and any fourth, null where the stroke has none. */
         readonly third?: ThirdBall | null;
         /** The hoop or peg ahead, null where there is none. */
         readonly goal?: Goal | null;
@@ -400,7 +429,7 @@ export function drawTopDown(
     ctx.fillRect(0, 0, width, height);
     const rush = inset.rush ?? null;
     const off = rush === null ? inset.split : rush.cut;
-    const label = `${rush === null ? "split" : "cut"} ${((off * 180) / Math.PI).toFixed(0)}°`;
+    const label = `${rush === null ? "split" : "cut"} ${Math.abs((off * 180) / Math.PI).toFixed(0)}°`;
     if (inset.framed && inset.framed.frames.length > 0) {
         drawRollOut(ctx, width, height, inset.framed, inset.t ?? inset.framed.finish, inset.goal ?? null, c);
         ctx.fillStyle = c.ink;
@@ -433,6 +462,10 @@ export function drawTopDown(
         const place = thirdPlace(isCannon(third) ? third : { ...third, apart: 5 * RADIUS }, off, RADIUS);
         const scaled = r / RADIUS;
         balls.push({ x: cx - place.across * scaled, y: cy - place.along * scaled, colour: c.third });
+        const fourth = fourthPlace(third, off, RADIUS);
+        if (fourth !== null) {
+            balls.push({ x: cx - fourth.across * scaled, y: cy - fourth.along * scaled, colour: c.fourth });
+        }
     }
     if (inset.goal) {
         // The wires to scale with the balls; their distance on is not.
@@ -614,7 +647,7 @@ function drawRollOut(
     if (now === undefined || first === undefined) {
         return;
     }
-    const colours = [c.striker, c.croqueted, c.third];
+    const colours = [c.striker, c.croqueted, c.third, c.fourth];
     const atRest = t >= framed.finish;
     ctx.font = "11px system-ui, sans-serif";
     now.lawn.forEach((ball, i) => {
