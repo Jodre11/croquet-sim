@@ -43,7 +43,7 @@ Changing to balls the shot cannot be played with takes their usual shot.
 
 **The aim** has the whole lawn from above and, beside it, one or two views in three dimensions:
 
-- down the aim, from behind the striker's ball, turning with the aim: the only one for a single ball;
+- the aim line, from behind the striker's ball, turning with the aim: the only one for a single ball;
 - the arrowhead, in a croquet stroke: square across the line between the two balls, on the side the aim is, so that the
   notch between them points up the view. It turns as the striker's ball goes round.
 

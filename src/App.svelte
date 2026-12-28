@@ -382,12 +382,12 @@
                         {:else}
                             Drag a ball to move it.
                         {/if}
-                        Then aim: press the map where you want to aim, or drag the lawn sideways in the aiming view.
+                        Then aim: press the map where you want to aim, or drag the lawn sideways in the aim line view.
                     </p>
                     <div class={["aiming", { pair: notch !== null }]}>
                         <CourtMap {laid} framed={null} t={0} large onlay={lay} onenlarge={() => undefined} />
                         <SceneView
-                            name="Down the aim"
+                            name="Aim line"
                             {laid}
                             camera={aimCamera(laid)}
                             onlay={lay}
