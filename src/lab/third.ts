@@ -17,7 +17,7 @@ export interface ThirdBall {
 /** The gap (m) between a cannon's touching balls: the croquet stroke's own. */
 export const TOUCHING = DEFAULT_CROQUET_GAP;
 
-/** The nearest (m) a cannon's third ball is offered to the striker's, which it may not touch (Law 19). */
+/** The nearest (m) a cannon's third ball is offered to the striker's, which it may not touch (Law 18.4.1). */
 export const NEAR_LEAST = 0.0005;
 
 /**

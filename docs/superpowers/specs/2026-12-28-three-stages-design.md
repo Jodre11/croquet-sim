@@ -86,9 +86,12 @@ are brought to, is the third, as in a cannon. Taken on past before it is let go,
 was. Once let go they are locked, and a button on the main view parts them, the last joined first: "Separate blue and
 red", or "Take black away". Assumptions, and what is left out:
 
-- a locked pair is moved by the croqueted ball, for the striker's goes round it, as decided above;
-- the third ball touches the croqueted ball and not the striker's, wherever it is brought to (Law 19);
-- two balls cannot be joined while another two are, nor a fourth to three;
+- the croqueted ball moves the group, and any other ball in it goes round the croqueted (confirmed by the user);
+- the third ball touches the croqueted ball and not the striker's, wherever it is brought to (Law 18.4.1);
+- two balls cannot be joined while another two are;
+- a fourth ball does not join three. By Law 18.4.2 of the [7th edition, 2021][laws] it would touch the croqueted ball, the
+  third or both, but not the striker's, so it could go round either. The stroke is played with three balls at most, and
+  the shot is rare: left until it is wanted;
 - balls join when seen all but touching in the view they are dragged in, though on the whole lawn they lie up to 1.5 m
   apart then: closer than that, they are placed with it zoomed in;
 - the views change for the pair only once the drag that joined it is over.
@@ -108,3 +111,5 @@ lines of the set-up, as a player reads it on the lawn, and not of the play: the 
 **The set-up and the swing** are to be described by the user. Until then the set-up has the mallet at the ball, side on,
 and the swing the whole stroke, side on, with the court in the corner and a button to swap them. The time bar and how the
 shot comes out are in the swing until the fourth stage has them.
+
+[laws]: https://croquet.org.nz/wp-content/uploads/2021/05/Laws-7th-Edition-master-new.pdf
