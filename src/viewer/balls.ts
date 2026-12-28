@@ -8,7 +8,7 @@ export const NAMES = ["blue", "red", "black", "yellow"] as const;
 /** The choices, each with its name. */
 export const BALLS = {
     croquet: "Croquet stroke: two balls touching",
-    cannon: "Cannon: three balls touching",
+    cannon: "Cannon: three or four balls touching",
     bombard: "Bombard: a croquet stroke at a third ball",
     single: "Single ball, clear of the others",
     rush: "One ball at another",

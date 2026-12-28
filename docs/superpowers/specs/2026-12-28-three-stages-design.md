@@ -76,22 +76,24 @@ wherever it starts (`src/lab/laid.ts`):
 | Chosen         | A drag moves                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------- |
 | striker's ball | round the croqueted ball, its aim with it, so that it starts straight through both; or freely |
-| croqueted ball | the pair, and a cannon's third ball                                                           |
+| croqueted ball | all that are joined                                                                           |
 | any other ball | alone                                                                                         |
 | the aim        | the aim, swept sideways; on the map, to the point pressed                                     |
 
 **Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
 whatever colour, the other the croqueted, and the shot becomes a croquet stroke. A ball brought to those two, or that they
-are brought to, is the third, as in a cannon. Taken on past before it is let go, a ball comes off again and all is as it
+are brought to, is the third, as in a cannon, and the last ball the fourth. Taken on past before it is let go, a ball comes off again and all is as it
 was. Once let go they are locked, and a button on the main view parts them, the last joined first: "Separate blue and
 red", or "Take black away". Assumptions, and what is left out:
 
 - the croqueted ball moves the group, and any other ball in it goes round the croqueted (confirmed by the user);
 - the third ball touches the croqueted ball and not the striker's, wherever it is brought to (Law 18.4.1);
 - two balls cannot be joined while another two are;
-- a fourth ball does not join three. By Law 18.4.2 of the [7th edition, 2021][laws] it would touch the croqueted ball, the
-  third or both, but not the striker's, so it could go round either. The stroke is played with three balls at most, and
-  the shot is rare: left until it is wanted;
+- the fourth touches the croqueted ball, the third or both, but not the striker's (Law 18.4.2 of the [7th edition,
+  2021][laws]), so it goes round either, and drops in against both when brought within 1 cm of there;
+- the third and fourth change places by dragging alone (the user: "it would likely be desirable to be able to swap" them):
+  while both touch the croqueted ball, whichever is dragged goes round the other as well. Where only one does, it takes the
+  other along;
 - balls join when seen all but touching in the view they are dragged in, though on the whole lawn they lie up to 1.5 m
   apart then: closer than that, they are placed with it zoomed in;
 - the views change for the pair only once the drag that joined it is over.

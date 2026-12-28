@@ -81,11 +81,17 @@ export {
     BOMBARD_TURN,
     NEAR_LEAST,
     TOUCHING,
+    fourthPlace,
+    fourthTo,
+    fourthTurned,
     isCannon,
+    leastGap,
     nearGap,
     thirdAt,
     thirdPlace,
+    thirdTurned,
     turnFor,
+    type FourthBall,
     type ThirdBall,
 } from "./third";
 export { topspinStart } from "./topspin";

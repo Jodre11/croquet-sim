@@ -70,4 +70,5 @@ within the range Parker gives.
   at power 1.64 the croqueted ball goes 3.6 m with it and 6.4 m with the balls 0.05 mm apart; the third ball goes
   19.7 m and 18.1 m. The corner cannon's croqueted ball goes 22.0 m and 24.0 m. The one gap is kept for every croquet
   stroke.
-- **Four-ball cannons** are not offered.
+- **Four-ball cannons** are played too (the user, 2026-12-28): `third.fourth` lies `turn` off the line, touching the
+  croqueted ball or the third. The impact took a fourth ball as it was. Nothing it does has been held against a source.

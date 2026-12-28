@@ -34,7 +34,7 @@
     /** What each ball a frame lists is called. */
     const others = $derived(framed?.others ?? []);
     const names = $derived([
-        ...["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"].slice(
+        ...["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball", "Fourth ball"].slice(
             0,
             Math.max(0, court.length - others.length),
         ),
@@ -71,7 +71,10 @@
             ...(left === null ? [] : [`goes off over the ${left.side} boundary`]),
             ...(placed === null ? [] : ["is brought in to the yard-line"]),
         ].join(", ");
-    const third = $derived(framed?.third ?? null);
+    const further = $derived([
+        { name: "Third ball", id: "third-ball", ball: framed?.third ?? null },
+        { name: "Fourth ball", id: "fourth-ball", ball: framed?.fourth ?? null },
+    ]);
     /** `direction` (rad, left positive) off the aim. */
     const off = (direction: number): string => {
         const degrees = Math.abs((direction * 180) / Math.PI).toFixed(0);
@@ -105,12 +108,14 @@
             <dd>follows through into the striker's ball again (not played)</dd>
         {/if}
     {/if}
-    {#if third !== null}
-        <dt>Third ball</dt>
-        <dd data-testid="third-ball">
-            {third.travel < 0.005 ? "not moved" : `${third.travel.toFixed(2)} m, ${off(third.direction)}`}
-        </dd>
-    {/if}
+    {#each further as { name, id, ball } (id)}
+        {#if ball !== null}
+            <dt>{name}</dt>
+            <dd data-testid={id}>
+                {ball.travel < 0.005 ? "not moved" : `${ball.travel.toFixed(2)} m, ${off(ball.direction)}`}
+            </dd>
+        {/if}
+    {/each}
     {#each others.filter(({ travel }) => travel >= 0.005) as { id, travel } (id)}
         <dt>{id.charAt(0).toUpperCase()}{id.slice(1)} ball</dt>
         <dd data-testid={`other-${id}`}>hit: goes {travel.toFixed(2)} m</dd>
@@ -157,7 +162,7 @@
     <dt>Ratio</dt>
     <dd>
         {fmt(read?.ratio, 2)}
-        {read !== null && Number.isFinite(read.ratio) && Math.abs(split) <= NAMED_SPLIT && third === null
+        {read !== null && Number.isFinite(read.ratio) && Math.abs(split) <= NAMED_SPLIT && framed?.third == null
             ? `(${labelOf(read.ratio)})`
             : ""}
     </dd>

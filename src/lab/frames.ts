@@ -40,6 +40,7 @@ import {
 } from "./goal";
 import { openWorld } from "./lawn";
 import {
+    FOURTH_ID,
     THIRD_ID,
     playJudged,
     type MapPlan,
@@ -93,8 +94,8 @@ export interface Frame {
     /** The head's lowest point's height (m), below 0 in the turf. */
     readonly low: number;
     /**
-     * The striker's ball, then the croqueted or rushed ball where there is one, then the third where there is one; and
-     * the same balls on the lawn, seen from above.
+     * The striker's ball, then the croqueted or rushed ball where there is one, then the third and the fourth where there
+     * are any; and the same balls on the lawn, seen from above.
      */
     readonly balls: readonly SidePoint[];
     readonly lawn: readonly LawnPoint[];
@@ -144,6 +145,8 @@ export interface FramedPlay {
     readonly rush: PlayedRush | null;
     /** What a croquet stroke's third ball did; null where it has none. */
     readonly third: PlayedThird | null;
+    /** What a cannon's fourth ball did, likewise. */
+    readonly fourth: PlayedThird | null;
     /** What the balls did at a hoop or the peg; null where there is none. */
     readonly goal: PlayedGoal | null;
     /** The balls not in the stroke, in a frame's order, and how far (m) each finished from where it lay. */
@@ -172,7 +175,7 @@ export interface PlayedGoal {
     readonly marksLawn: boolean;
 }
 
-/** A third ball as played: how far it finished from where it lay (m), and in what direction off the aim (rad, left positive). */
+/** A third or fourth ball as played: how far it finished from where it lay (m), and in what direction off the aim (rad, left positive). */
 export interface PlayedThird {
     readonly travel: number;
     readonly direction: number;
@@ -301,6 +304,7 @@ export function playFrames(
         departures: [],
         rush: null,
         third: null,
+        fourth: null,
         goal: null,
         others: [],
         court: null,
@@ -321,7 +325,8 @@ export function playFrames(
     const striker = ids.indexOf(setup.striker);
     const other = setup.croqueted === undefined ? -1 : ids.indexOf(setup.croqueted);
     const thirdId = extras.third === undefined ? undefined : THIRD_ID;
-    const third = thirdId === undefined ? -1 : ids.indexOf(thirdId);
+    const fourthId = extras.third?.fourth === undefined ? undefined : FOURTH_ID;
+    const further = [thirdId, fourthId].filter((id) => id !== undefined);
     const { head } = contact;
     const target = extras.rush === undefined ? undefined : rushBall(extras.rush, start, aim, WORLD.ball.radius);
     const targetId = BALL_IDS.find((id) => setup.balls[id] === undefined) as BallId;
@@ -368,10 +373,11 @@ export function playFrames(
         others = atFirst,
     ): Pick<Frame, "balls" | "lawn" | "spin" | "others"> => {
         const second = other < 0 ? rushed : balls[other];
+        const listed = [balls[striker], second, ...further.map((id) => balls[ids.indexOf(id)])];
         return {
-            balls: [...ballAt(balls[striker]), ...ballAt(second), ...ballAt(balls[third])],
-            lawn: [...lawnAt(balls[striker]), ...lawnAt(second), ...lawnAt(balls[third])],
-            spin: [...rateAt(balls[striker]), ...rateAt(second), ...rateAt(balls[third])],
+            balls: listed.flatMap(ballAt),
+            lawn: listed.flatMap(lawnAt),
+            spin: listed.flatMap(rateAt),
             ...others,
         };
     };
@@ -446,7 +452,7 @@ export function playFrames(
     const met =
         target === undefined ? null : rushRead(rolled, setup.striker, targetId, on, WORLD.ball.radius, WORLD.gravity);
     const metAt = met === null ? Infinity : end + met.at;
-    const listed = [setup.striker, target === undefined ? setup.croqueted : targetId, thirdId].filter(
+    const listed = [setup.striker, target === undefined ? setup.croqueted : targetId, ...further].filter(
         (id) => id !== undefined,
     );
     const hoop = aimedAt === null ? undefined : world.hoops.find((h) => h.id === aimedAt.id);
@@ -523,8 +529,13 @@ export function playFrames(
         );
     };
     const goalAt = Math.min(...meetings.slice(1));
-    const sent =
-        thirdId === undefined ? null : sub(rolled.rest[thirdId] as Vec3, (from[thirdId] as BallState).position);
+    const sent = (id: BallId | undefined): PlayedThird | null => {
+        if (id === undefined) {
+            return null;
+        }
+        const by = sub(rolled.rest[id] as Vec3, (from[id] as BallState).position);
+        return { travel: Math.hypot(by.x, by.y), direction: Math.atan2(dot(by, across), dot(by, on)) };
+    };
     const departure = (b: BallState): Departure => ({
         along: dot(b.velocity, aim),
         across: dot(b.velocity, left),
@@ -545,14 +556,12 @@ export function playFrames(
         impactEnd: end,
         strokeEnd,
         finish,
-        departures: [hStriker, hOther, thirdId === undefined ? undefined : handover[thirdId]]
+        departures: [hStriker, hOther, ...further.map((id) => handover[id])]
             .filter((b) => b !== undefined)
             .map(departure),
         rush: met === null ? null : { ...met, at: metAt, malletMeets: spun.some((f) => meets(f, metAt)) },
-        third:
-            sent === null
-                ? null
-                : { travel: Math.hypot(sent.x, sent.y), direction: Math.atan2(dot(sent, across), dot(sent, on)) },
+        third: sent(thirdId),
+        fourth: sent(fourthId),
         goal:
             goal === undefined
                 ? null

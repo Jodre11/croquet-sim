@@ -5,6 +5,7 @@
 import type { Departure, Frame, FramedPlay, LawnPoint, PlayedRush, SidePoint } from "../lab/frames";
 import {
     CROWN,
+    fourthPlace,
     isCannon,
     openWorld,
     postsOf,
@@ -266,7 +267,7 @@ export function drawSideOn(
     // The balls: in their set-up before a Run, else the frame's.
     const balls = frame?.balls ?? view.balls;
     balls.forEach((b, i) => {
-        ctx.fillStyle = [c.striker, c.croqueted, c.third][i] ?? c.ink;
+        ctx.fillStyle = [c.striker, c.croqueted, c.third, c.fourth][i] ?? c.ink;
         ctx.beginPath();
         ctx.arc(...px(b), view.radius * scale, 0, 2 * Math.PI);
         ctx.fill();
@@ -417,7 +418,7 @@ export function drawTopDown(
         readonly t?: number;
         /** The ball to rush, drawn in place of the croqueted ball. */
         readonly rush?: RushTarget | null;
-        /** The third ball, null where the stroke has none. */
+        /** The third ball, and any fourth, null where the stroke has none. */
         readonly third?: ThirdBall | null;
         /** The hoop or peg ahead, null where there is none. */
         readonly goal?: Goal | null;
@@ -461,6 +462,10 @@ export function drawTopDown(
         const place = thirdPlace(isCannon(third) ? third : { ...third, apart: 5 * RADIUS }, off, RADIUS);
         const scaled = r / RADIUS;
         balls.push({ x: cx - place.across * scaled, y: cy - place.along * scaled, colour: c.third });
+        const fourth = fourthPlace(third, off, RADIUS);
+        if (fourth !== null) {
+            balls.push({ x: cx - fourth.across * scaled, y: cy - fourth.along * scaled, colour: c.fourth });
+        }
     }
     if (inset.goal) {
         // The wires to scale with the balls; their distance on is not.
@@ -642,7 +647,7 @@ function drawRollOut(
     if (now === undefined || first === undefined) {
         return;
     }
-    const colours = [c.striker, c.croqueted, c.third];
+    const colours = [c.striker, c.croqueted, c.third, c.fourth];
     const atRest = t >= framed.finish;
     ctx.font = "11px system-ui, sans-serif";
     now.lawn.forEach((ball, i) => {

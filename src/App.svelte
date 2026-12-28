@@ -134,9 +134,10 @@
             return "Turning the aim";
         }
         if (chosen < joined && joined > 1) {
-            return chosen === 1
-                ? `Moving ${joined === 3 ? "all three" : "both"} balls`
-                : `Turning ${named[chosen]} round ${named[1]}`;
+            if (chosen === 1) {
+                return `Moving ${joined === 4 ? "all four" : joined === 3 ? "all three" : "both"} balls`;
+            }
+            return chosen === 3 ? `Turning ${named[3]} round the others` : `Turning ${named[chosen]} round ${named[1]}`;
         }
         return `Moving the ${named[chosen]} ball`;
     });
@@ -626,7 +627,7 @@
         </div>
         {#if key === mainView && pairShown}
             <button type="button" class="part" data-testid="part" onclick={() => lay(parted(laid))}>
-                {joined === 3 ? `Take ${named[2]} away` : `Separate ${named[0]} and ${named[1]}`}
+                {joined > 2 ? `Take ${named[joined - 1]} away` : `Separate ${named[0]} and ${named[1]}`}
             </button>
         {/if}
         <figcaption>{AIM_VIEWS[key]}</figcaption>

@@ -9,6 +9,7 @@ import {
     aimedAt,
     goneRound,
     guidesOf,
+    joinedIn,
     liesOf,
     turnOf,
     type CourtPoint,
@@ -53,7 +54,9 @@ export const aimCamera = ({ place }: Laid): Camera => ({
  */
 export function arrowheadCamera(laid: Laid): Camera | null {
     const notch = guidesOf(laid).find((g) => g.of === "notch");
-    return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.42, up: 0.26 };
+    // Further off for four balls, to have them all in view.
+    const off = joinedIn(laid) === 4 ? 1.5 : 1;
+    return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.42 * off, up: 0.26 * off };
 }
 
 /** The view a share `u` of the way from `a` to `b`, turning the shorter way. */

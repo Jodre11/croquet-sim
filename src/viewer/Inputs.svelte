@@ -22,12 +22,15 @@
         TURN_MOST,
         aimedAt,
         ballOf,
+        fourthTurned,
         isCannon,
+        joinedIn,
         lineOf,
         nearGap,
         nearWireGap,
         openWorld,
         targetAt,
+        thirdTurned,
         turnFor,
         turnedTo,
         type Goal,
@@ -336,7 +339,11 @@
         “Aim” and drag.
     </p>
     {#if own.aim.type !== "single-ball"}
-        <p class="note">Drag {named[0]} to turn it round {named[1]}. Drag {named[1]} to move both.</p>
+        <p class="note">
+            Drag {named[0]} to turn it round {named[1]}. Drag {named[1]} to move {joinedIn(laid) > 2
+                ? "them all"
+                : "both"}.
+        </p>
     {/if}
     {#if own.aim.third !== undefined && isCannon(own.aim.third)}
         <p class="note">
@@ -344,6 +351,13 @@
             <strong data-testid="near-gap">{mm(nearGap(own.aim.third, own.aim.split, RADIUS))}</strong>
             from {named[0]}.
         </p>
+        {#if own.aim.third.fourth !== undefined}
+            <p class="note">
+                {own.aim.third.fourth.on === "third"
+                    ? `Drag ${named[3]} to turn it round ${named[1]} or ${named[2]}. It touches only ${named[2]}, which takes it along.`
+                    : `To change ${named[2]} and ${named[3]} over, drag either round the other.`}
+            </p>
+        {/if}
     {/if}
     <details>
         <summary>Exact figures</summary>
@@ -381,8 +395,23 @@
             least={-most}
             {most}
             shown={(turn) => turned(third, own.aim.split, turn)}
-            onmove={(turn) => onaim({ ...own.aim, third: { ...third, turn } })}
+            onmove={(turn) =>
+                onaim({
+                    ...own.aim,
+                    third: isCannon(third) ? thirdTurned(third, own.aim.split, turn, RADIUS) : { ...third, turn },
+                })}
         />
+        {#if third.fourth !== undefined}
+            <Slider
+                name="Fourth ball off the line"
+                value={third.fourth.turn}
+                least={-Math.PI}
+                most={Math.PI}
+                shown={(turn) =>
+                    `${sided(turn, degrees, "left", "right", "in line")}, on ${named[third.fourth?.on === "third" ? 2 : 1]}`}
+                onmove={(turn) => onaim({ ...own.aim, third: fourthTurned(third, own.aim.split, turn, RADIUS) })}
+            />
+        {/if}
     {/if}
     {#if own.aim.rush !== undefined}
         {@const rush = own.aim.rush}

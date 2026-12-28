@@ -324,8 +324,122 @@ describe("joining balls", () => {
         }
         expect(apart(lie(brought, 1), lie(PAIRED, 1))).toBeLessThan(1e-9);
         expect(apart(lie(met, 3), lie(PAIRED, 3))).toBeLessThan(1e-9);
-        // The fourth joins none.
-        expect(joinedIn(drag(brought, 2, near(lie(brought, 1), 0, 0.12)))).toBe(3);
+    });
+
+    /** Blue the striker's on red, yellow the third to the east of red, and black the ball left. */
+    const THREE = drag(PAIRED, 3, near(lie(PAIRED, 1), 0.12, 0));
+    const FOUR = drag(THREE, 2, near(lie(THREE, 1), -0.02, 0.12));
+    /** Which balls touch in `laid`, once no two are seen to overlap; the striker's comes near the last two at the most. */
+    const touching = (laid: Laid): string[] => {
+        const pairs = [0, 1, 2, 3].flatMap((a) => [0, 1, 2, 3].filter((b) => b > a).map((b) => [a, b] as const));
+        const gaps = pairs.map(([a, b]) => ({ a, b, gap: apart(lie(laid, a), lie(laid, b)) - 2 * R }));
+        // The first two lie as near as the split has them.
+        expect(Math.min(...gaps.slice(1).map(({ gap }) => gap))).toBeGreaterThan(NEAR_LEAST / 2);
+        expect(gaps[0]?.gap).toBeGreaterThan(0);
+        const met = gaps.filter(({ a, b, gap }) => (a > 0 || b === 1) && gap < TOUCHING + 1e-4);
+        return met.map(({ a, b }) => `${String(a)}${String(b)}`);
+    };
+
+    it("makes a fourth ball of the last one, brought to any of three or they to it (Law 18.4.2)", () => {
+        const onThird = drag(THREE, 2, near(lie(THREE, 3), 0.12, 0.01));
+        const met = drag(THREE, 1, near(lie(THREE, 2), -0.2, -0.02));
+        const byStriker = drag(THREE, 2, near(lie(THREE, 0), -0.1, -0.03));
+        for (const cannon of [FOUR, onThird, met, byStriker]) {
+            expect(joinedIn(cannon)).toBe(4);
+            expect(cannon.order).toEqual([0, 1, 3, 2]);
+            expect(touching(cannon)).toContain("13");
+            expect(liesOf(cannon)).toHaveLength(4);
+        }
+        expect(touching(FOUR)).toContain("12");
+        expect(touching(onThird)).toEqual(expect.arrayContaining(["23"]));
+        expect(touching(onThird)).not.toContain("12");
+        expect(touching(byStriker)).toContain("12");
+        expect(apart(lie(met, 2), lie(THREE, 2))).toBeLessThan(1e-9);
+        for (const still of [0, 1, 3]) {
+            expect(apart(lie(FOUR, still), lie(THREE, still))).toBeLessThan(1e-9);
+        }
+    });
+
+    it("takes the fourth ball round the croqueted and the third, clear of the striker's, the others lying still", () => {
+        const seen = new Set<string>();
+        for (let i = 0; i < 72; i += 1) {
+            const [east, north] = [Math.sin(5 * i * DEG), Math.cos(5 * i * DEG)];
+            const next = drag(FOUR, 2, near(lie(FOUR, 1), 0.05 + 0.3 * east, 0.3 * north));
+            expect(joinedIn(next)).toBe(4);
+            const met = touching(next).filter((pair) => pair.includes("2"));
+            expect(met.length).toBeGreaterThan(0);
+            seen.add(met.join());
+            for (const still of [0, 1, 3]) {
+                expect(apart(lie(next, still), lie(FOUR, still))).toBeLessThan(1e-9);
+            }
+        }
+        expect([...seen].sort()).toEqual(["12", "23"]);
+        // Dragged close to the nook between the two, it drops in against both.
+        const [red, yellow] = [lie(FOUR, 1), lie(FOUR, 3)];
+        const nook = near(red, (yellow.x - red.x) / 2, ((yellow.x - red.x) * Math.sqrt(3)) / 2);
+        for (const [east, north] of [
+            [0, 0],
+            [0.005, 0.004],
+            [-0.006, 0.005],
+        ] as const) {
+            expect(touching(drag(FOUR, 2, near(nook, east, north)))).toEqual(["01", "12", "13", "23"]);
+        }
+    });
+
+    it("lets the third and fourth change places by dragging alone, in one drag or more", () => {
+        // Yellow, the third, is taken on round red to touch black beyond it, black lying still.
+        let next = FOUR;
+        for (const step of [0.05, 0, -0.05, -0.14]) {
+            next = draggedTo(FOUR, next, FOUR.order?.indexOf(3) ?? -1, near(lie(FOUR, 1), step, 0.2), BROUGHT);
+            expect(joinedIn(next)).toBe(4);
+            expect(apart(lie(next, 2), lie(FOUR, 2))).toBeLessThan(1e-9);
+        }
+        expect(next.order).toEqual([0, 1, 2, 3]);
+        expect(touching(next)).toContain("23");
+        expect(lie(next, 3).x).toBeLessThan(lie(next, 2).x);
+        expect(lie(FOUR, 3).x).toBeGreaterThan(lie(FOUR, 2).x);
+    });
+
+    it("takes a fourth ball on the third alone with it, and all four with the croqueted", () => {
+        const chain = drag(THREE, 2, near(lie(THREE, 3), 0.12, 0.01));
+        const turned = drag(chain, 3, near(lie(chain, 1), 0.08, 0.12));
+        expect(joinedIn(turned)).toBe(4);
+        expect(touching(turned)).toEqual(touching(chain));
+        expect(apart(lie(turned, 3), lie(chain, 3))).toBeGreaterThan(0.02);
+        const by = near(lie(chain, 1), 2, 3);
+        const all = drag(chain, 1, by);
+        for (const ball of [0, 1, 2, 3]) {
+            expect(apart(lie(all, ball), near(lie(chain, ball), 2, 3))).toBeLessThan(1e-9);
+        }
+    });
+
+    it("stops the striker's ball at either of the others, and keeps the four clear as the aim turns", () => {
+        for (const cannon of [FOUR, drag(THREE, 2, near(lie(THREE, 3), 0.02, -0.12))]) {
+            for (const angle of [-170, -90, -20, 20, 90, 170]) {
+                const next = goneRound(cannon, angle * DEG);
+                expect(touching(next)).toEqual(touching(cannon));
+                for (const still of [1, 2, 3]) {
+                    expect(apart(lie(next, still), lie(cannon, still))).toBeLessThan(1e-6);
+                }
+            }
+            for (const split of [-80, -30, 30, 80]) {
+                const aimed = aimedAt(cannon, lineOf(cannon) + split * DEG);
+                expect(joinedIn(aimed)).toBe(4);
+                touching(aimed);
+            }
+        }
+    });
+
+    it("takes the fourth ball off first, and on again", () => {
+        const three = parted(FOUR);
+        expect([joinedIn(three), three.order]).toEqual([3, [0, 1, 3, 2]]);
+        expect(apart(lie(three, 2), lie(three, 1))).toBeGreaterThan(1);
+        for (const still of [0, 1, 3]) {
+            expect(apart(lie(three, still), lie(FOUR, still))).toBeLessThan(1e-9);
+        }
+        const past = draggedTo(THREE, FOUR, 3, near(lie(THREE, 1), 0, 2), BROUGHT);
+        expect(joinedIn(past)).toBe(3);
+        expect(guidesOf(FOUR).map(({ of }) => of)).toEqual(["aim", 1, 2, 3, "notch"]);
     });
 
     it("parts them again, the last joined first, the others lying still", () => {

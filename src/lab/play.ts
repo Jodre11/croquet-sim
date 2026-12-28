@@ -40,7 +40,7 @@ import type { ShotSetup } from "../engine/swing/types";
 import { BALL_IDS, type BallId, type BallState, type ShotResult, type World } from "../engine/types";
 import type { CourtPoint, Place } from "./court";
 import type { Goal } from "./goal";
-import { nearGap, thirdPlace, type ThirdBall } from "./third";
+import { fourthPlace, leastGap, thirdPlace, type ThirdBall } from "./third";
 import { swingReference } from "../reference/index";
 import { CANONICAL_STRIKER, PASS_SPLIT, canonicalSetup, croquetGapAt, type CanonicalOptions } from "./canonical";
 import { searchFirmness } from "./firmness";
@@ -174,7 +174,7 @@ export interface StrokeExtras {
     readonly make?: SwingMake;
     /** The ball to rush: only playFrames reads it, for the impact is over before the balls meet. */
     readonly rush?: RushTarget;
-    /** A croquet stroke's third ball: a cannon's, or one to bombard. */
+    /** A croquet stroke's third ball: a cannon's, with any fourth, or one to bombard. */
     readonly third?: ThirdBall;
     /** A hoop or the peg ahead: only playFrames reads it, for the impact is over before a ball gets there. */
     readonly goal?: Goal;
@@ -283,11 +283,12 @@ const IMPACT_LAWN = 10;
 /** The open world of the impact, and of the setup's geometry (the ball is the same on every lawn). */
 const IMPACT_WORLD = openWorld(IMPACT_LAWN);
 
-/** The third ball's id: the canonical set-ups hold blue and red. */
+/** The third and fourth balls' ids: the canonical set-ups hold blue and red. */
 export const THIRD_ID: BallId = "black";
+export const FOURTH_ID: BallId = "yellow";
 
 /** A ball at rest `place` from the canonical striker's, along `aim` (rad) and across it. */
-function thirdBall(place: ReturnType<typeof thirdPlace>, aim: number, radius: number): BallState {
+function ballBy(place: ReturnType<typeof thirdPlace>, aim: number, radius: number): BallState {
     const [s, c] = [Math.sin(aim), Math.cos(aim)];
     const { along, across } = place;
     const x = CANONICAL_STRIKER.x + along * c - across * s;
@@ -378,9 +379,10 @@ export function mapSetup(
     const { croqueted } = base;
     const { x, y } = CANONICAL_STRIKER;
     const { third } = extras;
-    if (third !== undefined && (croqueted === undefined || nearGap(third, plan.split, R, gap) <= 0)) {
+    if (third !== undefined && (croqueted === undefined || leastGap(third, plan.split, R, gap) <= 0)) {
         throw new RangeError("mapSetup: a third ball needs a croquet stroke, clear of the striker's ball");
     }
+    const fourth = third === undefined ? null : fourthPlace(third, plan.split, R, gap);
     const placed: ShotSetup = {
         ...base,
         jumpAttempt: extras.jump ?? base.jumpAttempt,
@@ -402,7 +404,8 @@ export function mapSetup(
                       },
                       ...(third === undefined
                           ? {}
-                          : { [THIRD_ID]: thirdBall(thirdPlace(third, plan.split, R, gap), base.stroke.aim, R) }),
+                          : { [THIRD_ID]: ballBy(thirdPlace(third, plan.split, R, gap), base.stroke.aim, R) }),
+                      ...(fourth === null ? {} : { [FOURTH_ID]: ballBy(fourth, base.stroke.aim, R) }),
                   },
         stroke: {
             ...base.stroke,

@@ -174,7 +174,15 @@ export interface CourtView {
 
 /** What a guide is drawn in: its ball's colour, or the notch's own. */
 export const guideColour = (guide: Guide, c: Colours, notch: string): string =>
-    guide.of === "aim" ? c.striker : guide.of === "notch" ? notch : guide.of === 1 ? c.croqueted : c.third;
+    guide.of === "aim"
+        ? c.striker
+        : guide.of === "notch"
+          ? notch
+          : guide.of === 1
+            ? c.croqueted
+            : guide.of === 2
+              ? c.third
+              : c.fourth;
 
 /** How far (m) a line runs from `place` along its bearing to the boundary. */
 export function toBoundary(place: Place): number {

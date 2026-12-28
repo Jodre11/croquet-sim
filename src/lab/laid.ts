@@ -14,11 +14,17 @@ import {
     BOMBARD_TURN,
     NEAR_LEAST,
     TOUCHING,
+    exchanged,
+    fourthPlace,
+    fourthTo,
     isCannon,
     nearGap,
+    roomToTurn,
     thirdAt,
     thirdPlace,
+    thirdTurned,
     turnFor,
+    turnedBy,
     type ThirdBall,
 } from "./third";
 
@@ -58,10 +64,12 @@ export function ballsAt({ type, split, rush, third }: Aim): LawnPoint[] {
             : [striker, { along: rush.ahead, across: 2 * RADIUS * Math.sin(rush.cut) }];
     }
     const off = 2 * RADIUS + croquetGapAt(split);
+    const fourth = third === undefined ? null : fourthPlace(third, split, RADIUS);
     return [
         striker,
         { along: off * Math.cos(split), across: off * Math.sin(split) },
         ...(third === undefined ? [] : [thirdPlace(third, split, RADIUS)]),
+        ...(fourth === null ? [] : [fourth]),
     ];
 }
 
@@ -161,7 +169,7 @@ function turnedAim(laid: Laid, bearing: number): Laid {
 
 /**
  * A croquet stroke's `laid` with the striker's ball gone round the croqueted by `angle` (rad, clockwise), taking its aim
- * with it. The other balls stay: a cannon's third stops it, and it is not moved into another ball, or off the court.
+ * with it. The other balls stay: a cannon's others stop it, and it is not moved into another ball, or off the court.
  */
 export const goneRound = (laid: Laid, angle: number): Laid => clearOfOthers(laid, wentRound(laid, angle));
 
@@ -175,10 +183,9 @@ function wentRound(laid: Laid, angle: number): Laid {
     let by = angle;
     let moved: ThirdBall | undefined;
     if (third !== undefined) {
-        const most = isCannon(third) ? turnFor(NEAR_LEAST, split, RADIUS) : Infinity;
-        const turn = within(turnOf(angle) + third.turn, most);
-        by = turn - third.turn;
-        moved = { ...third, turn: isCannon(third) ? turn : turnOf(turn) };
+        const [least, most] = isCannon(third) ? roomToTurn(third, split, RADIUS) : [-Infinity, Infinity];
+        by = Math.min(most, Math.max(least, turnOf(angle)));
+        moved = turnedBy(third, by);
         if (nearGap(moved, split, RADIUS) < NEAR_LEAST / 2) {
             return laid;
         }
@@ -203,18 +210,41 @@ function thirdTo(laid: Laid, third: ThirdBall, point: CourtPoint): Laid {
     const turn = turnOf(lineOf(laid) - bearingTo(croqueted, point));
     const apart = Math.hypot(point.x - croqueted.x, point.y - croqueted.y) - 2 * RADIUS;
     const next = isCannon(third)
-        ? { ...third, turn: within(turn, turnFor(NEAR_LEAST, laid.aim.split, RADIUS)) }
+        ? thirdTurned(third, laid.aim.split, turn, RADIUS)
         : { apart: Math.min(BOMBARD_MOST, Math.max(BOMBARD_LEAST, apart)), turn: within(turn, BOMBARD_TURN) };
     return { ...laid, aim: { ...laid.aim, third: next } };
 }
 
+/** `point` of the court as a stroke played at `place` sees it: onCourt undone. */
+function seenFrom(place: Place, { x, y }: CourtPoint): LawnPoint {
+    const [east, north] = [Math.sin(place.bearing), Math.cos(place.bearing)];
+    const [dx, dy] = [x - place.x, y - place.y];
+    return { along: dx * east + dy * north, across: dy * east - dx * north };
+}
+
+/** A cannon's fourth ball moved to `point`, or as near it as it may lie, touching the croqueted ball, the third or both. */
+function fourthPut(laid: Laid, third: ThirdBall, point: CourtPoint): Laid {
+    const { place, aim } = laid;
+    return { ...laid, aim: { ...aim, third: fourthTo(third, aim.split, seenFrom(place, point), RADIUS) } };
+}
+
 /**
  * `laid` with its ball `i` moved to `point`, or as near it as the stroke allows. The striker's ball goes round the
- * croqueted; the croqueted takes the striker's, and a cannon's third, with it; every other ball moves alone.
+ * croqueted; the croqueted takes all that are joined with it; every other ball moves alone. Of a cannon's last two balls,
+ * either is the fourth where both touch the croqueted: the one moved then is, to go round the other too. Where only one
+ * does, it takes the other with it.
  */
 export function ballTo(laid: Laid, i: number, point: CourtPoint): Laid {
     const played = playedAt(laid);
-    const { others } = laid;
+    const { others, aim } = laid;
+    const swapped = i === 2 && aim.third !== undefined ? exchanged(aim.third) : null;
+    if (swapped !== null) {
+        const order = [0, 1, 3, 2].map((k) => ballOf(laid, k));
+        return fourthPut({ ...laid, order }, swapped, point);
+    }
+    if (i === 3 && aim.third?.fourth !== undefined) {
+        return fourthPut(laid, aim.third, point);
+    }
     if (others === undefined || i < played.length) {
         return clearOfOthers(laid, strokeBallTo(laid, i, point));
     }
@@ -301,8 +331,12 @@ export const BROUGHT = 2 * RADIUS + 0.05;
 const PARTED = 1.2;
 
 /** How many of `laid`'s balls lie joined, touching: 1 where none is. */
-export const joinedIn = ({ aim }: Laid): 1 | 2 | 3 =>
-    aim.type === "single-ball" ? 1 : aim.third !== undefined && isCannon(aim.third) ? 3 : 2;
+export function joinedIn({ aim }: Laid): 1 | 2 | 3 | 4 {
+    if (aim.type === "single-ball") {
+        return 1;
+    }
+    return aim.third === undefined || !isCannon(aim.third) ? 2 : aim.third.fourth === undefined ? 3 : 4;
+}
 
 /** The point `off` (m) from `from` along `bearing`. */
 const beyond = (from: CourtPoint, bearing: number, off: number): CourtPoint => ({
@@ -377,15 +411,35 @@ function withThird(laid: Laid, k: number, way: number, moves: boolean): Laid | n
 }
 
 /**
+ * A cannon's `laid` with the ball not in it joined as its fourth, brought to `point`; or, where the cannon `moves`, lying
+ * still as the croqueted ball is brought to `point`, and all with it.
+ */
+function withFourth(laid: Laid, third: ThirdBall, point: CourtPoint, moves: boolean): Laid | null {
+    const { place } = laid;
+    const [, croqueted, , own] = liesOf(laid) as [CourtPoint, CourtPoint, CourtPoint, CourtPoint];
+    const others = (laid.others ?? []).slice(1);
+    let next: Laid;
+    if (moves) {
+        const at = { ...place, x: place.x + point.x - croqueted.x, y: place.y + point.y - croqueted.y };
+        const met = fourthPut({ ...laid, place: at, others }, third, own);
+        const lie = playedAt(met)[3] as CourtPoint;
+        next = { ...met, place: { ...at, x: at.x + own.x - lie.x, y: at.y + own.y - lie.y } };
+    } else {
+        next = fourthPut({ ...laid, others }, third, point);
+    }
+    return playedAt(next).every(staysOn) ? next : null;
+}
+
+/**
  * `laid` with its ball `i`, brought to `point`, joined to one it is then within `reach` (m) of, or null where it is
  * brought to none (the user, 2026-12-28). A ball brought to another is the striker's and the other the croqueted; once
- * two are joined, a ball brought to them, or they to it, is the third.
+ * two are joined, a ball brought to them, or they to it, is the third, and then the fourth.
  */
 export function broughtTo(laid: Laid, i: number, point: CourtPoint, reach: number): Laid | null {
     const lies = liesOf(laid);
     const own = lies[i];
     const joined = joinedIn(laid);
-    if (own === undefined || joined === 3 || (joined === 2 && i === 0)) {
+    if (own === undefined || joined === 4 || (joined > 1 && i !== 1 && i < joined)) {
         return null;
     }
     /** How near a ball moved from `from` to `to` is brought to ball `k`: Infinity where not within reach, or no nearer. */
@@ -402,39 +456,63 @@ export function broughtTo(laid: Laid, i: number, point: CourtPoint, reach: numbe
         );
         return other === undefined ? null : coupled(laid, i, other, point);
     }
-    const [striker, croqueted] = lies as [CourtPoint, CourtPoint];
+    const { third } = laid.aim;
     if (i === 1) {
-        const behind = { x: striker.x + point.x - own.x, y: striker.y + point.y - own.y };
-        const third = nearest([...lies.keys()].slice(2), (k) =>
-            Math.min(near(own, point, k), near(striker, behind, k)),
+        const met = nearest([...lies.keys()].slice(joined), (k) =>
+            Math.min(
+                ...lies
+                    .slice(0, joined)
+                    .map((from) => near(from, { x: from.x + point.x - own.x, y: from.y + point.y - own.y }, k)),
+            ),
         );
-        return third === undefined ? null : withThird(laid, third, bearingTo(point, lies[third] as CourtPoint), true);
+        if (met === undefined) {
+            return null;
+        }
+        return joined === 3 && third !== undefined
+            ? withFourth(laid, third, point, true)
+            : withThird(laid, met, bearingTo(point, lies[met] as CourtPoint), true);
     }
-    return nearest([0, 1], (k) => near(own, point, k)) === undefined
-        ? null
-        : withThird(laid, i, bearingTo(croqueted, point), false);
+    if (nearest([...lies.keys()].slice(0, joined), (k) => near(own, point, k)) === undefined) {
+        return null;
+    }
+    return joined === 3 && third !== undefined
+        ? withFourth(laid, third, point, false)
+        : withThird(laid, i, bearingTo(lies[1] as CourtPoint, point), false);
 }
 
 /**
  * `laid` as a drag that began at `start` moves ball `i` of it to `point`: joined to a ball it is brought within `reach`
  * (m) of, and off it again if taken on past before it is let go.
  */
-export const draggedTo = (start: Laid, laid: Laid, i: number, point: CourtPoint, reach: number): Laid =>
-    broughtTo(start, i, point, reach) ?? ballTo(joinedIn(laid) === joinedIn(start) ? laid : start, i, point);
+export function draggedTo(start: Laid, laid: Laid, i: number, point: CourtPoint, reach: number): Laid {
+    const brought = broughtTo(start, i, point, reach);
+    if (brought !== null) {
+        return brought;
+    }
+    const from = joinedIn(laid) === joinedIn(start) ? laid : start;
+    // A cannon's third and fourth balls may have changed places since.
+    const ball = ballOf(start, i);
+    return ballTo(from, from.order?.indexOf(ball) ?? ball, point);
+}
 
-/** `laid` with the ball last joined taken off: a cannon's third ball, or else the striker's, back along its line. */
+/** `laid` with the ball last joined taken off: a cannon's fourth or third, or else the striker's, back along its line. */
 export function parted(laid: Laid): Laid {
     const lies = liesOf(laid);
-    const [, croqueted, third] = lies as [CourtPoint, CourtPoint, CourtPoint?];
+    const croqueted = lies[1] as CourtPoint;
     const joined = joinedIn(laid);
     if (joined === 1) {
         return laid;
     }
-    const { rush: _, third: __, ...aim } = laid.aim;
-    if (joined === 3) {
-        const staying = lies.filter((_, k) => k !== 2);
-        const way = roomRound(croqueted, bearingTo(croqueted, third as CourtPoint), PARTED, staying);
-        return way === null ? laid : { ...laid, aim, others: [beyond(croqueted, way, PARTED), ...(laid.others ?? [])] };
+    const { rush: __, third, ...aim } = laid.aim;
+    if (joined > 2 && third !== undefined) {
+        const last = joined - 1;
+        const staying = lies.filter((_, k) => k !== last);
+        const way = roomRound(croqueted, bearingTo(croqueted, lies[last] as CourtPoint), PARTED, staying);
+        const { fourth: _, ...alone } = third;
+        const left = joined === 4 ? { ...aim, third: alone } : aim;
+        return way === null
+            ? laid
+            : { ...laid, aim: left, others: [beyond(croqueted, way, PARTED), ...(laid.others ?? [])] };
     }
     const way = roomRound(croqueted, lineOf(laid) + Math.PI, PARTED, lies.slice(1));
     return way === null
@@ -452,7 +530,7 @@ export interface Guide {
     readonly from: CourtPoint;
     readonly bearing: number;
     /** The aim; the line another ball is struck along, by its place among the balls; or where the notch points. */
-    readonly of: "aim" | "notch" | 1 | 2;
+    readonly of: "aim" | "notch" | 1 | 2 | 3;
 }
 
 /**
@@ -462,7 +540,7 @@ export interface Guide {
  */
 export function guidesOf(laid: Laid): Guide[] {
     const { place, aim } = laid;
-    const [striker, other, third] = playedAt(laid) as [CourtPoint, CourtPoint?, CourtPoint?];
+    const [striker, other, third, fourth] = playedAt(laid) as [CourtPoint, CourtPoint?, CourtPoint?, CourtPoint?];
     const guides: Guide[] = [{ from: striker, bearing: place.bearing, of: "aim" }];
     if (other === undefined) {
         return guides;
@@ -478,6 +556,15 @@ export function guidesOf(laid: Laid): Guide[] {
         ...(aim.third === undefined || third === undefined || !isCannon(aim.third)
             ? []
             : [{ from: third, bearing: bearingTo(other, third), of: 2 as const }]),
+        ...(fourth === undefined || third === undefined
+            ? []
+            : [
+                  {
+                      from: fourth,
+                      bearing: bearingTo(aim.third?.fourth?.on === "third" ? third : other, fourth),
+                      of: 3 as const,
+                  },
+              ]),
         { from: between, bearing: bearingOf(line + ((aim.split < 0 ? -1 : 1) * Math.PI) / 2), of: "notch" },
     ];
 }
