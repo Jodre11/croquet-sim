@@ -84,12 +84,12 @@ export const START: Place = { x: 9.6, y: 4, bearing: 0 };
 const MATCH_GAP = 1.8;
 
 /**
- * Where the four balls lie as a match starts, in the engine's order: on A-baulk, the yard-line's half by the south
- * boundary that balls are played in from, the first straight in front of hoop 1.
+ * Where the four balls lie as a match starts, in the engine's order: the first on A-baulk, the yard-line's half by the
+ * south boundary that balls are played in from, straight in front of hoop 1; the rest waiting on the boundary, just in.
  */
 export const MATCH_START: readonly CourtPoint[] = [0, 1, 2, 3].map((i) => ({
     x: (COURT.hoops.find((h) => h.id === "1") as Hoop).centre.x + i * MATCH_GAP,
-    y: YARD,
+    y: i === 0 ? YARD : EDGE,
 }));
 
 /** The hoop or peg a stroke is at: the hoop's id, or "peg", with where it stands from the aim. */

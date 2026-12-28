@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURT, MATCH_START, YARD, type CourtPoint } from "../../src/lab/court";
+import { COURT, MATCH_START, NORTH_SPAN, YARD, type CourtPoint } from "../../src/lab/court";
 import {
     SPLIT_MOST,
     aimedAt,
@@ -172,7 +172,7 @@ describe("laying a stroke's balls", () => {
     });
 });
 
-/** The user, 2026-12-28: a match starts with four separate balls at the south boundary. */
+/** The user, 2026-12-28: a match starts with blue on the baulk line and the other three on the south boundary. */
 describe("the balls not in the stroke", () => {
     const MATCH: Laid = {
         place: { ...(MATCH_START[0] as CourtPoint), bearing: 0 },
@@ -184,11 +184,11 @@ describe("the balls not in the stroke", () => {
         return Math.min(...lies.flatMap((a, i) => lies.slice(i + 1).map((b) => apart(a, b))));
     };
 
-    it("lie apart on the baulk by the south boundary as a match starts", () => {
+    it("lie apart on the south boundary as a match starts, the first ball on the baulk line", () => {
         expect(liesOf(MATCH).map(({ x, y }) => ({ x, y }))).toEqual(MATCH_START);
         expect(MATCH_START).toHaveLength(4);
-        for (const { x, y } of MATCH_START) {
-            expect(y).toBe(YARD);
+        for (const [i, { x, y }] of MATCH_START.entries()) {
+            expect(y).toBe(i === 0 ? YARD : NORTH_SPAN.least);
             expect(x).toBeGreaterThan(YARD);
             expect(x).toBeLessThan(COURT.lawn.width / 2);
         }
@@ -220,12 +220,17 @@ describe("the balls not in the stroke", () => {
 
     it("are croqueted and rushed from where they lie, the striker's ball going to them", () => {
         const pair = relaid(MATCH, { type: "drive", split: 0 });
-        expect(apart(liesOf(pair)[1], MATCH_START[1])).toBeLessThan(TOUCH);
         expect(pair.place.bearing).toBe(0);
+        // The red ball is on the boundary: it comes in just so far that the striker's fits behind it.
+        const [behind, croqueted] = liesOf(pair) as [CourtPoint, CourtPoint];
+        expect(behind.y).toBe(NORTH_SPAN.least);
+        expect(croqueted.x).toBeCloseTo(MATCH_START[1]?.x ?? NaN, 9);
+        const inside = ballTo(MATCH, 1, { x: 15, y: 9 });
+        expect(apart(liesOf(relaid(inside, pair.aim))[1], { x: 15, y: 9 })).toBeLessThan(TOUCH);
         const rush = relaid(MATCH, { type: "single-ball", split: 0, rush: { ahead: 1, cut: 0 } });
         expect(apart(liesOf(rush)[1], MATCH_START[1])).toBeLessThan(1e-9);
         expect(rush.place.x).toBe(MATCH.place.x);
-        expect(rush.place.bearing).toBeCloseTo(90 * DEG, 9);
+        expect(rush.place.y).toBe(MATCH.place.y);
         for (const laid of [pair, rush]) {
             expect(liesOf(laid).slice(2)).toEqual(MATCH_START.slice(2));
         }
