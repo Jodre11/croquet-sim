@@ -19,7 +19,6 @@
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
-    import ShotPicker from "./viewer/ShotPicker.svelte";
     import SideOn from "./viewer/SideOn.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
@@ -28,7 +27,8 @@
     import type { SideView } from "./viewer/draw";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { SHOTS, shotOf, type Shot } from "./viewer/shots";
+    import { playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
+    import { STAGES, type Large, type Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
 
     const RADIUS = openWorld(10).ball.radius;
@@ -47,6 +47,8 @@
 
     const DRIVE = shotOf("drive");
     let shot = $state.raw<Shot>(DRIVE);
+    /** The lawn laid out, by its shot's id; null once the player has changed it. */
+    let position = $state<string | null>(null);
     /** The shot picked, on the aim as it stands, and the set-up and swing as the player has them. */
     let own = $state.raw<OwnShot>(ownShot(DRIVE.type, DRIVE.start(10)));
     let stroke = $state.raw<Stroke>(ownShot(DRIVE.type, DRIVE.start(10)));
@@ -54,8 +56,9 @@
     /** Where on the court the stroke is played, and whether the player put it there, so that another shot stays there. */
     let place = $state.raw<Place>(START);
     let placed = false;
-    /** Which view is large, the other in its corner. */
-    let large = $state<"stroke" | "court">("stroke");
+    /** The stage of the shot open, and which view is large, the other in its corner: the stage's until swapped. */
+    let stage = $state<Stage>("aim");
+    let large = $state<Large>(STAGES.aim.large);
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -101,17 +104,6 @@
         ];
     });
     const startBalls = $derived(lies.map(({ along }) => ({ x: along, z: RADIUS })));
-    const view: SideView = $derived({
-        path: planned.path,
-        framed,
-        t,
-        balls: startBalls,
-        radius: RADIUS,
-        head: HEAD,
-        feet: standing(own, stroke),
-        goal,
-        ...(rush === null && goal === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
-    });
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -121,6 +113,26 @@
         const path = planned.path ?? [];
         const [first, final] = [path[0], path[path.length - 1]];
         return first === undefined || final === undefined ? { start: 0, end: 0 } : { start: first.t, end: final.t };
+    });
+    /** Before Play, the aim and the set-up show the mallet at the ball, and not yet how the shot comes out. */
+    const waiting = $derived(stage !== "swing" && !playing && t <= frameSpan.start);
+    /** The furthest ahead (m) a ball, a hoop or the peg is kept on the canvas then. */
+    const STANCE_REACH = 0.6;
+    const view: SideView = $derived({
+        path: planned.path,
+        framed: waiting ? null : framed,
+        address: waiting,
+        t,
+        balls: startBalls,
+        radius: RADIUS,
+        head: HEAD,
+        feet: standing(own, stroke),
+        goal,
+        ...(waiting
+            ? { reach: STANCE_REACH }
+            : rush === null && goal === null && (third === null || isCannon(third))
+              ? {}
+              : { reach: RUSH_REACH }),
     });
     const impact = $derived(
         framed === null ? { start: Infinity, end: Infinity } : { start: framed.impactStart, end: framed.impactEnd },
@@ -157,11 +169,12 @@
     onDestroy(() => runner.dispose());
 
     /**
-     * A shot's start: every input set to its values on the lawn shown (user ruling 2026-11-23). A shot at a hoop or the
-     * peg is put before one; any other is played from where the player has put the ball, if they have.
+     * Lays out `next`'s lawn, with the shot it is for: every input set to its values (user ruling 2026-11-23). One at a
+     * hoop or the peg is put before one; any other is played from where the player has put the ball, if they have.
      */
-    function pickShot(next: Shot): void {
-        shot = next;
+    function layOut(next: Shot): void {
+        shot = shotOf(next.plays ?? next.id);
+        position = next.id;
         const start = ownShot(next.type, next.start(lawn));
         const { goal: ahead } = start.aim;
         if (ahead !== undefined) {
@@ -175,6 +188,14 @@
         replay();
     }
 
+    /** `next` on the lawn as it lies, the set-up and swing at its usual values. */
+    function pickShot(next: Shot): void {
+        shot = next;
+        own = ownShot(next.type, startOn(next, own.aim, lawn));
+        stroke = own;
+        replay();
+    }
+
     /** `aim` with the hoop or peg that `at` has ahead of it. */
     function aimedFrom(aim: Aim, at: Place): Aim {
         const { goal: _, ...rest } = aim;
@@ -185,16 +206,31 @@
     function moveTo(next: Place): void {
         place = next;
         placed = true;
+        position = null;
         own = { ...own, aim: aimedFrom(own.aim, next) };
         replay();
     }
 
-    /** Another aim; one that moves the hoop or peg ahead moves the ball, for they stand still. */
+    /**
+     * Another aim; one that moves the hoop or peg ahead moves the ball, for they stand still, and one with balls the
+     * shot is not played with takes their usual shot.
+     */
     function aimAt(aim: Aim): void {
         if (aim.goal !== own.aim.goal) {
             place = aim.goal === undefined ? START : placeFor(aim.goal, place);
             placed = placed && aim.goal !== undefined;
         }
+        position = null;
+        if (!playable(shot, aim)) {
+            own = { ...own, aim };
+            pickShot(usualShot(aim));
+            return;
+        }
+        standAt(aim);
+    }
+
+    /** `aim` with all after it as it was. */
+    function standAt(aim: Aim): void {
         ({ own, stroke } = changeAim(own, stroke, aim));
         replay();
     }
@@ -233,6 +269,18 @@
         }
     }
 
+    /** Opens `next`, on its view, with the shot back at its start. */
+    function openStage(next: Stage): void {
+        stage = next;
+        large = STAGES[next].large;
+        playing = false;
+        t = frameSpan.start;
+    }
+    function playShot(): void {
+        t = frameSpan.start;
+        playing = true;
+    }
+
     let last: number | null = null;
     function tick(now: number): void {
         // Play pressed before the Run is back waits for it; where the Run failed, the planned swing plays alone.
@@ -261,7 +309,7 @@
     loadData()
         .then((data) => (grips = data.grips))
         .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
-    pickShot(DRIVE);
+    layOut(DRIVE);
 </script>
 
 <main>
@@ -285,13 +333,18 @@
     {:else}
         <div class="layout">
             <aside>
-                <ShotPicker shots={SHOTS} {shot} onpick={pickShot} />
                 <Inputs
+                    {stage}
+                    {position}
+                    {shot}
                     {own}
                     {stroke}
                     {lawn}
                     {place}
+                    onposition={layOut}
+                    onshot={pickShot}
                     onaim={aimAt}
+                    onstand={standAt}
                     onplace={moveTo}
                     onstep={(step, value) => {
                         stroke = changeStep(own, stroke, step, value);
@@ -305,6 +358,8 @@
                         lawn = next;
                         replay();
                     }}
+                    onstage={openStage}
+                    onplay={frameSpan.end > frameSpan.start ? playShot : null}
                 />
                 <p class="note" data-testid="run-status">
                     {#if running}
@@ -317,13 +372,6 @@
                 </p>
             </aside>
             <section class="stage">
-                <Badges
-                    outcome={framed === null
-                        ? null
-                        : { klass: framed.sample.klass, reason: framed.sample.reason, rejected: framed.rejected }}
-                    {departures}
-                    timing={nearest?.grip ?? null}
-                />
                 <div class="row">
                     <button
                         type="button"
@@ -347,7 +395,7 @@
                         onplace={moveTo}
                         onenlarge={() => (large = "court")}
                     />
-                    {#if large === "stroke"}
+                    {#if large === "stroke" && !waiting}
                         <TopDown
                             split={own.aim.split}
                             departures={framed?.departures ?? null}
@@ -359,9 +407,6 @@
                         />
                     {/if}
                 </div>
-                {#if framed !== null && framed.rush !== null}
-                    <Lift {framed} rush={framed.rush} {t} />
-                {/if}
                 <TimeBar
                     {t}
                     start={frameSpan.start}
@@ -376,14 +421,27 @@
                     }}
                     ontoggle={() => {
                         if (!playing && t >= frameSpan.end) {
-                            t = frameSpan.start;
+                            playShot();
+                        } else {
+                            playing = !playing;
                         }
-                        playing = !playing;
                     }}
                     onspeed={(next) => (speed = next)}
                     onslow={(next) => (slow = next)}
                 />
-                <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} />
+                {#if !waiting || (framed?.rejected ?? null) !== null}
+                    <Badges
+                        outcome={framed === null
+                            ? null
+                            : { klass: framed.sample.klass, reason: framed.sample.reason, rejected: framed.rejected }}
+                        {departures}
+                        timing={nearest?.grip ?? null}
+                    />
+                    {#if framed !== null && framed.rush !== null}
+                        <Lift {framed} rush={framed.rush} {t} />
+                    {/if}
+                    <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} />
+                {/if}
             </section>
         </div>
     {/if}

@@ -111,6 +111,8 @@ export interface SideView {
     readonly reach?: number;
     /** The hoop or peg ahead, null or absent where there is none. */
     readonly goal?: Goal | null;
+    /** Whether only the stance is shown, the mallet at the ball: no swing's path, and fitted to the player's set-up. */
+    readonly address?: boolean;
 }
 
 /** The plumb line from the top hand `top` (design §5.5): its x, and its distance ahead of the ball's centre `ball`. */
@@ -126,6 +128,17 @@ function faceOf(head: SidePoint & { readonly pitch: number }, length: number): S
     return { x: head.x + (Math.cos(head.pitch) * length) / 2, z: head.z + (Math.sin(head.pitch) * length) / 2 };
 }
 
+/** The shaft's far end in `pose`: through the top hand, and past it. */
+function shaftEnd(
+    { head, top }: { readonly head: SidePoint; readonly top: SidePoint },
+    { halfHeight, shaft }: SideView["head"],
+): SidePoint {
+    const [x, z] = [top.x - head.x, top.z - head.z];
+    const reach = Math.hypot(x, z);
+    const end = halfHeight + shaft;
+    return reach > 0 ? { x: head.x + (x / reach) * end, z: head.z + (z / reach) * end } : top;
+}
+
 /** The side-on scene (spec §2, §3.4; decisions 1, 5, 6). */
 export function drawSideOn(
     ctx: CanvasRenderingContext2D,
@@ -138,8 +151,13 @@ export function drawSideOn(
     ctx.fillRect(0, 0, width, height);
     const near = (b: SidePoint): boolean => b.x <= (view.reach ?? Infinity);
     const points: SidePoint[] = [...view.balls.filter(near), { x: view.feet, z: 0 }];
-    for (const s of view.path ?? []) {
+    const path = view.address === true ? null : view.path;
+    for (const s of path ?? []) {
         points.push(s.top, s.bottom, s.head, s.face);
+    }
+    const stance = view.address !== true || view.path === null ? null : frameAt(view.path, 0);
+    if (stance !== null) {
+        points.push(stance.head, stance.face, shaftEnd(stance, view.head));
     }
     // Fitted to the stroke: the balls' roll-out runs off the canvas, the top-down inset showing it.
     for (const f of view.framed?.frames ?? []) {
@@ -181,17 +199,17 @@ export function drawSideOn(
     };
     const tickLength = 0.03;
     // The planned path: the top hand's, ticked with the shaft's angle, and the leading face's, ticked with the face's.
-    if (view.path !== null) {
+    if (path !== null) {
         ctx.setLineDash([3, 4]);
         ctx.strokeStyle = c.planned;
         ctx.lineWidth = 1.5;
         for (const key of ["top", "face"] as const) {
             ctx.beginPath();
-            view.path.forEach((s, i) => (i === 0 ? ctx.moveTo(...px(s[key])) : ctx.lineTo(...px(s[key]))));
+            path.forEach((s, i) => (i === 0 ? ctx.moveTo(...px(s[key])) : ctx.lineTo(...px(s[key]))));
             ctx.stroke();
         }
         ctx.setLineDash([]);
-        view.path.forEach((s, i) => {
+        path.forEach((s, i) => {
             if (i % 8 !== 0) {
                 return;
             }
@@ -256,7 +274,7 @@ export function drawSideOn(
 
     // The mallet: before a Run, along the planned path at the play time (decision 1; hands-from-lean design §5.2), else
     // the frame's; both hands on the shaft.
-    const pose = frame ?? (view.path === null ? null : frameAt(view.path, view.t));
+    const pose = stance ?? frame ?? (view.path === null ? null : frameAt(view.path, view.t));
 
     // The feet and the hands (design §5.5): a foot marker at the feet's reading, and a dotted plumb line from the top
     // hand to the lawn, each labelled with its distance ahead of the striker's ball's centre.
@@ -304,10 +322,7 @@ export function drawSideOn(
         ctx.strokeStyle = c.ink;
         ctx.lineWidth = 3;
         // The whole shaft, to its end, so hands low on it read as low.
-        const toTop = { x: pose.top.x - head.x, z: pose.top.z - head.z };
-        const reach = Math.hypot(toTop.x, toTop.z);
-        const end = halfHeight + view.head.shaft;
-        line(head, reach > 0 ? { x: head.x + (toTop.x / reach) * end, z: head.z + (toTop.z / reach) * end } : pose.top);
+        line(head, shaftEnd(pose, view.head));
         for (const hand of [pose.top, pose.bottom]) {
             ctx.fillStyle = c.played;
             ctx.beginPath();

@@ -67,7 +67,7 @@ aside,
     margin: 0;
 }
 
-fieldset.panel label {
+.inputs label {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -75,22 +75,49 @@ fieldset.panel label {
     font-size: 0.9rem;
 }
 
-fieldset.panel label.tick {
+.inputs label.tick {
     flex-direction: row;
     align-items: center;
     gap: 6px;
 }
 
-fieldset.panel h2 {
+.inputs h3 {
     margin: 12px 0 2px;
     font-size: 0.9rem;
     color: var(--muted);
 }
 
-fieldset.panel summary {
-    margin-top: 10px;
+.inputs summary {
+    margin: 10px 0;
     font-size: 0.9rem;
     cursor: pointer;
+}
+
+/* A stage's header, all of it to be pressed; closed, it is the whole of the stage. */
+.stage-name {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: normal;
+}
+
+.stage-name button {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+}
+
+.stage-name .note {
+    margin: 0;
+}
+
+.inputs > button.run {
+    margin: 8px 0 4px;
 }
 
 .input input[type="range"] {

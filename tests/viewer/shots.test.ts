@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { ownShot, type Aim } from "../../src/lab/setUp";
+import { BALLS, withBalls, type Balls } from "../../src/viewer/balls";
+import { POSITIONS, SHOTS, playable, shotOf, shotsOn, startOn, usualShot } from "../../src/viewer/shots";
+import { nextStage } from "../../src/viewer/stages";
+
+const DRIVE = shotOf("drive");
+const aimOf = (id: string): Aim => {
+    const shot = shotOf(id);
+    return ownShot(shot.type, shot.start(10)).aim;
+};
+const offered = (aim: Aim): string[] => shotsOn(aim, usualShot(aim)).map(({ id }) => id);
+
+/** The three stages design (2026-12-28): the lawn is laid out in the aim, and the shot chosen from what it allows. */
+describe("the shots a lawn allows", () => {
+    it("offers croquet strokes to touching balls, and cannons only to three", () => {
+        const two = offered(aimOf("drive"));
+        expect(two).toEqual(["drive", "stop-ac", "half-roll", "full-roll", "pass-roll"]);
+        expect(offered(aimOf("wafer"))).toEqual([...two, "wafer", "corner-cannon"]);
+        expect(offered(aimOf("bombard"))).toEqual(two);
+    });
+
+    it("offers a rush only at another ball, and the glancing shot only at a near hoop", () => {
+        const one = offered(aimOf("single-ball"));
+        expect(one).toEqual(["single-ball", "topspin", "jump", "hammer"]);
+        expect(offered(aimOf("rush"))).toEqual([...one, "rush", "roquet"]);
+        expect(offered(aimOf("hoop"))).toEqual(one);
+        expect(offered(aimOf("glance"))).toEqual([...one, "glance"]);
+    });
+
+    it("always has a usual shot, whatever the balls", () => {
+        for (const balls of Object.keys(BALLS) as Balls[]) {
+            const aim = withBalls(aimOf("drive"), balls);
+            expect(playable(usualShot(aim), aim)).toBe(true);
+        }
+    });
+
+    it("lays out only lawns that the shot played there can be played on", () => {
+        for (const { id, plays } of POSITIONS) {
+            const aim = aimOf(id);
+            const shot = shotOf(plays ?? id);
+            expect(shotsOn(aim, DRIVE)).toContain(shot);
+        }
+    });
+
+    it("plays a lawn's shot as the shot itself is played", () => {
+        for (const position of SHOTS.filter(({ plays }) => plays !== undefined)) {
+            const own = ownShot(position.type, position.start(10));
+            const shot = shotOf(position.plays as string);
+            expect(ownShot(shot.type, startOn(shot, own.aim, 10))).toEqual(own);
+        }
+    });
+
+    it("leaves the lawn as it lies when another shot is chosen", () => {
+        const aim = { ...aimOf("wafer"), split: 0.6 };
+        const half = shotOf("half-roll");
+        const own = ownShot(half.type, startOn(half, aim, 10));
+        expect(own.aim).toEqual({ ...aim, type: "half-roll" });
+    });
+});
+
+describe("the stages", () => {
+    it("go from the aim to the set-up to the swing", () => {
+        expect(nextStage("aim")).toBe("setUp");
+        expect(nextStage("setUp")).toBe("swing");
+        expect(nextStage("swing")).toBeNull();
+    });
+});

@@ -1,8 +1,10 @@
 <!--
     The inputs in the player's order (set-up chain design §2): the aim; the set-up, each step setting the usual value and
-    the span of those after it, and moving one resetting them; then the swing, in the order it happens.
+    the span of those after it, and moving one resetting them; then the swing, in the order it happens. Each is a stage,
+    one open at a time and the others down to a line (three stages design).
 -->
 <script lang="ts">
+    import { tick, type Snippet } from "svelte";
     import {
         BOMBARD_LEAST,
         BOMBARD_MOST,
@@ -42,19 +44,52 @@
     import Slider from "./Slider.svelte";
     import { BALLS, ballsOf, withBalls, type Balls } from "./balls";
     import { bearingText } from "./courtMap";
+    import { POSITIONS, shotOf, shotsOn, type Shot } from "./shots";
+    import { STAGES, nextStage, type Stage } from "./stages";
 
     interface Props {
+        /** The stage open. */
+        stage: Stage;
+        /** The lawn laid out, by its shot's id; null once the player has changed it. */
+        position: string | null;
+        /** The shot the set-up and swing were started from. */
+        shot: Shot;
         own: OwnShot;
         stroke: Stroke;
         lawn: number;
         place: Place;
+        onposition: (position: Shot) => void;
+        onshot: (shot: Shot) => void;
         onaim: (aim: Aim) => void;
+        /** Another way to stand to the same balls. */
+        onstand: (aim: Aim) => void;
         onplace: (place: Place) => void;
         onstep: (step: SetUpStep, value: number) => void;
         onswing: (setting: SwingSetting, value: number) => void;
         onlawn: (lawn: number) => void;
+        onstage: (stage: Stage) => void;
+        /** Plays the shot from its start; null where there is none to play. */
+        onplay: (() => void) | null;
     }
-    let { own, stroke, lawn, place, onaim, onplace, onstep, onswing, onlawn }: Props = $props();
+    let {
+        stage,
+        position,
+        shot,
+        own,
+        stroke,
+        lawn,
+        place,
+        onposition,
+        onshot,
+        onaim,
+        onstand,
+        onplace,
+        onstep,
+        onswing,
+        onlawn,
+        onstage,
+        onplay,
+    }: Props = $props();
 
     const LAWNS = [6, 10, 14];
     const DEG = Math.PI / 180;
@@ -162,7 +197,54 @@
     /** What the hoop or peg ahead is called. */
     const ahead = $derived(target === null || target.goal.kind === "peg" ? "Peg" : `Hoop ${target.id}`);
     const usual = $derived(usualSwing(own, stroke.setUp.top, stroke.setUp.bottom));
+
+    /** Each stage in a line, for when it is closed. */
+    const summary: Record<Stage, string> = $derived({
+        aim: `${BALLS[balls]}; aimed ${bearingText(place.bearing)}`,
+        setUp: `${shot.name}, hands ${[stroke.setUp.top, stroke.setUp.bottom].map((v) => (v * 100).toFixed(1)).join(" and ")} cm up, ${STEPS.lean.shown(stroke.setUp.lean)}`,
+        swing: `strength ${stroke.swing.power.toFixed(3)}`,
+    });
+    const headers: Partial<Record<Stage, HTMLButtonElement>> = $state({});
+    /** Opens the next stage, whose header takes the focus from the button pressed, now gone. */
+    async function go(next: Stage): Promise<void> {
+        onstage(next);
+        await tick();
+        headers[next]?.focus();
+    }
 </script>
+
+{#snippet part(key: Stage, number: number, body: Snippet)}
+    {@const next = nextStage(key)}
+    <section class={["panel", "inputs", { closed: stage !== key }]} data-testid={`stage-${key}`}>
+        <h2 class="stage-name">
+            <button
+                type="button"
+                aria-expanded={stage === key}
+                bind:this={headers[key]}
+                onclick={() => stage !== key && onstage(key)}
+            >
+                <strong>{number}. {STAGES[key].name}</strong>
+                {#if stage !== key}
+                    <span class="note">{summary[key]}</span>
+                {/if}
+            </button>
+        </h2>
+        {#if stage === key}
+            {@render body()}
+            {#if next !== null}
+                <button type="button" class="run" onclick={() => go(next)}>Next: {STAGES[next].name}</button>
+            {:else}
+                <button type="button" class="run" onclick={() => onplay?.()} disabled={onplay === null}>
+                    Play the shot
+                </button>
+            {/if}
+        {/if}
+    </section>
+{/snippet}
+
+{@render part("aim", 1, aim)}
+{@render part("setUp", 2, setUp)}
+{@render part("swing", 3, swing)}
 
 {#snippet setting({ key, name, shown }: Shown)}
     <Slider
@@ -175,8 +257,22 @@
     />
 {/snippet}
 
-<fieldset class="panel">
-    <legend>1. Aim</legend>
+{#snippet aim()}
+    <label class="input">
+        <span>Lay out</span>
+        <select
+            value={position ?? ""}
+            data-testid="position"
+            onchange={(e) => onposition(shotOf(e.currentTarget.value))}
+        >
+            {#if position === null}
+                <option value="" disabled>your own</option>
+            {/if}
+            {#each POSITIONS as { id, position: name } (id)}
+                <option value={id}>{name}</option>
+            {/each}
+        </select>
+    </label>
     <label class="input">
         <span>Balls</span>
         <select
@@ -291,29 +387,31 @@
             onmove={(across) => onaim({ ...own.aim, goal: { ...goal, across } })}
         />
     {/if}
-    <h2>On the court</h2>
-    <Slider
-        name="From the west boundary"
-        value={place.x}
-        {...EAST_SPAN}
-        shown={metres}
-        onmove={(x) => onplace({ ...place, x })}
-    />
-    <Slider
-        name="From the south boundary"
-        value={place.y}
-        {...NORTH_SPAN}
-        shown={metres}
-        onmove={(y) => onplace({ ...place, y })}
-    />
-    <Slider
-        name="Aimed"
-        value={place.bearing}
-        least={0}
-        most={ROUND}
-        shown={bearingText}
-        onmove={(bearing) => onplace({ ...place, bearing })}
-    />
+    <details>
+        <summary>Exact place and aim</summary>
+        <Slider
+            name="From the west boundary"
+            value={place.x}
+            {...EAST_SPAN}
+            shown={metres}
+            onmove={(x) => onplace({ ...place, x })}
+        />
+        <Slider
+            name="From the south boundary"
+            value={place.y}
+            {...NORTH_SPAN}
+            shown={metres}
+            onmove={(y) => onplace({ ...place, y })}
+        />
+        <Slider
+            name="Aimed"
+            value={place.bearing}
+            least={0}
+            most={ROUND}
+            shown={bearingText}
+            onmove={(bearing) => onplace({ ...place, bearing })}
+        />
+    </details>
     <label class="input">
         <span>Lawn</span>
         <select value={String(lawn)} onchange={(e) => onlawn(Number(e.currentTarget.value))}>
@@ -322,11 +420,23 @@
             {/each}
         </select>
     </label>
+{/snippet}
+
+{#snippet setUp()}
+    <label class="input">
+        <span>Shot</span>
+        <select value={shot.id} data-testid="shot" onchange={(e) => onshot(shotOf(e.currentTarget.value))}>
+            {#each shotsOn(own.aim, shot) as { id, name } (id)}
+                <option value={id}>{name}</option>
+            {/each}
+        </select>
+    </label>
+    <p class="note">The shots these balls allow. Each sets the rest, and the swing, to its usual values.</p>
     <label class="tick">
         <input
             type="checkbox"
             checked={own.aim.away ?? false}
-            onchange={(e) => onaim({ ...own.aim, away: e.currentTarget.checked })}
+            onchange={(e) => onstand({ ...own.aim, away: e.currentTarget.checked })}
         />
         Facing away from the aim
     </label>
@@ -334,14 +444,10 @@
         <input
             type="checkbox"
             checked={own.aim.jump ?? false}
-            onchange={(e) => onaim({ ...own.aim, jump: e.currentTarget.checked })}
+            onchange={(e) => onstand({ ...own.aim, jump: e.currentTarget.checked })}
         />
         Trying to jump the ball
     </label>
-</fieldset>
-
-<fieldset class="panel" data-testid="set-up">
-    <legend>2. Set-up</legend>
     <p class="note">Moving one sets everything after it, the swing too, back to usual.</p>
     {#each SET_UP_STEPS as step (step)}
         <Slider
@@ -352,12 +458,11 @@
             onmove={(value) => onstep(step, value)}
         />
     {/each}
-</fieldset>
+{/snippet}
 
-<fieldset class="panel" data-testid="swing">
-    <legend>3. Swing</legend>
+{#snippet swing()}
     {#each SWING as { title, settings } (title)}
-        <h2>{title}</h2>
+        <h3>{title}</h3>
         {#each settings as shown (shown.key)}
             {@render setting(shown)}
         {/each}
@@ -368,4 +473,4 @@
             {@render setting(shown)}
         {/each}
     </details>
-</fieldset>
+{/snippet}
