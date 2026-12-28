@@ -7,7 +7,7 @@ export const BALLS = {
     croquet: "Croquet stroke: two balls touching",
     cannon: "Cannon: three balls touching",
     bombard: "Bombard: a croquet stroke at a third ball",
-    single: "One ball",
+    single: "Single ball, clear of the others",
     rush: "One ball at another",
 } as const;
 export type Balls = keyof typeof BALLS;

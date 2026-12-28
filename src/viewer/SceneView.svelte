@@ -10,6 +10,7 @@
     import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
     import { ballAt, ballSeen, between, drawScene, heldIn, turnBy, type Camera } from "./scene";
+    import { redraws } from "./redraws.svelte";
 
     interface Props {
         name: string;
@@ -66,6 +67,7 @@
         if (canvas === undefined || size.width === 0) {
             return;
         }
+        void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
         drawScene(ctx, width, height, shown.current, laid, coloursOf(canvas));
     });

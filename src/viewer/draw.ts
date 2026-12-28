@@ -28,6 +28,8 @@ export interface Colours {
     readonly striker: string;
     readonly croqueted: string;
     readonly third: string;
+    /** The yellow ball, never one of the stroke's. */
+    readonly fourth: string;
     readonly firstHoop: string;
     readonly rover: string;
     readonly planned: string;
@@ -52,6 +54,7 @@ export function coloursOf(element: Element): Colours {
         striker: v("striker"),
         croqueted: v("croqueted"),
         third: v("third"),
+        fourth: v("fourth"),
         firstHoop: v("first-hoop"),
         rover: v("rover"),
         planned: v("planned"),

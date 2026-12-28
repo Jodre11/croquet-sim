@@ -2,13 +2,12 @@
  * The court from above, north up (docs/superpowers/specs/2026-12-27-court-map-design.md): its boundary, yard-line, hoops
  * and peg, the stroke's balls where they lie and their paths, and where the striker's ball is aimed.
  */
-import type { FramedPlay } from "../lab/frames";
+import type { Frame, FramedPlay } from "../lab/frames";
 import {
     COURT,
     YARD,
     aimedAt,
     ballTo,
-    ballsAt,
     bearingOf,
     guidesOf,
     liesOf,
@@ -147,6 +146,10 @@ export function spread(points: readonly (readonly [number, number])[], radius: n
     return out;
 }
 
+/** Where every ball of `frame`, of a stroke played at `place`, is on the court, as liesOf lists them. */
+export const lawnOf = (frame: Pick<Frame, "lawn" | "others">, place: Place): CourtPoint[] =>
+    [...frame.lawn, ...(frame.others ?? [])].map((p) => onCourt(place, p));
+
 /** What the map shows. */
 export interface CourtView {
     readonly laid: Laid;
@@ -230,21 +233,19 @@ export function drawCourt(
     ctx.arc(...at(peg.centre), Math.max(2.5, peg.radius * fit.scale), 0, 2 * Math.PI);
     ctx.fill();
 
-    const colours = [c.striker, c.croqueted, c.third];
+    const colours = [c.striker, c.croqueted, c.third, c.fourth];
     const radius = sizeOf(fit);
     const frames = framed?.frames ?? [];
     const now = frameAt(frames, t);
-    const shown = frames.filter((f) => f.t <= t);
-    const lies = now?.lawn ?? ballsAt(laid.aim);
-    const balls = spread(
-        lies.map((p) => at(onCourt(place, p))),
-        radius,
-    );
+    const shown = frames.filter((f) => f.t <= t).map((f) => lawnOf(f, place));
+    const first = frames[0] === undefined ? [] : lawnOf(frames[0], place);
+    const lies = now === null ? liesOf(laid) : lawnOf(now, place);
+    const balls = spread(lies.map(at), radius);
     // The striker's ball's path and the ball last, so that nothing hides them.
     for (const i of [...lies.keys()].reverse()) {
         ctx.strokeStyle = colours[i] ?? c.ink;
         ctx.lineWidth = 1.5;
-        const path = shown.flatMap((f) => f.lawn[i] ?? []).map((p) => onCourt(place, p));
+        const path = shown.flatMap((f) => f[i] ?? []);
         if (path.length > 1) {
             line(...path);
         }
@@ -264,9 +265,11 @@ export function drawCourt(
             ctx.arc(...at(placed), radius, 0, 2 * Math.PI);
             ctx.stroke();
         }
-        const [from, to] = [frames[0]?.lawn[i], lies[i]];
-        if (done && large && from !== undefined && to !== undefined) {
-            const label = `${Math.hypot(to.along - from.along, to.across - from.across).toFixed(1)} m`;
+        const [from, to] = [first[i], lies[i]];
+        const run = from === undefined || to === undefined ? 0 : Math.hypot(to.x - from.x, to.y - from.y);
+        // A ball not in the stroke is told of only if it was hit.
+        if (done && large && from !== undefined && (i < (now?.lawn.length ?? 0) || run >= 0.05)) {
+            const label = `${run.toFixed(1)} m`;
             const wide = ctx.measureText(label).width;
             const right = ball[0] + radius + 4;
             ctx.fillStyle = c.ink;

@@ -9,6 +9,7 @@
     --striker: #1f4fa8;
     --croqueted: #b3261e;
     --third: #1c1c1c;
+    --fourth: #e3b505;
     --first-hoop: #1f4fa8;
     --rover: #b3261e;
     --sky: #dfeaf2;
@@ -264,7 +265,7 @@ canvas.court.corner {
  */
 .aiming {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(180px, 26%, 300px);
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 32%, 400px);
     grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
     gap: 8px;
     height: max(420px, calc(100vh - 82px));
@@ -284,6 +285,11 @@ canvas.court.corner {
 
 .aiming figure.main {
     grid-column: 1;
+    grid-row: 1 / -1;
+}
+
+/* With no arrowhead the one view beside it has the whole height. */
+.aiming:not(.pair) figure:not(.main) {
     grid-row: 1 / -1;
 }
 

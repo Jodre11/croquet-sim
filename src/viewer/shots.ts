@@ -5,6 +5,7 @@
  */
 import {
     MAP_TYPES,
+    MATCH_START,
     angledHoopStart,
     bombardStart,
     canonicalPower,
@@ -23,6 +24,7 @@ import {
     topspinStart,
     waferPlace,
     waferStart,
+    type CourtPoint,
     type MapPlan,
     type MapType,
     type Place,
@@ -53,7 +55,10 @@ export interface Shot {
 }
 
 /** The lawns the plain strokes lay out. */
-const PLAIN: Partial<Record<MapType, string>> = { drive: "two balls touching", "single-ball": "one ball" };
+const PLAIN: Partial<Record<MapType, string>> = { drive: "two balls touching", "single-ball": "start of a match" };
+
+/** The first ball of a match, played north at hoop 1. */
+const matchPlace = (): Place => ({ ...(MATCH_START[0] as CourtPoint), bearing: 0 });
 
 export const SHOTS: readonly Shot[] = [
     ...MAP_TYPES.map((type) => ({
@@ -61,6 +66,7 @@ export const SHOTS: readonly Shot[] = [
         name: HOLD_NAMES[type],
         type,
         ...(PLAIN[type] === undefined ? {} : { position: PLAIN[type] }),
+        ...(type === "single-ball" ? { place: matchPlace } : {}),
         start: (lawn: number) => ({ plan: textBook(type), extras: {}, power: canonicalPower(type, openWorld(lawn)) }),
     })),
     {
@@ -148,8 +154,13 @@ export const SHOTS: readonly Shot[] = [
     },
 ];
 
-/** The shots that lay out a lawn. */
-export const POSITIONS = SHOTS.filter((s): s is Shot & { readonly position: string } => s.position !== undefined);
+/** The shot the app opens on: the first of a match. */
+export const FIRST = shotOf("single-ball");
+
+/** The shots that lay out a lawn, the first shown first. */
+export const POSITIONS = [FIRST, ...SHOTS.filter((s) => s !== FIRST)].filter(
+    (s): s is Shot & { readonly position: string } => s.position !== undefined,
+);
 
 /** Whether `shot` can be played with `aim`'s balls. */
 export const playable = (shot: Shot, aim: Aim): boolean =>

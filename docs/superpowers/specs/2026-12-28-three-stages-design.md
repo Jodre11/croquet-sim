@@ -15,6 +15,7 @@
 - The mallet comes in with the set-up: the aim shows none.
 - In a croquet stroke the croqueted ball stays where it lies and the striker's ball goes round it, always touching it.
   Only then does the player aim, from the striker's ball, anywhere that still moves the croqueted ball.
+- The app opens as a match starts: four separate balls at the south boundary.
 - As far as possible the balls and the aim are moved by dragging in the views, not by sliders.
 - The simulator shows guidelines on every view. In a later game a player's ability decides how far along them they see.
 
@@ -36,11 +37,21 @@ it lies, and sets the set-up and swing to that shot's usual values. The choices 
 
 - two balls touching, or a third to bombard: the drive, the stop and the rolls;
 - three balls touching: those, and the two cannons;
-- one ball: the single ball, with top or without, the jump and the hammer;
+- a ball on its own: the single ball, with top or without, the jump and the hammer;
 - one ball at another: those, the rush and the roquet;
 - a hoop or the peg closer than 40 cm: the glancing shot too.
 
 Changing to balls the shot cannot be played with takes their usual shot.
+
+**All four balls are always on the lawn**, blue the striker's. Those not in the stroke lie where they are, may be dragged,
+and are hit as the balls roll. A ball is croqueted or rushed from where it lies: the striker's ball goes to it, or is aimed
+at it. Assumptions, and what is left out:
+
+- a match starts on A-baulk, the yard-line in front of the south boundary, for that is where its balls are played from;
+  blue is straight in front of hoop 1, and the others 1.8 m apart beside it;
+- laying out another lawn sends the balls not in its stroke back there;
+- a ball met before the stroke is over is refused, and the mallet's meeting one is not looked at;
+- the side-on view and its inset show the stroke's own balls only.
 
 ## 3. The views
 

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { COURT, type CourtPoint } from "../../src/lab/court";
-import { SPLIT_MOST, aimedAt, ballTo, goneRound, guidesOf, liesOf, lineOf, type Laid } from "../../src/lab/laid";
+import { COURT, MATCH_START, YARD, type CourtPoint } from "../../src/lab/court";
+import {
+    SPLIT_MOST,
+    aimedAt,
+    ballTo,
+    goneRound,
+    guidesOf,
+    liesOf,
+    lineOf,
+    relaid,
+    roomMade,
+    type Laid,
+} from "../../src/lab/laid";
 import { CUT_MOST, RUSH_LEAST } from "../../src/lab/rush";
 import { BOMBARD_LEAST, NEAR_LEAST, TOUCHING, nearGap, type ThirdBall } from "../../src/lab/third";
 
@@ -158,5 +169,77 @@ describe("laying a stroke's balls", () => {
         ]);
         expect(of(CANNON)).toHaveLength(4);
         expect(of(BOMBARD)).toHaveLength(3);
+    });
+});
+
+/** The user, 2026-12-28: a match starts with four separate balls at the south boundary. */
+describe("the balls not in the stroke", () => {
+    const MATCH: Laid = {
+        place: { ...(MATCH_START[0] as CourtPoint), bearing: 0 },
+        aim: { type: "single-ball", split: 0 },
+        others: MATCH_START.slice(1),
+    };
+    const nearest = (laid: Laid): number => {
+        const lies = liesOf(laid);
+        return Math.min(...lies.flatMap((a, i) => lies.slice(i + 1).map((b) => apart(a, b))));
+    };
+
+    it("lie apart on the baulk by the south boundary as a match starts", () => {
+        expect(liesOf(MATCH).map(({ x, y }) => ({ x, y }))).toEqual(MATCH_START);
+        expect(MATCH_START).toHaveLength(4);
+        for (const { x, y } of MATCH_START) {
+            expect(y).toBe(YARD);
+            expect(x).toBeGreaterThan(YARD);
+            expect(x).toBeLessThan(COURT.lawn.width / 2);
+        }
+        expect(nearest(MATCH)).toBeGreaterThan(1);
+    });
+
+    it("stay where they are as the stroke's balls and the aim move", () => {
+        for (const next of [aimedAt(MATCH, 1), ballTo(MATCH, 0, { x: 3, y: 3 })]) {
+            expect(next.others).toBe(MATCH.others);
+        }
+        const pair = relaid(MATCH, { type: "drive", split: 0 });
+        expect(goneRound(pair, 1).others).toBe(pair.others);
+        expect(ballTo(pair, 1, { x: 12, y: 12 }).others).toBe(pair.others);
+    });
+
+    it("are dragged alone, anywhere on the court but into another ball", () => {
+        const moved = ballTo(MATCH, 3, { x: 20, y: 30 });
+        expect(moved.others).toEqual([...MATCH_START.slice(1, 3), { x: 20, y: 30 }]);
+        for (const target of MATCH_START.slice(0, 3)) {
+            const onto = ballTo(MATCH, 3, target);
+            expect(nearest(onto)).toBeGreaterThan(2 * R);
+            expect(apart(liesOf(onto)[3], target)).toBeLessThan(2 * R + TOUCH);
+        }
+        const out = liesOf(ballTo(MATCH, 3, { x: -5, y: -5 }))[3] as CourtPoint;
+        expect(Math.min(out.x, out.y)).toBeGreaterThan(0);
+        // Nor is the striker's ball dragged into one of them.
+        expect(ballTo(MATCH, 0, MATCH_START[2] as CourtPoint)).toBe(MATCH);
+    });
+
+    it("are croqueted and rushed from where they lie, the striker's ball going to them", () => {
+        const pair = relaid(MATCH, { type: "drive", split: 0 });
+        expect(apart(liesOf(pair)[1], MATCH_START[1])).toBeLessThan(TOUCH);
+        expect(pair.place.bearing).toBe(0);
+        const rush = relaid(MATCH, { type: "single-ball", split: 0, rush: { ahead: 1, cut: 0 } });
+        expect(apart(liesOf(rush)[1], MATCH_START[1])).toBeLessThan(1e-9);
+        expect(rush.place.x).toBe(MATCH.place.x);
+        expect(rush.place.bearing).toBeCloseTo(90 * DEG, 9);
+        for (const laid of [pair, rush]) {
+            expect(liesOf(laid).slice(2)).toEqual(MATCH_START.slice(2));
+        }
+    });
+
+    it("are four whatever the stroke, and none touches when it leaves one", () => {
+        const pair = relaid(MATCH, { type: "drive", split: 0 });
+        const cannon = relaid(pair, { ...pair.aim, third: { apart: TOUCHING, turn: -90 * DEG } });
+        const back = relaid(cannon, { type: "single-ball", split: 0 });
+        for (const laid of [pair, cannon, back]) {
+            expect(liesOf(laid)).toHaveLength(4);
+        }
+        expect(nearest(back)).toBeGreaterThan(2 * R + 0.05);
+        const heap = roomMade({ ...MATCH, others: [MATCH.place, MATCH.place, MATCH.place] });
+        expect(nearest(heap)).toBeGreaterThan(2 * R);
     });
 });

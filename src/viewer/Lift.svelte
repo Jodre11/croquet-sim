@@ -2,6 +2,7 @@
 <script lang="ts">
     import type { FramedPlay, PlayedRush } from "../lab/frames";
     import { coloursOf, drawLift, fitCanvas } from "./draw";
+    import { redraws } from "./redraws.svelte";
 
     interface Props {
         framed: FramedPlay;
@@ -15,6 +16,7 @@
         if (canvas === undefined) {
             return;
         }
+        void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
         drawLift(ctx, width, height, { framed, rush, t }, coloursOf(canvas));
     });

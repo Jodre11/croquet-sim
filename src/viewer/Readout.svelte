@@ -32,7 +32,14 @@
         return flown !== null && flown.landedBy <= struck ? flown : null;
     });
     /** What each ball a frame lists is called. */
-    const names = $derived(["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"]);
+    const others = $derived(framed?.others ?? []);
+    const names = $derived([
+        ...["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball"].slice(
+            0,
+            Math.max(0, court.length - others.length),
+        ),
+        ...others.map(({ id }) => `${id.charAt(0).toUpperCase()}${id.slice(1)} ball`),
+    ]);
     const atGoal = ({ struck, crown, run, past }: AtGoal, left: boolean): string => {
         if (crown !== null) {
             return "flies into the top of the hoop (not played)";
@@ -104,6 +111,10 @@
             {third.travel < 0.005 ? "not moved" : `${third.travel.toFixed(2)} m, ${off(third.direction)}`}
         </dd>
     {/if}
+    {#each others.filter(({ travel }) => travel >= 0.005) as { id, travel } (id)}
+        <dt>{id.charAt(0).toUpperCase()}{id.slice(1)} ball</dt>
+        <dd data-testid={`other-${id}`}>hit: goes {travel.toFixed(2)} m</dd>
+    {/each}
     {#if goal !== null}
         {#each goal.balls as ball, i (i)}
             <dt>{names[i]}</dt>

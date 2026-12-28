@@ -31,7 +31,6 @@
         turnedTo,
         type Goal,
         type Laid,
-        type Place,
         type ThirdBall,
     } from "../lab/index";
     import {
@@ -61,7 +60,7 @@
         own: OwnShot;
         stroke: Stroke;
         lawn: number;
-        place: Place;
+        laid: Laid;
         onposition: (position: Shot) => void;
         onshot: (shot: Shot) => void;
         onaim: (aim: Aim) => void;
@@ -82,7 +81,7 @@
         own,
         stroke,
         lawn,
-        place,
+        laid,
         onposition,
         onshot,
         onaim,
@@ -97,7 +96,7 @@
 
     const LAWNS = [6, 10, 14];
     /** The balls' colours, the striker's first. */
-    const NAMES = ["blue", "red", "black"] as const;
+    const NAMES = ["blue", "red", "black", "yellow"] as const;
     const DEG = Math.PI / 180;
     const RADIUS = openWorld(10).ball.radius;
     /** The widest gap (m) between a cannon's third ball and the striker's that is worth reading out. */
@@ -197,7 +196,7 @@
 
     const metres = (value: number): string => `${value.toFixed(2)} m`;
     const balls = $derived(ballsOf(own.aim));
-    const laid = $derived<Laid>({ place, aim: own.aim });
+    const place = $derived(laid.place);
     const target = $derived(targetAt(place));
     /** What the hoop or peg ahead is called. */
     const ahead = $derived(target === null || target.goal.kind === "peg" ? "Peg" : `Hoop ${target.id}`);
@@ -335,7 +334,8 @@
         {#if own.aim.type === "single-ball"}
             Drag a ball to move it.
         {:else}
-            Drag the {NAMES[0]} ball round the {NAMES[1]} one; drag the {NAMES[1]} one to move them together.
+            Drag the {NAMES[0]} ball round the {NAMES[1]} one; drag the {NAMES[1]} one to move them together. Any other moves
+            alone.
         {/if}
     </p>
     {#if own.aim.third !== undefined && isCannon(own.aim.third)}

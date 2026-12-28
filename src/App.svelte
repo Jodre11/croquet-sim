@@ -8,6 +8,7 @@
     import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
     import {
+        MATCH_START,
         START,
         aimedAt,
         ballsAt,
@@ -15,7 +16,10 @@
         isCannon,
         openWorld,
         placeFor,
+        relaid,
+        roomMade,
         targetAt,
+        type CourtPoint,
         type Laid,
         type Place,
     } from "./lab/index";
@@ -39,7 +43,7 @@
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
     import { aimCamera, arrowheadCamera } from "./viewer/scene";
-    import { playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
+    import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import { STAGES, type Large, type Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
 
@@ -57,17 +61,18 @@
     /** The screen shown: the viewer, or the comparison mode beside a filmed clip (comparison mode design). */
     let mode = $state<"viewer" | "compare">("viewer");
 
-    const DRIVE = shotOf("drive");
-    let shot = $state.raw<Shot>(DRIVE);
+    let shot = $state.raw<Shot>(FIRST);
     /** The lawn laid out, by its shot's id; null once the player has changed it. */
     let position = $state<string | null>(null);
     /** The shot picked, on the aim as it stands, and the set-up and swing as the player has them. */
-    let own = $state.raw<OwnShot>(ownShot(DRIVE.type, DRIVE.start(10)));
-    let stroke = $state.raw<Stroke>(ownShot(DRIVE.type, DRIVE.start(10)));
+    let own = $state.raw<OwnShot>(ownShot(FIRST.type, FIRST.start(10)));
+    let stroke = $state.raw<Stroke>(ownShot(FIRST.type, FIRST.start(10)));
     const play = $derived(playOf(own, stroke));
     /** Where on the court the stroke is played, and whether the player put it there, so that another shot stays there. */
     let place = $state.raw<Place>(START);
     let placed = false;
+    /** Where the balls not in the stroke lie: every one of the four is always on the lawn. */
+    let others = $state.raw<readonly CourtPoint[]>([]);
     /** The stage of the shot open, and which view is large, the other in its corner: the stage's until swapped. */
     let stage = $state<Stage>("aim");
     let large = $state<Large>(STAGES.aim.large);
@@ -101,7 +106,7 @@
     const third = $derived(own.aim.third ?? null);
     const goal = $derived(own.aim.goal ?? null);
     /** The balls where they lie on the court, and the aim. */
-    const laid = $derived<Laid>({ place, aim: own.aim });
+    const laid = $derived<Laid>({ place, aim: own.aim, others });
     const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
     const notch = $derived(arrowheadCamera(laid));
     /** The aim's views, the first the one it is made on (user ruling 2026-12-28), and the one the player has enlarged. */
@@ -177,7 +182,8 @@
 
     /**
      * Lays out `next`'s lawn, with the shot it is for: every input set to its values (user ruling 2026-11-23). One at a
-     * hoop or the peg is put before one, and a cannon in its corner; any other is played from where the player has put the ball, if they have.
+     * hoop or the peg is put before one, a cannon in its corner and a match on its baulk; any other is played from where the
+     * player has put the ball, if they have. The balls not in it go back to where a match starts them.
      */
     function layOut(next: Shot): void {
         shot = shotOf(next.plays ?? next.id);
@@ -194,6 +200,7 @@
         }
         own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
         stroke = start;
+        others = roomMade({ place, aim: own.aim, others: MATCH_START.slice(ballsAt(own.aim).length) }).others ?? [];
         replay();
     }
 
@@ -219,6 +226,7 @@
         }
         place = next.place;
         placed = true;
+        others = roomMade(next).others ?? [];
         position = null;
         standAt(aimedFrom(next.aim, next.place));
     }
@@ -231,6 +239,15 @@
         if (aim.goal !== own.aim.goal) {
             place = aim.goal === undefined ? START : placeFor(aim.goal, place);
             placed = placed && aim.goal !== undefined;
+            others = roomMade({ place, aim, others }).others ?? [];
+        } else {
+            const next = relaid(laid, aim);
+            others = next.others ?? [];
+            if (next.place !== place) {
+                place = next.place;
+                placed = true;
+                aim = aimedFrom(next.aim, place);
+            }
         }
         position = null;
         if (!playable(shot, aim)) {
@@ -250,7 +267,7 @@
     async function run(): Promise<void> {
         running = true;
         runError = "";
-        const asked = { play, lawn, place };
+        const asked = { play, lawn, place, others };
         try {
             const { type, plan, power, extras, firmness } = asked.play;
             const result = await runner.run({
@@ -258,14 +275,15 @@
                 plan,
                 power,
                 lawn,
-                extras: { ...extras, court: asked.place },
+                extras: { ...extras, court: asked.place, others: asked.others },
                 firmness,
             });
             // A Run whose inputs have since changed is dropped: the swing shown is the inputs' own.
             if (result === "superseded") {
                 return;
             }
-            if (asked.play !== play || asked.lawn !== lawn || asked.place !== place) {
+            const { play: p, lawn: l, place: at, others: about } = asked;
+            if (p !== play || l !== lawn || at !== place || about !== others) {
                 pending = true;
                 requests += 1;
                 return;
@@ -321,7 +339,7 @@
     loadData()
         .then((data) => (grips = data.grips))
         .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
-    layOut(DRIVE);
+    layOut(FIRST);
 </script>
 
 <main>
@@ -352,7 +370,7 @@
                     {own}
                     {stroke}
                     {lawn}
-                    {place}
+                    {laid}
                     onposition={layOut}
                     onshot={pickShot}
                     onaim={aimAt}

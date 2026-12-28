@@ -24,6 +24,7 @@ export { openWorld } from "./lawn";
 export {
     COURT,
     EAST_SPAN,
+    MATCH_START,
     NORTH_SPAN,
     START,
     YARD,
@@ -47,6 +48,8 @@ export {
     guidesOf,
     liesOf,
     lineOf,
+    relaid,
+    roomMade,
     turnOf,
     type Guide,
     type Laid,

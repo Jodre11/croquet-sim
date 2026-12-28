@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     COURT,
     EAST_SPAN,
+    MATCH_START,
     START,
     TOUCHING,
     ballsAt,
@@ -38,6 +39,7 @@ const COLOURS = {
     striker: "blue",
     croqueted: "red",
     third: "black",
+    fourth: "yellow",
     firstHoop: "first hoop",
     rover: "rover",
     background: "white",
@@ -217,6 +219,37 @@ describe("the court map", () => {
                 expect(rover?.[0]?.y).toBeCloseTo(yr, 6);
             }
         }
+    });
+
+    it("shows all four balls, each in its colour, wherever they are in the play", () => {
+        const laid: Laid = { ...SINGLE, others: MATCH_START.slice(1) };
+        const balls = (view: Pick<CourtView, "framed" | "t">): Drawn[] =>
+            circles({ laid, large: true, ...view }).filter((d) => d.how === "ball");
+        const lying = MATCH_START.slice(1).map((p) => fromAim(START, p));
+        const hit = fromAim(START, { x: 20, y: 20 });
+        const framed = {
+            frames: [
+                { t: 0, lawn: ballsAt(laid.aim), others: lying },
+                { t: 1, lawn: ballsAt(laid.aim), others: [hit, ...lying.slice(1)] },
+            ],
+            finish: 1,
+            court: null,
+        } as unknown as FramedPlay;
+        for (const view of [
+            { framed: null, t: 0 },
+            { framed, t: 0 },
+        ]) {
+            liesOf(laid).forEach((lie, i) => {
+                const [x, y] = px(lie.x, lie.y);
+                const drawn = balls(view).filter((b) => Math.hypot(b.x - x, b.y - y) < 1e-6);
+                expect(drawn.map((b) => b.colour)).toEqual([["blue", "red", "black", "yellow"][i]]);
+                expect(heldAt(FIT, [liesOf(laid)], x, y)).toBe(i);
+            });
+        }
+        const [x, y] = px(20, 20);
+        const red = balls({ framed, t: 1 }).find((b) => b.colour === "red");
+        expect(red?.x).toBeCloseTo(x, 6);
+        expect(red?.y).toBeCloseTo(y, 6);
     });
 
     it("draws the balls where they lie from the aim, and rings where one is brought in", () => {

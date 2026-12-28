@@ -6,6 +6,7 @@
     import type { Departure, FramedPlay } from "../lab/frames";
     import type { Goal, RushTarget, ThirdBall } from "../lab/index";
     import { coloursOf, drawTopDown, fitCanvas } from "./draw";
+    import { redraws } from "./redraws.svelte";
 
     interface Props {
         split: number;
@@ -27,6 +28,7 @@
         if (canvas === undefined) {
             return;
         }
+        void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
         drawTopDown(ctx, width, height, { split, departures, framed, t, rush, third, goal }, coloursOf(canvas));
     });

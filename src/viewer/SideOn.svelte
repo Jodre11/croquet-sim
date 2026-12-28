@@ -1,6 +1,7 @@
 <!-- The side-on canvas (side-on viewer spec §2, §3.4; decisions 1, 5 and 6). -->
 <script lang="ts">
     import { coloursOf, drawSideOn, fitCanvas, type SideView } from "./draw";
+    import { redraws } from "./redraws.svelte";
 
     interface Props {
         view: SideView;
@@ -25,6 +26,7 @@
         if (canvas === undefined || size.width === 0) {
             return;
         }
+        void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
         drawSideOn(ctx, width, height, view, coloursOf(canvas));
         canvas.dataset.drawn = String(Number(canvas.dataset.drawn ?? "0") + 1);

@@ -5,9 +5,10 @@
 -->
 <script lang="ts">
     import type { FramedPlay } from "../lab/frames";
-    import { liesOf, onCourt, type Laid } from "../lab/index";
-    import { dragged, drawCourt, fitBalls, fitCourt, heldAt, type Fit, type Held } from "./courtMap";
+    import { liesOf, type Laid } from "../lab/index";
+    import { dragged, drawCourt, fitBalls, fitCourt, heldAt, lawnOf, type Fit, type Held } from "./courtMap";
     import { coloursOf, fitCanvas, frameAt } from "./draw";
+    import { redraws } from "./redraws.svelte";
 
     interface Props {
         laid: Laid;
@@ -46,6 +47,7 @@
         if (canvas === undefined || size.width === 0) {
             return;
         }
+        void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
         drawCourt(ctx, width, height, { laid, framed, t, large, fit }, coloursOf(canvas));
     });
@@ -55,8 +57,9 @@
             return;
         }
         canvas?.setPointerCapture(e.pointerId);
-        const now = frameAt(framed?.frames ?? [], t)?.lawn ?? [];
-        held = heldAt(fit, [liesOf(laid), now.map((p) => onCourt(laid.place, p))], e.offsetX, e.offsetY);
+        const now = frameAt(framed?.frames ?? [], t);
+        const sets = [liesOf(laid), ...(now === null ? [] : [lawnOf(now, laid.place)])];
+        held = heldAt(fit, sets, e.offsetX, e.offsetY);
         kept = fit;
         if (held === "aim") {
             drag(e);

@@ -254,7 +254,7 @@ export function drawScene(
             line(foot, { ...foot, z: PEG_HEIGHT });
         },
     };
-    const colours = [c.striker, c.croqueted, c.third];
+    const colours = [c.striker, c.croqueted, c.third, c.fourth];
     const balls = liesOf(laid).map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink) }));
     // The furthest first.
     const far = ({ at }: { readonly at: CourtPoint }): number => seen(camera, { ...at, z: 0 }).z;
