@@ -9,15 +9,21 @@ import {
     BOMBARD_TURN,
     NEAR_LEAST,
     TOUCHING,
+    COURT,
+    YARD,
     bombardStart,
+    cornerCannonPlace,
     cornerCannonStart,
     isCannon,
+    liesOf,
     nearGap,
+    onCourt,
     openWorld,
     textBook,
     thirdAt,
     thirdPlace,
     turnFor,
+    waferPlace,
     waferStart,
 } from "../../src/lab/index";
 import { WAFER } from "../../src/lab/cannon";
@@ -37,6 +43,26 @@ function ends(framed: FramedPlay, i: number): { from: LawnPoint; to: LawnPoint; 
     const to = framed.frames[framed.frames.length - 1]?.lawn[i] as LawnPoint;
     return { from, to, travel: Math.hypot(to.along - from.along, to.across - from.across) };
 }
+
+describe("a cannon laid out in corner 1", () => {
+    const hoop = (id: string): { x: number; y: number } =>
+        COURT.hoops.find((h) => h.id === id)?.centre ?? { x: NaN, y: NaN };
+
+    it.each([
+        ["corner cannon", cornerCannonStart(WORLD), cornerCannonPlace, { 1: "2", 2: "1" }],
+        ["wafer cannon", waferStart(WORLD), waferPlace, { 2: "4" }],
+    ] as const)("sends the %s's balls to their hoops from the corner spot", (_, start, placeOf, hoops) => {
+        const place = placeOf(start.plan.split);
+        const lies = liesOf({ place, aim: ownShot("drive", start).aim });
+        expect(lies[1]?.x).toBeCloseTo(YARD, 3);
+        expect(lies[1]?.y).toBeCloseTo(YARD, 3);
+        const framed = played({ ...start, extras: { ...start.extras, court: place } });
+        for (const [ball, id] of Object.entries(hoops)) {
+            const end = onCourt(place, ends(framed, Number(ball)).to);
+            expect(Math.hypot(end.x - hoop(id).x, end.y - hoop(id).y)).toBeLessThan(4);
+        }
+    });
+});
 
 describe("where the third ball lies", () => {
     it("lies in line at no turn, and beside the striker's ball at a cannon's most", () => {

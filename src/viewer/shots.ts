@@ -8,6 +8,7 @@ import {
     angledHoopStart,
     bombardStart,
     canonicalPower,
+    cornerCannonPlace,
     cornerCannonStart,
     glanceStart,
     hammerStart,
@@ -20,9 +21,11 @@ import {
     rushStart,
     textBook,
     topspinStart,
+    waferPlace,
     waferStart,
     type MapPlan,
     type MapType,
+    type Place,
 } from "../lab/index";
 import type { ShotStart } from "../lab/jump";
 import type { StrokeExtras } from "../lab/play";
@@ -38,6 +41,8 @@ export interface Shot {
     readonly type: MapType;
     /** What the lawn it lays out is called; absent, it lays out none of its own. */
     readonly position?: string;
+    /** Where the lawn it lays out is, given its split (rad), if anywhere in particular. */
+    readonly place?: (split: number) => Place;
     /** The shot it is played as, by id, where only its lawn is its own; absent, it is a shot to choose. */
     readonly plays?: string;
     /** The balls it is played with; absent, any its type is. */
@@ -62,7 +67,8 @@ export const SHOTS: readonly Shot[] = [
         id: "wafer",
         name: "wafer cannon",
         type: "drive",
-        position: "wafer cannon",
+        position: "wafer cannon for hoop 4",
+        place: waferPlace,
         balls: "cannon",
         start: (lawn) => waferStart(openWorld(lawn)),
     },
@@ -71,6 +77,7 @@ export const SHOTS: readonly Shot[] = [
         name: "corner cannon",
         type: "drive",
         position: "corner cannon for hoop 1",
+        place: cornerCannonPlace,
         balls: "cannon",
         start: (lawn) => cornerCannonStart(openWorld(lawn)),
     },

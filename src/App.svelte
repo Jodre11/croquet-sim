@@ -177,7 +177,7 @@
 
     /**
      * Lays out `next`'s lawn, with the shot it is for: every input set to its values (user ruling 2026-11-23). One at a
-     * hoop or the peg is put before one; any other is played from where the player has put the ball, if they have.
+     * hoop or the peg is put before one, and a cannon in its corner; any other is played from where the player has put the ball, if they have.
      */
     function layOut(next: Shot): void {
         shot = shotOf(next.plays ?? next.id);
@@ -185,8 +185,9 @@
         enlarged = "line";
         const start = ownShot(next.type, next.start(lawn));
         const { goal: ahead } = start.aim;
-        if (ahead !== undefined) {
-            place = placeFor(ahead, START);
+        const somewhere = ahead === undefined ? next.place?.(start.aim.split) : placeFor(ahead, START);
+        if (somewhere !== undefined) {
+            place = somewhere;
             placed = false;
         } else if (!placed) {
             place = START;
