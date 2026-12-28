@@ -4,7 +4,7 @@
     design); each change runs in the worker, and Play shows the swing, contact and roll-out side on.
 -->
 <script lang="ts">
-    import { onDestroy, untrack, type Snippet } from "svelte";
+    import { onDestroy, type Snippet } from "svelte";
     import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
     import {
@@ -42,7 +42,7 @@
     import type { SideView } from "./viewer/draw";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { aimCamera, arrowheadCamera, isTakeOff } from "./viewer/scene";
+    import { aimCamera, arrowheadCamera } from "./viewer/scene";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import { STAGES, type Large, type Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
@@ -109,27 +109,10 @@
     const laid = $derived<Laid>({ place, aim: own.aim, others });
     const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
     const notch = $derived(arrowheadCamera(laid));
-    /**
-     * The aim's views, and the one shown large: the aim line, or for a take-off the arrowhead (user rulings 2026-12-28),
-     * until the player swaps them or enlarges another. That holds until the stroke becomes a take-off, or stops being one.
-     */
+    /** The aim's views, and the one shown large, which only the player changes (user ruling 2026-12-28). */
     const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
     type AimView = keyof typeof AIM_VIEWS;
     let enlarged = $state<AimView>("line");
-    /** Whether a pointer is down, but on a list, which may keep its release: the views change places once it is let go. */
-    let holding = $state(false);
-    const takeOff = $derived(isTakeOff(laid));
-    let wasTakeOff = false;
-    $effect(() => {
-        if (holding || takeOff === wasTakeOff) {
-            return;
-        }
-        wasTakeOff = takeOff;
-        // The lawn enlarged is being worked on, and stays.
-        if (untrack(() => enlarged) !== "lawn") {
-            enlarged = takeOff ? "arrowhead" : "line";
-        }
-    });
     /** Whether the lawn is close up on the balls. */
     let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && notch === null ? "line" : enlarged);
@@ -219,8 +202,6 @@
         own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
         stroke = start;
         others = roomMade({ place, aim: own.aim, others: MATCH_START.slice(ballsAt(own.aim).length) }).others ?? [];
-        wasTakeOff = takeOff;
-        enlarged = takeOff ? "arrowhead" : "line";
         replay();
     }
 
@@ -361,12 +342,6 @@
         .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
     layOut(FIRST);
 </script>
-
-<svelte:window
-    onpointerdown={({ target }) => (holding = !(target instanceof HTMLSelectElement))}
-    onpointerup={() => (holding = false)}
-    onpointercancel={() => (holding = false)}
-/>
 
 <main>
     <header>

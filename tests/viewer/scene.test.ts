@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURT, START, aimedAt, liesOf, onCourt, waferStart, type CourtPoint, type Laid } from "../../src/lab/index";
+import { COURT, START, aimedAt, liesOf, onCourt, type CourtPoint, type Laid } from "../../src/lab/index";
 import type { Colours } from "../../src/viewer/draw";
 import {
     aimCamera,
@@ -9,7 +9,6 @@ import {
     between,
     drawScene,
     heldIn,
-    isTakeOff,
     project,
     turnBy,
     type Camera,
@@ -56,15 +55,6 @@ describe("the views of the balls", () => {
             // Looking right of the line, the croqueted ball, on along it, is on the left.
             expect(Math.sign(a[0] - b[0])).toBe(side);
         }
-    });
-
-    it("knows a take-off, to either side, from any other croquet stroke", () => {
-        const at = (split: number): boolean => isTakeOff({ ...PAIR, aim: { ...PAIR.aim, split: split * DEG } });
-        expect([0, 45, -60, 75, -89].map(at)).toEqual([false, false, false, true, true]);
-        expect(isTakeOff(SINGLE)).toBe(false);
-        // A wafer cannon's aim, down its rush line, is not one.
-        const { plan } = waferStart(COURT);
-        expect(at(plan.split / DEG)).toBe(false);
     });
 
     it("finds a ball on the lawn from where it is seen", () => {

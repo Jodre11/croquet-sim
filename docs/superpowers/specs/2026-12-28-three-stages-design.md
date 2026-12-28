@@ -63,11 +63,10 @@ player (the user, 2026-12-28):
   notch between them points up the view. It turns as the striker's ball goes round;
 - the lawn, useful but secondary: whole, or close up on the balls, for placing a cannon finely.
 
-The main view is as tall as the window, and the others lie beside it. A double-headed arrow between the aim line and the
-arrowhead swaps them, and a button on the lawn makes that the main view. By itself it is the aim line, and for a take-off the arrowhead, for the key view changes with the stroke (the
-user, 2026-12-28). A take-off is taken to be a split of 70° or more, an assumption. The two change places only when the
-player lets go, and the lawn, once enlarged, stays. The player's own swap holds until the stroke becomes a take-off or
-stops being one. This is on trial: for a thick take-off the user is not sure which view is wanted.
+The main view, the aim line at first, is as tall as the window, and the others lie beside it. In a croquet stroke the key
+view may be the arrowhead instead, as for a take-off: a double-headed arrow between the two swaps them, and a button on
+the lawn makes that the main view. Only the player changes it: a switch made by itself at a take-off was tried, and was
+disconcerting, hard to keep track of (the user, 2026-12-28).
 
 What is dragged, in any of them (`src/lab/laid.ts`):
 
