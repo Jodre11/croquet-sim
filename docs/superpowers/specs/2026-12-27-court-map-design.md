@@ -54,6 +54,8 @@ corner. Large:
 
 Three sliders do the same more finely, and from the keyboard. On a phone the corner views lie below the large one.
 
+Nothing plays by itself (user, 2026-12-28): a change works out the new shot, which waits at its start for Play.
+
 ## 4. Not yet
 
 - **Other balls lying on the court.** Only the stroke's own are there.
