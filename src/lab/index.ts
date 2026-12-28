@@ -46,6 +46,7 @@ export {
     ballOf,
     ballTo,
     ballsAt,
+    broughtOn,
     draggedTo,
     goneRound,
     guidesOf,

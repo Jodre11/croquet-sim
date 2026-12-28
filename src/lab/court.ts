@@ -67,8 +67,11 @@ const isInside = (point: CourtPoint, margin: number): boolean => {
     return kept.x === point.x && kept.y === point.y;
 };
 
-/** Whether a ball at `point` lies on the court. */
-export const staysOn = (point: CourtPoint): boolean => isInside(point, EDGE);
+/**
+ * Whether a ball at `point` lies on the court: all but as the Law has it, and not to EDGE's millimetre further in, for
+ * a croqueted ball's place there is worked out from the striker's, and shifts by as much as the gap between them.
+ */
+export const staysOn = (point: CourtPoint): boolean => isInside(point, EDGE - 9e-4);
 
 /** `place` with its ball brought back onto the court. */
 export const keptOn = (place: Place): Place => ({ ...place, ...inside(place, EDGE) });

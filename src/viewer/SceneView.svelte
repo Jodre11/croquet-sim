@@ -28,6 +28,8 @@
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
+    /** The pointer that holds it: another finger put down meanwhile is let be. */
+    let pointer = -1;
     const paired = $derived(laid.aim.type !== "single-ball");
     /** Whether the drag sweeps the lawn across, and where the pointer last was. */
     let sweeps = false;
@@ -90,6 +92,10 @@
     });
 
     function press(e: PointerEvent): void {
+        if (held !== null && e.pointerId !== pointer) {
+            return;
+        }
+        pointer = e.pointerId;
         canvas?.setPointerCapture(e.pointerId);
         const { width, height } = size;
         pressed = shown.current;
@@ -113,7 +119,7 @@
         beyond = { x: lie.x - by.x, y: lie.y - by.y };
     }
     function drag(e: PointerEvent): void {
-        if (held === null) {
+        if (held === null || e.pointerId !== pointer) {
             return;
         }
         if (sweeps) {
@@ -128,8 +134,10 @@
             }
         }
     }
-    const release = (): void => {
-        held = null;
+    const release = (e: PointerEvent): void => {
+        if (e.pointerId === pointer) {
+            held = null;
+        }
     };
 </script>
 

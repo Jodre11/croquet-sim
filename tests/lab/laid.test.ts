@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { COURT, MATCH_START, NORTH_SPAN, YARD, type CourtPoint } from "../../src/lab/court";
+import { COURT, MATCH_START, NORTH_SPAN, YARD, staysOn, type CourtPoint } from "../../src/lab/court";
 import {
     BROUGHT,
     SPLIT_MOST,
     aimedAt,
     ballTo,
+    broughtOn,
     draggedTo,
     goneRound,
     guidesOf,
@@ -452,6 +453,53 @@ describe("joining balls", () => {
         expect(apart(lie(single, 0), lie(single, 1))).toBeGreaterThan(1);
         expect(apart(lie(single, 1), lie(cannon, 1))).toBeLessThan(1e-9);
         expect(parted(single)).toBe(single);
+    });
+
+    it("makes a third ball of one brought to a pair whose croqueted ball lies on the boundary", () => {
+        const match: Laid = {
+            ...OPEN,
+            place: { ...(MATCH_START[0] as CourtPoint), bearing: 0 },
+            others: MATCH_START.slice(1),
+        };
+        for (let way = 5; way <= 175; way += 5) {
+            const at = (degrees: number): CourtPoint =>
+                near(lie(match, 1), 0.1 * Math.cos(degrees * DEG), 0.1 * Math.sin(degrees * DEG));
+            const pair = drag(match, 0, at(way));
+            for (const split of [0, 80]) {
+                const aimed = aimedAt(pair, lineOf(pair) + split * DEG);
+                expect(joinedIn(drag(aimed, 2, at(way < 90 ? way + 80 : way - 80)))).toBe(3);
+            }
+        }
+    });
+
+    it("keeps every ball on the court as joined ones are moved to its edge, or turned round there", () => {
+        const { width, length } = COURT.lawn;
+        for (const laid of [PAIRED, THREE, FOUR]) {
+            for (const [x, y] of [
+                [-1, 15],
+                [width + 1, 15],
+                [10, -1],
+                [10, length + 1],
+                [width + 1, length + 1],
+            ] as const) {
+                const edge = drag(laid, 1, { x, y });
+                expect(joinedIn(edge)).toBe(joinedIn(laid));
+                expect(liesOf(edge).every(staysOn)).toBe(true);
+                // As near as they may be: one is at the edge.
+                const room = liesOf(edge).map((p) => Math.min(p.x, p.y, width - p.x, length - p.y));
+                expect(Math.min(...room)).toBeLessThan(NORTH_SPAN.least + 1e-9);
+                for (const ball of [0, 2, 3]) {
+                    for (let way = 0; way < 360; way += 30) {
+                        const by = [0.12 * Math.sin(way * DEG), 0.12 * Math.cos(way * DEG)] as const;
+                        expect(liesOf(drag(edge, ball, near(lie(edge, 1), ...by))).every(staysOn)).toBe(true);
+                    }
+                }
+            }
+        }
+        const over = { ...PAIRED, place: { ...PAIRED.place, y: length - 0.06 } };
+        expect(liesOf(over).every(staysOn)).toBe(false);
+        expect(liesOf(broughtOn(over)).every(staysOn)).toBe(true);
+        expect(broughtOn(PAIRED)).toBe(PAIRED);
     });
 
     it("joins and parts at the boundary and in a corner without leaving the court", () => {

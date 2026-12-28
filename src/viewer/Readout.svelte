@@ -14,8 +14,10 @@
         power: number | null;
         framed: FramedPlay | null;
         firmness: number | null;
+        /** The balls by name, in the order a frame lists them, those not in the stroke last. */
+        balls: readonly (string | undefined)[];
     }
-    let { lawn, split, power, framed, firmness }: Props = $props();
+    let { lawn, split, power, framed, firmness, balls }: Props = $props();
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
     const rush = $derived(framed?.rush ?? null);
     const goal = $derived(framed?.goal ?? null);
@@ -31,14 +33,20 @@
         const flown = framed === null || rush !== null ? null : flightOf(framed);
         return flown !== null && flown.landedBy <= struck ? flown : null;
     });
+    /** The balls not in the stroke, by name: the play's own ids go by a ball's part, whichever ball has it. */
+    const others = $derived(
+        (framed?.others ?? []).map(({ travel }, i, { length }) => {
+            const name = balls[court.length - length + i] ?? "";
+            return { name: `${name.charAt(0).toUpperCase()}${name.slice(1)} ball`, travel };
+        }),
+    );
     /** What each ball a frame lists is called. */
-    const others = $derived(framed?.others ?? []);
     const names = $derived([
         ...["Striker's ball", rush === null ? "Croqueted ball" : "Rushed ball", "Third ball", "Fourth ball"].slice(
             0,
             Math.max(0, court.length - others.length),
         ),
-        ...others.map(({ id }) => `${id.charAt(0).toUpperCase()}${id.slice(1)} ball`),
+        ...others.map(({ name }) => name),
     ]);
     const atGoal = ({ struck, crown, run, past }: AtGoal, left: boolean): string => {
         if (crown !== null) {
@@ -116,9 +124,9 @@
             </dd>
         {/if}
     {/each}
-    {#each others.filter(({ travel }) => travel >= 0.005) as { id, travel } (id)}
-        <dt>{id.charAt(0).toUpperCase()}{id.slice(1)} ball</dt>
-        <dd data-testid={`other-${id}`}>hit: goes {travel.toFixed(2)} m</dd>
+    {#each others.filter(({ travel }) => travel >= 0.005) as { name, travel } (name)}
+        <dt>{name}</dt>
+        <dd data-testid={`other-${name}`}>hit: goes {travel.toFixed(2)} m</dd>
     {/each}
     {#if goal !== null}
         {#each goal.balls as ball, i (i)}

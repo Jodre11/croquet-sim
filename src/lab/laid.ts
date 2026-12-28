@@ -133,6 +133,22 @@ export function roomMade(laid: Laid): Laid {
     return { ...laid, others };
 }
 
+/** `laid` with the balls of its stroke moved together, no further than it takes, to lie on the court. */
+export function broughtOn(laid: Laid): Laid {
+    const { place } = laid;
+    const lies = playedAt(laid);
+    if (lies.every(staysOn)) {
+        return laid;
+    }
+    const by = lies.map((lie) => {
+        const kept = keptOn({ ...lie, bearing: 0 });
+        return { x: kept.x - lie.x, y: kept.y - lie.y };
+    });
+    const most = (key: "x" | "y"): number =>
+        by.map((b) => b[key]).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+    return { ...laid, place: { ...place, x: place.x + most("x"), y: place.y + most("y") } };
+}
+
 /** The bearing (rad) of the line from the striker's ball to the croqueted. */
 export const lineOf = ({ place, aim }: Laid): number => bearingOf(place.bearing - aim.split);
 
@@ -235,6 +251,12 @@ function fourthPut(laid: Laid, third: ThirdBall, point: CourtPoint): Laid {
  * does, it takes the other with it.
  */
 export function ballTo(laid: Laid, i: number, point: CourtPoint): Laid {
+    const next = putTo(laid, i, point);
+    // No ball is taken off the court; where one is off it already, any may be moved.
+    return playedAt(next).every(staysOn) || !playedAt(laid).every(staysOn) ? next : laid;
+}
+
+function putTo(laid: Laid, i: number, point: CourtPoint): Laid {
     const played = playedAt(laid);
     const { others, aim } = laid;
     const swapped = i === 2 && aim.third !== undefined ? exchanged(aim.third) : null;
@@ -281,13 +303,12 @@ function strokeBallTo(laid: Laid, i: number, point: CourtPoint): Laid {
     if (i === 2) {
         return aim.third === undefined ? laid : thirdTo(laid, aim.third, point);
     }
-    const next = {
-        place: keptOn({ ...place, x: place.x + point.x - other.x, y: place.y + point.y - other.y }),
-        aim,
-    };
-    return aim.third === undefined || third === undefined || isCannon(aim.third)
-        ? next
-        : thirdTo(next, aim.third, third);
+    const to = { ...place, x: place.x + point.x - other.x, y: place.y + point.y - other.y };
+    if (aim.third === undefined || third === undefined || isCannon(aim.third)) {
+        return broughtOn({ place: to, aim });
+    }
+    const { third: _, ...pair } = aim;
+    return thirdTo({ place: broughtOn({ place: to, aim: pair }).place, aim }, aim.third, third);
 }
 
 /** Balls whose middles are this near (m) lie together: one that leaves the stroke is then put away. */
@@ -313,6 +334,9 @@ export function relaid(laid: Laid, aim: Aim): Laid {
             const at = { x: other.x - off * Math.sin(line), y: other.y - off * Math.cos(line), bearing };
             next = { place: keptOn(at), aim };
         }
+    }
+    if (before.length !== count) {
+        next = broughtOn(next);
     }
     const kept = [...playedAt(next), ...lies.slice(count)];
     for (let i = count; i < before.length; i += 1) {

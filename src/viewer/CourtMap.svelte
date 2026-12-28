@@ -29,6 +29,8 @@
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
+    /** The pointer that holds it: another finger put down meanwhile is let be. */
+    let pointer = -1;
     /** How far (px) from the ball it moves a press took hold. */
     let grip = { x: 0, y: 0 };
     /** The balls as they lay then. */
@@ -61,9 +63,10 @@
     });
 
     function press(e: PointerEvent): void {
-        if (!large) {
+        if (!large || (held !== null && e.pointerId !== pointer)) {
             return;
         }
+        pointer = e.pointerId;
         canvas?.setPointerCapture(e.pointerId);
         const now = frameAt(framed?.frames ?? [], t);
         const sets = [liesOf(laid), ...(now === null ? [] : [lawnOf(now, laid.place)])];
@@ -72,7 +75,9 @@
         onchoose?.(held);
         kept = fit;
         start = laid;
-        const lie = on === "aim" && held !== "aim" ? liesOf(laid)[held] : undefined;
+        // A ball pressed where the play has taken it, and not where it lies, comes to the pointer.
+        const lain = on === "aim" || heldAt(fit, [liesOf(laid)], e.offsetX, e.offsetY) === on;
+        const lie = lain && held !== "aim" ? liesOf(laid)[held] : undefined;
         const [x, y] = lie === undefined ? [e.offsetX, e.offsetY] : toCanvas(fit, lie);
         grip = { x: e.offsetX - x, y: e.offsetY - y };
         if (held === "aim") {
@@ -80,17 +85,19 @@
         }
     }
     function drag(e: PointerEvent): void {
-        if (held !== null) {
+        if (held !== null && e.pointerId === pointer) {
             onlay(dragged(fit, laid, held, e.offsetX - grip.x, e.offsetY - grip.y, start));
         }
     }
-    function letGo(): void {
-        held = null;
-        kept = null;
+    function letGo(e: PointerEvent): void {
+        if (e.pointerId === pointer) {
+            held = null;
+            kept = null;
+        }
     }
     /** A press on the small map enlarges it once released: a finger scrolling the page over it never gets here. */
-    function release(): void {
-        letGo();
+    function release(e: PointerEvent): void {
+        letGo(e);
         if (!large) {
             onenlarge();
         }

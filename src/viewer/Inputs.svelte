@@ -22,6 +22,7 @@
         TURN_MOST,
         aimedAt,
         ballOf,
+        broughtOn,
         fourthTurned,
         isCannon,
         joinedIn,
@@ -466,14 +467,14 @@
         value={place.x}
         {...EAST_SPAN}
         shown={metres}
-        onmove={(x) => onlay({ ...laid, place: { ...place, x } })}
+        onmove={(x) => onlay(broughtOn({ ...laid, place: { ...place, x } }))}
     />
     <Slider
         name="From the south boundary"
         value={place.y}
         {...NORTH_SPAN}
         shown={metres}
-        onmove={(y) => onlay({ ...laid, place: { ...place, y } })}
+        onmove={(y) => onlay(broughtOn({ ...laid, place: { ...place, y } }))}
     />
     <Slider
         name="Aimed"

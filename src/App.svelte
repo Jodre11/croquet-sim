@@ -12,6 +12,7 @@
         START,
         ballOf,
         ballsAt,
+        broughtOn,
         isCannon,
         joinedIn,
         openWorld,
@@ -142,7 +143,18 @@
         return `Moving the ${named[chosen]} ball`;
     });
     /** The shot as it was when a pointer went down, null once it is up: for balls joined and taken off again in passing. */
-    let before = $state.raw<{ shot: Shot; own: OwnShot; stroke: Stroke } | null>(null);
+    let before = $state.raw<{ by: number; shot: Shot; own: OwnShot; stroke: Stroke } | null>(null);
+    function pointerDown({ pointerId, isPrimary }: PointerEvent): void {
+        // Another finger put down leaves the first one's drag as it is.
+        if (before === null || isPrimary) {
+            before = { by: pointerId, shot, own, stroke };
+        }
+    }
+    function pointerUp({ pointerId }: PointerEvent): void {
+        if (pointerId === before?.by) {
+            before = null;
+        }
+    }
     /** Whether the views are laid out for joined balls: not until the drag that joins them is over, lest they shift. */
     let forPair = $state(false);
     $effect.pre(() => {
@@ -236,6 +248,8 @@
             placed = false;
         } else if (!placed) {
             place = START;
+        } else {
+            place = broughtOn({ place, aim: start.aim }).place;
         }
         own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
         stroke = start;
@@ -395,11 +409,7 @@
     layOut(FIRST);
 </script>
 
-<svelte:window
-    onpointerdown={() => (before = { shot, own, stroke })}
-    onpointerup={() => (before = null)}
-    onpointercancel={() => (before = null)}
-/>
+<svelte:window onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={pointerUp} />
 
 <main>
     <header>
@@ -557,7 +567,7 @@
                     {#if framed !== null && framed.rush !== null}
                         <Lift {framed} rush={framed.rush} {t} />
                     {/if}
-                    <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} />
+                    <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} balls={named} />
                 {/if}
             </section>
         </div>
