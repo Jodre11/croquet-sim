@@ -28,6 +28,8 @@ export interface Colours {
     readonly striker: string;
     readonly croqueted: string;
     readonly third: string;
+    readonly firstHoop: string;
+    readonly rover: string;
     readonly planned: string;
     readonly played: string;
     readonly flag: string;
@@ -45,6 +47,8 @@ export function coloursOf(element: Element): Colours {
         striker: v("striker"),
         croqueted: v("croqueted"),
         third: v("third"),
+        firstHoop: v("first-hoop"),
+        rover: v("rover"),
         planned: v("planned"),
         played: v("played"),
         flag: v("flag"),

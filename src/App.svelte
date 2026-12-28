@@ -1,7 +1,7 @@
 <!--
     The side-on viewer, the app's first screen (side-on viewer spec §2, decision 10): one set of inputs decides the
     shot, a shot's pick only setting them (user ruling 2026-11-23), and each set-up step those after it (set-up chain
-    design); each change runs in the worker and plays the swing, contact and roll-out side on.
+    design); each change runs in the worker, and Play shows the swing, contact and roll-out side on.
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
@@ -126,13 +126,14 @@
         framed === null ? { start: Infinity, end: Infinity } : { start: framed.impactStart, end: framed.impactEnd },
     );
 
-    // Any input changed: the old play is discarded and a Run follows once the inputs settle, so every change plays
-    // through contact to the balls' rest. Where the set-up cannot be run, the planned swing plays alone.
+    // Any input changed: the old play is discarded and a Run follows once the inputs settle. The new play waits at its
+    // start for the player to press Play (user ruling 2026-12-28).
     let requests = $state(0);
     let pending = $state(false);
     function replay(): void {
         framed = null;
         played = null;
+        runError = "";
         t = frameSpan.start;
         playing = false;
         pending = true;
@@ -140,12 +141,7 @@
     }
     $effect(() => {
         void requests;
-        if (!pending) {
-            return;
-        }
-        if (runBlocked !== "" && runBlocked !== "running") {
-            // Blocked: the planned swing plays, and the Run waits on the block.
-            playing = true;
+        if (!pending || (runBlocked !== "" && runBlocked !== "running")) {
             return;
         }
         const id = setTimeout(() => {
@@ -206,7 +202,6 @@
     async function run(): Promise<void> {
         running = true;
         runError = "";
-        playing = false;
         const asked = { play, lawn, place };
         try {
             const { type, plan, power, extras, firmness } = asked.play;
@@ -230,8 +225,8 @@
             framed = result.framed;
             played = result.firmness;
             t = frameSpan.start;
-            playing = true;
         } catch (error) {
+            playing = false;
             runError = error instanceof Error ? error.message : String(error);
         } finally {
             running = false;
@@ -240,7 +235,8 @@
 
     let last: number | null = null;
     function tick(now: number): void {
-        if (playing && frameSpan.end > frameSpan.start) {
+        // Play pressed before the Run is back waits for it; where the Run failed, the planned swing plays alone.
+        if (playing && (framed !== null || runError !== "") && frameSpan.end > frameSpan.start) {
             const wall = last === null ? 0 : (now - last) / 1000;
             t = advance(
                 t,
@@ -310,25 +306,15 @@
                         replay();
                     }}
                 />
-                <div class="row">
-                    <button
-                        type="button"
-                        class="run"
-                        onclick={run}
-                        disabled={runBlocked !== "" && runBlocked !== "running"}
-                    >
-                        Run
-                    </button>
-                    <span class="note" data-testid="run-status">
-                        {#if running}
-                            Playing…
-                        {:else if runBlocked !== ""}
-                            Run is disabled: {runBlocked}
-                        {:else if runError !== ""}
-                            {runError}
-                        {/if}
-                    </span>
-                </div>
+                <p class="note" data-testid="run-status">
+                    {#if running}
+                        Working out the shot…
+                    {:else if runBlocked !== ""}
+                        This cannot be played: {runBlocked}
+                    {:else if runError !== ""}
+                        {runError}
+                    {/if}
+                </p>
             </aside>
             <section class="stage">
                 <Badges

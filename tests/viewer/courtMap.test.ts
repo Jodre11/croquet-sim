@@ -25,12 +25,22 @@ const COLOURS = {
     striker: "blue",
     croqueted: "red",
     third: "black",
+    firstHoop: "first hoop",
+    rover: "rover",
     background: "white",
 } as Colours;
 
-/** The filled and the ringed circles drawn for `view`: colour, centre and radius. */
-function circles(view: CourtView): { how: string; colour: string; x: number; y: number }[] {
-    const drawn: { how: string; colour: string; x: number; y: number }[] = [];
+interface Drawn {
+    readonly how: "ball" | "ring" | "line" | "text";
+    readonly colour: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+/** What is drawn for `view`: circles by their centre, lines by their middle, and text. */
+function drawnFor(view: CourtView): Drawn[] {
+    const drawn: Drawn[] = [];
+    let ends: [number, number][] = [];
     let last = { x: 0, y: 0 };
     let arc = false;
     const nothing = (): void => undefined;
@@ -38,10 +48,10 @@ function circles(view: CourtView): { how: string; colour: string; x: number; y: 
         fillStyle: "",
         strokeStyle: "",
         fillRect: nothing,
-        fillText: nothing,
+        fillText: (_: string, x: number, y: number) => drawn.push({ how: "text", colour: ctx.fillStyle, x, y }),
         setLineDash: nothing,
-        moveTo: nothing,
-        lineTo: nothing,
+        moveTo: (x: number, y: number) => (ends = [[x, y]]),
+        lineTo: (x: number, y: number) => ends.push([x, y]),
         measureText: () => ({ width: 30 }),
         beginPath: () => (arc = false),
         arc: (x: number, y: number) => {
@@ -49,11 +59,18 @@ function circles(view: CourtView): { how: string; colour: string; x: number; y: 
             last = { x, y };
         },
         fill: () => arc && drawn.push({ how: "ball", colour: ctx.fillStyle, ...last }),
-        stroke: () => arc && drawn.push({ how: "ring", colour: ctx.strokeStyle, ...last }),
+        stroke: () => {
+            const [[ax, ay], [bx, by]] = [ends[0] ?? [0, 0], ends.at(-1) ?? [0, 0]];
+            const middle = { x: (ax + bx) / 2, y: (ay + by) / 2 };
+            drawn.push({ how: arc ? "ring" : "line", colour: ctx.strokeStyle, ...(arc ? last : middle) });
+        },
     };
     drawCourt(ctx as unknown as CanvasRenderingContext2D, 900, 640, view, COLOURS);
     return drawn;
 }
+
+/** The filled and the ringed circles drawn for `view`. */
+const circles = (view: CourtView): Drawn[] => drawnFor(view).filter(({ how }) => how === "ball" || how === "ring");
 
 describe("the court map", () => {
     it("keeps the whole court on the canvas, north up, whatever its shape", () => {
@@ -128,6 +145,26 @@ describe("the court map", () => {
                 4,
             )[1],
         ).toEqual([50, 0]);
+    });
+
+    it("marks hoop 1 blue and rover red, and writes nothing on the court", () => {
+        const view = { place: START, balls: [{ along: 0, across: 0 }], framed: null, t: 0 };
+        for (const large of [true, false]) {
+            const drawn = drawnFor({ ...view, large });
+            const [first, rover] = ["first hoop", "rover"].map((colour) => drawn.filter((d) => d.colour === colour));
+            expect(first).toHaveLength(1);
+            expect(rover).toHaveLength(1);
+            expect(drawn.filter((d) => d.how === "text")).toHaveLength(0);
+            if (large) {
+                const [x1, y1] = px(6.4008, 6.4008);
+                // Rover is run southwards through the hoop south of the peg.
+                const [xr, yr] = px(12.8016, 9.6012);
+                expect(first?.[0]?.x).toBeCloseTo(x1, 6);
+                expect(first?.[0]?.y).toBeCloseTo(y1, 6);
+                expect(rover?.[0]?.x).toBeCloseTo(xr, 6);
+                expect(rover?.[0]?.y).toBeCloseTo(yr, 6);
+            }
+        }
     });
 
     it("draws the balls where they lie from the aim, and rings where one is brought in", () => {
