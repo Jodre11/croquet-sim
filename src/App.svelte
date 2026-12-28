@@ -5,20 +5,31 @@
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
-    import type { FramedPlay, LawnPoint } from "./lab/frames";
+    import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
-    import { START, isCannon, openWorld, placeFor, targetAt, thirdPlace, type Place } from "./lab/index";
+    import {
+        START,
+        aimedAt,
+        ballsAt,
+        goneRound,
+        isCannon,
+        openWorld,
+        placeFor,
+        targetAt,
+        type Laid,
+        type Place,
+    } from "./lab/index";
     import { changeAim, changeStep, ownShot, playOf, standing, type Aim, type OwnShot, type Stroke } from "./lab/setUp";
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
-    import { croquetGapAt } from "./lab/canonical";
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import CourtMap from "./viewer/CourtMap.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
+    import SceneView from "./viewer/SceneView.svelte";
     import SideOn from "./viewer/SideOn.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
@@ -27,6 +38,7 @@
     import type { SideView } from "./viewer/draw";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
+    import { aimCamera, arrowheadCamera } from "./viewer/scene";
     import { playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import { STAGES, type Large, type Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
@@ -73,7 +85,7 @@
     // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
     const SWEPT_SPLIT = (10 * Math.PI) / 180;
     const nearest = $derived(
-        play.plan.split <= SWEPT_SPLIT ? nearestGripAt(grips, play.type, play.plan, play.power) : null,
+        Math.abs(play.plan.split) <= SWEPT_SPLIT ? nearestGripAt(grips, play.type, play.plan, play.power) : null,
     );
     const planned = $derived.by((): { path: PathSample[] | null; why: string } => {
         try {
@@ -88,22 +100,10 @@
     const rush = $derived(own.aim.rush ?? null);
     const third = $derived(own.aim.third ?? null);
     const goal = $derived(own.aim.goal ?? null);
-    const lies = $derived.by((): LawnPoint[] => {
-        const striker = { along: 0, across: 0 };
-        if (play.type === "single-ball") {
-            return rush === null
-                ? [striker]
-                : [striker, { along: rush.ahead, across: 2 * RADIUS * Math.sin(rush.cut) }];
-        }
-        const { split } = own.aim;
-        const off = 2 * RADIUS + croquetGapAt(split);
-        return [
-            striker,
-            { along: off * Math.cos(split), across: off * Math.sin(split) },
-            ...(third === null ? [] : [thirdPlace(third, split, RADIUS)]),
-        ];
-    });
-    const startBalls = $derived(lies.map(({ along }) => ({ x: along, z: RADIUS })));
+    /** The balls where they lie on the court, and the aim. */
+    const laid = $derived<Laid>({ place, aim: own.aim });
+    const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
+    const notch = $derived(arrowheadCamera(laid));
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -114,8 +114,8 @@
         const [first, final] = [path[0], path[path.length - 1]];
         return first === undefined || final === undefined ? { start: 0, end: 0 } : { start: first.t, end: final.t };
     });
-    /** Before Play, the aim and the set-up show the mallet at the ball, and not yet how the shot comes out. */
-    const waiting = $derived(stage !== "swing" && !playing && t <= frameSpan.start);
+    /** Before the swing, the mallet is shown at the ball, and not yet how the shot comes out. */
+    const waiting = $derived(stage !== "swing");
     /** The furthest ahead (m) a ball, a hoop or the peg is kept on the canvas then. */
     const STANCE_REACH = 0.6;
     const view: SideView = $derived({
@@ -203,12 +203,15 @@
         return target === null ? rest : { ...rest, goal: target.goal };
     }
 
-    function moveTo(next: Place): void {
-        place = next;
+    /** The balls laid, and aimed, as the player has just moved them, with whatever hoop or peg is then ahead. */
+    function lay(next: Laid): void {
+        if (next === laid) {
+            return;
+        }
+        place = next.place;
         placed = true;
         position = null;
-        own = { ...own, aim: aimedFrom(own.aim, next) };
-        replay();
+        standAt(aimedFrom(next.aim, next.place));
     }
 
     /**
@@ -345,7 +348,7 @@
                     onshot={pickShot}
                     onaim={aimAt}
                     onstand={standAt}
-                    onplace={moveTo}
+                    onlay={lay}
                     onstep={(step, value) => {
                         stroke = changeStep(own, stroke, step, value);
                         replay();
@@ -372,63 +375,91 @@
                 </p>
             </aside>
             <section class="stage">
-                <div class="row">
-                    <button
-                        type="button"
-                        data-testid="swap"
-                        onclick={() => (large = large === "court" ? "stroke" : "court")}
-                    >
-                        {large === "court" ? "Show the stroke large" : "Show the court large"}
-                    </button>
-                    {#if large === "court"}
-                        <span class="note">Drag the blue ball to move the shot; press anywhere else to aim there.</span>
-                    {/if}
-                </div>
-                <div class={["canvases", { swapped: large === "court" }]}>
-                    <SideOn {view} />
-                    <CourtMap
-                        {place}
-                        balls={lies}
-                        {framed}
-                        {t}
-                        large={large === "court"}
-                        onplace={moveTo}
-                        onenlarge={() => (large = "court")}
-                    />
-                    {#if large === "stroke" && !waiting}
-                        <TopDown
-                            split={own.aim.split}
-                            departures={framed?.departures ?? null}
+                {#if stage === "aim"}
+                    <p class="note">
+                        {#if notch !== null}
+                            Drag the blue ball round the red one; drag the red one to move them together.
+                        {:else}
+                            Drag a ball to move it.
+                        {/if}
+                        Then aim: press the map where you want to aim, or drag the lawn sideways in the aiming view.
+                    </p>
+                    <div class={["aiming", { pair: notch !== null }]}>
+                        <CourtMap {laid} framed={null} t={0} large onlay={lay} onenlarge={() => undefined} />
+                        <SceneView
+                            name="Down the aim"
+                            {laid}
+                            camera={aimCamera(laid)}
+                            onlay={lay}
+                            onturn={(angle) => lay(aimedAt(laid, place.bearing + angle))}
+                        />
+                        {#if notch !== null}
+                            <SceneView
+                                name="Arrowhead"
+                                {laid}
+                                camera={notch}
+                                onlay={lay}
+                                onturn={(angle) => lay(goneRound(laid, angle))}
+                            />
+                        {/if}
+                    </div>
+                {:else}
+                    <div class="row">
+                        <button
+                            type="button"
+                            data-testid="swap"
+                            onclick={() => (large = large === "court" ? "stroke" : "court")}
+                        >
+                            {large === "court" ? "Show the stroke large" : "Show the court large"}
+                        </button>
+                    </div>
+                    <div class={["canvases", { swapped: large === "court" }]}>
+                        <SideOn {view} />
+                        <CourtMap
+                            {laid}
                             {framed}
                             {t}
-                            {rush}
-                            {third}
-                            {goal}
+                            large={large === "court"}
+                            onlay={lay}
+                            onenlarge={() => (large = "court")}
                         />
-                    {/if}
-                </div>
-                <TimeBar
-                    {t}
-                    start={frameSpan.start}
-                    end={frameSpan.end}
-                    {playing}
-                    {speed}
-                    {slow}
-                    disabled={frameSpan.end <= frameSpan.start}
-                    onseek={(next) => {
-                        t = next;
-                        playing = false;
-                    }}
-                    ontoggle={() => {
-                        if (!playing && t >= frameSpan.end) {
-                            playShot();
-                        } else {
-                            playing = !playing;
-                        }
-                    }}
-                    onspeed={(next) => (speed = next)}
-                    onslow={(next) => (slow = next)}
-                />
+                        {#if large === "stroke" && !waiting}
+                            <TopDown
+                                split={own.aim.split}
+                                departures={framed?.departures ?? null}
+                                {framed}
+                                {t}
+                                {rush}
+                                {third}
+                                {goal}
+                            />
+                        {/if}
+                    </div>
+                {/if}
+                {#if stage === "swing"}
+                    <TimeBar
+                        {t}
+                        start={frameSpan.start}
+                        end={frameSpan.end}
+                        {playing}
+                        {speed}
+                        {slow}
+                        disabled={frameSpan.end <= frameSpan.start}
+                        onseek={(next) => {
+                            t = next;
+                            playing = false;
+                        }}
+                        ontoggle={() => {
+                            if (!playing && t >= frameSpan.end) {
+                                playShot();
+                            } else {
+                                playing = !playing;
+                            }
+                        }}
+                        onspeed={(next) => (speed = next)}
+                        onslow={(next) => (slow = next)}
+                    />
+                {/if}
                 {#if !waiting || (framed?.rejected ?? null) !== null}
                     <Badges
                         outcome={framed === null

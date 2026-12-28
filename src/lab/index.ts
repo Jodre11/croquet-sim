@@ -39,6 +39,19 @@ export {
     type Place,
 } from "./court";
 export {
+    SPLIT_MOST,
+    aimedAt,
+    ballTo,
+    ballsAt,
+    goneRound,
+    guidesOf,
+    liesOf,
+    lineOf,
+    turnOf,
+    type Guide,
+    type Laid,
+} from "./laid";
+export {
     CROWN,
     GOAL_LEAST,
     GOAL_MOST,

@@ -11,6 +11,10 @@
     --third: #1c1c1c;
     --first-hoop: #1f4fa8;
     --rover: #b3261e;
+    --sky: #dfeaf2;
+    --rough: #6f9a5c;
+    --grass: #7fb069;
+    --mown: #8abb74;
     --planned: #7a5cc2;
     --played: #d9822b;
     --flag: #b3261e;
@@ -241,6 +245,59 @@ canvas.court.corner {
     border-radius: 6px;
 }
 
+/* The aim's views: the whole lawn, and beside it the view down the aim over the arrowhead's. */
+.aiming {
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 12fr);
+    gap: 8px;
+}
+
+.aiming.pair canvas.court {
+    grid-row: span 2;
+}
+
+.aiming canvas.court.large {
+    box-sizing: border-box;
+    height: min(80vh, 720px);
+}
+
+.scene {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+}
+
+.scene canvas {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.scene canvas.held {
+    cursor: grabbing;
+}
+
+.scene figcaption {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--panel);
+    font-size: 0.8rem;
+    pointer-events: none;
+}
+
+.aiming.pair .scene canvas {
+    height: calc((min(80vh, 720px) - 8px) / 2);
+}
+
 canvas.lift {
     display: block;
     width: 100%;
@@ -298,6 +355,19 @@ canvas.top-down {
     .canvases canvas.court.large {
         height: auto;
         aspect-ratio: 28.6 / 35;
+    }
+
+    .aiming {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .aiming canvas.court.large {
+        height: 340px;
+    }
+
+    .aiming .scene canvas,
+    .aiming.pair .scene canvas {
+        height: 260px;
     }
 }
 

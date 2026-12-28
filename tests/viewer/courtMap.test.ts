@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURT, EAST_SPAN, START, fromAim, targetAt } from "../../src/lab/index";
+import { COURT, EAST_SPAN, START, ballsAt, fromAim, targetAt, type Laid } from "../../src/lab/index";
 import type { FramedPlay } from "../../src/lab/frames";
 import type { Colours } from "../../src/viewer/draw";
 import {
@@ -14,6 +14,7 @@ import {
 } from "../../src/viewer/courtMap";
 
 const DEG = Math.PI / 180;
+const SINGLE: Laid = { place: START, aim: { type: "single-ball", split: 0 } };
 const FIT = fitCourt(900, 640, true);
 /** The canvas point of the court's (`x`, `y`). */
 const px = (x: number, y: number): [number, number] => [FIT.left + x * FIT.scale, FIT.base - y * FIT.scale];
@@ -91,27 +92,37 @@ describe("the court map", () => {
     });
 
     it("moves the ball where it is dragged, and never off the court", () => {
-        expect(heldAt(FIT, [START], ...px(START.x + 0.2, START.y))).toBe("ball");
+        expect(heldAt(FIT, [[START]], ...px(START.x + 0.2, START.y))).toBe(0);
         // Once it has rolled, where it is too.
-        expect(heldAt(FIT, [START, { x: 20, y: 25 }], ...px(20, 25.1))).toBe("ball");
-        const moved = dragged(FIT, START, "ball", ...px(3, 20));
+        expect(heldAt(FIT, [[START], [{ x: 20, y: 25 }]], ...px(20, 25.1))).toBe(0);
+        const moved = dragged(FIT, SINGLE, 0, ...px(3, 20)).place;
         expect(moved.x).toBeCloseTo(3, 9);
         expect(moved.y).toBeCloseTo(20, 9);
         expect(moved.bearing).toBe(START.bearing);
-        expect(dragged(FIT, START, "ball", -500, 300).x).toBe(EAST_SPAN.least);
+        expect(dragged(FIT, SINGLE, 0, -500, 300).place.x).toBe(EAST_SPAN.least);
+    });
+
+    it("takes hold of the nearer of two balls that touch", () => {
+        const lies = [
+            { x: 10, y: 10 },
+            { x: 10.09, y: 10 },
+        ];
+        const [x, y] = px(10, 10);
+        expect(heldAt(FIT, [lies], x - 2, y)).toBe(0);
+        expect(heldAt(FIT, [lies], x + 7, y)).toBe(1);
     });
 
     it("aims where it is pressed, and dead centre at a hoop pressed near", () => {
         const [x, y] = px(START.x + 5, START.y + 5);
-        expect(heldAt(FIT, [START], x, y)).toBe("aim");
-        expect(dragged(FIT, START, "aim", x, y).bearing).toBeCloseTo(45 * DEG, 9);
-        expect(dragged(FIT, START, "aim", ...px(START.x - 5, START.y)).bearing).toBeCloseTo(270 * DEG, 9);
+        expect(heldAt(FIT, [[START]], x, y)).toBe("aim");
+        expect(dragged(FIT, SINGLE, "aim", x, y).place.bearing).toBeCloseTo(45 * DEG, 9);
+        expect(dragged(FIT, SINGLE, "aim", ...px(START.x - 5, START.y)).place.bearing).toBeCloseTo(270 * DEG, 9);
         const [hx, hy] = px(12.8016, 9.6012);
-        const at = dragged(FIT, START, "aim", hx + 5, hy - 4);
+        const at = dragged(FIT, SINGLE, "aim", hx + 5, hy - 4).place;
         expect(targetAt(at)?.id).toBe("5");
         expect(targetAt(at)?.goal.across).toBeCloseTo(0, 9);
         // Pressed on the ball itself, the aim stays.
-        expect(dragged(FIT, START, "aim", ...px(START.x, START.y))).toBe(START);
+        expect(dragged(FIT, SINGLE, "aim", ...px(START.x, START.y))).toBe(SINGLE);
     });
 
     it("says the aim as a compass bearing", () => {
@@ -148,7 +159,7 @@ describe("the court map", () => {
     });
 
     it("marks hoop 1 blue and rover red, and writes nothing on the court", () => {
-        const view = { place: START, balls: [{ along: 0, across: 0 }], framed: null, t: 0 };
+        const view = { laid: SINGLE, framed: null, t: 0 };
         for (const large of [true, false]) {
             const drawn = drawnFor({ ...view, large });
             const [first, rover] = ["first hoop", "rover"].map((colour) => drawn.filter((d) => d.colour === colour));
@@ -169,26 +180,24 @@ describe("the court map", () => {
 
     it("draws the balls where they lie from the aim, and rings where one is brought in", () => {
         const place = { x: 20, y: 10, bearing: 90 * DEG };
-        const balls = [
-            { along: 0, across: 0 },
-            { along: 3, across: 1 },
-        ];
-        const before = circles({ place, balls, framed: null, t: 0, large: true });
+        const cut = 30 * DEG;
+        const laid: Laid = { place, aim: { type: "single-ball", split: 0, rush: { ahead: 3, cut } } };
+        const before = circles({ laid, framed: null, t: 0, large: true });
         const red = before.find((b) => b.colour === "red");
         // Aimed east, left is north.
-        const [x, y] = px(23, 11);
+        const [x, y] = px(23, 10 + COURT.ball.radius);
         expect(red?.x).toBeCloseTo(x, 6);
         expect(red?.y).toBeCloseTo(y, 6);
         const off = fromAim(place, { x: 26.6, y: 10 });
         const framed = {
             frames: [
-                { t: 0, lawn: balls },
-                { t: 2, lawn: [off, balls[1]] },
+                { t: 0, lawn: ballsAt(laid.aim) },
+                { t: 2, lawn: [off, ballsAt(laid.aim)[1]] },
             ],
             finish: 2,
             court: [{ deeds: [], left: null, placed: { x: 24, y: 10 } }, null],
         } as unknown as FramedPlay;
-        const rings = (t: number) => circles({ place, balls, framed, t, large: false }).filter((b) => b.how === "ring");
+        const rings = (t: number) => circles({ laid, framed, t, large: false }).filter((b) => b.how === "ring");
         expect(rings(1)).toHaveLength(0);
         expect(rings(2)).toHaveLength(1);
         expect(rings(2)[0]?.colour).toBe("blue");

@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import { COURT, type CourtPoint } from "../../src/lab/court";
+import { SPLIT_MOST, aimedAt, ballTo, goneRound, guidesOf, liesOf, lineOf, type Laid } from "../../src/lab/laid";
+import { CUT_MOST, RUSH_LEAST } from "../../src/lab/rush";
+import { BOMBARD_LEAST, NEAR_LEAST, TOUCHING, nearGap, type ThirdBall } from "../../src/lab/third";
+
+const DEG = Math.PI / 180;
+const R = COURT.ball.radius;
+/** Balls "touching" in play lie up to 0.8 mm apart, by the split (croquetGapAt). */
+const TOUCH = 1e-3;
+const place = { x: 9, y: 12, bearing: 20 * DEG };
+
+const PAIR: Laid = { place, aim: { type: "drive", split: 15 * DEG } };
+const withThird = (third: ThirdBall): Laid => ({ place, aim: { ...PAIR.aim, third } });
+const CANNON = withThird({ apart: TOUCHING, turn: -90 * DEG });
+const BOMBARD = withThird({ apart: 3, turn: 10 * DEG });
+const RUSH: Laid = { place, aim: { type: "single-ball", split: 0, rush: { ahead: 2, cut: 30 * DEG } } };
+const SINGLE: Laid = { place, aim: { type: "single-ball", split: 0 } };
+
+const apart = (a: CourtPoint | undefined, b: CourtPoint | undefined): number =>
+    a === undefined || b === undefined ? NaN : Math.hypot(a.x - b.x, a.y - b.y);
+/** How far each ball but the striker's moved from `a` to `b`. */
+const moved = (a: Laid, b: Laid): number[] =>
+    liesOf(a)
+        .slice(1)
+        .map((lie, i) => apart(lie, liesOf(b)[i + 1]));
+
+/** The user, 2026-12-28: the striker's ball goes round the croqueted, which stays, and the aim comes last. */
+describe("laying a stroke's balls", () => {
+    it("moves no ball while the aim turns", () => {
+        for (const laid of [PAIR, CANNON, BOMBARD, RUSH, SINGLE]) {
+            for (const by of [-4, 4]) {
+                const aimed = aimedAt(laid, (20 + by) * DEG);
+                expect(aimed.place.x).toBe(9);
+                expect(aimed.place.y).toBe(12);
+                expect(Math.max(0, ...moved(laid, aimed))).toBeLessThan(TOUCH);
+            }
+        }
+        expect(aimedAt(SINGLE, 300 * DEG).place.bearing).toBeCloseTo(300 * DEG, 9);
+        expect(aimedAt(PAIR, 60 * DEG).place.bearing).toBeCloseTo(60 * DEG, 9);
+    });
+
+    it("stops the aim where it would no longer move the ball played at", () => {
+        const line = lineOf(PAIR);
+        expect(line).toBeCloseTo(5 * DEG, 9);
+        for (const side of [1, -1]) {
+            const pair = aimedAt(PAIR, line + side * 120 * DEG);
+            expect(pair.aim.split).toBeCloseTo(side * SPLIT_MOST, 9);
+            expect(pair.place.bearing).toBeCloseTo((line + side * SPLIT_MOST + 2 * Math.PI) % (2 * Math.PI), 9);
+            expect(aimedAt(RUSH, (20 + side * 120) * DEG).aim.rush?.cut).toBeCloseTo(side * CUT_MOST, 9);
+        }
+    });
+
+    it("takes the striker's ball round the croqueted, touching it, and its aim with it", () => {
+        const [, fixed] = liesOf(PAIR) as [CourtPoint, CourtPoint];
+        for (const [x, y, line] of [
+            [-1, 0, 90],
+            [0, -3, 0],
+            [2, 0, 270],
+            [0, 1, 180],
+        ] as const) {
+            const round = ballTo(PAIR, 0, { x: fixed.x + x, y: fixed.y + y });
+            expect(Math.cos(lineOf(round) - line * DEG)).toBeCloseTo(1, 9);
+            expect(moved(PAIR, round)[0]).toBeLessThan(1e-9);
+            expect(apart(round.place, fixed)).toBeGreaterThanOrEqual(2 * R);
+            expect(apart(round.place, fixed)).toBeLessThan(2 * R + TOUCH);
+            expect(round.aim.split).toBe(PAIR.aim.split);
+        }
+    });
+
+    it("leaves a third ball where it lies, and stops the striker's ball short of it", () => {
+        for (const laid of [CANNON, BOMBARD]) {
+            expect(Math.max(...moved(laid, goneRound(laid, 20 * DEG)))).toBeLessThan(1e-9);
+        }
+        const stopped = goneRound(CANNON, -60 * DEG);
+        expect(Math.max(...moved(CANNON, stopped))).toBeLessThan(1e-9);
+        expect(nearGap(stopped.aim.third as ThirdBall, stopped.aim.split, R)).toBeGreaterThan(0);
+        expect(lineOf(stopped)).not.toBeCloseTo(lineOf(goneRound(PAIR, -60 * DEG)), 3);
+    });
+
+    it("keeps a cannon's third ball clear of the striker's however wide the aim", () => {
+        const nearest = goneRound(CANNON, -60 * DEG);
+        for (const split of [-89, -45, 0, 45, 89]) {
+            const { third, split: wide } = aimedAt(nearest, lineOf(nearest) + split * DEG).aim;
+            expect(wide).toBeCloseTo(split * DEG, 9);
+            expect(nearGap(third as ThirdBall, wide, R)).toBeGreaterThan(NEAR_LEAST - 1e-9);
+        }
+    });
+
+    it("moves the pair, and a cannon's third, by the croqueted ball, and leaves a ball to bombard", () => {
+        const by = { x: 1.5, y: -2 };
+        for (const laid of [PAIR, CANNON, BOMBARD]) {
+            const [, other] = liesOf(laid) as [CourtPoint, CourtPoint];
+            const next = ballTo(laid, 1, { x: other.x + by.x, y: other.y + by.y });
+            expect(apart(next.place, { x: 10.5, y: 10 })).toBeLessThan(1e-9);
+            expect(next.place.bearing).toBe(place.bearing);
+            const steps = moved(laid, next);
+            expect(steps[0]).toBeCloseTo(2.5, 9);
+            if (laid === CANNON) {
+                expect(steps[1]).toBeCloseTo(2.5, 9);
+            }
+            if (laid === BOMBARD) {
+                expect(steps[1]).toBeLessThan(1e-9);
+            }
+        }
+    });
+
+    it("moves a third ball alone, touching still in a cannon, clear of the croqueted for a bombard", () => {
+        const [, other, third] = liesOf(BOMBARD) as [CourtPoint, CourtPoint, CourtPoint];
+        const to = { x: third.x + 0.4, y: third.y + 1 };
+        const bombard = ballTo(BOMBARD, 2, to);
+        expect(apart(liesOf(bombard)[2], to)).toBeLessThan(1e-9);
+        expect(bombard.place).toBe(BOMBARD.place);
+        expect(ballTo(BOMBARD, 2, other).aim.third?.apart).toBe(BOMBARD_LEAST);
+        const cannon = ballTo(CANNON, 2, { x: other.x - 1, y: other.y });
+        expect(cannon.aim.third?.apart).toBe(TOUCHING);
+        expect(cannon.aim.third?.turn).toBeCloseTo(95 * DEG, 9);
+    });
+
+    it("moves either ball of a rush alone, still aimed at the same side of it", () => {
+        const [, other] = liesOf(RUSH) as [CourtPoint, CourtPoint];
+        const from = ballTo(RUSH, 0, { x: 7, y: 11 });
+        expect(moved(RUSH, from)[0]).toBeLessThan(1e-9);
+        expect(from.place).toMatchObject({ x: 7, y: 11 });
+        expect(from.aim.rush?.cut).toBeCloseTo(30 * DEG, 9);
+        const to = { x: other.x - 3, y: other.y + 1 };
+        const at = ballTo(RUSH, 1, to);
+        expect(apart(liesOf(at)[1], to)).toBeLessThan(1e-9);
+        expect(at.place).toMatchObject({ x: 9, y: 12 });
+        // Nearer than a rush is played from, it goes no further.
+        expect(ballTo(RUSH, 1, { x: 9, y: 12 + RUSH_LEAST / 2 })).toBe(RUSH);
+    });
+
+    it("keeps the striker's ball on the court", () => {
+        const edge: Laid = { place: { x: 5, y: 0.06, bearing: 90 * DEG }, aim: { type: "drive", split: 0 } };
+        expect(goneRound(edge, -90 * DEG)).toBe(edge);
+        expect(ballTo(SINGLE, 0, { x: -3, y: 50 }).place.x).toBeGreaterThan(0);
+        expect(ballTo(SINGLE, 0, { x: -3, y: 50 }).place.y).toBeLessThan(COURT.lawn.length);
+    });
+
+    it("guides the eye down the aim, through the balls' centres, and where the notch points", () => {
+        const of = (laid: Laid): unknown[] => guidesOf(laid).map((g) => [g.of, Math.round(g.bearing / DEG)]);
+        expect(of(SINGLE)).toEqual([["aim", 20]]);
+        expect(of(RUSH)).toEqual([
+            ["aim", 20],
+            [1, 350],
+        ]);
+        expect(of(PAIR)).toEqual([
+            ["aim", 20],
+            [1, 5],
+            ["notch", 95],
+        ]);
+        // Aimed to the other side of the croqueted ball, the notch is the other one.
+        expect(of(aimedAt(PAIR, 350 * DEG))).toEqual([
+            ["aim", 350],
+            [1, 5],
+            ["notch", 275],
+        ]);
+        expect(of(CANNON)).toHaveLength(4);
+        expect(of(BOMBARD)).toHaveLength(3);
+    });
+});

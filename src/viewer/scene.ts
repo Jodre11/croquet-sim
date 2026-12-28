@@ -1,0 +1,262 @@
+/**
+ * The court in three dimensions (three stages design §3): a player's view of the balls where they lie, the hoops, the
+ * peg and the guides along the lawn, with no mallet in it. x is east, y north and z up (m), as the court's.
+ */
+import { COURT, CROWN, guidesOf, liesOf, turnOf, type CourtPoint, type Guide, type Laid } from "../lab/index";
+import { FIRST_HOOP, GRASP, ROVER, guideColour, toBoundary, type Held } from "./courtMap";
+import { PEG_HEIGHT, type Colours } from "./draw";
+
+const { width: EAST, length: NORTH } = COURT.lawn;
+const RADIUS = COURT.ball.radius;
+
+interface Point extends CourtPoint {
+    readonly z: number;
+}
+
+/** Where a view is seen from: `back` from `at` and `up` off the lawn (m), looking along `bearing` (rad) and down. */
+export interface Camera {
+    readonly at: CourtPoint;
+    readonly bearing: number;
+    readonly back: number;
+    readonly up: number;
+}
+
+/** How far every view looks down (rad), and its focal length in canvas heights. */
+const PITCH = (15 * Math.PI) / 180;
+const FOCAL = 1.1;
+
+const wayOf = (bearing: number): CourtPoint => ({ x: Math.sin(bearing), y: Math.cos(bearing) });
+
+/** From behind the striker's ball, down the aim. */
+export const aimCamera = ({ place }: Laid): Camera => ({
+    at: { x: place.x, y: place.y },
+    bearing: place.bearing,
+    back: 1,
+    up: 0.6,
+});
+
+/**
+ * Square across the line between a croquet stroke's two balls, towards the side the aim is: the balls side by side, the
+ * notch between them an arrowhead pointing away up the view. Null for a stroke with no touching balls.
+ */
+export function arrowheadCamera(laid: Laid): Camera | null {
+    const notch = guidesOf(laid).find((g) => g.of === "notch");
+    return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.42, up: 0.26 };
+}
+
+/** The view a share `u` of the way from `a` to `b`, turning the shorter way. */
+export function between(a: Camera, b: Camera, u: number): Camera {
+    const part = (from: number, to: number): number => from + u * (to - from);
+    return {
+        at: { x: part(a.at.x, b.at.x), y: part(a.at.y, b.at.y) },
+        bearing: a.bearing + u * turnOf(b.bearing - a.bearing),
+        back: part(a.back, b.back),
+        up: part(a.up, b.up),
+    };
+}
+
+/** How far (rad) a view turns as the lawn in it is dragged `dx` (px) across a canvas of `height`. */
+export const turnBy = (dx: number, height: number): number => -dx / (FOCAL * height);
+
+function eyeOf({ at, bearing, back, up }: Camera): Point {
+    const way = wayOf(bearing);
+    return { x: at.x - back * way.x, y: at.y - back * way.y, z: up };
+}
+
+/** `p` seen from `camera` (m): to the right, down, and how far on. */
+function seen(camera: Camera, p: Point): Point {
+    const eye = eyeOf(camera);
+    const way = wayOf(camera.bearing);
+    const [dx, dy, dz] = [p.x - eye.x, p.y - eye.y, p.z - eye.z];
+    const on = dx * way.x + dy * way.y;
+    return {
+        x: dx * way.y - dy * way.x,
+        y: -dz * Math.cos(PITCH) - on * Math.sin(PITCH),
+        z: on * Math.cos(PITCH) - dz * Math.sin(PITCH),
+    };
+}
+
+/** The nearest (m) to the eye that anything is drawn. */
+const NEAR = 0.05;
+
+const onCanvas = (width: number, height: number, s: Point): [number, number] => [
+    width / 2 + (FOCAL * height * s.x) / s.z,
+    height / 2 + (FOCAL * height * s.y) / s.z,
+];
+
+/** Where on a canvas of `width` by `height` `p` is seen from `camera`; null where it is behind the eye. */
+export function project(camera: Camera, width: number, height: number, p: Point): [number, number] | null {
+    const s = seen(camera, p);
+    return s.z < NEAR ? null : onCanvas(width, height, s);
+}
+
+/** Where the middle of a ball lying at `lie` is seen. */
+export const ballSeen = (camera: Camera, width: number, height: number, lie: CourtPoint): [number, number] | null =>
+    project(camera, width, height, { ...lie, z: RADIUS });
+
+/** Where a ball whose middle is seen at (`x`, `y`) lies; null where that is above the lawn. */
+export function ballAt(camera: Camera, width: number, height: number, x: number, y: number): CourtPoint | null {
+    const eye = eyeOf(camera);
+    const way = wayOf(camera.bearing);
+    const [right, down] = [(x - width / 2) / (FOCAL * height), (y - height / 2) / (FOCAL * height)];
+    const falls = Math.sin(PITCH) + down * Math.cos(PITCH);
+    if (falls < 1e-3) {
+        return null;
+    }
+    const far = (eye.z - RADIUS) / falls;
+    const on = far * (Math.cos(PITCH) - down * Math.sin(PITCH));
+    return { x: eye.x + on * way.x + far * right * way.y, y: eye.y + on * way.y - far * right * way.x };
+}
+
+/** What a press at (`x`, `y`) holds: the ball seen there, the nearest to the press, or else the aim. */
+export function heldIn(camera: Camera, width: number, height: number, laid: Laid, x: number, y: number): Held {
+    const near = liesOf(laid)
+        .flatMap((lie, i) => {
+            const at = ballSeen(camera, width, height, lie);
+            if (at === null) {
+                return [];
+            }
+            const size = (FOCAL * height * RADIUS) / seen(camera, { ...lie, z: RADIUS }).z;
+            const off = Math.hypot(x - at[0], y - at[1]);
+            return off <= Math.max(GRASP, size) ? [{ i, off }] : [];
+        })
+        .sort((a, b) => a.off - b.off)[0];
+    return near?.i ?? "aim";
+}
+
+/** `points`, as seen, cut off where they come nearer than NEAR: a polygon, or a line where `open`. */
+function cut(points: readonly Point[], open: boolean): Point[] {
+    return points.flatMap((b, i) => {
+        const a = points[i === 0 ? points.length - 1 : i - 1] as Point;
+        const crosses = a.z < NEAR !== b.z < NEAR && !(open && i === 0);
+        const u = (NEAR - a.z) / (b.z - a.z);
+        const at = { x: a.x + u * (b.x - a.x), y: a.y + u * (b.y - a.y), z: NEAR };
+        return [...(crosses ? [at] : []), ...(b.z < NEAR ? [] : [b])];
+    });
+}
+
+/** The mown stripes' width, how long a dash along the lawn is, with as long a gap, and how wide (m). */
+const STRIPE = 1.8288;
+const DASH = 0.15;
+const CHALK = 0.008;
+
+/** The grass a view shows beyond the boundary (m): as far as the horizon, to the eye. */
+const BEYOND = 200;
+
+/** `laid` seen from `camera`, on a canvas of `width` by `height`. */
+export function drawScene(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    camera: Camera,
+    laid: Laid,
+    c: Colours,
+): void {
+    const trace = (points: readonly Point[], open: boolean): void => {
+        ctx.beginPath();
+        const shown = points.map((p) => seen(camera, p));
+        cut(shown, open).forEach((s, i) => {
+            const at = onCanvas(width, height, s);
+            if (i === 0) {
+                ctx.moveTo(...at);
+            } else {
+                ctx.lineTo(...at);
+            }
+        });
+    };
+    const line = (a: Point, b: Point): void => {
+        trace([a, b], true);
+        ctx.stroke();
+    };
+    const corners = (w: number, s: number, e: number, n: number): Point[] => [
+        { x: w, y: s, z: 0 },
+        { x: e, y: s, z: 0 },
+        { x: e, y: n, z: 0 },
+        { x: w, y: n, z: 0 },
+    ];
+    /** The width (px) of a thing `wide` (m) at `p`, never too thin to see. */
+    const wideAt = (p: Point, wide: number, least: number): number =>
+        Math.max(least, (FOCAL * height * wide) / Math.max(NEAR, seen(camera, p).z));
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = c.sky;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = c.rough;
+    trace(corners(-BEYOND, -BEYOND, EAST + BEYOND, NORTH + BEYOND), false);
+    ctx.fill();
+    for (let x = 0, i = 0; x < EAST; x += STRIPE, i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? c.grass : c.mown;
+        trace(corners(x, 0, Math.min(EAST, x + STRIPE), NORTH), false);
+        ctx.fill();
+    }
+    ctx.strokeStyle = c.panel;
+    ctx.lineWidth = 2;
+    const edge = corners(0, 0, EAST, NORTH);
+    edge.forEach((p, i) => line(p, edge[(i + 1) % edge.length] as Point));
+
+    /** `guide` in dashes along the lawn to the boundary. */
+    const dashes = (guide: Guide): void => {
+        const way = wayOf(guide.bearing);
+        const end = toBoundary({ ...guide.from, bearing: guide.bearing });
+        const at = (m: number): Point => ({ x: guide.from.x + m * way.x, y: guide.from.y + m * way.y, z: 0 });
+        ctx.strokeStyle = guideColour(guide, c, c.panel);
+        for (let m = 0; m < end; m += 2 * DASH) {
+            ctx.lineWidth = wideAt(at(m), CHALK, 1);
+            line(at(m), at(Math.min(end, m + DASH)));
+        }
+    };
+    guidesOf(laid).forEach(dashes);
+
+    const ball = (lie: CourtPoint, colour: string): void => {
+        const at = ballSeen(camera, width, height, lie);
+        const under = project(camera, width, height, { ...lie, z: 0 });
+        if (at === null || under === null) {
+            return;
+        }
+        const r = wideAt({ ...lie, z: RADIUS }, RADIUS, 2);
+        const disc = (x: number, y: number, wide: number, high: number, fill: string, alpha: number): void => {
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = fill;
+            ctx.beginPath();
+            ctx.ellipse(x, y, wide, high, 0, 0, 2 * Math.PI);
+            ctx.fill();
+        };
+        disc(...under, 1.1 * r, 0.5 * r, c.ink, 0.3);
+        disc(...at, r, r, colour, 1);
+        // The light on it, from above and to the left.
+        disc(at[0] - 0.35 * r, at[1] - 0.4 * r, 0.3 * r, 0.3 * r, c.panel, 0.35);
+        ctx.globalAlpha = 1;
+    };
+    const hoops = COURT.hoops.map(({ id, centre, normal, innerWidth, uprightRadius }) => ({
+        at: centre,
+        draw: () => {
+            const half = innerWidth / 2 + uprightRadius;
+            const post = (side: number, z: number): Point => ({
+                x: centre.x - side * half * normal.y,
+                y: centre.y + side * half * normal.x,
+                z,
+            });
+            ctx.lineWidth = wideAt({ ...centre, z: CROWN }, 2 * uprightRadius, 2);
+            ctx.strokeStyle = c.panel;
+            line(post(-1, 0), post(-1, CROWN));
+            line(post(1, 0), post(1, CROWN));
+            ctx.strokeStyle = id === FIRST_HOOP ? c.firstHoop : id === ROVER ? c.rover : c.panel;
+            line(post(-1, CROWN), post(1, CROWN));
+        },
+    }));
+    const { peg } = COURT;
+    const pegged = {
+        at: peg.centre,
+        draw: () => {
+            const foot = { ...peg.centre, z: 0 };
+            ctx.strokeStyle = c.panel;
+            ctx.lineWidth = wideAt(foot, 2 * peg.radius, 2);
+            line(foot, { ...foot, z: PEG_HEIGHT });
+        },
+    };
+    const colours = [c.striker, c.croqueted, c.third];
+    const balls = liesOf(laid).map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink) }));
+    // The furthest first.
+    const far = ({ at }: { readonly at: CourtPoint }): number => seen(camera, { ...at, z: 0 }).z;
+    [...hoops, pegged, ...balls].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
+}

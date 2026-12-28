@@ -11,6 +11,12 @@
 - In the simulator the lawn may be laid out freely, and that belongs to the aim.
 - The shot is chosen in the set-up, and the choices depend on how the aim has laid out the lawn.
 - Nothing plays until Play is pressed.
+- A fourth stage, the shot animated, is to come last.
+- The mallet comes in with the set-up: the aim shows none.
+- In a croquet stroke the croqueted ball stays where it lies and the striker's ball goes round it, always touching it.
+  Only then does the player aim, from the striker's ball, anywhere that still moves the croqueted ball.
+- As far as possible the balls and the aim are moved by dragging in the views, not by sliders.
+- The simulator shows guidelines on every view. In a later game a player's ability decides how far along them they see.
 
 ## 2. The stages
 
@@ -35,6 +41,28 @@ Changing to balls the shot cannot be played with takes their usual shot.
 
 ## 3. The views
 
-To be described by the user. Until then: the aim has the court large; the set-up has the mallet at the ball, side on; the
-swing has the whole stroke, side on. The other view stays in the corner, and a button swaps them. How the shot comes out
-is told in the swing, or once it is played.
+**The aim** has the whole lawn from above and, beside it, one or two views in three dimensions:
+
+- down the aim, from behind the striker's ball, turning with the aim: the only one for a single ball;
+- the arrowhead, in a croquet stroke: square across the line between the two balls, on the side the aim is, so that the
+  notch between them points up the view. It turns as the striker's ball goes round.
+
+What is dragged, in any of them (`src/lab/laid.ts`):
+
+| Dragged            | Moves                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| striker's ball     | round the croqueted ball, its aim with it, so that it starts straight through both; or freely |
+| croqueted ball     | the pair, and a cannon's third ball                                                          |
+| any other ball     | alone                                                                                        |
+| the lawn, sideways | the aim, or in the arrowhead view the striker's ball round the croqueted                      |
+| the map, elsewhere | the aim, to the point pressed                                                                |
+
+The aim stops at a split of 89°, to either side, and for a rush at a cut of 75°. A view keeps still while a ball in it is
+dragged, and then turns to its new place. The sliders are kept, folded away, for exact figures and for the keyboard.
+
+The guidelines are the aim, the line through the centres of the balls that meet, and where the notch points. They are
+lines of the set-up, as a player reads it on the lawn, and not of the play: the balls leave closer to the aim than these.
+
+**The set-up and the swing** are to be described by the user. Until then the set-up has the mallet at the ball, side on,
+and the swing the whole stroke, side on, with the court in the corner and a button to swap them. The time bar and how the
+shot comes out are in the swing until the fourth stage has them.

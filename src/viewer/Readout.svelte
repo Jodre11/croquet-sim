@@ -146,7 +146,7 @@
     <dt>Ratio</dt>
     <dd>
         {fmt(read?.ratio, 2)}
-        {read !== null && Number.isFinite(read.ratio) && split <= NAMED_SPLIT && third === null
+        {read !== null && Number.isFinite(read.ratio) && Math.abs(split) <= NAMED_SPLIT && third === null
             ? `(${labelOf(read.ratio)})`
             : ""}
     </dd>

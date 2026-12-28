@@ -2,8 +2,21 @@
  * The court from above, north up (docs/superpowers/specs/2026-12-27-court-map-design.md): its boundary, yard-line, hoops
  * and peg, the stroke's balls where they lie and their paths, and where the striker's ball is aimed.
  */
-import type { FramedPlay, LawnPoint } from "../lab/frames";
-import { COURT, YARD, bearingOf, keptOn, onCourt, type CourtPoint, type Place } from "../lab/index";
+import type { FramedPlay } from "../lab/frames";
+import {
+    COURT,
+    YARD,
+    aimedAt,
+    ballTo,
+    ballsAt,
+    bearingOf,
+    guidesOf,
+    onCourt,
+    type CourtPoint,
+    type Guide,
+    type Laid,
+    type Place,
+} from "../lab/index";
 import { frameAt, type Colours } from "./draw";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
@@ -17,8 +30,8 @@ const BALL_LEAST = 4;
 const HOOP_LEAST = 9;
 
 /** The hoops drawn in a colour of their own, by id: the first, and the one run last of all, as rover. */
-const FIRST_HOOP = "1";
-const ROVER = "5";
+export const FIRST_HOOP = "1";
+export const ROVER = "5";
 
 /** How the court lies on a canvas: `scale` pixels a metre, its south-west corner at (`left`, `base`). */
 export interface Fit {
@@ -48,29 +61,41 @@ export const fromCanvas = (fit: Fit, x: number, y: number): CourtPoint => ({
     y: (fit.base - y) / fit.scale,
 });
 
-/** What a press on the map takes hold of: the striker's ball, or, anywhere else, the aim. */
-export type Held = "ball" | "aim";
+/** What a press on a view takes hold of: a ball, by its place among them, or, anywhere else, the aim. */
+export type Held = number | "aim";
 
-/** How near (px) the striker's ball a press takes hold of it: a fingertip. */
-const GRASP = 16;
+/** How near (px) a ball a press takes hold of it: a fingertip. */
+export const GRASP = 16;
 
-/** What a press at (`x`, `y`) holds, the striker's ball to be had at any of `balls`: where it starts and where it is. */
-export function heldAt(fit: Fit, balls: readonly CourtPoint[], x: number, y: number): Held {
-    const near = balls.map((ball) => toCanvas(fit, ball)).some(([bx, by]) => Math.hypot(x - bx, y - by) <= GRASP);
-    return near ? "ball" : "aim";
+/** The size (px) a ball is drawn at. */
+const sizeOf = (fit: Fit): number => Math.max(BALL_LEAST, RADIUS * fit.scale);
+
+/** What a press at (`x`, `y`) holds: the nearest ball, to be had in any of `sets`, as where it starts and where it is. */
+export function heldAt(fit: Fit, sets: readonly (readonly CourtPoint[])[], x: number, y: number): Held {
+    const near = sets
+        .flatMap((lies) =>
+            spread(
+                lies.map((p) => toCanvas(fit, p)),
+                sizeOf(fit),
+            ).map(([bx, by], i) => ({ i, off: Math.hypot(x - bx, y - by) })),
+        )
+        .filter(({ off }) => off <= GRASP)
+        .sort((a, b) => a.off - b.off)[0];
+    return near?.i ?? "aim";
 }
 
 /** How near (px) a hoop's or the peg's middle an aim is taken to be at it: closer than a hand can point. */
 const SNAP = 10;
 
 /**
- * `place` once what is `held` is dragged to (`x`, `y`) on the canvas: the ball moved there, or aimed there, or at the
+ * `laid` once what is `held` is dragged to (`x`, `y`) on the canvas: the ball moved there, or aimed there, or at the
  * middle of a hoop or the peg close by.
  */
-export function dragged(fit: Fit, place: Place, held: Held, x: number, y: number): Place {
+export function dragged(fit: Fit, laid: Laid, held: Held, x: number, y: number): Laid {
+    const { place } = laid;
     const to = fromCanvas(fit, x, y);
-    if (held === "ball") {
-        return keptOn({ ...to, bearing: place.bearing });
+    if (held !== "aim") {
+        return ballTo(laid, held, to);
     }
     const near = [...COURT.hoops, COURT.peg]
         .map(({ centre }) => ({ centre, off: Math.hypot(centre.x - to.x, centre.y - to.y) * fit.scale }))
@@ -79,7 +104,7 @@ export function dragged(fit: Fit, place: Place, held: Held, x: number, y: number
     const target = near?.centre ?? to;
     const [east, north] = [target.x - place.x, target.y - place.y];
     // On the ball itself there is no direction to aim in.
-    return Math.hypot(east, north) < RADIUS ? place : { ...place, bearing: bearingOf(Math.atan2(east, north)) };
+    return Math.hypot(east, north) < RADIUS ? laid : aimedAt(laid, bearingOf(Math.atan2(east, north)));
 }
 
 /**
@@ -106,9 +131,7 @@ export function spread(points: readonly (readonly [number, number])[], radius: n
 
 /** What the map shows. */
 export interface CourtView {
-    readonly place: Place;
-    /** The balls in their set-up as the aim sees them, the striker's first. */
-    readonly balls: readonly LawnPoint[];
+    readonly laid: Laid;
     /** The Run's play and the play time (s) shown; null before a Run. */
     readonly framed: FramedPlay | null;
     readonly t: number;
@@ -116,8 +139,12 @@ export interface CourtView {
     readonly large: boolean;
 }
 
-/** How far (m) the aim's line runs from `place` to the boundary. */
-function toBoundary(place: Place): number {
+/** What a guide is drawn in: its ball's colour, or the notch's own. */
+export const guideColour = (guide: Guide, c: Colours, notch: string): string =>
+    guide.of === "aim" ? c.striker : guide.of === "notch" ? notch : guide.of === 1 ? c.croqueted : c.third;
+
+/** How far (m) a line runs from `place` along its bearing to the boundary. */
+export function toBoundary(place: Place): number {
     const [east, north] = [Math.sin(place.bearing), Math.cos(place.bearing)];
     const along = (from: number, most: number, way: number): number =>
         way > 1e-12 ? (most - from) / way : way < -1e-12 ? -from / way : Infinity;
@@ -132,7 +159,8 @@ export function drawCourt(
     view: CourtView,
     c: Colours,
 ): void {
-    const { place, framed, t, large } = view;
+    const { laid, framed, t, large } = view;
+    const { place } = laid;
     const fit = fitCourt(width, height, large);
     const at = (p: CourtPoint): [number, number] => toCanvas(fit, p);
     const line = (...points: readonly CourtPoint[]): void => {
@@ -155,11 +183,14 @@ export function drawCourt(
     ctx.setLineDash([2, 4]);
     box(YARD);
 
-    // The aim, to the boundary.
-    ctx.strokeStyle = c.striker;
+    // The guides, each to the boundary.
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
-    line(place, onCourt(place, { along: toBoundary(place), across: 0 }));
+    for (const guide of guidesOf(laid)) {
+        const from = { ...guide.from, bearing: guide.bearing };
+        ctx.strokeStyle = guideColour(guide, c, c.muted);
+        line(from, onCourt(from, { along: toBoundary(from), across: 0 }));
+    }
     ctx.setLineDash([]);
 
     ctx.fillStyle = c.ink;
@@ -180,11 +211,11 @@ export function drawCourt(
     ctx.fill();
 
     const colours = [c.striker, c.croqueted, c.third];
-    const radius = Math.max(BALL_LEAST, RADIUS * fit.scale);
+    const radius = sizeOf(fit);
     const frames = framed?.frames ?? [];
     const now = frameAt(frames, t);
     const shown = frames.filter((f) => f.t <= t);
-    const lies = now?.lawn ?? view.balls;
+    const lies = now?.lawn ?? ballsAt(laid.aim);
     const balls = spread(
         lies.map((p) => at(onCourt(place, p))),
         radius,

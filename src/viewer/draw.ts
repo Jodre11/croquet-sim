@@ -18,7 +18,7 @@ import type { PathSample } from "./plannedPath";
 const RADIUS = openWorld(10).ball.radius;
 
 /** The peg's height (m) above the lawn, 18 inches: only drawn. */
-const PEG_HEIGHT = 0.4572;
+export const PEG_HEIGHT = 0.4572;
 
 /** The page's colours (CSS variables, spec §3.4). */
 export interface Colours {
@@ -34,6 +34,11 @@ export interface Colours {
     readonly played: string;
     readonly flag: string;
     readonly background: string;
+    readonly panel: string;
+    readonly sky: string;
+    readonly rough: string;
+    readonly grass: string;
+    readonly mown: string;
 }
 
 /** The colours from `element`'s CSS variables. */
@@ -53,6 +58,11 @@ export function coloursOf(element: Element): Colours {
         played: v("played"),
         flag: v("flag"),
         background: v("surface"),
+        panel: v("panel"),
+        sky: v("sky"),
+        rough: v("rough"),
+        grass: v("grass"),
+        mown: v("mown"),
     };
 }
 
@@ -415,7 +425,7 @@ export function drawTopDown(
     ctx.fillRect(0, 0, width, height);
     const rush = inset.rush ?? null;
     const off = rush === null ? inset.split : rush.cut;
-    const label = `${rush === null ? "split" : "cut"} ${((off * 180) / Math.PI).toFixed(0)}°`;
+    const label = `${rush === null ? "split" : "cut"} ${Math.abs((off * 180) / Math.PI).toFixed(0)}°`;
     if (inset.framed && inset.framed.frames.length > 0) {
         drawRollOut(ctx, width, height, inset.framed, inset.t ?? inset.framed.finish, inset.goal ?? null, c);
         ctx.fillStyle = c.ink;

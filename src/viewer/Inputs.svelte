@@ -17,16 +17,19 @@
         NORTH_SPAN,
         OFF_MOST,
         RUSH_LEAST,
+        SPLIT_MOST,
         TURN_MOST,
+        aimedAt,
         isCannon,
+        lineOf,
         nearGap,
         nearWireGap,
         openWorld,
         targetAt,
-        thirdAt,
         turnFor,
         turnedTo,
         type Goal,
+        type Laid,
         type Place,
         type ThirdBall,
     } from "../lab/index";
@@ -63,7 +66,7 @@
         onaim: (aim: Aim) => void;
         /** Another way to stand to the same balls. */
         onstand: (aim: Aim) => void;
-        onplace: (place: Place) => void;
+        onlay: (laid: Laid) => void;
         onstep: (step: SetUpStep, value: number) => void;
         onswing: (setting: SwingSetting, value: number) => void;
         onlawn: (lawn: number) => void;
@@ -83,7 +86,7 @@
         onshot,
         onaim,
         onstand,
-        onplace,
+        onlay,
         onstep,
         onswing,
         onlawn,
@@ -93,8 +96,6 @@
 
     const LAWNS = [6, 10, 14];
     const DEG = Math.PI / 180;
-    /** The widest split offered: a take-off that barely moves the croqueted ball. */
-    const SPLIT_MOST = 89 * DEG;
     const RADIUS = openWorld(10).ball.radius;
     /** The widest gap (m) between a cannon's third ball and the striker's that is worth reading out. */
     const GAP_SHOWN = 0.03;
@@ -193,6 +194,7 @@
 
     const metres = (value: number): string => `${value.toFixed(2)} m`;
     const balls = $derived(ballsOf(own.aim));
+    const laid = $derived<Laid>({ place, aim: own.aim });
     const target = $derived(targetAt(place));
     /** What the hoop or peg ahead is called. */
     const ahead = $derived(target === null || target.goal.kind === "peg" ? "Peg" : `Hoop ${target.id}`);
@@ -285,19 +287,29 @@
             {/each}
         </select>
     </label>
+    <label class="input">
+        <span>Lawn</span>
+        <select value={String(lawn)} onchange={(e) => onlawn(Number(e.currentTarget.value))}>
+            {#each LAWNS as l (l)}
+                <option value={String(l)}>{l} s</option>
+            {/each}
+        </select>
+    </label>
+    <details>
+        <summary>Exact figures</summary>
+        {@render exact()}
+    </details>
+{/snippet}
+
+{#snippet exact()}
     {#if own.aim.type !== "single-ball"}
         <Slider
             name="Split"
             value={own.aim.split}
-            least={0}
+            least={-SPLIT_MOST}
             most={SPLIT_MOST}
-            shown={degrees}
-            onmove={(split) =>
-                onaim({
-                    ...own.aim,
-                    split,
-                    ...(own.aim.third === undefined ? {} : { third: thirdAt(own.aim.third, split, RADIUS) }),
-                })}
+            shown={(v) => sided(v, degrees, "to the right", "to the left", "none")}
+            onmove={(split) => onlay(aimedAt(laid, lineOf(laid) + split))}
         />
     {/if}
     {#if own.aim.third !== undefined}
@@ -387,39 +399,28 @@
             onmove={(across) => onaim({ ...own.aim, goal: { ...goal, across } })}
         />
     {/if}
-    <details>
-        <summary>Exact place and aim</summary>
-        <Slider
-            name="From the west boundary"
-            value={place.x}
-            {...EAST_SPAN}
-            shown={metres}
-            onmove={(x) => onplace({ ...place, x })}
-        />
-        <Slider
-            name="From the south boundary"
-            value={place.y}
-            {...NORTH_SPAN}
-            shown={metres}
-            onmove={(y) => onplace({ ...place, y })}
-        />
-        <Slider
-            name="Aimed"
-            value={place.bearing}
-            least={0}
-            most={ROUND}
-            shown={bearingText}
-            onmove={(bearing) => onplace({ ...place, bearing })}
-        />
-    </details>
-    <label class="input">
-        <span>Lawn</span>
-        <select value={String(lawn)} onchange={(e) => onlawn(Number(e.currentTarget.value))}>
-            {#each LAWNS as l (l)}
-                <option value={String(l)}>{l} s</option>
-            {/each}
-        </select>
-    </label>
+    <Slider
+        name="From the west boundary"
+        value={place.x}
+        {...EAST_SPAN}
+        shown={metres}
+        onmove={(x) => onlay({ ...laid, place: { ...place, x } })}
+    />
+    <Slider
+        name="From the south boundary"
+        value={place.y}
+        {...NORTH_SPAN}
+        shown={metres}
+        onmove={(y) => onlay({ ...laid, place: { ...place, y } })}
+    />
+    <Slider
+        name="Aimed"
+        value={place.bearing}
+        least={0}
+        most={ROUND}
+        shown={bearingText}
+        onmove={(bearing) => onlay(aimedAt(laid, bearing))}
+    />
 {/snippet}
 
 {#snippet setUp()}

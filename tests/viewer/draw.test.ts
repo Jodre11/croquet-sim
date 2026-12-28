@@ -38,6 +38,11 @@ const COLOURS: Colours = {
     played: "#333",
     flag: "#f80",
     background: "#fff",
+    panel: "#fefefe",
+    sky: "#def",
+    rough: "#474",
+    grass: "#585",
+    mown: "#696",
 };
 const R = 0.046;
 
