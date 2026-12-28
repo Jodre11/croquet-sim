@@ -1,7 +1,8 @@
 <!--
     The inputs in the player's order (set-up chain design §2): the aim; the set-up, each step setting the usual value and
     the span of those after it, and moving one resetting them; then the swing, in the order it happens. Each is a stage,
-    one open at a time and the others down to a line (three stages design).
+    one open at a time and the others down to a line (three stages design). Before them, and no part of the shot, are the
+    simulator's presets.
 -->
 <script lang="ts">
     import { tick, type Snippet } from "svelte";
@@ -95,6 +96,8 @@
     }: Props = $props();
 
     const LAWNS = [6, 10, 14];
+    /** The balls' colours, the striker's first. */
+    const NAMES = ["blue", "red", "black"] as const;
     const DEG = Math.PI / 180;
     const RADIUS = openWorld(10).ball.radius;
     /** The widest gap (m) between a cannon's third ball and the striker's that is worth reading out. */
@@ -202,9 +205,16 @@
 
     /** Each stage in a line, for when it is closed. */
     const summary: Record<Stage, string> = $derived({
-        aim: `${BALLS[balls]}; aimed ${bearingText(place.bearing)}`,
+        aim: `aimed ${bearingText(place.bearing)}`,
         setUp: `${shot.name}, hands ${[stroke.setUp.top, stroke.setUp.bottom].map((v) => (v * 100).toFixed(1)).join(" and ")} cm up, ${STEPS.lean.shown(stroke.setUp.lean)}`,
         swing: `strength ${stroke.swing.power.toFixed(3)}`,
+    });
+    /** Whether the presets are open: while the lawn is laid out, and not once the player is past the aim. */
+    let presets = $state(true);
+    $effect(() => {
+        if (stage !== "aim") {
+            presets = false;
+        }
     });
     const headers: Partial<Record<Stage, HTMLButtonElement>> = $state({});
     /** Opens the next stage, whose header takes the focus from the button pressed, now gone. */
@@ -244,22 +254,13 @@
     </section>
 {/snippet}
 
-{@render part("aim", 1, aim)}
-{@render part("setUp", 2, setUp)}
-{@render part("swing", 3, swing)}
-
-{#snippet setting({ key, name, shown }: Shown)}
-    <Slider
-        {name}
-        value={stroke.swing[key]}
-        {...SWING_SPANS[key]}
-        usual={usual[key]}
-        {shown}
-        onmove={(value) => onswing(key, value)}
-    />
-{/snippet}
-
-{#snippet aim()}
+<details class="panel inputs" data-testid="presets" bind:open={presets}>
+    <summary>
+        <strong>Presets</strong>
+        {#if !presets}
+            <span class="note">{BALLS[balls]}; {lawn} s lawn</span>
+        {/if}
+    </summary>
     <label class="input">
         <span>Lay out</span>
         <select
@@ -288,13 +289,63 @@
         </select>
     </label>
     <label class="input">
-        <span>Lawn</span>
+        <span>Ahead</span>
+        <select
+            value={own.aim.goal?.kind ?? "none"}
+            data-testid="goal"
+            onchange={(e) => {
+                const { goal: _, ...rest } = own.aim;
+                const goal = goalAs(e.currentTarget.value);
+                onaim(goal === undefined ? rest : { ...rest, goal });
+            }}
+        >
+            <option value="none">Nothing on the line</option>
+            {#each Object.entries(GOALS) as [key, name] (key)}
+                <option value={key}>{name}</option>
+            {/each}
+        </select>
+    </label>
+    <label class="input">
+        <span>Lawn speed</span>
         <select value={String(lawn)} onchange={(e) => onlawn(Number(e.currentTarget.value))}>
             {#each LAWNS as l (l)}
                 <option value={String(l)}>{l} s</option>
             {/each}
         </select>
     </label>
+</details>
+
+{@render part("aim", 1, aim)}
+{@render part("setUp", 2, setUp)}
+{@render part("swing", 3, swing)}
+
+{#snippet setting({ key, name, shown }: Shown)}
+    <Slider
+        {name}
+        value={stroke.swing[key]}
+        {...SWING_SPANS[key]}
+        usual={usual[key]}
+        {shown}
+        onmove={(value) => onswing(key, value)}
+    />
+{/snippet}
+
+{#snippet aim()}
+    <p class="note">
+        {#if own.aim.type === "single-ball"}
+            Drag a ball to move it.
+        {:else}
+            Drag the {NAMES[0]} ball round the {NAMES[1]} one; drag the {NAMES[1]} one to move them together.
+        {/if}
+    </p>
+    {#if own.aim.third !== undefined && isCannon(own.aim.third)}
+        <p class="note">
+            Drag the {NAMES[2]} one round the {NAMES[1]} one: it is
+            <strong data-testid="near-gap">{mm(nearGap(own.aim.third, own.aim.split, RADIUS))}</strong>
+            from the {NAMES[0]}.
+        </p>
+    {/if}
+    <p class="note">Then aim: drag the lawn sideways in the aim line view, or press the map where you want to aim.</p>
     <details>
         <summary>Exact figures</summary>
         {@render exact()}
@@ -353,23 +404,6 @@
             onmove={(cut) => onaim({ ...own.aim, rush: { ...rush, cut } })}
         />
     {/if}
-    <label class="input">
-        <span>Ahead</span>
-        <select
-            value={own.aim.goal?.kind ?? "none"}
-            data-testid="goal"
-            onchange={(e) => {
-                const { goal: _, ...rest } = own.aim;
-                const goal = goalAs(e.currentTarget.value);
-                onaim(goal === undefined ? rest : { ...rest, goal });
-            }}
-        >
-            <option value="none">Nothing on the line</option>
-            {#each Object.entries(GOALS) as [key, name] (key)}
-                <option value={key}>{name}</option>
-            {/each}
-        </select>
-    </label>
     {#if own.aim.goal !== undefined}
         {@const goal = own.aim.goal}
         <Slider

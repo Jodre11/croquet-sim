@@ -8,7 +8,7 @@
 - A shot is made in three stages, as in a wizard: the aim, the set-up and the swing.
 - One stage is open at a time; the others are collapsed.
 - The view changes with the stage.
-- In the simulator the lawn may be laid out freely, and that belongs to the aim.
+- In the simulator the lawn may be laid out freely, by moving the balls in the aim.
 - The shot is chosen in the set-up, and the choices depend on how the aim has laid out the lawn.
 - Nothing plays until Play is pressed.
 - A fourth stage, the shot animated, is to come last.
@@ -22,9 +22,12 @@
 
 | Stage   | Holds                                                                                     |
 | ------- | ----------------------------------------------------------------------------------------- |
-| Aim     | the lawn laid out, the balls, the split, what stands ahead, the place and line, the speed |
+| Aim     | where the balls lie, the split and the line |
 | Set-up  | the shot, how the player faces, the hands, the lean, the feet, where the ball is met      |
 | Swing   | the grip, the strength and the rest of the swing, and Play                                |
+
+Before them stand the simulator's presets, which are no part of aiming (the user, 2026-12-28): a lawn laid out, which
+balls, what stands ahead and the lawn's speed. They fold away once the player is past the aim.
 
 A closed stage shows itself in a line. Any stage can be opened at any time, for every input starts at a usual value.
 

@@ -104,6 +104,12 @@ aside,
     cursor: pointer;
 }
 
+.inputs > summary {
+    margin: 0;
+    padding: 4px 0;
+    font-size: 1rem;
+}
+
 /* A stage's header, all of it to be pressed; closed, it is the whole of the stage. */
 .stage-name {
     margin: 0;
@@ -261,7 +267,7 @@ canvas.court.corner {
     grid-template-columns: minmax(0, 1fr) clamp(180px, 26%, 300px);
     grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
     gap: 8px;
-    height: max(420px, calc(100vh - 134px));
+    height: max(420px, calc(100vh - 82px));
 }
 
 .aiming.pair {

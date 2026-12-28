@@ -13,7 +13,6 @@
         ballsAt,
         goneRound,
         isCannon,
-        nearGap,
         openWorld,
         placeFor,
         targetAt,
@@ -392,21 +391,6 @@
                         {/if}
                         {@render aimView("lawn", lawnMap)}
                     </div>
-                    <p class="note">
-                        {#if notch !== null}
-                            Drag the blue ball round the red one; drag the red one to move them together.
-                            {#if third !== null && isCannon(third)}
-                                Drag the black one round the red one: it is
-                                <strong data-testid="near-gap">
-                                    {(nearGap(third, own.aim.split, RADIUS) * 1000).toFixed(1)} mm
-                                </strong>
-                                from the blue.
-                            {/if}
-                        {:else}
-                            Drag a ball to move it.
-                        {/if}
-                        Then aim: drag the lawn sideways in the aim line view, or press the map where you want to aim.
-                    </p>
                 {:else}
                     <div class="row">
                         <button
