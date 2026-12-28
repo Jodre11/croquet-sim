@@ -16,6 +16,10 @@ const MARGIN = 1.5;
 const BALL_LEAST = 4;
 const HOOP_LEAST = 9;
 
+/** The hoops drawn in a colour of their own, by id: the first, and the one run last of all, as rover. */
+const FIRST_HOOP = "1";
+const ROVER = "5";
+
 /** How the court lies on a canvas: `scale` pixels a metre, its south-west corner at (`left`, `base`). */
 export interface Fit {
     readonly scale: number;
@@ -108,7 +112,7 @@ export interface CourtView {
     /** The Run's play and the play time (s) shown; null before a Run. */
     readonly framed: FramedPlay | null;
     readonly t: number;
-    /** Whether there is room for labels. */
+    /** Whether there is room for the balls' distances. */
     readonly large: boolean;
 }
 
@@ -158,20 +162,17 @@ export function drawCourt(
     line(place, onCourt(place, { along: toBoundary(place), across: 0 }));
     ctx.setLineDash([]);
 
-    ctx.strokeStyle = c.ink;
     ctx.fillStyle = c.ink;
     ctx.font = "11px system-ui, sans-serif";
     for (const hoop of COURT.hoops) {
         const [x, y] = at(hoop.centre);
         const half = Math.max(HOOP_LEAST, (hoop.innerWidth + 4 * hoop.uprightRadius) * fit.scale) / 2;
+        ctx.strokeStyle = hoop.id === FIRST_HOOP ? c.firstHoop : hoop.id === ROVER ? c.rover : c.ink;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(x - half * hoop.normal.y, y - half * hoop.normal.x);
         ctx.lineTo(x + half * hoop.normal.y, y + half * hoop.normal.x);
         ctx.stroke();
-        if (large) {
-            ctx.fillText(hoop.id, x + half + 4, y + 4);
-        }
     }
     const { peg } = COURT;
     ctx.beginPath();
@@ -220,10 +221,6 @@ export function drawCourt(
             ctx.fillStyle = c.ink;
             ctx.fillText(label, right + wide > width ? ball[0] - radius - 4 - wide : right, ball[1] + 4);
         }
-    }
-    if (large) {
-        ctx.fillStyle = c.muted;
-        ctx.fillText("North", at({ x: EAST / 2, y: NORTH })[0] - 14, at({ x: 0, y: NORTH })[1] - 6);
     }
 }
 

@@ -32,6 +32,8 @@ const COLOURS: Colours = {
     striker: "#00f",
     croqueted: "#f00",
     third: "#111",
+    firstHoop: "#00e",
+    rover: "#e00",
     planned: "#888",
     played: "#333",
     flag: "#f80",

@@ -45,7 +45,9 @@ The striker's ball stays in the yard-line area unless it left the court (Law 14.
 
 North is up. The court is to scale; balls and hoops are drawn larger than they are, or they could not be seen, and
 touching balls are drawn touching. It shows the aim to the boundary, each ball's path, its distance once at rest, and a
-ring where a ball is brought in. In the corner, a press makes it large and the stroke takes the corner. Large:
+ring where a ball is brought in. Hoop 1 is blue and rover (the hoop south of the peg) red; neither the hoops' numbers nor
+north is written, for players know them (user, 2026-12-28). In the corner, a press makes it large and the stroke takes the
+corner. Large:
 
 - drag the striker's ball to move the whole stroke; it cannot leave the court;
 - press or drag anywhere else to aim there, and near a hoop or the peg, at its middle.
