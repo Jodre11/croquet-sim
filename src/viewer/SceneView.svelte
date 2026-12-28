@@ -1,6 +1,7 @@
 <!--
     A view of the balls on the court in three dimensions (three stages design §3). A ball in it is dragged to where it is
-    to lie, the view keeping still until it is let go; the lawn dragged sideways turns the view, and what it looks along.
+    to lie, the view keeping still until it is let go, or going round with the striker's; the lawn dragged sideways turns
+    the view, and what it looks along.
 -->
 <script lang="ts">
     import { untrack } from "svelte";
@@ -16,21 +17,27 @@
         name: string;
         laid: Laid;
         camera: Camera;
+        /** Whether the view goes round with the striker's ball while that is dragged. */
+        follows?: boolean;
         onlay: (laid: Laid) => void;
         /** The view turned by `angle` (rad), clockwise from above. */
         onturn: (angle: number) => void;
     }
-    let { name, laid, camera, onlay, onturn }: Props = $props();
+    let { name, laid, camera, follows = false, onlay, onturn }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
     /** Where the pointer last was, and how far (px) from the middle of the ball it took hold. */
     let last = 0;
     let grip = { x: 0, y: 0 };
+    /** The view as it was pressed: a drag is read in it, so that a view going round does not carry the ball on. */
+    let pressed = untrack(() => camera);
 
     /** How long (ms) the view takes to move where a drag did not take it, and the least such move (rad or m). */
     const EASE = 350;
     const JUMP = 0.1;
+    /** JUMP while the view goes round with a ball, which a quick drag takes far at each step. */
+    const HELD_JUMP = 1;
     const shown = new Tween(
         untrack(() => camera),
         { easing: cubicOut, interpolate: (a, b) => (u) => between(a, b, u) },
@@ -39,14 +46,16 @@
     let behind = false;
     $effect(() => {
         const to = camera;
-        if (typeof held === "number") {
+        const following = follows && held === 0;
+        if (typeof held === "number" && !following) {
             behind = true;
             return;
         }
         const from = untrack(() => shown.target);
+        const jump = following ? HELD_JUMP : JUMP;
         const jumps =
-            Math.abs(turnOf(to.bearing - from.bearing)) > JUMP ||
-            Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) > JUMP;
+            Math.abs(turnOf(to.bearing - from.bearing)) > jump ||
+            Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) > jump;
         void shown.set(to, { duration: behind || jumps ? EASE : 0 });
         behind = false;
     });
@@ -75,10 +84,11 @@
     function press(e: PointerEvent): void {
         canvas?.setPointerCapture(e.pointerId);
         const { width, height } = size;
-        held = heldIn(shown.current, width, height, laid, e.offsetX, e.offsetY);
+        pressed = shown.current;
+        held = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
         last = e.offsetX;
         const lie = held === "aim" ? undefined : liesOf(laid)[held];
-        const at = lie === undefined ? null : ballSeen(shown.current, width, height, lie);
+        const at = lie === undefined ? null : ballSeen(pressed, width, height, lie);
         grip = at === null ? { x: 0, y: 0 } : { x: e.offsetX - at[0], y: e.offsetY - at[1] };
     }
     function drag(e: PointerEvent): void {
@@ -86,7 +96,7 @@
             onturn(turnBy(e.offsetX - last, size.height));
             last = e.offsetX;
         } else if (held !== null) {
-            const to = ballAt(shown.current, size.width, size.height, e.offsetX - grip.x, e.offsetY - grip.y);
+            const to = ballAt(pressed, size.width, size.height, e.offsetX - grip.x, e.offsetY - grip.y);
             if (to !== null) {
                 onlay(ballTo(laid, held, to));
             }

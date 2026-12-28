@@ -516,6 +516,7 @@
             name={AIM_VIEWS.arrowhead}
             {laid}
             camera={notch}
+            follows
             onlay={lay}
             onturn={(angle) => lay(goneRound(laid, angle))}
         />

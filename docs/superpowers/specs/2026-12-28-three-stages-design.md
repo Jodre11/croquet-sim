@@ -60,7 +60,7 @@ player (the user, 2026-12-28):
 
 - the aim line, from behind the striker's ball, turning with the aim: the only one for a single ball;
 - the arrowhead, in a croquet stroke: square across the line between the two balls, on the side the aim is, so that the
-  notch between them points up the view. It turns as the striker's ball goes round;
+  notch between them points up the view. It turns as the striker's ball goes round, while it is dragged too;
 - the lawn, useful but secondary: whole, or close up on the balls, for placing a cannon finely.
 
 The main view, the aim line at first, is as tall as the window, and the others lie beside it. In a croquet stroke the key
@@ -79,7 +79,8 @@ What is dragged, in any of them (`src/lab/laid.ts`):
 | the map, elsewhere | the aim, to the point pressed                                                                |
 
 The aim stops at a split of 89°, to either side, and for a rush at a cut of 75°. A view keeps still while a ball in it is
-dragged, and then turns to its new place. The sliders are kept, folded away, for exact figures and for the keyboard.
+dragged, and then turns to its new place; but the arrowhead goes round with the striker's ball, so that the notch's line
+stays up the view (the user, 2026-12-28). The sliders are kept, folded away, for exact figures and for the keyboard.
 
 The guidelines are the aim, the line through the centres of the balls that meet, and where the notch points. They are
 lines of the set-up, as a player reads it on the lawn, and not of the play: the balls leave closer to the aim than these.

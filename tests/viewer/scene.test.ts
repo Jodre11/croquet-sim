@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURT, START, aimedAt, liesOf, onCourt, type CourtPoint, type Laid } from "../../src/lab/index";
+import { COURT, START, aimedAt, goneRound, liesOf, onCourt, type CourtPoint, type Laid } from "../../src/lab/index";
 import type { Colours } from "../../src/viewer/draw";
 import {
     aimCamera,
@@ -65,6 +65,18 @@ describe("the views of the balls", () => {
             expect(at.y).toBeCloseTo(p.y, 9);
         }
         expect(ballAt(camera, W, H, W / 2, 0)).toBeNull();
+    });
+
+    it("goes round with the striker's ball in the arrowhead, both balls keeping their places in it", () => {
+        const before = arrowheadCamera(PAIR) as Camera;
+        const round = goneRound(PAIR, 50 * DEG);
+        const after = arrowheadCamera(round) as Camera;
+        expect(Math.abs(after.bearing - before.bearing)).toBeCloseTo(50 * DEG, 9);
+        liesOf(round).forEach((p, i) => {
+            const [x, y] = seenAt(before, liesOf(PAIR)[i] as CourtPoint);
+            expect(seenAt(after, p)[0]).toBeCloseTo(x, 6);
+            expect(seenAt(after, p)[1]).toBeCloseTo(y, 6);
+        });
     });
 
     it("takes hold of the ball pressed, or of the aim", () => {
