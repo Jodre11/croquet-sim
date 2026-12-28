@@ -10,6 +10,7 @@ import {
     drawScene,
     heldIn,
     project,
+    reachIn,
     swept,
     turnBy,
     type Camera,
@@ -66,6 +67,22 @@ describe("the views of the balls", () => {
             expect(at.y).toBeCloseTo(p.y, 9);
         }
         expect(ballAt(camera, W, H, W / 2, 0)).toBeNull();
+    });
+
+    it("joins a ball to one it is seen touching, however far behind it that lies", () => {
+        const camera = aimCamera(SINGLE);
+        for (const along of [1, 3, 8]) {
+            const other = onCourt(SINGLE.place, { along, across: 0 });
+            const laid: Laid = { ...SINGLE, others: [other] };
+            const [x, y] = seenAt(camera, other);
+            const size = y - (project(camera, W, H, { ...other, z: 2 * COURT.ball.radius }) as [number, number])[1];
+            const reach = (below: number): number => {
+                const to = ballAt(camera, W, H, x, y + below) as CourtPoint;
+                return reachIn(camera, W, H, laid, 0, to) - Math.hypot(to.x - other.x, to.y - other.y);
+            };
+            expect(reach(1.9 * size)).toBeGreaterThanOrEqual(0);
+            expect(reach(2.5 * size + 8)).toBeLessThan(0);
+        }
     });
 
     it("goes round with the striker's ball in the arrowhead, both balls keeping their places in it", () => {

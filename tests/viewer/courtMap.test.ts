@@ -8,6 +8,7 @@ import {
     ballsAt,
     fromAim,
     goneRound,
+    joinedIn,
     liesOf,
     targetAt,
     type Laid,
@@ -23,11 +24,13 @@ import {
     fromCanvas,
     heldAt,
     spread,
+    toCanvas,
     type CourtView,
 } from "../../src/viewer/courtMap";
 
 const DEG = Math.PI / 180;
 const SINGLE: Laid = { place: START, aim: { type: "single-ball", split: 0 } };
+const PAIRED: Laid = { place: START, aim: { type: "drive", split: 0 } };
 const FIT = fitCourt(900, 640, true);
 /** The canvas point of the court's (`x`, `y`). */
 const px = (x: number, y: number): [number, number] => [FIT.left + x * FIT.scale, FIT.base - y * FIT.scale];
@@ -114,6 +117,30 @@ describe("the court map", () => {
         expect(moved.y).toBeCloseTo(20, 9);
         expect(moved.bearing).toBe(START.bearing);
         expect(dragged(FIT, SINGLE, 0, -500, 300).place.x).toBe(EAST_SPAN.least);
+    });
+
+    it("joins a ball to one it is drawn all but touching, however small the balls are drawn", () => {
+        const laid: Laid = { ...SINGLE, others: [{ x: 5, y: 20 }] };
+        for (const fit of [FIT, fitCourt(250, 340, true), { scale: 1000, left: -4500, base: 20500 }]) {
+            const [x, y] = toCanvas(fit, { x: 5, y: 20 });
+            const drawn = Math.max(4, COURT.ball.radius * fit.scale);
+            expect(joinedIn(dragged(fit, laid, 0, x + 2 * drawn + 3, y))).toBe(2);
+            expect(joinedIn(dragged(fit, laid, 0, x + 2 * drawn + 60, y))).toBe(1);
+        }
+        // A third to a pair, on every side of either ball as it is drawn.
+        const pair: Laid = { ...PAIRED, others: [{ x: 20, y: 25 }] };
+        const lies = spread(
+            liesOf(pair)
+                .slice(0, 2)
+                .map((p) => toCanvas(FIT, p)),
+            4,
+        );
+        for (const [x, y] of lies) {
+            for (let way = 0; way < 360; way += 30) {
+                const [east, south] = [10 * Math.cos(way * DEG), 10 * Math.sin(way * DEG)];
+                expect(joinedIn(dragged(FIT, pair, 2, x + east, y + south))).toBe(3);
+            }
+        }
     });
 
     it("takes hold of the nearer of two balls that touch", () => {

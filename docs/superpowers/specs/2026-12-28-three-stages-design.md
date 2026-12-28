@@ -43,7 +43,7 @@ it lies, and sets the set-up and swing to that shot's usual values. The choices 
 
 Changing to balls the shot cannot be played with takes their usual shot.
 
-**All four balls are always on the lawn**, blue the striker's. Those not in the stroke lie where they are, may be dragged,
+**All four balls are always on the lawn**, blue the striker's until another is brought to a ball (§3). Those not in the stroke lie where they are, may be dragged,
 and are hit as the balls roll. A ball is croqueted or rushed from where it lies: the striker's ball goes to it, or is aimed
 at it. Assumptions, and what is left out:
 
@@ -79,6 +79,23 @@ wherever it starts (`src/lab/laid.ts`):
 | croqueted ball | the pair, and a cannon's third ball                                                           |
 | any other ball | alone                                                                                         |
 | the aim        | the aim, swept sideways; on the map, to the point pressed                                     |
+
+**Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
+whatever colour, the other the croqueted, and the shot becomes a croquet stroke. A ball brought to those two, or that they
+are brought to, is the third, as in a cannon. Taken on past before it is let go, a ball comes off again and all is as it
+was. Once let go they are locked, and a button on the main view parts them, the last joined first: "Separate blue and
+red", or "Take black away". Assumptions, and what is left out:
+
+- a locked pair is moved by the croqueted ball, for the striker's goes round it, as decided above;
+- the third ball touches the croqueted ball and not the striker's, wherever it is brought to (Law 19);
+- two balls cannot be joined while another two are, nor a fourth to three;
+- balls join when seen all but touching in the view they are dragged in, though on the whole lawn they lie up to 1.5 m
+  apart then: closer than that, they are placed with it zoomed in;
+- the views change for the pair only once the drag that joined it is over.
+
+**Who it is for** (the user, 2026-12-28): older people who are not good with computers, on a touchscreen. In the
+aim's views what is touched is a finger's width or more, 44 px, and says in plain words what it does. The panels at the
+side are yet to follow.
 
 The aim stops at a split of 89°, to either side, and for a rush at a cut of 75°. A view keeps still during a drag, and
 then turns to its new place; but the aim line's and the arrowhead go round with the striker's ball, so that the notch's

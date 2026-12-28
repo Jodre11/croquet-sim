@@ -4,12 +4,14 @@
  */
 import type { Frame, FramedPlay } from "../lab/frames";
 import {
+    BROUGHT,
     COURT,
     YARD,
     aimedAt,
-    ballTo,
     bearingOf,
+    draggedTo,
     guidesOf,
+    joinedIn,
     liesOf,
     onCourt,
     type CourtPoint,
@@ -82,7 +84,7 @@ export const fromCanvas = (fit: Fit, x: number, y: number): CourtPoint => ({
 export type Held = number | "aim";
 
 /** How near (px) a ball a press takes hold of it: a fingertip. */
-export const GRASP = 16;
+export const GRASP = 22;
 
 /** The size (px) a ball is drawn at. */
 const sizeOf = (fit: Fit): number => Math.max(BALL_LEAST, RADIUS * fit.scale);
@@ -101,18 +103,24 @@ export function heldAt(fit: Fit, sets: readonly (readonly CourtPoint[])[], x: nu
     return near?.i ?? "aim";
 }
 
+/** How far (px) from touching balls are drawn and still join, for a hand that is not so steady. */
+export const SLACK = 4;
+
 /** How near (px) a hoop's or the peg's middle an aim is taken to be at it: closer than a hand can point. */
 const SNAP = 10;
 
 /**
- * `laid` once what is `held` is dragged to (`x`, `y`) on the canvas: the ball moved there, or aimed there, or at the
- * middle of a hoop or the peg close by.
+ * `laid` once what is `held`, in a drag begun at `start`, is dragged to (`x`, `y`) on the canvas: the ball moved there,
+ * and joined to one it is drawn all but touching; or aimed there, or at the middle of a hoop or the peg close by.
  */
-export function dragged(fit: Fit, laid: Laid, held: Held, x: number, y: number): Laid {
+export function dragged(fit: Fit, laid: Laid, held: Held, x: number, y: number, start = laid): Laid {
     const { place } = laid;
     const to = fromCanvas(fit, x, y);
     if (held !== "aim") {
-        return ballTo(laid, held, to);
+        const size = sizeOf(fit);
+        // Joined balls drawn larger than they are are drawn apart too, up to so far from where they lie.
+        const aside = joinedIn(start) === 1 ? 0 : 2 * (size - RADIUS * fit.scale);
+        return draggedTo(start, laid, held, to, Math.max(BROUGHT, (2 * size + SLACK + aside) / fit.scale));
     }
     const near = [...COURT.hoops, COURT.peg]
         .map(({ centre }) => ({ centre, off: Math.hypot(centre.x - to.x, centre.y - to.y) * fit.scale }))

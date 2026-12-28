@@ -3,6 +3,7 @@
  * peg and the guides along the lawn, with no mallet in it. x is east, y north and z up (m), as the court's.
  */
 import {
+    BROUGHT,
     COURT,
     CROWN,
     aimedAt,
@@ -14,7 +15,7 @@ import {
     type Guide,
     type Laid,
 } from "../lab/index";
-import { FIRST_HOOP, GRASP, ROVER, guideColour, toBoundary, type Held } from "./courtMap";
+import { FIRST_HOOP, GRASP, ROVER, SLACK, guideColour, toBoundary, type Held } from "./courtMap";
 import { PEG_HEIGHT, type Colours } from "./draw";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
@@ -129,6 +130,29 @@ export function ballAt(camera: Camera, width: number, height: number, x: number,
     return { x: eye.x + on * way.x + far * right * way.y, y: eye.y + on * way.y - far * right * way.x };
 }
 
+/** The radius (px) a ball lying at `lie` is seen at. */
+const sizeSeen = (camera: Camera, height: number, lie: CourtPoint): number =>
+    (FOCAL * height * RADIUS) / Math.max(NEAR, seen(camera, { ...lie, z: RADIUS }).z);
+
+/**
+ * How near (m) ball `i` of `laid`, dragged to `to`, is to be to another to be joined to it: as far as one it is seen all
+ * but touching, for how far off a ball lies is hard to judge, and to drag to, in a view along the lawn.
+ */
+export function reachIn(camera: Camera, width: number, height: number, laid: Laid, i: number, to: CourtPoint): number {
+    const at = ballSeen(camera, width, height, to);
+    const size = sizeSeen(camera, height, to);
+    const met = liesOf(laid).flatMap((lie, k) => {
+        const other = ballSeen(camera, width, height, lie);
+        return k !== i &&
+            at !== null &&
+            other !== null &&
+            Math.hypot(at[0] - other[0], at[1] - other[1]) <= size + sizeSeen(camera, height, lie) + SLACK
+            ? [Math.hypot(to.x - lie.x, to.y - lie.y)]
+            : [];
+    });
+    return Math.max(BROUGHT, ...met);
+}
+
 /** What a press at (`x`, `y`) holds: the ball seen there, the nearest to the press, or else the aim. */
 export function heldIn(camera: Camera, width: number, height: number, laid: Laid, x: number, y: number): Held {
     const near = liesOf(laid)
@@ -137,7 +161,7 @@ export function heldIn(camera: Camera, width: number, height: number, laid: Laid
             if (at === null) {
                 return [];
             }
-            const size = (FOCAL * height * RADIUS) / seen(camera, { ...lie, z: RADIUS }).z;
+            const size = sizeSeen(camera, height, lie);
             const off = Math.hypot(x - at[0], y - at[1]);
             return off <= Math.max(GRASP, size) ? [{ i, off }] : [];
         })

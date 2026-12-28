@@ -21,6 +21,7 @@
         SPLIT_MOST,
         TURN_MOST,
         aimedAt,
+        ballOf,
         isCannon,
         lineOf,
         nearGap,
@@ -195,6 +196,8 @@
     const metres = (value: number): string => `${value.toFixed(2)} m`;
     const balls = $derived(ballsOf(own.aim));
     const place = $derived(laid.place);
+    /** The balls by name, in the order of their parts in the stroke. */
+    const named = $derived(NAMES.map((_, i) => NAMES[ballOf(laid, i)]));
     const target = $derived(targetAt(place));
     /** What the hoop or peg ahead is called. */
     const ahead = $derived(target === null || target.goal.kind === "peg" ? "Peg" : `Hoop ${target.id}`);
@@ -329,17 +332,17 @@
 
 {#snippet aim()}
     <p class="note">
-        Choose a ball or the aim, at the top of the large view, and drag in any view to move it. Pressing a ball chooses
-        it too.
+        Touch a ball and drag it. Bring it up to another and they join, for a croquet stroke. To turn the aim, touch
+        “Aim” and drag.
     </p>
     {#if own.aim.type !== "single-ball"}
-        <p class="note">The {NAMES[0]} ball goes round the {NAMES[1]}; the {NAMES[1]} takes the {NAMES[0]} with it.</p>
+        <p class="note">Drag {named[0]} to turn it round {named[1]}. Drag {named[1]} to move both.</p>
     {/if}
     {#if own.aim.third !== undefined && isCannon(own.aim.third)}
         <p class="note">
-            The {NAMES[2]} ball goes round the {NAMES[1]}: it is
+            Drag {named[2]} to turn it round {named[1]}: it is
             <strong data-testid="near-gap">{mm(nearGap(own.aim.third, own.aim.split, RADIUS))}</strong>
-            from the {NAMES[0]}.
+            from {named[0]}.
         </p>
     {/if}
     <details>

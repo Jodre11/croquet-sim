@@ -10,9 +10,12 @@
     import {
         MATCH_START,
         START,
+        ballOf,
         ballsAt,
         isCannon,
+        joinedIn,
         openWorld,
+        parted,
         placeFor,
         relaid,
         roomMade,
@@ -73,6 +76,9 @@
     let placed = false;
     /** Where the balls not in the stroke lie: every one of the four is always on the lawn. */
     let others = $state.raw<readonly CourtPoint[]>([]);
+    /** Which of the four each ball is, the striker's first. */
+    const IN_TURN: readonly number[] = NAMES.map((_, i) => i);
+    let order = $state.raw(IN_TURN);
     /** The stage of the shot open, and which view is large, the other in its corner: the stage's until swapped. */
     let stage = $state<Stage>("aim");
     let large = $state<Large>(STAGES.aim.large);
@@ -106,23 +112,49 @@
     const third = $derived(own.aim.third ?? null);
     const goal = $derived(own.aim.goal ?? null);
     /** The balls where they lie on the court, and the aim. */
-    const laid = $derived<Laid>({ place, aim: own.aim, others });
+    const laid = $derived<Laid>({ place, aim: own.aim, others, order });
     const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
     const notch = $derived(arrowheadCamera(laid));
     /** The aim's views, and the one shown large, which only the player changes (user ruling 2026-12-28). */
     const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
     type AimView = keyof typeof AIM_VIEWS;
     let enlarged = $state<AimView>("line");
-    /** What a drag in any of them moves, which only the player changes too. */
-    let chosen = $state<Held>("aim");
+    /** What a drag in any of them moves, one of the four balls or the aim, which only the player changes too. */
+    let moving = $state<Held>("aim");
+    /** The same as the views have it: a ball by its place in the stroke. */
+    const chosen = $derived<Held>(moving === "aim" ? moving : order.indexOf(moving));
     const choose = (next: Held): void => {
-        chosen = next;
+        moving = next === "aim" ? next : ballOf(laid, next);
     };
+    /** The balls by name, the striker's first, and how many lie joined. */
+    const named = $derived(order.map((ball) => NAMES[ball]));
+    const joined = $derived(joinedIn(laid));
+    const movingText = $derived.by(() => {
+        if (chosen === "aim") {
+            return "Turning the aim";
+        }
+        if (chosen < joined && joined > 1) {
+            return chosen === 1
+                ? `Moving ${joined === 3 ? "all three" : "both"} balls`
+                : `Turning ${named[chosen]} round ${named[1]}`;
+        }
+        return `Moving the ${named[chosen]} ball`;
+    });
+    /** The shot as it was when a pointer went down, null once it is up: for balls joined and taken off again in passing. */
+    let before = $state.raw<{ shot: Shot; own: OwnShot; stroke: Stroke } | null>(null);
+    /** Whether the views are laid out for joined balls: not until the drag that joins them is over, lest they shift. */
+    let forPair = $state(false);
+    $effect.pre(() => {
+        if (before === null) {
+            forPair = joined > 1;
+        }
+    });
+    const pairShown = $derived(forPair && notch !== null);
     /** Whether the lawn is close up on the balls. */
     let close = $state(false);
-    const mainView = $derived(enlarged === "arrowhead" && notch === null ? "line" : enlarged);
+    const mainView = $derived(enlarged === "arrowhead" && !pairShown ? "line" : enlarged);
     /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
-    const swappable = $derived(notch !== null && mainView !== "lawn");
+    const swappable = $derived(pairShown && mainView !== "lawn");
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -206,6 +238,7 @@
         }
         own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
         stroke = start;
+        order = IN_TURN;
         others = roomMade({ place, aim: own.aim, others: MATCH_START.slice(ballsAt(own.aim).length) }).others ?? [];
         replay();
     }
@@ -225,7 +258,10 @@
         return target === null ? rest : { ...rest, goal: target.goal };
     }
 
-    /** The balls laid, and aimed, as the player has just moved them, with whatever hoop or peg is then ahead. */
+    /**
+     * The balls laid, and aimed, as the player has just moved them, with whatever hoop or peg is then ahead. Balls joined
+     * or parted take their usual shot, or the one from before the drag where it is back to those.
+     */
     function lay(next: Laid): void {
         if (next === laid) {
             return;
@@ -233,8 +269,18 @@
         place = next.place;
         placed = true;
         others = roomMade(next).others ?? [];
+        order = next.order ?? IN_TURN;
         position = null;
-        standAt(aimedFrom(next.aim, next.place));
+        const aim = aimedFrom(next.aim, next.place);
+        if (playable(shot, aim)) {
+            standAt(aim);
+        } else if (before !== null && playable(before.shot, aim)) {
+            ({ shot, own, stroke } = before);
+            standAt(aim);
+        } else {
+            own = { ...own, aim };
+            pickShot(usualShot(aim));
+        }
     }
 
     /**
@@ -348,6 +394,12 @@
     layOut(FIRST);
 </script>
 
+<svelte:window
+    onpointerdown={() => (before = { shot, own, stroke })}
+    onpointerup={() => (before = null)}
+    onpointercancel={() => (before = null)}
+/>
+
 <main>
     <header>
         <h1>Croquet Shot Lab</h1>
@@ -407,11 +459,17 @@
                     {/if}
                 </p>
             </aside>
-            <section class="stage">
+            <section
+                class="stage"
+                style:--striker="var(--{named[0]})"
+                style:--croqueted="var(--{named[1]})"
+                style:--third="var(--{named[2]})"
+                style:--fourth="var(--{named[3]})"
+            >
                 {#if stage === "aim"}
-                    <div class={["aiming", { pair: notch !== null }]}>
+                    <div class={["aiming", { pair: pairShown }]}>
                         {@render aimView("line", aimLine)}
-                        {#if notch !== null}
+                        {#if pairShown}
                             {@render aimView("arrowhead", arrowhead)}
                         {/if}
                         {@render aimView("lawn", lawnMap)}
@@ -531,18 +589,18 @@
 
 {#snippet chooser()}
     <div class="chooser" role="group" aria-label="What a drag moves">
-        <span data-testid="chosen">{chosen === "aim" ? "Turning the aim" : `Moving the ${NAMES[chosen]} ball`}</span>
+        <span data-testid="chosen">{movingText}</span>
         {#each NAMES as name, i (name)}
             <button
                 type="button"
                 class="ball {name}"
-                aria-pressed={chosen === i}
+                aria-pressed={moving === i}
                 aria-label={`Move the ${name} ball`}
                 title={`Move the ${name} ball`}
-                onclick={() => choose(i)}
+                onclick={() => (moving = i)}
             ></button>
         {/each}
-        <button type="button" aria-pressed={chosen === "aim"} title="Turn the aim" onclick={() => choose("aim")}>
+        <button type="button" aria-pressed={moving === "aim"} title="Turn the aim" onclick={() => (moving = "aim")}>
             Aim
         </button>
     </div>
@@ -557,7 +615,7 @@
             {/if}
             {#if key === "lawn"}
                 <button type="button" onclick={() => (close = !close)}>
-                    {close ? "Whole lawn" : "Zoom to the balls"}
+                    {close ? "Whole lawn" : "Zoom in"}
                 </button>
             {/if}
             {#if key !== mainView && (key === "lawn" || !swappable)}
@@ -566,6 +624,11 @@
                 </button>
             {/if}
         </div>
+        {#if key === mainView && pairShown}
+            <button type="button" class="part" data-testid="part" onclick={() => lay(parted(laid))}>
+                {joined === 3 ? `Take ${named[2]} away` : `Separate ${named[0]} and ${named[1]}`}
+            </button>
+        {/if}
         <figcaption>{AIM_VIEWS[key]}</figcaption>
     </figure>
 {/snippet}

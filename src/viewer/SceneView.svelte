@@ -7,10 +7,10 @@
     import { untrack } from "svelte";
     import { cubicOut } from "svelte/easing";
     import { Tween } from "svelte/motion";
-    import { ballTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
+    import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
     import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
-    import { ballAt, ballSeen, between, drawScene, heldIn, swept, type Camera } from "./scene";
+    import { ballAt, ballSeen, between, drawScene, heldIn, reachIn, swept, type Camera } from "./scene";
     import { redraws } from "./redraws.svelte";
 
     interface Props {
@@ -37,6 +37,9 @@
     let beyond: CourtPoint = { x: 0, y: 0 };
     /** The view as it was pressed: a drag is read in it, so that a view going round does not carry the ball on. */
     let pressed = untrack(() => camera);
+    /** The balls as they lay then, and whether the striker's was held, to go round the croqueted. */
+    let start = untrack(() => laid);
+    let round = false;
 
     /** How long (ms) the view takes to move where a drag did not take it, and the least such move (rad or m). */
     const EASE = 350;
@@ -51,7 +54,7 @@
     let behind = false;
     $effect(() => {
         const to = camera;
-        const follows = held === "aim" ? down : held === 0 && paired;
+        const follows = held === "aim" ? down : round;
         if (held !== null && !follows) {
             behind = true;
             return;
@@ -91,9 +94,12 @@
         const { width, height } = size;
         pressed = shown.current;
         const on = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
-        held = on === "aim" ? chosen : on;
+        const holds = on === "aim" ? chosen : on;
+        start = laid;
+        round = holds === 0 && paired;
+        held = holds;
         onchoose(held);
-        sweeps = held === "aim" || (held === 0 && on !== 0 && paired);
+        sweeps = held === "aim" || (round && on !== 0);
         last = e.offsetX;
         const lie = held === "aim" ? undefined : liesOf(laid)[held];
         if (lie === undefined) {
@@ -116,7 +122,9 @@
         } else if (held !== "aim") {
             const to = ballAt(pressed, size.width, size.height, e.offsetX - grip.x, e.offsetY - grip.y);
             if (to !== null) {
-                onlay(ballTo(laid, held, { x: to.x + beyond.x, y: to.y + beyond.y }));
+                const point = { x: to.x + beyond.x, y: to.y + beyond.y };
+                const reach = reachIn(pressed, size.width, size.height, start, held, point);
+                onlay(draggedTo(start, laid, held, point, reach));
             }
         }
     }

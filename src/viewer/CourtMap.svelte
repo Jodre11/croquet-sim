@@ -4,6 +4,7 @@
     chosen; in the corner, a press makes it large.
 -->
 <script lang="ts">
+    import { untrack } from "svelte";
     import type { FramedPlay } from "../lab/frames";
     import { liesOf, type Laid } from "../lab/index";
     import { dragged, drawCourt, fitBalls, fitCourt, heldAt, lawnOf, toCanvas, type Fit, type Held } from "./courtMap";
@@ -30,6 +31,8 @@
     let held: Held | null = $state(null);
     /** How far (px) from the ball it moves a press took hold. */
     let grip = { x: 0, y: 0 };
+    /** The balls as they lay then. */
+    let start = untrack(() => laid);
     /** How the court lay when a press took hold: it keeps still until let go. */
     let kept = $state.raw<Fit | null>(null);
     const fit = $derived(
@@ -68,6 +71,7 @@
         held = on === "aim" ? (chosen ?? on) : on;
         onchoose?.(held);
         kept = fit;
+        start = laid;
         const lie = on === "aim" && held !== "aim" ? liesOf(laid)[held] : undefined;
         const [x, y] = lie === undefined ? [e.offsetX, e.offsetY] : toCanvas(fit, lie);
         grip = { x: e.offsetX - x, y: e.offsetY - y };
@@ -77,7 +81,7 @@
     }
     function drag(e: PointerEvent): void {
         if (held !== null) {
-            onlay(dragged(fit, laid, held, e.offsetX - grip.x, e.offsetY - grip.y));
+            onlay(dragged(fit, laid, held, e.offsetX - grip.x, e.offsetY - grip.y, start));
         }
     }
     function letGo(): void {

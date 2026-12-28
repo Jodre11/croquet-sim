@@ -6,10 +6,14 @@
     --muted: #6b766f;
     --line: #d9ddd6;
     --turf: #3f7d3a;
-    --striker: #1f4fa8;
-    --croqueted: #b3261e;
-    --third: #1c1c1c;
-    --fourth: #e3b505;
+    --blue: #1f4fa8;
+    --red: #b3261e;
+    --black: #1c1c1c;
+    --yellow: #e3b505;
+    --striker: var(--blue);
+    --croqueted: var(--red);
+    --third: var(--black);
+    --fourth: var(--yellow);
     --first-hoop: #1f4fa8;
     --rover: #b3261e;
     --sky: #dfeaf2;
@@ -266,14 +270,10 @@ canvas.court.corner {
 .aiming {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(250px, 32%, 400px);
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 36%, 460px);
     grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
     gap: 8px;
     height: max(420px, calc(100vh - 82px));
-}
-
-.aiming.pair {
-    grid-template-columns: minmax(0, 1fr) clamp(220px, 36%, 460px);
 }
 
 .aiming figure {
@@ -302,9 +302,9 @@ canvas.court.corner {
     z-index: 1;
     grid-column: 2;
     grid-row: 1;
-    width: 40px;
-    height: 40px;
-    padding: 7px;
+    width: 48px;
+    height: 48px;
+    padding: 9px;
     border-radius: 50%;
     transform: translate(-50%, -50%);
 }
@@ -332,11 +332,16 @@ canvas.court.corner {
 
 /* Its name and button stand clear of the map, where a ball may lie in any corner. */
 .aiming canvas.court.large {
-    top: 32px;
-    height: calc(100% - 32px);
+    top: 56px;
+    height: calc(100% - 56px);
 }
 
-.aiming figure:has(canvas.court) > :not(canvas) {
+/* The large one has room under it for the button that parts joined balls, there or not, so that it never shifts. */
+.aiming figure.main canvas.court.large {
+    height: calc(100% - 116px);
+}
+
+.aiming figure:has(canvas.court) > :not(canvas, .part) {
     top: 4px;
 }
 
@@ -355,11 +360,29 @@ canvas.scene.held {
 }
 
 .aiming figcaption,
-.aiming .tools button {
-    padding: 1px 8px;
+.aiming .tools button,
+.aiming .part {
+    padding: 2px 12px;
     border-radius: 999px;
     background: var(--panel);
-    font-size: 0.8rem;
+    font-size: 1rem;
+}
+
+/* A finger's width at the least: for a touchscreen, and hands that are not so steady. */
+.aiming .tools button,
+.aiming .part {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.aiming .part {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    padding: 2px 20px;
+    font-weight: 600;
+    white-space: nowrap;
+    transform: translateX(-50%);
 }
 
 .aiming figcaption {
@@ -367,14 +390,19 @@ canvas.scene.held {
     pointer-events: none;
 }
 
+/* The large lawn's name would lie under the chooser, and is plain without. */
+.aiming .main:has(canvas.court) figcaption {
+    display: none;
+}
+
 .aiming .chooser {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 2px 3px 2px 10px;
+    padding: 2px 3px 2px 12px;
     border-radius: 999px;
     background: var(--panel);
-    font-size: 0.8rem;
+    font-size: 1rem;
 }
 
 .aiming .chooser span {
@@ -387,31 +415,32 @@ canvas.scene.held {
 }
 
 .aiming .chooser button.ball {
-    width: 22px;
-    height: 22px;
+    width: 44px;
+    height: 44px;
     padding: 0;
-    border: 3px solid var(--panel);
+    border: 6px solid var(--panel);
     background: var(--ball);
 }
 
 .aiming .chooser button.ball[aria-pressed="true"] {
-    outline: 2px solid var(--ink);
+    outline: 3px solid var(--ink);
+    outline-offset: -3px;
 }
 
 .aiming .ball.blue {
-    --ball: var(--striker);
+    --ball: var(--blue);
 }
 
 .aiming .ball.red {
-    --ball: var(--croqueted);
+    --ball: var(--red);
 }
 
 .aiming .ball.black {
-    --ball: var(--third);
+    --ball: var(--black);
 }
 
 .aiming .ball.yellow {
-    --ball: var(--fourth);
+    --ball: var(--yellow);
 }
 
 .aiming .tools {
@@ -480,8 +509,7 @@ canvas.top-down {
         aspect-ratio: 28.6 / 35;
     }
 
-    .aiming,
-    .aiming.pair {
+    .aiming {
         display: flex;
         flex-direction: column;
         height: auto;
@@ -502,13 +530,48 @@ canvas.top-down {
         transform: translate(-50%, -50%) rotate(90deg);
     }
 
-    .aiming .chooser span {
+    /* What a drag moves is said under the balls, in place of the view's name. */
+    .aiming .main figcaption {
         display: none;
+    }
+
+    /* Clear of the arrow that swaps the views. */
+    .aiming figure:not(:has(canvas.court)) .part {
+        bottom: 34px;
+    }
+
+    .aiming .main .tools {
+        flex-wrap: wrap;
+        justify-content: center;
+        left: 8px;
+    }
+
+    .aiming .chooser {
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 2px 8px;
+        border-radius: 16px;
+    }
+
+    .aiming .chooser span {
+        order: 1;
+        width: 100%;
+        margin: 0;
+        text-align: center;
     }
 
     /* The map is no use smaller. */
     .aiming figure:has(canvas.court) {
         height: 340px;
+    }
+
+    .aiming figure.main:has(canvas.court) {
+        height: 560px;
+    }
+
+    .aiming figure.main canvas.court.large {
+        top: 132px;
+        height: calc(100% - 192px);
     }
 }
 
