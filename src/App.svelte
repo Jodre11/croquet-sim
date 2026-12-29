@@ -25,7 +25,19 @@
         type Laid,
         type Place,
     } from "./lab/index";
-    import { changeAim, changeStep, ownShot, playOf, standing, type Aim, type OwnShot, type Stroke } from "./lab/setUp";
+    import {
+        changeAim,
+        changeStep,
+        ownShot,
+        playOf,
+        stanceOf,
+        standing,
+        stepSpan,
+        type Aim,
+        type OwnShot,
+        type SetUpStep,
+        type Stroke,
+    } from "./lab/setUp";
     import { defaultProfile } from "./engine/swing/profile";
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
@@ -36,6 +48,7 @@
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
     import SceneView from "./viewer/SceneView.svelte";
+    import StanceCanvas from "./viewer/StanceCanvas.svelte";
     import SideOn from "./viewer/SideOn.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
@@ -44,11 +57,14 @@
     import { loadData } from "./viewer/data";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
+    import { savedHolding, saveHolding } from "./viewer/grips";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
     import { aimCamera, arrowheadCamera } from "./viewer/scene";
+    import { STEPS } from "./viewer/say";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
-    import { STAGES, type Large, type Stage } from "./viewer/stages";
+    import type { StanceView } from "./viewer/stance";
+    import type { Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
 
     const RADIUS = openWorld(10).ball.radius;
@@ -80,9 +96,11 @@
     /** Which of the four each ball is, the striker's first. */
     const IN_TURN: readonly number[] = NAMES.map((_, i) => i);
     let order = $state.raw(IN_TURN);
-    /** The stage of the shot open, and which view is large, the other in its corner: the stage's until swapped. */
     let stage = $state<Stage>("aim");
-    let large = $state<Large>(STAGES.aim.large);
+    /** Which of the swing's views is large, the other in its corner. */
+    let large = $state<"court" | "stroke">("stroke");
+    /** How the player holds the mallet, whatever the shot. */
+    let holding = $state.raw(savedHolding());
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -178,25 +196,37 @@
         const [first, final] = [path[0], path[path.length - 1]];
         return first === undefined || final === undefined ? { start: 0, end: 0 } : { start: first.t, end: final.t };
     });
-    /** Before the swing, the mallet is shown at the ball, and not yet how the shot comes out. */
-    const waiting = $derived(stage !== "swing");
-    /** The furthest ahead (m) a ball, a hoop or the peg is kept on the canvas then. */
-    const STANCE_REACH = 0.6;
+    /** The set-up's mallet at the ball, with the shot's usual one where the player has moved it. */
+    const stanceView: StanceView = $derived({
+        stance: stanceOf(own, stroke),
+        usual: stroke.setUp === own.setUp ? null : stanceOf(own, own),
+        balls: startBalls,
+        radius: RADIUS,
+        head: HEAD,
+        goal,
+        holding,
+        away: own.aim.away ?? false,
+    });
+    /** The step of the set-up last taken hold of. */
+    let step = $state<SetUpStep | null>(null);
+    /** Why the shot as set up cannot be played, in plain words; empty where it can. */
+    const problem = $derived(
+        planned.path !== null
+            ? ""
+            : planned.why.includes("in the turf")
+              ? "The mallet is in the ground here."
+              : "The shot cannot be played like this.",
+    );
     const view: SideView = $derived({
         path: planned.path,
-        framed: waiting ? null : framed,
-        address: waiting,
+        framed,
         t,
         balls: startBalls,
         radius: RADIUS,
         head: HEAD,
         feet: standing(own, stroke),
         goal,
-        ...(waiting
-            ? { reach: STANCE_REACH }
-            : rush === null && goal === null && (third === null || isCannon(third))
-              ? {}
-              : { reach: RUSH_REACH }),
+        ...(rush === null && goal === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
     });
     const impact = $derived(
         framed === null ? { start: Infinity, end: Infinity } : { start: framed.impactStart, end: framed.impactEnd },
@@ -258,11 +288,24 @@
         replay();
     }
 
+    function moveStep(next: SetUpStep, value: number): void {
+        stroke = changeStep(own, stroke, next, value);
+        replay();
+    }
+
+    /** The shot's usual set-up and swing, the player facing as now. */
+    function backToUsual(): void {
+        ({ own, stroke } = changeAim(own, own, own.aim));
+        step = null;
+        replay();
+    }
+
     /** `next` on the lawn as it lies, the set-up and swing at its usual values. */
     function pickShot(next: Shot): void {
         shot = next;
         own = ownShot(next.type, startOn(next, own.aim, lawn));
         stroke = own;
+        step = null;
         replay();
     }
 
@@ -369,7 +412,7 @@
     /** Opens `next`, on its view, with the shot back at its start. */
     function openStage(next: Stage): void {
         stage = next;
-        large = STAGES[next].large;
+        large = "stroke";
         playing = false;
         t = frameSpan.start;
     }
@@ -439,16 +482,14 @@
                     {own}
                     {stroke}
                     {lawn}
+                    {holding}
                     {laid}
                     onposition={layOut}
                     onshot={pickShot}
                     onaim={aimAt}
                     onstand={standAt}
                     onlay={lay}
-                    onstep={(step, value) => {
-                        stroke = changeStep(own, stroke, step, value);
-                        replay();
-                    }}
+                    onstep={moveStep}
                     onswing={(setting, value) => {
                         stroke = { ...stroke, swing: { ...stroke.swing, [setting]: value } };
                         replay();
@@ -457,13 +498,17 @@
                         lawn = next;
                         replay();
                     }}
+                    onhold={(next) => {
+                        holding = next;
+                        saveHolding(next);
+                    }}
                     onstage={openStage}
                     onplay={frameSpan.end > frameSpan.start ? playShot : null}
                 />
                 <p class="note" data-testid="run-status">
                     {#if running}
                         Working out the shot…
-                    {:else if runBlocked !== ""}
+                    {:else if runBlocked !== "" && stage !== "setUp"}
                         This cannot be played: {runBlocked}
                     {:else if runError !== ""}
                         {runError}
@@ -478,7 +523,7 @@
                 style:--fourth="var(--{named[3]})"
             >
                 {#if stage === "aim"}
-                    <div class={["aiming", { pair: pairShown }]}>
+                    <div class={["views", { pair: pairShown }]}>
                         {@render aimView("line", aimLine)}
                         {#if pairShown}
                             {@render aimView("arrowhead", arrowhead)}
@@ -498,6 +543,22 @@
                                 </svg>
                             </button>
                         {/if}
+                    </div>
+                {:else if stage === "setUp"}
+                    <div class="views pair">
+                        {@render setUpView("up", "Face and ball")}
+                        {@render setUpView("whole", "Mallet")}
+                        <figure>
+                            <CourtMap
+                                {laid}
+                                framed={null}
+                                t={0}
+                                large={false}
+                                onlay={lay}
+                                onenlarge={() => undefined}
+                            />
+                            <figcaption>Lawn</figcaption>
+                        </figure>
                     </div>
                 {:else}
                     <div class="row">
@@ -519,7 +580,7 @@
                             onlay={lay}
                             onenlarge={() => (large = "court")}
                         />
-                        {#if large === "stroke" && !waiting}
+                        {#if large === "stroke"}
                             <TopDown
                                 split={own.aim.split}
                                 departures={framed?.departures ?? null}
@@ -556,7 +617,7 @@
                         onslow={(next) => (slow = next)}
                     />
                 {/if}
-                {#if !waiting || (framed?.rejected ?? null) !== null}
+                {#if stage === "swing" || (framed?.rejected ?? null) !== null}
                     <Badges
                         outcome={framed === null
                             ? null
@@ -573,6 +634,38 @@
         </div>
     {/if}
 </main>
+
+{#snippet setUpView(key: "whole" | "up", name: string)}
+    {@const main = key === "whole"}
+    {@const said = main ? (step === "up" ? null : step) : "up"}
+    <figure class={{ main }}>
+        <StanceCanvas
+            {name}
+            view={stanceView}
+            close={!main}
+            values={stroke.setUp}
+            usual={(of) => stepSpan(own, stroke, of).usual}
+            onhold={(of) => (step = of)}
+            onstep={moveStep}
+        />
+        <div class="tools">
+            <span class="said" data-testid={`said-${key}`}>
+                {said === null
+                    ? "Drag a round handle"
+                    : `${STEPS[said].name}: ${STEPS[said].shown(stroke.setUp[said])}`}
+            </span>
+            {#if main}
+                <button type="button" disabled={stroke.setUp === own.setUp} onclick={backToUsual}>
+                    Back to usual
+                </button>
+            {/if}
+        </div>
+        {#if main && problem !== ""}
+            <p class="problem" role="status">{problem}</p>
+        {/if}
+        <figcaption>{name}</figcaption>
+    </figure>
+{/snippet}
 
 {#snippet aimLine()}
     <SceneView name={AIM_VIEWS.line} {laid} camera={aimCamera(laid)} down {chosen} onchoose={choose} onlay={lay} />

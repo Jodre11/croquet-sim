@@ -29,7 +29,6 @@ export interface Colours {
     readonly striker: string;
     readonly croqueted: string;
     readonly third: string;
-    /** The yellow ball, never one of the stroke's. */
     readonly fourth: string;
     readonly firstHoop: string;
     readonly rover: string;
@@ -96,6 +95,13 @@ export function frameAt<F extends { readonly t: number }>(frames: readonly F[], 
     return frames[Math.max(0, lo - 1)] ?? null;
 }
 
+/** The head's length and half-height, and the shaft's length from the socket (m). */
+export interface HeadShape {
+    readonly length: number;
+    readonly halfHeight: number;
+    readonly shaft: number;
+}
+
 /** What the side-on canvas shows. */
 export interface SideView {
     /** The planned path (dotted), null where planning rejected the set-up. */
@@ -106,8 +112,7 @@ export interface SideView {
     /** The balls in their set-up, striker's first, and their radius (m). */
     readonly balls: readonly SidePoint[];
     readonly radius: number;
-    /** The head's length and half-height, and the shaft's length from the socket (m). */
-    readonly head: { readonly length: number; readonly halfHeight: number; readonly shaft: number };
+    readonly head: HeadShape;
     /** The feet's reading (m along aim from the striker's ball's centre): the hands' arc's lowest point. */
     readonly feet: number;
     /**
@@ -125,8 +130,6 @@ export interface SideView {
     readonly reach?: number;
     /** The hoop or peg ahead, null or absent where there is none. */
     readonly goal?: Goal | null;
-    /** Whether only the stance is shown, the mallet at the ball: no swing's path, and fitted to the player's set-up. */
-    readonly address?: boolean;
 }
 
 /** The plumb line from the top hand `top` (design §5.5): its x, and its distance ahead of the ball's centre `ball`. */
@@ -153,6 +156,94 @@ function shaftEnd(
     return reach > 0 ? { x: head.x + (x / reach) * end, z: head.z + (z / reach) * end } : top;
 }
 
+/** Where a point is drawn. */
+type ToPixel = (p: SidePoint) => [number, number];
+
+/** The tops of `goal`'s wires, or of the peg. */
+const postTops = (goal: Goal): SidePoint[] =>
+    postsOf(goal).map((p) => ({ x: p.along, z: goal.kind === "peg" ? PEG_HEIGHT : CROWN }));
+
+/** A hoop's wires and crown, or the peg, at `scale` pixels a metre; nothing where `goal` is null. */
+export function drawPosts(
+    ctx: CanvasRenderingContext2D,
+    px: ToPixel,
+    goal: Goal | null,
+    scale: number,
+    colour: string,
+): void {
+    if (goal === null) {
+        return;
+    }
+    const line = (a: SidePoint, b: SidePoint): void => {
+        ctx.beginPath();
+        ctx.moveTo(...px(a));
+        ctx.lineTo(...px(b));
+        ctx.stroke();
+    };
+    const tops = postTops(goal);
+    ctx.strokeStyle = colour;
+    postsOf(goal).forEach((p, i) => {
+        ctx.lineWidth = Math.max(2, 2 * p.radius * scale);
+        line({ x: p.along, z: 0 }, tops[i] as SidePoint);
+    });
+    if (goal.kind === "hoop") {
+        line(tops[0] as SidePoint, tops[1] as SidePoint);
+    }
+}
+
+/**
+ * A ball of `radius` pixels at `at`, with two crossed diameters turned by its spin `turn` (rad): forward roll turns the
+ * top along aim, clockwise on screen.
+ */
+export function drawBall(
+    ctx: CanvasRenderingContext2D,
+    at: readonly [number, number],
+    radius: number,
+    turn: number,
+    colour: string,
+    lines: string,
+): void {
+    const [x, y] = at;
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = lines;
+    ctx.lineWidth = 1.5;
+    for (const quarter of [0, Math.PI / 2]) {
+        const [dx, dy] = [Math.cos(turn + quarter) * radius, Math.sin(turn + quarter) * radius];
+        ctx.beginPath();
+        ctx.moveTo(x - dx, y - dy);
+        ctx.lineTo(x + dx, y + dy);
+        ctx.stroke();
+    }
+}
+
+/** The mallet's head of `shape`, its middle at `head`. */
+export function drawHead(
+    ctx: CanvasRenderingContext2D,
+    px: ToPixel,
+    head: SidePoint & { readonly pitch: number },
+    { length, halfHeight }: HeadShape,
+    colour: string,
+): void {
+    const along = { x: Math.cos(head.pitch), z: Math.sin(head.pitch) };
+    const up = { x: -along.z, z: along.x };
+    const corner = (a: number, b: number): [number, number] =>
+        px({
+            x: head.x + along.x * a * (length / 2) + up.x * b * halfHeight,
+            z: head.z + along.z * a * (length / 2) + up.z * b * halfHeight,
+        });
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(...corner(-1, -1));
+    ctx.lineTo(...corner(1, -1));
+    ctx.lineTo(...corner(1, 1));
+    ctx.lineTo(...corner(-1, 1));
+    ctx.closePath();
+    ctx.fill();
+}
+
 /** The side-on scene (spec §2, §3.4; decisions 1, 5, 6). */
 export function drawSideOn(
     ctx: CanvasRenderingContext2D,
@@ -165,13 +256,9 @@ export function drawSideOn(
     ctx.fillRect(0, 0, width, height);
     const near = (b: SidePoint): boolean => b.x <= (view.reach ?? Infinity);
     const points: SidePoint[] = [...view.balls.filter(near), { x: view.feet, z: 0 }];
-    const path = view.address === true ? null : view.path;
+    const { path } = view;
     for (const s of path ?? []) {
         points.push(s.top, s.bottom, s.head, s.face);
-    }
-    const stance = view.address !== true || view.path === null ? null : frameAt(view.path, 0);
-    if (stance !== null) {
-        points.push(stance.head, stance.face, shaftEnd(stance, view.head));
     }
     // Fitted to the stroke: the balls' roll-out runs off the canvas, the top-down inset showing it.
     for (const f of view.framed?.frames ?? []) {
@@ -180,9 +267,7 @@ export function drawSideOn(
         }
     }
     const goal = view.goal ?? null;
-    const posts = goal === null ? [] : postsOf(goal);
-    const postTop = goal?.kind === "peg" ? PEG_HEIGHT : CROWN;
-    points.push(...posts.map((p) => ({ x: p.along, z: postTop })).filter(near));
+    points.push(...(goal === null ? [] : postTops(goal)).filter(near));
     const xs = points.map((p) => p.x);
     const zs = points.map((p) => p.z);
     const margin = 0.06;
@@ -253,42 +338,18 @@ export function drawSideOn(
         }
     }
 
-    // The hoop's wires and crown, or the peg.
-    ctx.strokeStyle = c.muted;
-    for (const p of posts) {
-        ctx.lineWidth = Math.max(2, 2 * p.radius * scale);
-        line({ x: p.along, z: 0 }, { x: p.along, z: postTop });
-    }
-    if (goal?.kind === "hoop") {
-        const [a, b] = posts.map((p) => ({ x: p.along, z: postTop }));
-        line(a as SidePoint, b as SidePoint);
-    }
+    drawPosts(ctx, px, goal, scale, c.muted);
 
     // The balls: in their set-up before a Run, else the frame's.
     const balls = frame?.balls ?? view.balls;
     balls.forEach((b, i) => {
-        ctx.fillStyle = [c.striker, c.croqueted, c.third, c.fourth][i] ?? c.ink;
-        ctx.beginPath();
-        ctx.arc(...px(b), view.radius * scale, 0, 2 * Math.PI);
-        ctx.fill();
-        // Two crossed diameters, turned by the ball's spin: forward roll turns the top along aim, clockwise on screen.
-        const [cx, cy] = px(b);
-        const r = view.radius * scale;
-        const turn = frame?.spin[i] ?? 0;
-        ctx.strokeStyle = c.background;
-        ctx.lineWidth = 1.5;
-        for (const quarter of [0, Math.PI / 2]) {
-            const [dx, dy] = [Math.cos(turn + quarter) * r, Math.sin(turn + quarter) * r];
-            ctx.beginPath();
-            ctx.moveTo(cx - dx, cy - dy);
-            ctx.lineTo(cx + dx, cy + dy);
-            ctx.stroke();
-        }
+        const colour = [c.striker, c.croqueted, c.third, c.fourth][i] ?? c.ink;
+        drawBall(ctx, px(b), view.radius * scale, frame?.spin[i] ?? 0, colour, c.background);
     });
 
     // The mallet: before a Run, along the planned path at the play time (decision 1; hands-from-lean design §5.2), else
     // the frame's; both hands on the shaft.
-    const pose = stance ?? frame ?? (view.path === null ? null : frameAt(view.path, view.t));
+    const pose = frame ?? (view.path === null ? null : frameAt(view.path, view.t));
 
     // The feet and the hands (design §5.5): a foot marker at the feet's reading, and a dotted plumb line from the top
     // hand to the lawn, each labelled with its distance ahead of the striker's ball's centre.
@@ -317,22 +378,7 @@ export function drawSideOn(
 
     if (pose !== null) {
         const { head } = pose;
-        const along = { x: Math.cos(head.pitch), z: Math.sin(head.pitch) };
-        const up = { x: -along.z, z: along.x };
-        const { length, halfHeight } = view.head;
-        const corner = (a: number, b: number): [number, number] =>
-            px({
-                x: head.x + along.x * a * (length / 2) + up.x * b * halfHeight,
-                z: head.z + along.z * a * (length / 2) + up.z * b * halfHeight,
-            });
-        ctx.fillStyle = c.ink;
-        ctx.beginPath();
-        ctx.moveTo(...corner(-1, -1));
-        ctx.lineTo(...corner(1, -1));
-        ctx.lineTo(...corner(1, 1));
-        ctx.lineTo(...corner(-1, 1));
-        ctx.closePath();
-        ctx.fill();
+        drawHead(ctx, px, head, view.head, c.ink);
         ctx.strokeStyle = c.ink;
         ctx.lineWidth = 3;
         // The whole shaft, to its end, so hands low on it read as low.

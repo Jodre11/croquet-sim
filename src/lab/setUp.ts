@@ -486,3 +486,34 @@ export function playOf(own: OwnShot, stroke: Stroke): Played {
     const at = { lean: meeting(own, stroke).lean, feet: arcLow(own, setUp) + setUp.feet };
     return played(own.aim, at, setUp, swing);
 }
+
+/** A point of the aim's vertical plane (m): along the aim from the striker's ball's centre, and up from the lawn. */
+export interface StancePoint {
+    readonly x: number;
+    readonly z: number;
+}
+
+/** The mallet at the ball, as the player stands to it. */
+export interface Stance {
+    /** The shaft's lean as the ball is met (rad), forward positive. */
+    readonly lean: number;
+    /** The head's middle, and the hands' on the shaft. */
+    readonly head: StancePoint;
+    readonly top: StancePoint;
+    readonly bottom: StancePoint;
+    /** Where the player stands (m ahead of the ball). */
+    readonly feet: number;
+}
+
+/** How `stroke`'s mallet lies as it meets the ball: by the set-up alone, so there is one though it cannot be played. */
+export function stanceOf(own: OwnShot, stroke: Stroke): Stance {
+    const { lean } = meeting(own, stroke);
+    const { top, bottom, up } = stroke.setUp;
+    const [s, c] = [Math.sin(lean), Math.cos(lean)];
+    const head = { x: -FACE_TO_BALL * c - up * s, z: GEOMETRY.ballRadius + FACE_TO_BALL * s - up * c };
+    const onShaft = (above: number): StancePoint => {
+        const off = GEOMETRY.faceHalfHeight + above;
+        return { x: head.x + off * s, z: head.z + off * c };
+    };
+    return { lean, head, top: onShaft(top), bottom: onShaft(bottom), feet: standing(own, stroke) };
+}

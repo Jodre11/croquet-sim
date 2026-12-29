@@ -52,6 +52,8 @@
     import Slider from "./Slider.svelte";
     import { BALLS, NAMES, ballsOf, withBalls, type Balls } from "./balls";
     import { bearingText } from "./courtMap";
+    import { GRIPS, TOP_HANDS, type Grip, type Holding, type TopHand } from "./grips";
+    import { STEPS, degrees, mm, sided } from "./say";
     import { POSITIONS, shotOf, shotsOn, type Shot } from "./shots";
     import { STAGES, nextStage, type Stage } from "./stages";
 
@@ -65,6 +67,8 @@
         own: OwnShot;
         stroke: Stroke;
         lawn: number;
+        /** How the player holds the mallet, whatever the shot. */
+        holding: Holding;
         laid: Laid;
         onposition: (position: Shot) => void;
         onshot: (shot: Shot) => void;
@@ -75,6 +79,7 @@
         onstep: (step: SetUpStep, value: number) => void;
         onswing: (setting: SwingSetting, value: number) => void;
         onlawn: (lawn: number) => void;
+        onhold: (holding: Holding) => void;
         onstage: (stage: Stage) => void;
         /** Plays the shot from its start; null where there is none to play. */
         onplay: (() => void) | null;
@@ -86,6 +91,7 @@
         own,
         stroke,
         lawn,
+        holding,
         laid,
         onposition,
         onshot,
@@ -95,12 +101,12 @@
         onstep,
         onswing,
         onlawn,
+        onhold,
         onstage,
         onplay,
     }: Props = $props();
 
     const LAWNS = [6, 10, 14];
-    const DEG = Math.PI / 180;
     const RADIUS = openWorld(10).ball.radius;
     /** The widest gap (m) between a cannon's third ball and the striker's that is worth reading out. */
     const GAP_SHOWN = 0.03;
@@ -110,13 +116,8 @@
     /** The bearings (rad) offered: once round, north to north. */
     const ROUND = 2 * Math.PI;
 
-    const degrees = (value: number): string => `${(value / DEG).toFixed(1)}°`;
-    const mm = (value: number): string => `${(value * 1000).toFixed(1)} mm`;
     const ms = (value: number): string => `${(value * 1000).toFixed(0)} ms`;
     const share = (value: number): string => `${(value * 100).toFixed(0)}%`;
-    /** `value` with the word for its side, or `none` where it shows as nothing. */
-    const sided = (value: number, show: (value: number) => string, more: string, less: string, none: string): string =>
-        show(Math.abs(value)) === show(0) ? none : `${show(Math.abs(value))} ${value > 0 ? more : less}`;
 
     /** A third ball's turn off the line of the first two, and a cannon's gap to the striker's ball where it is small. */
     const turned = (third: ThirdBall, split: number, turn: number): string => {
@@ -138,14 +139,6 @@
         choice === "hoop" || choice === "peg"
             ? { kind: choice, ahead: own.aim.goal?.ahead ?? 2, across: 0, turn: 0 }
             : undefined;
-
-    const STEPS: Record<SetUpStep, { name: string; shown: (value: number) => string }> = {
-        top: { name: "Top hand", shown: (v) => `${(v * 100).toFixed(1)} cm above the head` },
-        bottom: { name: "Bottom hand", shown: (v) => `${(v * 100).toFixed(1)} cm above the head` },
-        lean: { name: "Lean", shown: (v) => sided(v, degrees, "forward", "back", "upright") },
-        feet: { name: "Feet", shown: (v) => sided(v, (x) => ms(x).replace("ms", "mm"), "forward", "back", "usual") },
-        up: { name: "Ball met", shown: (v) => sided(v, mm, "above centre", "below centre", "at the face's centre") },
-    };
 
     interface Shown {
         readonly key: SwingSetting;
@@ -319,6 +312,39 @@
     </label>
 </details>
 
+<details class="panel inputs" data-testid="player">
+    <summary>
+        <strong>You</strong>
+        <span class="note">
+            {GRIPS[holding.grip].name} grip, {TOP_HANDS[holding.topHand].name.toLowerCase()}
+        </span>
+    </summary>
+    <div class="choices wide" role="group" aria-label="Your grip">
+        {#each Object.entries(GRIPS) as [key, { name }] (key)}
+            <button
+                type="button"
+                aria-pressed={holding.grip === key}
+                onclick={() => onhold({ ...holding, grip: key as Grip })}
+            >
+                {name} grip
+            </button>
+        {/each}
+    </div>
+    <p class="note">{GRIPS[holding.grip].note}</p>
+    <div class="choices" role="group" aria-label="Your top hand">
+        {#each Object.entries(TOP_HANDS) as [key, { name }] (key)}
+            <button
+                type="button"
+                aria-pressed={holding.topHand === key}
+                onclick={() => onhold({ ...holding, topHand: key as TopHand })}
+            >
+                {name}
+            </button>
+        {/each}
+    </div>
+    <p class="note">These are kept for every shot, and change only how the hands are drawn.</p>
+</details>
+
 {@render part("aim", 1, aim)}
 {@render part("setUp", 2, setUp)}
 {@render part("swing", 3, swing)}
@@ -487,41 +513,52 @@
 {/snippet}
 
 {#snippet setUp()}
-    <label class="input">
-        <span>Shot</span>
-        <select value={shot.id} data-testid="shot" onchange={(e) => onshot(shotOf(e.currentTarget.value))}>
-            {#each shotsOn(own.aim, shot) as { id, name } (id)}
-                <option value={id}>{name}</option>
-            {/each}
-        </select>
-    </label>
-    <p class="note">The shots these balls allow. Each sets the rest, and the swing, to its usual values.</p>
-    <label class="tick">
-        <input
-            type="checkbox"
-            checked={own.aim.away ?? false}
-            onchange={(e) => onstand({ ...own.aim, away: e.currentTarget.checked })}
-        />
-        Facing away from the aim
-    </label>
-    <label class="tick">
-        <input
-            type="checkbox"
-            checked={own.aim.jump ?? false}
-            onchange={(e) => onstand({ ...own.aim, jump: e.currentTarget.checked })}
-        />
-        Trying to jump the ball
-    </label>
-    <p class="note">Moving one sets everything after it, the swing too, back to usual.</p>
-    {#each SET_UP_STEPS as step (step)}
-        <Slider
-            name={STEPS[step].name}
-            value={stroke.setUp[step]}
-            {...stepSpan(own, stroke, step)}
-            shown={STEPS[step].shown}
-            onmove={(value) => onstep(step, value)}
-        />
-    {/each}
+    <p class="note">Choose a shot. Then drag the hands, the lean or the feet on the picture, if you want to.</p>
+    <div class="choices" role="group" aria-label="Shot" data-testid="shot">
+        {#each shotsOn(own.aim, shot) as choice (choice.id)}
+            <!-- Pressed again, the one chosen leaves the player's set-up as it is. -->
+            <button
+                type="button"
+                aria-pressed={choice === shot}
+                onclick={() => {
+                    if (choice !== shot) {
+                        onshot(choice);
+                    }
+                }}
+            >
+                {choice.name}
+            </button>
+        {/each}
+    </div>
+    <div class="choices wide" role="group" aria-label="How you stand">
+        <button
+            type="button"
+            aria-pressed={own.aim.away ?? false}
+            onclick={() => onstand({ ...own.aim, away: own.aim.away !== true })}
+        >
+            Face away from the aim
+        </button>
+        <button
+            type="button"
+            aria-pressed={own.aim.jump ?? false}
+            onclick={() => onstand({ ...own.aim, jump: own.aim.jump !== true })}
+        >
+            Try to jump the ball
+        </button>
+    </div>
+    <details>
+        <summary>Exact figures</summary>
+        <p class="note">Moving one sets everything after it, the swing too, back to usual.</p>
+        {#each SET_UP_STEPS as step (step)}
+            <Slider
+                name={STEPS[step].name}
+                value={stroke.setUp[step]}
+                {...stepSpan(own, stroke, step)}
+                shown={STEPS[step].shown}
+                onmove={(value) => onstep(step, value)}
+            />
+        {/each}
+    </details>
 {/snippet}
 
 {#snippet swing()}
