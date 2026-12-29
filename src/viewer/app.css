@@ -366,10 +366,11 @@ canvas.court.corner {
     top: 4px;
 }
 
-/* The set-up's lawn is only to be seen. */
+/* The set-up's lawn is only to be seen: a finger on it scrolls the page. */
 .views canvas.court.corner {
     border-radius: 8px;
     cursor: default;
+    touch-action: auto;
 }
 
 canvas.scene,

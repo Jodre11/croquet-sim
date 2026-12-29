@@ -516,7 +516,18 @@
     <p class="note">Choose a shot. Then drag the hands, the lean or the feet on the picture, if you want to.</p>
     <div class="choices" role="group" aria-label="Shot" data-testid="shot">
         {#each shotsOn(own.aim, shot) as choice (choice.id)}
-            <button type="button" aria-pressed={choice === shot} onclick={() => onshot(choice)}>{choice.name}</button>
+            <!-- Pressed again, the one chosen leaves the player's set-up as it is. -->
+            <button
+                type="button"
+                aria-pressed={choice === shot}
+                onclick={() => {
+                    if (choice !== shot) {
+                        onshot(choice);
+                    }
+                }}
+            >
+                {choice.name}
+            </button>
         {/each}
     </div>
     <div class="choices wide" role="group" aria-label="How you stand">
