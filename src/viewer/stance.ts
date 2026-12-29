@@ -338,7 +338,7 @@ export function drawStance(
     ctx.moveTo(0, fit.base);
     ctx.lineTo(width, fit.base);
     ctx.stroke();
-    drawPosts(ctx, px, goal, m, c.muted);
+    drawPosts(ctx, px, goal, m, c);
     balls.forEach((ball, i) => {
         const colour = [c.striker, c.croqueted, c.third, c.fourth][i] ?? c.ink;
         drawBall(ctx, px(ball), radius * m, 0, colour, c.background);

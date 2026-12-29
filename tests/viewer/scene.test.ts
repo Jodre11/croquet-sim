@@ -193,7 +193,15 @@ describe("the views of the balls", () => {
                 points.length = 0;
                 for (const chosen of ["aim", 1] as const) {
                     points.length = 0;
-                    drawScene(ctx, W, H, camera, laid, {} as Colours, chosen);
+                    drawScene(
+                        ctx,
+                        W,
+                        H,
+                        camera,
+                        laid,
+                        { bands: [""], secondBands: [""] } as unknown as Colours,
+                        chosen,
+                    );
                     // Looking out of a corner there is little but the balls.
                     expect(points.length).toBeGreaterThan(20);
                     expect(points.every(Number.isFinite)).toBe(true);
