@@ -9,7 +9,6 @@ import {
     aimedAt,
     goneRound,
     guidesOf,
-    joinedIn,
     liesOf,
     turnOf,
     type CourtPoint,
@@ -50,13 +49,12 @@ export const aimCamera = ({ place }: Laid): Camera => ({
 
 /**
  * Square across the line between a croquet stroke's two balls, towards the side the aim is: the balls side by side, the
- * notch between them an arrowhead pointing away up the view. Null for a stroke with no touching balls.
+ * notch between them an arrowhead pointing away up the view. Null for a stroke with no touching balls. The eye is above
+ * the peg's top, as down the aim, so that the peg and the hoops stand against the lawn and not the sky.
  */
 export function arrowheadCamera(laid: Laid): Camera | null {
     const notch = guidesOf(laid).find((g) => g.of === "notch");
-    // Further off for four balls, to have them all in view.
-    const off = joinedIn(laid) === 4 ? 1.5 : 1;
-    return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.54 * off, up: 0.33 * off };
+    return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.9, up: 0.6 };
 }
 
 /** The view a share `u` of the way from `a` to `b`, turning the shorter way. */

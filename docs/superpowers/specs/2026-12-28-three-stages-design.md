@@ -65,7 +65,9 @@ player (the user, 2026-12-28):
 
 - the aim line, from behind the striker's ball, turning with the aim: the only one for a single ball;
 - the arrowhead, in a croquet stroke: square across the line between the two balls, on the side the aim is, so that the
-  notch between them points up the view. It turns as the striker's ball goes round, while it is dragged too;
+  notch between them points up the view. It turns as the striker's ball goes round, while it is dragged too. The eye is
+  60 cm up, above the peg's top, so that from a yard-line the far hoops and the peg are seen whole against the lawn (the
+  user, 2026-12-29);
 - the lawn, useful but secondary: whole, or close up on the balls, for placing a cannon finely.
 
 The main view, the aim line at first, is as tall as the window, and the others lie beside it. In a croquet stroke the key
