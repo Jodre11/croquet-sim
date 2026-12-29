@@ -1,0 +1,60 @@
+# The set-up stage
+
+**Status:** design, 2026-12-29. **Follows:** a shot in three stages (`2026-12-28-three-stages-design.md`), whose second
+stage this is, and the set-up chain (`2026-12-26-set-up-chain-design.md`), whose steps and order it keeps.
+
+## 1. The user's decisions (2026-12-29)
+
+- Most of the set-up is adjusted by dragging parts of the mallet, seen side on.
+- The hands are drawn as hands, in the player's grip.
+- The grip is a setting of the whole game, as the mallet's dimensions are, and not of one shot.
+
+## 2. The views
+
+- **The mallet**, large: the mallet at the ball, side on, the hands on the shaft and the player's shoe under the lawn's line.
+- **The face and the ball**, close up, for the height at which the ball is met is too small a thing on the large view.
+- **The lawn**, small, only to be seen.
+
+A round handle, 44 px across, marks what may be dragged and which way:
+
+| Handle      | A drag                                                              |
+| ----------- | ------------------------------------------------------------------- |
+| Top hand    | moves it along the shaft                                            |
+| Bottom hand | moves it along the shaft, down to the brass ring                    |
+| Lean        | turns the shaft about the head                                      |
+| Feet        | moves them along the aim                                            |
+| (close-up)  | moves the face up or down the ball, from anywhere in the view       |
+
+The hands, the shaft above them and the shoe may be dragged themselves. As in the chain, moving one sets all after it
+back to usual, so a press moves nothing until it has gone 4 px. Within 5 px of its usual value a step takes it.
+
+The views keep their scale and place whatever the set-up, so that only what is dragged, and what follows from it, moves.
+The shot's usual set-up is drawn faintly behind once the player has left it, and "Back to usual" returns there, facing as
+the player does. What is dragged and its value are said over the picture.
+
+Many set-ups the steps allow cannot be played: leaning well back, or meeting the ball high on the face, puts the head in
+the turf. The mallet is drawn there all the same, by the set-up's geometry alone (`stanceOf`), and the picture says so.
+
+The shots the balls allow, facing away from the aim and trying to jump the ball are buttons. The sliders are kept, folded
+away, for exact figures and for the keyboard.
+
+## 3. The grip
+
+Standard, Solomon or Irish, chosen under "You" and kept by the browser between visits. As Oxford Croquet's coaching notes
+have them ([Beginners' Coaching Notes 1][notes], read 2026-12-29, SHA-256
+`3c578764ec07e785428f17c2ff6bba261e525c1b8a475fb35ee1d0706635bb25`):
+
+| Grip     | Top hand                   | Bottom hand                |
+| -------- | -------------------------- | -------------------------- |
+| Standard | knuckles forward, thumb up | knuckles back, thumb down  |
+| Solomon  | knuckles forward, thumb up | knuckles forward, thumb up |
+| Irish    | knuckles back, thumb down  | knuckles back, thumb down  |
+
+Forward is the way the player faces. The grip changes only how the hands are drawn. Assumptions, and what is left out:
+
+- each shot is drawn in the player's one grip, though the same notes hold the mallet otherwise for a hammer shot;
+- it does not change where the hands usually are, though the notes put the Irish grip lower on the shaft and the Solomon
+  and Irish hands close together;
+- which hand is on top is not asked.
+
+[notes]: https://oxfordcroquet.org/coach/beginners/bcn1/

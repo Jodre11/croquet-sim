@@ -110,8 +110,9 @@ for exact figures and for the keyboard.
 The guidelines are the aim, the line through the centres of the balls that meet, and where the notch points. They are
 lines of the set-up, as a player reads it on the lawn, and not of the play: the balls leave closer to the aim than these.
 
-**The set-up and the swing** are to be described by the user. Until then the set-up has the mallet at the ball, side on,
-and the swing the whole stroke, side on, with the court in the corner and a button to swap them. The time bar and how the
-shot comes out are in the swing until the fourth stage has them.
+**The set-up** has the mallet at the ball, side on, its parts dragged (`2026-12-29-set-up-stage-design.md`).
+
+**The swing** is to be described by the user. Until then it has the whole stroke, side on, with the court in the corner
+and a button to swap them. The time bar and how the shot comes out are in it until the fourth stage has them.
 
 [laws]: https://croquet.org.nz/wp-content/uploads/2021/05/Laws-7th-Edition-master-new.pdf

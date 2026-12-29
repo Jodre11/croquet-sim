@@ -1,0 +1,216 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { faceHalfHeight } from "../../src/engine/impact/shape";
+import { headShapeOf } from "../../src/engine/swing/buildContact";
+import { defaultProfile } from "../../src/engine/swing/profile";
+import {
+    SET_UP_STEPS,
+    changeAim,
+    changeStep,
+    ownShot,
+    playOf,
+    stanceOf,
+    stepSpan,
+    type OwnShot,
+    type SetUpStep,
+    type Stroke,
+} from "../../src/lab/setUp";
+import { savedGrip, saveGrip } from "../../src/viewer/grips";
+import { plannedPath, type PathSample } from "../../src/viewer/plannedPath";
+import { SHOTS } from "../../src/viewer/shots";
+import { draggedStep, fitStance, handlesOf, stepAt, type StanceFit, type StanceView } from "../../src/viewer/stance";
+
+const { mallet } = defaultProfile;
+const HEAD = {
+    length: mallet.headLength,
+    halfHeight: faceHalfHeight(headShapeOf(mallet.head)),
+    shaft: mallet.shaftLength,
+};
+const RADIUS = 0.046;
+const owns = SHOTS.map(({ id, type, start }) => ({ id, own: ownShot(type, start(10)) }));
+const own = (id: string): OwnShot => (owns.find((o) => o.id === id) as (typeof owns)[number]).own;
+
+const viewOf = (shot: OwnShot, stroke: Stroke): StanceView => ({
+    stance: stanceOf(shot, stroke),
+    usual: null,
+    balls: [{ x: 0, z: RADIUS }],
+    radius: RADIUS,
+    head: HEAD,
+    goal: null,
+    grip: "standard",
+    away: shot.aim.away ?? false,
+});
+
+/** The main picture on a desktop and on a phone, and its handles' radius (px). */
+const CANVASES = [
+    { name: "desktop", width: 629, height: 776 },
+    { name: "phone", width: 358, height: 460 },
+];
+const HANDLE = 22;
+const HANDLED = ["top", "bottom", "lean", "feet"] as const;
+
+/** `stroke` and every set-up one step of it to an end of its span gives. */
+const reaches = (shot: OwnShot): Stroke[] => [
+    shot,
+    ...SET_UP_STEPS.flatMap((step) => {
+        const { least, most } = stepSpan(shot, shot, step);
+        return [least, most].map((value) => changeStep(shot, shot, step, value));
+    }),
+];
+
+describe("stanceOf (set-up stage design §2)", () => {
+    it("lies where the planned stroke's mallet comes to the ball", () => {
+        let compared = 0;
+        for (const { id, own: shot } of owns) {
+            for (const stroke of [shot, changeStep(shot, shot, "feet", 0.05)]) {
+                const { type, plan, power, extras } = playOf(shot, stroke);
+                let path: PathSample[];
+                try {
+                    path = plannedPath(type, plan, power, extras);
+                } catch {
+                    continue;
+                }
+                const [before, last] = path.slice(-2) as [PathSample, PathSample];
+                // One that meets the turf first stops short of the ball.
+                if (last.t < -0.002) {
+                    continue;
+                }
+                const on = -last.t / (last.t - before.t);
+                const stance = stanceOf(shot, stroke);
+                for (const part of ["head", "top", "bottom"] as const) {
+                    for (const axis of ["x", "z"] as const) {
+                        const there = last[part][axis] + on * (last[part][axis] - before[part][axis]);
+                        expect(Math.abs(stance[part][axis] - there), `${id} ${part} ${axis}`).toBeLessThan(0.002);
+                    }
+                }
+                compared += 1;
+            }
+        }
+        expect(compared).toBeGreaterThan(owns.length / 2);
+    });
+});
+
+describe("the mallet's picture (set-up stage design §2)", () => {
+    it("keeps every handle in view, wherever each step goes, on a desktop and on a phone", () => {
+        for (const { id, own: facing } of owns) {
+            for (const away of [false, true]) {
+                const shot = changeAim(facing, facing, { ...facing.aim, away }).own;
+                for (const view of reaches(shot).map((stroke) => viewOf(shot, stroke))) {
+                    for (const { name, width, height } of CANVASES) {
+                        const handles = handlesOf(fitStance(width, height, view, false), view);
+                        for (const [step, [x, y]] of Object.entries(handles)) {
+                            const which = `${name} ${id} ${step}`;
+                            expect(x, which).toBeGreaterThanOrEqual(HANDLE);
+                            expect(x, which).toBeLessThanOrEqual(width - HANDLE);
+                            expect(y, which).toBeGreaterThanOrEqual(HANDLE);
+                            expect(y, which).toBeLessThanOrEqual(height - HANDLE);
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    it.each(CANVASES)("takes hold of each handle where it is drawn, on a $name", ({ width, height }) => {
+        for (const { id, own: shot } of owns) {
+            const view = viewOf(shot, shot);
+            const fit = fitStance(width, height, view, false);
+            for (const step of HANDLED) {
+                expect(stepAt(fit, view, handlesOf(fit, view)[step]), `${id} ${step}`).toBe(step);
+            }
+            expect(stepAt(fit, view, [2, 2]), id).toBeNull();
+        }
+    });
+});
+
+describe("a drag (set-up stage design §2)", () => {
+    const pixel = (fit: StanceFit, { x, z }: { x: number; z: number }): [number, number] => [
+        fit.left + x * fit.scale,
+        fit.base - z * fit.scale,
+    ];
+    /** `stroke` once `step` is dragged by (`dx`, `dy`) px from `from`. */
+    function drag(
+        shot: OwnShot,
+        stroke: Stroke,
+        step: SetUpStep,
+        from: readonly [number, number],
+        [dx, dy]: readonly [number, number],
+    ): Stroke {
+        const view = viewOf(shot, stroke);
+        const fit = fitStance(629, 776, view, step === "up");
+        const { usual } = stepSpan(shot, stroke, step);
+        const to = [from[0] + dx, from[1] + dy] as const;
+        return changeStep(shot, stroke, step, draggedStep(fit, step, view.stance, stroke.setUp[step], usual, from, to));
+    }
+
+    it("moves a hand along the shaft as far as the finger goes along it", () => {
+        const roll = own("half-roll");
+        const { scale } = fitStance(629, 776, viewOf(roll, roll), false);
+        const { lean } = stanceOf(roll, roll);
+        const down = [-40 * Math.sin(lean), 40 * Math.cos(lean)] as const;
+        for (const step of ["top", "bottom"] as const) {
+            const moved = drag(roll, roll, step, [300, 300], down);
+            expect(roll.setUp[step] - moved.setUp[step], step).toBeCloseTo(40 / scale, 9);
+        }
+        // Across the shaft it stays where it is.
+        const across = drag(roll, roll, "bottom", [300, 300], [40 * Math.cos(lean), 40 * Math.sin(lean)]);
+        expect(across.setUp.bottom).toBeCloseTo(roll.setUp.bottom, 9);
+    });
+
+    it("turns the shaft about the head after the finger, from where the feet had leant it too", () => {
+        const drive = own("drive");
+        for (const stroke of [drive, changeStep(drive, drive, "feet", 0.06)]) {
+            const { lean, head, top } = stanceOf(drive, stroke);
+            const fit = fitStance(629, 776, viewOf(drive, stroke), false);
+            const [from, about] = [pixel(fit, top), pixel(fit, head)];
+            const to = [from[0] + 60, from[1] + 10] as const;
+            const turned =
+                Math.atan2(to[0] - about[0], about[1] - to[1]) - Math.atan2(from[0] - about[0], about[1] - from[1]);
+            const moved = drag(drive, stroke, "lean", from, [60, 10]);
+            expect(stanceOf(drive, moved).lean).toBeCloseTo(lean + turned, 9);
+        }
+    });
+
+    it("moves the feet with the finger, and the face up the ball as it goes up", () => {
+        const single = own("single-ball");
+        const feet = drag(single, single, "feet", [200, 700], [30, 0]);
+        expect(feet.setUp.feet).toBeCloseTo(30 / fitStance(629, 776, viewOf(single, single), false).scale, 9);
+        const { scale } = fitStance(629, 776, viewOf(single, single), true);
+        const up = drag(single, single, "up", [200, 300], [0, -20]);
+        expect(stanceOf(single, up).head.z - stanceOf(single, single).head.z).toBeCloseTo(20 / scale, 9);
+    });
+
+    it("comes to the usual value when all but there", () => {
+        const drive = own("drive");
+        const moved = drag(drive, drive, "bottom", [300, 300], [0, 60]);
+        expect(moved.setUp.bottom).not.toBe(drive.setUp.bottom);
+        // Back up the shaft, which the lower hand has leant, to 3 px short.
+        const { lean } = stanceOf(drive, moved);
+        const back = [57 * Math.sin(lean), -57 * Math.cos(lean)] as const;
+        expect(drag(drive, moved, "bottom", [300, 300], back).setUp.bottom).toBe(drive.setUp.bottom);
+    });
+});
+
+describe("the player's grip (set-up stage design §3)", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("is kept between visits, and is the standard one where none can be read", () => {
+        const kept = new Map<string, string>();
+        vi.stubGlobal("localStorage", {
+            getItem: (key: string) => kept.get(key) ?? null,
+            setItem: (key: string, value: string) => kept.set(key, value),
+        });
+        expect(savedGrip()).toBe("standard");
+        saveGrip("irish");
+        expect(savedGrip()).toBe("irish");
+        for (const key of kept.keys()) {
+            kept.set(key, "toString");
+        }
+        expect(savedGrip()).toBe("standard");
+        const refuse = (): never => {
+            throw new Error("refused");
+        };
+        vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse });
+        expect(() => saveGrip("solomon")).not.toThrow();
+        expect(savedGrip()).toBe("standard");
+    });
+});
