@@ -52,7 +52,7 @@
     import Slider from "./Slider.svelte";
     import { BALLS, NAMES, ballsOf, withBalls, type Balls } from "./balls";
     import { bearingText } from "./courtMap";
-    import { GRIPS, type Grip } from "./grips";
+    import { GRIPS, TOP_HANDS, type Grip, type Holding, type TopHand } from "./grips";
     import { STEPS, degrees, mm, sided } from "./say";
     import { POSITIONS, shotOf, shotsOn, type Shot } from "./shots";
     import { STAGES, nextStage, type Stage } from "./stages";
@@ -67,8 +67,8 @@
         own: OwnShot;
         stroke: Stroke;
         lawn: number;
-        /** The player's grip, whatever the shot. */
-        grip: Grip;
+        /** How the player holds the mallet, whatever the shot. */
+        holding: Holding;
         laid: Laid;
         onposition: (position: Shot) => void;
         onshot: (shot: Shot) => void;
@@ -79,7 +79,7 @@
         onstep: (step: SetUpStep, value: number) => void;
         onswing: (setting: SwingSetting, value: number) => void;
         onlawn: (lawn: number) => void;
-        ongrip: (grip: Grip) => void;
+        onhold: (holding: Holding) => void;
         onstage: (stage: Stage) => void;
         /** Plays the shot from its start; null where there is none to play. */
         onplay: (() => void) | null;
@@ -91,7 +91,7 @@
         own,
         stroke,
         lawn,
-        grip,
+        holding,
         laid,
         onposition,
         onshot,
@@ -101,7 +101,7 @@
         onstep,
         onswing,
         onlawn,
-        ongrip,
+        onhold,
         onstage,
         onplay,
     }: Props = $props();
@@ -315,14 +315,34 @@
 <details class="panel inputs" data-testid="player">
     <summary>
         <strong>You</strong>
-        <span class="note">{GRIPS[grip].name} grip</span>
+        <span class="note">
+            {GRIPS[holding.grip].name} grip, {TOP_HANDS[holding.topHand].name.toLowerCase()}
+        </span>
     </summary>
     <div class="choices wide" role="group" aria-label="Your grip">
         {#each Object.entries(GRIPS) as [key, { name }] (key)}
-            <button type="button" aria-pressed={grip === key} onclick={() => ongrip(key as Grip)}>{name} grip</button>
+            <button
+                type="button"
+                aria-pressed={holding.grip === key}
+                onclick={() => onhold({ ...holding, grip: key as Grip })}
+            >
+                {name} grip
+            </button>
         {/each}
     </div>
-    <p class="note">{GRIPS[grip].note} It is kept for every shot, and changes only how the hands are drawn.</p>
+    <p class="note">{GRIPS[holding.grip].note}</p>
+    <div class="choices" role="group" aria-label="Your top hand">
+        {#each Object.entries(TOP_HANDS) as [key, { name }] (key)}
+            <button
+                type="button"
+                aria-pressed={holding.topHand === key}
+                onclick={() => onhold({ ...holding, topHand: key as TopHand })}
+            >
+                {name}
+            </button>
+        {/each}
+    </div>
+    <p class="note">These are kept for every shot, and change only how the hands are drawn.</p>
 </details>
 
 {@render part("aim", 1, aim)}

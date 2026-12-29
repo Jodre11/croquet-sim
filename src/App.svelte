@@ -57,7 +57,7 @@
     import { loadData } from "./viewer/data";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
-    import { saveGrip, savedGrip } from "./viewer/grips";
+    import { savedHolding, saveHolding } from "./viewer/grips";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
     import { aimCamera, arrowheadCamera } from "./viewer/scene";
@@ -99,8 +99,8 @@
     let stage = $state<Stage>("aim");
     /** Which of the swing's views is large, the other in its corner. */
     let large = $state<"court" | "stroke">("stroke");
-    /** The player's grip, whatever the shot. */
-    let grip = $state(savedGrip());
+    /** How the player holds the mallet, whatever the shot. */
+    let holding = $state.raw(savedHolding());
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -204,7 +204,7 @@
         radius: RADIUS,
         head: HEAD,
         goal,
-        grip,
+        holding,
         away: own.aim.away ?? false,
     });
     /** The step of the set-up last taken hold of. */
@@ -482,7 +482,7 @@
                     {own}
                     {stroke}
                     {lawn}
-                    {grip}
+                    {holding}
                     {laid}
                     onposition={layOut}
                     onshot={pickShot}
@@ -498,9 +498,9 @@
                         lawn = next;
                         replay();
                     }}
-                    ongrip={(next) => {
-                        grip = next;
-                        saveGrip(next);
+                    onhold={(next) => {
+                        holding = next;
+                        saveHolding(next);
                     }}
                     onstage={openStage}
                     onplay={frameSpan.end > frameSpan.start ? playShot : null}

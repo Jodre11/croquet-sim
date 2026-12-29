@@ -8,6 +8,7 @@ stage this is, and the set-up chain (`2026-12-26-set-up-chain-design.md`), whose
 - Most of the set-up is adjusted by dragging parts of the mallet, seen side on.
 - The hands are drawn as hands, in the player's grip.
 - The grip is a setting of the whole game, as the mallet's dimensions are, and not of one shot.
+- So is which hand is on top, for a left-handed player and a right-handed one hold the mallet otherwise.
 
 ## 2. The views
 
@@ -50,11 +51,18 @@ have them ([Beginners' Coaching Notes 1][notes], read 2026-12-29, SHA-256
 | Solomon  | knuckles forward, thumb up | knuckles forward, thumb up |
 | Irish    | knuckles back, thumb down  | knuckles back, thumb down  |
 
-Forward is the way the player faces. The grip changes only how the hands are drawn. Assumptions, and what is left out:
+Forward is the way the player faces. Which hand is on top is chosen there too, the left at first: a right-handed player
+has the left hand on top, but many play the other way round ([CroquetDev, Technique][technique], read 2026-12-29, SHA-256
+`d73d090592b10be4f7d33e0f062caaaa9c62e7ac37ed6795943380aca89ecf15`), so the hand is asked for and not the handedness. A
+player facing the aim is seen from their right, so the right hand shows its back, and the left its fingers and thumb;
+facing away, the other way about.
+
+Both change only how the hands are drawn. Assumptions, and what is left out:
 
 - each shot is drawn in the player's one grip, though the same notes hold the mallet otherwise for a hammer shot;
 - it does not change where the hands usually are, though the notes put the Irish grip lower on the shaft and the Solomon
   and Irish hands close together;
-- which hand is on top is not asked.
+- the feet are drawn as one shoe, though a right-handed player often stands with the right foot a little further back.
 
 [notes]: https://oxfordcroquet.org/coach/beginners/bcn1/
+[technique]: https://croquetdev.com/technique.html

@@ -14,7 +14,7 @@ import {
     type SetUpStep,
     type Stroke,
 } from "../../src/lab/setUp";
-import { savedGrip, saveGrip } from "../../src/viewer/grips";
+import { savedHolding, saveHolding } from "../../src/viewer/grips";
 import { plannedPath, type PathSample } from "../../src/viewer/plannedPath";
 import { SHOTS } from "../../src/viewer/shots";
 import { draggedStep, fitStance, handlesOf, stepAt, type StanceFit, type StanceView } from "../../src/viewer/stance";
@@ -36,7 +36,7 @@ const viewOf = (shot: OwnShot, stroke: Stroke): StanceView => ({
     radius: RADIUS,
     head: HEAD,
     goal: null,
-    grip: "standard",
+    holding: { grip: "standard", topHand: "left" },
     away: shot.aim.away ?? false,
 });
 
@@ -190,27 +190,28 @@ describe("a drag (set-up stage design §2)", () => {
     });
 });
 
-describe("the player's grip (set-up stage design §3)", () => {
+describe("how the player holds the mallet (set-up stage design §3)", () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    it("is kept between visits, and is the standard one where none can be read", () => {
+    it("is kept between visits, and is the usual way where none can be read", () => {
+        const usual = { grip: "standard", topHand: "left" };
         const kept = new Map<string, string>();
         vi.stubGlobal("localStorage", {
             getItem: (key: string) => kept.get(key) ?? null,
             setItem: (key: string, value: string) => kept.set(key, value),
         });
-        expect(savedGrip()).toBe("standard");
-        saveGrip("irish");
-        expect(savedGrip()).toBe("irish");
+        expect(savedHolding()).toEqual(usual);
+        saveHolding({ grip: "irish", topHand: "right" });
+        expect(savedHolding()).toEqual({ grip: "irish", topHand: "right" });
         for (const key of kept.keys()) {
             kept.set(key, "toString");
         }
-        expect(savedGrip()).toBe("standard");
+        expect(savedHolding()).toEqual(usual);
         const refuse = (): never => {
             throw new Error("refused");
         };
         vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse });
-        expect(() => saveGrip("solomon")).not.toThrow();
-        expect(savedGrip()).toBe("standard");
+        expect(() => saveHolding({ grip: "solomon", topHand: "right" })).not.toThrow();
+        expect(savedHolding()).toEqual(usual);
     });
 });

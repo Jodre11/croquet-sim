@@ -1,6 +1,7 @@
 /**
- * The player's grip (the user, 2026-12-29): a setting of the whole game, as the mallet's dimensions are, and not of one
- * shot. It is only drawn: where the hands are is the set-up's. The three are as Oxford Croquet's coaching notes have them
+ * The player's grip, and which hand is on top (the user, 2026-12-29): settings of the whole game, as the mallet's
+ * dimensions are, and not of one shot. They are only drawn: where the hands are is the set-up's. The three grips are as
+ * Oxford Croquet's coaching notes have them
  * (https://oxfordcroquet.org/coach/beginners/bcn1/, read 2026-12-29, SHA-256 3c578764…35bb25).
  */
 
@@ -25,21 +26,41 @@ export const GRIPS = {
 } as const;
 export type Grip = keyof typeof GRIPS;
 
-const KEY = "croquet-sim.grip";
+/** Which hand is on top: the left, for most right-handed players. */
+export const TOP_HANDS = {
+    left: { name: "Left hand on top" },
+    right: { name: "Right hand on top" },
+} as const;
+export type TopHand = keyof typeof TOP_HANDS;
 
-/** The grip last chosen on this device; the standard one where none was, or none can be read. */
-export function savedGrip(): Grip {
+/** How the player holds a mallet. */
+export interface Holding {
+    readonly grip: Grip;
+    readonly topHand: TopHand;
+}
+
+const KEYS = { grip: "croquet-sim.grip", topHand: "croquet-sim.top-hand" } as const;
+
+/** What is kept on this device under `key`; `usual` where that is none of `choices`, or none can be read. */
+function saved<T extends string>(key: string, choices: Readonly<Record<T, unknown>>, usual: T): T {
     try {
-        const saved = localStorage.getItem(KEY);
-        return saved !== null && Object.hasOwn(GRIPS, saved) ? (saved as Grip) : "standard";
+        const value = localStorage.getItem(key);
+        return value !== null && Object.hasOwn(choices, value) ? (value as T) : usual;
     } catch {
-        return "standard";
+        return usual;
     }
 }
 
-export function saveGrip(grip: Grip): void {
+/** How the player last chose to hold it on this device; the standard grip, the left hand on top, where none was. */
+export const savedHolding = (): Holding => ({
+    grip: saved(KEYS.grip, GRIPS, "standard"),
+    topHand: saved(KEYS.topHand, TOP_HANDS, "left"),
+});
+
+export function saveHolding({ grip, topHand }: Holding): void {
     try {
-        localStorage.setItem(KEY, grip);
+        localStorage.setItem(KEYS.grip, grip);
+        localStorage.setItem(KEYS.topHand, topHand);
     } catch {
         // The browser keeps nothing: it holds until the page is left.
     }

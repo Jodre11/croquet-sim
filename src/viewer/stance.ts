@@ -8,7 +8,7 @@ import type { Goal } from "../lab/index";
 import type { SetUpStep, Stance } from "../lab/setUp";
 import { HAND_BREADTH } from "../engine/swing/hands";
 import { drawBall, drawHead, drawPosts, type Colours, type HeadShape } from "./draw";
-import { GRIPS, type Grip, type Hold } from "./grips";
+import { GRIPS, type Hold, type Holding } from "./grips";
 import { STEPS } from "./say";
 
 /** What the set-up's views show. */
@@ -21,7 +21,7 @@ export interface StanceView {
     readonly radius: number;
     readonly head: HeadShape;
     readonly goal: Goal | null;
-    readonly grip: Grip;
+    readonly holding: Holding;
     /** Whether the player faces away from the aim. */
     readonly away: boolean;
 }
@@ -177,7 +177,10 @@ export function draggedStep(
     return Math.abs(next - usual) * fit.scale <= SNAP ? usual : next;
 }
 
-/** A hand on the shaft at `at`, the shaft leaning by `lean`, held as the grip has it by a player facing `away` or not. */
+/**
+ * A hand on the shaft at `at`, the shaft leaning by `lean`, held as the grip has it by a player facing `away` or not. Of
+ * the hand `near` the eye the back is seen; of the other the fingers and the thumb, come round the shaft.
+ */
 function drawHand(
     ctx: CanvasRenderingContext2D,
     fit: StanceFit,
@@ -185,6 +188,7 @@ function drawHand(
     lean: number,
     { forward, thumbUp }: Hold,
     away: boolean,
+    near: boolean,
     c: Colours,
 ): void {
     const [x, y] = toPixel(fit, at);
@@ -210,9 +214,13 @@ function drawHand(
     }
     for (const i of [-1, 0, 1]) {
         ctx.beginPath();
-        ctx.moveTo(-0.008 * m, i * finger);
+        ctx.moveTo((near ? 0.018 : -0.008) * m, i * finger);
         ctx.lineTo(0.034 * m, i * finger);
         ctx.stroke();
+    }
+    if (near) {
+        ctx.restore();
+        return;
     }
     // The thumb, along the shaft on the other side.
     const way = thumbUp ? -1 : 1;
@@ -304,7 +312,7 @@ export function drawStance(
     held: SetUpStep | null,
     c: Colours,
 ): void {
-    const { stance, usual, balls, radius, head, goal, grip, away } = view;
+    const { stance, usual, balls, radius, head, goal, holding, away } = view;
     const m = fit.scale;
     const px = (p: SidePoint): [number, number] => [...toPixel(fit, p)];
     ctx.fillStyle = c.background;
@@ -365,10 +373,14 @@ export function drawStance(
         return;
     }
 
+    // A player facing the aim is seen from their right, and one facing away from their left.
+    const nearHand = away ? "left" : "right";
+    const topNear = holding.topHand === nearHand;
+    const hold = GRIPS[holding.grip];
     for (const [at, alpha] of [...(usual === null ? [] : [[usual, 0.16] as const]), [stance, 1] as const]) {
         ctx.globalAlpha = alpha;
-        drawHand(ctx, fit, at.bottom, at.lean, GRIPS[grip].bottom, away, c);
-        drawHand(ctx, fit, at.top, at.lean, GRIPS[grip].top, away, c);
+        drawHand(ctx, fit, at.bottom, at.lean, hold.bottom, away, !topNear, c);
+        drawHand(ctx, fit, at.top, at.lean, hold.top, away, topNear, c);
         drawShoe(ctx, fit, at.feet, away);
         ctx.fillStyle = c.muted;
         ctx.fill();
