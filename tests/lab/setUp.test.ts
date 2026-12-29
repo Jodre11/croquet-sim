@@ -22,6 +22,7 @@ import {
     type Stroke,
 } from "../../src/lab/setUp";
 import { HAND_BREADTH } from "../../src/engine/swing/hands";
+import { defaultProfile } from "../../src/engine/swing/profile";
 import { ballsOf, withBalls } from "../../src/viewer/balls";
 import { SHOTS } from "../../src/viewer/shots";
 
@@ -201,6 +202,23 @@ describe("the feet (set-up chain design §3)", () => {
             expect(most - least).toBeGreaterThan(0.4);
         },
     );
+
+    it("go to where the hands usually put them as the bottom hand goes down, whatever the shot's habit", () => {
+        const [jump, single] = [own("jump"), own("single-ball")];
+        const bottom = jump.setUp.bottom + 0.8 * (BOTTOM_LEAST - jump.setUp.bottom);
+        const low = (shot: OwnShot): Played => {
+            const held = changeStep(shot, shot, "bottom", bottom);
+            const leant = changeStep(shot, held, "lean", 25 * DEG);
+            return playOf(shot, { ...leant, swing: held.swing });
+        };
+        // The hands and the lean alike, the jump's stand off by its ball, met higher on the face, and its shorter push.
+        const [a, b] = [low(jump).plan, low(single).plan];
+        const higher = (jump.setUp.up - single.setUp.up) * Math.sin(25 * DEG);
+        const shorter = defaultProfile.drive.drive.handArcLow * (b.handReach - a.handReach);
+        expect(b.feet - a.feet).toBeCloseTo(higher + shorter, 9);
+        const { type, plan, power, extras } = playOf(jump, changeStep(jump, jump, "bottom", bottom));
+        expect(() => planStroke(mapSetup(type, plan, power, {}, 0, extras), WORLD)).not.toThrow();
+    });
 
     it("tell on the ball only where the hands travel", () => {
         const rollOf = (id: string, feet: number): number => {

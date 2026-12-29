@@ -109,7 +109,8 @@ None of these has a source yet; each is for the user or a coaching text to corre
 - The top hand goes no lower than the filmed rolls' fit at no power, 0.45 of the shaft. There is no model of the arms'
   reach.
 - The bottom hand keeps its share of the way down when the top hand moves.
-- The usual feet stand under the middle of the push.
+- The usual feet stand under the middle of the push. A shot that stands elsewhere, as the jump does, comes to stand there
+  as its bottom hand goes down to the half roll's.
 - The swing's spans (`SWING_SPANS`).
 
 ## 7. Left out

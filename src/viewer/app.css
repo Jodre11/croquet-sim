@@ -604,6 +604,11 @@ canvas.top-down {
         bottom: 34px;
     }
 
+    /* Clear of what is said and the button, which take a row each. */
+    .views .problem {
+        top: 108px;
+    }
+
     .views .main .tools {
         flex-wrap: wrap;
         justify-content: center;

@@ -655,7 +655,7 @@
                     ? "Drag a round handle"
                     : `${STEPS[said].name}: ${STEPS[said].shown(stroke.setUp[said])}`}
                 {#if said === "feet" && !feetTell(stroke.swing)}
-                    (this shot plays the same)
+                    (no effect)
                 {/if}
             </span>
             {#if main}

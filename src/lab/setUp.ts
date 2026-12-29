@@ -2,9 +2,9 @@
  * The player's set-up as a chain (set-up chain design, 2026-12-26; the user's order): the top hand, the bottom hand, the
  * lean, the feet, the height the ball is met at, then the swing. Each step's usual value and span follow from the steps
  * before it, and changing one sets all after it back to their usual values, but for the feet, which move nothing else
- * (the user, 2026-12-29). The usual lean and swing are the filmed
- * strokes', by where the hands are, so a stroke's name is a preset and nothing more; a named shot starts the chain with
- * its own habits: how far its values stand off those its hands usually give.
+ * (the user, 2026-12-29). The usual lean and swing are the filmed strokes', by where the hands are, so a stroke's name is
+ * a preset and nothing more; a named shot starts the chain with its own habits: how far its values stand off those its
+ * hands usually give.
  */
 import { faceHalfHeight } from "../engine/impact/shape";
 import { handsAheadFor, handsOf, headShapeOf, START_GAP, type StanceGeometry } from "../engine/swing/buildContact";
@@ -284,14 +284,11 @@ function usualLow(own: OwnShot, setUp: SetUp): number {
 export const feetTell = ({ carry, handReach }: Swing): boolean => carry > 0 || handReach > 0;
 
 /**
- * How far ahead of the usual place `own`'s player stands (m) with `setUp`'s hands: the shot's own habit. Where it sets
- * the hands' arc it goes with the shot's hold, and is gone once the bottom hand is as much lower as the half roll's.
+ * How far ahead of the usual place `own`'s player stands (m) with `setUp`'s hands: the shot's own habit. It goes with the
+ * shot's hold, and is gone once the bottom hand is as much lower as the half roll's, for lower hands travel.
  */
 function standsOff(own: OwnShot, setUp: SetUp): number {
     const off = own.feet - usualLow(own, own.setUp);
-    if (!feetTell(own.swing)) {
-        return off;
-    }
     const moved = Math.abs(shareOf(setUp.top, setUp.bottom) - shareOf(own.setUp.top, own.setUp.bottom));
     return off * Math.max(0, 1 - moved / HALF_ROLL_SHARE);
 }
