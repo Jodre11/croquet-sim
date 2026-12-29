@@ -89,13 +89,21 @@ export const GRASP = 22;
 /** The size (px) a ball is drawn at. */
 const sizeOf = (fit: Fit): number => Math.max(BALL_LEAST, RADIUS * fit.scale);
 
-/** What a press at (`x`, `y`) holds: the nearest ball, to be had in any of `sets`, as where it starts and where it is. */
+/** Which ball is drawn where it lies, those touching it standing off: the croqueted one of balls laid so, or the striker's. */
+function keepsOf(lies: readonly CourtPoint[]): 0 | 1 {
+    const [a, b] = lies;
+    return a !== undefined && b !== undefined && Math.hypot(a.x - b.x, a.y - b.y) < 2 * RADIUS + 0.005 ? 1 : 0;
+}
+
+/** What a press at (`x`, `y`) holds: the nearest ball, to be had in any of `sets`, where it starts and then where it is. */
 export function heldAt(fit: Fit, sets: readonly (readonly CourtPoint[])[], x: number, y: number): Held {
+    const keeps = keepsOf(sets[0] ?? []);
     const near = sets
         .flatMap((lies) =>
             spread(
                 lies.map((p) => toCanvas(fit, p)),
                 sizeOf(fit),
+                keeps,
             ).map(([bx, by], i) => ({ i, off: Math.hypot(x - bx, y - by) })),
         )
         .filter(({ off }) => off <= Math.max(GRASP, sizeOf(fit)))
@@ -133,14 +141,23 @@ export function dragged(fit: Fit, laid: Laid, held: Held, x: number, y: number, 
 }
 
 /**
- * `points` (px), the striker's ball first, each moved out from those before it until balls of `radius` (px) do not
- * overlap: balls touching on the lawn, drawn larger than they are, still show as touching.
+ * `points` (px), the striker's ball first, moved out one after another until balls of `radius` (px) do not overlap: balls
+ * touching on the lawn, drawn larger than they are, still show as touching. The one that `keeps` its place is not moved.
  */
-export function spread(points: readonly (readonly [number, number])[], radius: number): [number, number][] {
-    const out: [number, number][] = [];
-    for (const [x, y] of points) {
+export function spread(
+    points: readonly (readonly [number, number])[],
+    radius: number,
+    keeps: 0 | 1 = 0,
+): [number, number][] {
+    const out = new Map<number, [number, number]>();
+    for (const n of [keeps, ...points.keys()]) {
+        const point = points[n];
+        if (point === undefined || out.has(n)) {
+            continue;
+        }
+        const [x, y] = point;
         const at: [number, number] = [x, y];
-        for (const [i, [ox, oy]] of out.entries()) {
+        for (const [i, [ox, oy]] of out) {
             const [fx, fy] = points[i] as readonly [number, number];
             const gap = Math.hypot(at[0] - ox, at[1] - oy);
             const line = Math.hypot(x - fx, y - fy);
@@ -149,9 +166,9 @@ export function spread(points: readonly (readonly [number, number])[], radius: n
                 at[1] = oy + ((y - fy) / line) * 2 * radius;
             }
         }
-        out.push(at);
+        out.set(n, at);
     }
-    return out;
+    return points.map((_, n) => out.get(n) as [number, number]);
 }
 
 /** Where every ball of `frame`, of a stroke played at `place`, is on the court, as liesOf lists them. */
@@ -258,7 +275,7 @@ export function drawCourt(
     const shown = frames.filter((f) => f.t <= t).map((f) => lawnOf(f, place));
     const first = frames[0] === undefined ? [] : lawnOf(frames[0], place);
     const lies = now === null ? liesOf(laid) : lawnOf(now, place);
-    const balls = spread(lies.map(at), radius);
+    const balls = spread(lies.map(at), radius, keepsOf(liesOf(laid)));
     // The striker's ball's path and the ball last, so that nothing hides them.
     for (const i of [...lies.keys()].reverse()) {
         ctx.strokeStyle = colours[i] ?? c.ink;

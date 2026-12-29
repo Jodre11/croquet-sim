@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { COURT, MATCH_START, NORTH_SPAN, YARD, staysOn, type CourtPoint } from "../../src/lab/court";
+import {
+    COURT,
+    EAST_SPAN,
+    GC_FIRST,
+    GC_START,
+    MATCH_START,
+    NORTH_SPAN,
+    YARD,
+    fromAim,
+    staysOn,
+    type CourtPoint,
+} from "../../src/lab/court";
 import {
     BROUGHT,
     SPLIT_MOST,
@@ -200,6 +211,28 @@ describe("the balls not in the stroke", () => {
         expect(nearest(MATCH)).toBeGreaterThan(1);
     });
 
+    /** The user, 2026-12-29: golf croquet starts another way; its Rule 5(b), within a yard of corner IV. */
+    it("wait on the east boundary as a golf croquet match starts, the first ball in corner IV aimed before hoop 1", () => {
+        const gc: Laid = { ...MATCH, place: GC_FIRST, others: GC_START.slice(1) };
+        expect(liesOf(gc).map(({ x, y }) => ({ x, y }))).toEqual(GC_START);
+        expect(GC_START).toHaveLength(4);
+        expect(apart(GC_START[0], { x: COURT.lawn.width, y: 0 })).toBeLessThan(YARD);
+        expect(nearest(gc)).toBeGreaterThan(1);
+        for (const lie of GC_START.slice(1)) {
+            expect(lie.x).toBe(EAST_SPAN.most);
+            // Well to the right of the shot, and none of them in its way.
+            expect(fromAim(GC_FIRST, lie).across).toBeLessThan(-1);
+        }
+        const hoop = COURT.hoops.find(({ id }) => id === "1")?.centre as CourtPoint;
+        const before = fromAim(GC_FIRST, { x: hoop.x, y: hoop.y - 1 });
+        expect(before.across).toBeCloseTo(0, 9);
+        expect(before.along).toBeGreaterThan(15);
+        // Every other hoop and the peg stands clear of that line.
+        for (const { x, y } of [...COURT.hoops.map(({ centre }) => centre), COURT.peg.centre]) {
+            expect(Math.abs(fromAim(GC_FIRST, { x, y }).across)).toBeGreaterThan(0.5);
+        }
+    });
+
     it("stay where they are as the stroke's balls and the aim move", () => {
         for (const next of [aimedAt(MATCH, 1), ballTo(MATCH, 0, { x: 3, y: 3 })]) {
             expect(next.others).toBe(MATCH.others);
@@ -226,9 +259,10 @@ describe("the balls not in the stroke", () => {
     it("are croqueted and rushed from where they lie, the striker's ball going to them", () => {
         const pair = relaid(MATCH, { type: "drive", split: 0 });
         expect(pair.place.bearing).toBe(0);
-        // The red ball is on the boundary: it comes in just so far that the striker's fits behind it.
+        // The red ball is on the boundary: it comes straight in to the yard-line, the striker's behind it (Law 15.1.2).
         const [behind, croqueted] = liesOf(pair) as [CourtPoint, CourtPoint];
-        expect(behind.y).toBe(NORTH_SPAN.least);
+        expect(croqueted.y).toBeCloseTo(YARD, 9);
+        expect(behind.y).toBeLessThan(YARD - 2 * R);
         expect(croqueted.x).toBeCloseTo(MATCH_START[1]?.x ?? NaN, 9);
         const inside = ballTo(MATCH, 1, { x: 15, y: 9 });
         expect(apart(liesOf(relaid(inside, pair.aim))[1], { x: 15, y: 9 })).toBeLessThan(TOUCH);
@@ -455,24 +489,88 @@ describe("joining balls", () => {
         expect(parted(single)).toBe(single);
     });
 
-    it("makes a third ball of one brought to a pair whose croqueted ball lies on the boundary", () => {
+    /** The user, 2026-12-29: joined balls are "on or inside the yard line". The Laws hold only the croqueted ball there. */
+    it("brings a ball joined near the boundary in to the yard-line, and lets the striker's go all the way round it", () => {
+        const { width, length } = COURT.lawn;
+        for (const [x, y, east, north] of [
+            [8, 0.05, 8, YARD],
+            [0.05, 20, YARD, 20],
+            [width - 0.3, length - 0.05, width - YARD, length - YARD],
+            [12, 3, 12, 3],
+        ] as const) {
+            const start: Laid = { ...OPEN, others: [{ x, y }, ...(OPEN.others ?? []).slice(1)] };
+            const pair = drag(start, 0, near({ x, y }, 0.05, 0.1));
+            expect(joinedIn(pair)).toBe(2);
+            expect(apart(lie(pair, 1), { x: east, y: north })).toBeLessThan(1e-9);
+            for (let way = 0; way < 360; way += 15) {
+                const [dx, dy] = [Math.sin(way * DEG), Math.cos(way * DEG)];
+                const round = drag(pair, 0, near(lie(pair, 1), 0.3 * dx, 0.3 * dy));
+                expect(apart(lie(round, 1), lie(pair, 1))).toBeLessThan(1e-9);
+                expect(apart(lie(round, 0), near(lie(pair, 1), 2 * R * dx, 2 * R * dy))).toBeLessThan(TOUCH);
+            }
+        }
+    });
+
+    it("takes joined balls no nearer the boundary than the yard-line, but lets the others lie behind it", () => {
+        const at = drag(PAIRED, 1, { x: 12, y: -3 });
+        expect(apart(lie(at, 1), { x: 12, y: YARD })).toBeLessThan(1e-9);
+        // A ball waiting on the boundary, that the pair is brought to, comes in with them (Law 18.4.3).
+        const waiting: Laid = { ...PAIRED, others: [{ x: 18, y: 0.05 }, ...(PAIRED.others ?? []).slice(1)] };
+        const cannon = drag(waiting, 1, { x: 18, y: 0.14 });
+        expect(joinedIn(cannon)).toBe(3);
+        expect(lie(cannon, 1).y).toBeCloseTo(YARD, 9);
+        expect(lie(cannon, 2).y).toBeLessThan(YARD);
+        expect(apart(lie(cannon, 1), lie(cannon, 2))).toBeLessThan(2 * R + TOUCH);
+        // Turning the aim by its figures moves the balls round the striker's, and keeps to it too.
+        const turned = relaid(at, { ...at.aim, split: 80 * DEG });
+        expect(Math.min(lie(turned, 1).y, YARD)).toBeCloseTo(YARD, 9);
+    });
+
+    it("joins a fourth ball to a cannon on the yard-line however its aim has been turned", () => {
+        const waiting: Laid = { ...PAIRED, others: [{ x: 18, y: 0.05 }, ...(PAIRED.others ?? []).slice(1)] };
+        const cannon = drag(waiting, 1, { x: 18, y: 0.14 });
+        expect(joinedIn(cannon)).toBe(3);
+        for (const split of [-80, -40, 0, 40, 80]) {
+            const turned = aimedAt(cannon, lineOf(cannon) + split * DEG);
+            expect(Math.abs(lie(turned, 1).y - YARD)).toBeLessThan(1e-3);
+            expect(joinedIn(drag(turned, 3, near(lie(turned, 2), 0.09, 0.03)))).toBe(4);
+        }
+    });
+
+    it("moves a ball on its own out of the way of one brought in to the yard-line", () => {
+        const start: Laid = {
+            ...OPEN,
+            others: [
+                { x: 8, y: 0.05 },
+                { x: 8, y: YARD },
+                { x: 14, y: 14 },
+            ],
+        };
+        const pair = drag(start, 0, { x: 8.02, y: 0.16 });
+        expect(joinedIn(pair)).toBe(2);
+        const [striker, croqueted, met] = [0, 1, 2].map((ball) => lie(pair, ball));
+        expect(Math.min(apart(met, striker), apart(met, croqueted))).toBeGreaterThan(2 * R);
+        expect(apart(met, { x: 8, y: YARD })).toBeLessThan(0.3);
+    });
+
+    it("makes a third ball of one brought to a pair whose croqueted ball lay on the boundary", () => {
         const match: Laid = {
             ...OPEN,
             place: { ...(MATCH_START[0] as CourtPoint), bearing: 0 },
             others: MATCH_START.slice(1),
         };
         for (let way = 5; way <= 175; way += 5) {
-            const at = (degrees: number): CourtPoint =>
-                near(lie(match, 1), 0.1 * Math.cos(degrees * DEG), 0.1 * Math.sin(degrees * DEG));
+            const at = (degrees: number, laid = match): CourtPoint =>
+                near(lie(laid, 1), 0.1 * Math.cos(degrees * DEG), 0.1 * Math.sin(degrees * DEG));
             const pair = drag(match, 0, at(way));
             for (const split of [0, 80]) {
                 const aimed = aimedAt(pair, lineOf(pair) + split * DEG);
-                expect(joinedIn(drag(aimed, 2, at(way < 90 ? way + 80 : way - 80)))).toBe(3);
+                expect(joinedIn(drag(aimed, 2, at(way < 90 ? way + 80 : way - 80, pair)))).toBe(3);
             }
         }
     });
 
-    it("keeps every ball on the court as joined ones are moved to its edge, or turned round there", () => {
+    it("keeps joined balls at the yard-line as they are moved to the court's edge, or turned round there", () => {
         const { width, length } = COURT.lawn;
         for (const laid of [PAIRED, THREE, FOUR]) {
             for (const [x, y] of [
@@ -485,9 +583,9 @@ describe("joining balls", () => {
                 const edge = drag(laid, 1, { x, y });
                 expect(joinedIn(edge)).toBe(joinedIn(laid));
                 expect(liesOf(edge).every(staysOn)).toBe(true);
-                // As near as they may be: one is at the edge.
-                const room = liesOf(edge).map((p) => Math.min(p.x, p.y, width - p.x, length - p.y));
-                expect(Math.min(...room)).toBeLessThan(NORTH_SPAN.least + 1e-9);
+                // As near as they may be.
+                const red = lie(edge, 1);
+                expect(Math.min(red.x, red.y, width - red.x, length - red.y)).toBeCloseTo(YARD, 9);
                 for (const ball of [0, 2, 3]) {
                     for (let way = 0; way < 360; way += 30) {
                         const by = [0.12 * Math.sin(way * DEG), 0.12 * Math.cos(way * DEG)] as const;

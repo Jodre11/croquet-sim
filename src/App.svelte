@@ -149,6 +149,8 @@
     /** The balls by name, the striker's first, and how many lie joined. */
     const named = $derived(order.map((ball) => NAMES[ball]));
     const joined = $derived(joinedIn(laid));
+    /** What a joined ball is in the stroke, the striker's first (the user's words, 2026-12-29). */
+    const ROLES = ["striker's", "croqueted", "other", "other"] as const;
     const movingText = $derived.by(() => {
         if (chosen === "aim") {
             return "Turning the aim";
@@ -182,6 +184,9 @@
         }
     });
     const pairShown = $derived(forPair && notch !== null);
+    /** The joined balls, the striker's first, and those on their own, as the buttons have them. */
+    const group = $derived(pairShown ? order.slice(0, joined) : []);
+    const alone = $derived(IN_TURN.filter((ball) => !group.includes(ball)));
     /** Whether the lawn is close up on the balls. */
     let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && !pairShown ? "line" : enlarged);
@@ -265,8 +270,9 @@
 
     /**
      * Lays out `next`'s lawn, with the shot it is for: every input set to its values (user ruling 2026-11-23). One at a
-     * hoop or the peg is put before one, a cannon in its corner and a match on its baulk; any other is played from where the
-     * player has put the ball, if they have. The balls not in it go back to where a match starts them.
+     * hoop or the peg is put before one, a cannon in its corner and a match where its balls are played in; any other is
+     * played from where the player has put the ball, if they have. The balls not in it go back to where a match has them
+     * wait.
      */
     function layOut(next: Shot): void {
         shot = shotOf(next.plays ?? next.id);
@@ -285,7 +291,9 @@
         own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
         stroke = start;
         order = IN_TURN;
-        others = roomMade({ place, aim: own.aim, others: MATCH_START.slice(ballsAt(own.aim).length) }).others ?? [];
+        others =
+            roomMade({ place, aim: own.aim, others: (next.lies ?? MATCH_START).slice(ballsAt(own.aim).length) })
+                .others ?? [];
         replay();
     }
 
@@ -695,18 +703,36 @@
     />
 {/snippet}
 
+{#snippet ballButton(ball: number, role: string)}
+    {@const label = `Move ${NAMES[ball]}${role}`}
+    <button
+        type="button"
+        class="ball {NAMES[ball]}"
+        aria-pressed={moving === ball}
+        aria-label={label}
+        title={label}
+        onclick={() => (moving = ball)}
+    ></button>
+{/snippet}
+
 {#snippet chooser()}
     <div class="chooser" role="group" aria-label="What a drag moves">
         <span data-testid="chosen">{movingText}</span>
-        {#each NAMES as name, i (name)}
-            <button
-                type="button"
-                class="ball {name}"
-                aria-pressed={moving === i}
-                aria-label={`Move the ${name} ball`}
-                title={`Move the ${name} ball`}
-                onclick={() => (moving = i)}
-            ></button>
+        {#if group.length > 0}
+            <div class="group" role="group" aria-label="Joined balls" data-testid="group">
+                {#each group as ball, i (ball)}
+                    <div class="role">
+                        {@render ballButton(ball, `, the ${ROLES[i]} ball`)}
+                        <small aria-hidden="true">{ROLES[i]}</small>
+                    </div>
+                {/each}
+                <button type="button" class="part" data-testid="part" onclick={() => lay(parted(laid))}>
+                    {joined > 2 ? `Take ${named[joined - 1]} away` : "Separate"}
+                </button>
+            </div>
+        {/if}
+        {#each alone as ball (ball)}
+            {@render ballButton(ball, "")}
         {/each}
         <button type="button" aria-pressed={moving === "aim"} title="Turn the aim" onclick={() => (moving = "aim")}>
             Aim
@@ -732,11 +758,6 @@
                 </button>
             {/if}
         </div>
-        {#if key === mainView && pairShown}
-            <button type="button" class="part" data-testid="part" onclick={() => lay(parted(laid))}>
-                {joined > 2 ? `Take ${named[joined - 1]} away` : `Separate ${named[0]} and ${named[1]}`}
-            </button>
-        {/if}
         <figcaption>{AIM_VIEWS[key]}</figcaption>
     </figure>
 {/snippet}

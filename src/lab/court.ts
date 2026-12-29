@@ -67,11 +67,17 @@ const isInside = (point: CourtPoint, margin: number): boolean => {
     return kept.x === point.x && kept.y === point.y;
 };
 
-/**
- * Whether a ball at `point` lies on the court: all but as the Law has it, and not to EDGE's millimetre further in, for
- * a croqueted ball's place there is worked out from the striker's, and shifts by as much as the gap between them.
- */
-export const staysOn = (point: CourtPoint): boolean => isInside(point, EDGE - 9e-4);
+/** How far (m) a croqueted ball's place may shift: it is worked out from the striker's, over the gap between them. */
+const SHIFT = 9e-4;
+
+/** Whether a ball at `point` lies on the court: all but as the Law has it, and not to EDGE's millimetre further in. */
+export const staysOn = (point: CourtPoint): boolean => isInside(point, EDGE - SHIFT);
+
+/** `point` brought in to the yard-line where it is nearer the boundary (Law 15.1.2). */
+export const keptInYard = (point: CourtPoint): CourtPoint => inside(point, YARD);
+
+/** Whether a croqueted ball at `point` lies on the yard-line or inside it. */
+export const staysInYard = (point: CourtPoint): boolean => isInside(point, YARD - SHIFT);
 
 /** `place` with its ball brought back onto the court. */
 export const keptOn = (place: Place): Place => ({ ...place, ...inside(place, EDGE) });
@@ -86,14 +92,40 @@ export const START: Place = { x: 9.6, y: 4, bearing: 0 };
 /** How far apart (m) the balls lie as a match starts: seen to be separate on the smallest map. */
 const MATCH_GAP = 1.8;
 
+const HOOP_1 = (COURT.hoops.find((h) => h.id === "1") as Hoop).centre;
+
 /**
- * Where the four balls lie as a match starts, in the engine's order: the first on A-baulk, the yard-line's half by the
- * south boundary that balls are played in from, straight in front of hoop 1; the rest waiting on the boundary, just in.
+ * Where the four balls lie as an association match starts, in the engine's order: the first on A-baulk, the yard-line's
+ * half by the south boundary that balls are played in from, straight in front of hoop 1; the rest waiting on the
+ * boundary, just in.
  */
 export const MATCH_START: readonly CourtPoint[] = [0, 1, 2, 3].map((i) => ({
-    x: (COURT.hoops.find((h) => h.id === "1") as Hoop).centre.x + i * MATCH_GAP,
+    x: HOOP_1.x + i * MATCH_GAP,
     y: i === 0 ? YARD : EDGE,
 }));
+
+/** How far in from each boundary (m) a golf croquet match's first ball lies: within the yard of corner IV asked for. */
+const CORNER_IN = 0.6;
+
+/**
+ * The same as a golf croquet match starts: the first within a yard of corner IV, the south-east one (Rule 5(b)); the
+ * rest waiting on the east boundary, well to the right of the shot.
+ */
+export const GC_START: readonly CourtPoint[] = [0, 1, 2, 3].map((i) =>
+    i === 0
+        ? { x: COURT.lawn.width - CORNER_IN, y: CORNER_IN }
+        : { x: COURT.lawn.width - EDGE, y: CORNER_IN + i * MATCH_GAP },
+);
+
+/** How far short of hoop 1 (m) a golf croquet match's first ball is aimed, to lie in front of it. */
+const BEFORE_HOOP = 1;
+
+/** A match's first ball, by the code played, and its aim: straight up at hoop 1, or across the lawn to in front of it. */
+export const AC_FIRST: Place = { ...(MATCH_START[0] as CourtPoint), bearing: 0 };
+export const GC_FIRST: Place = ((from: CourtPoint) => ({
+    ...from,
+    bearing: bearingOf(Math.atan2(HOOP_1.x - from.x, HOOP_1.y - BEFORE_HOOP - from.y)),
+}))(GC_START[0] as CourtPoint);
 
 /** The hoop or peg a stroke is at: the hoop's id, or "peg", with where it stands from the aim. */
 export interface Target {

@@ -35,6 +35,14 @@ describe("the shots a lawn allows", () => {
         }
     });
 
+    it("lays a match out first, association or golf croquet, on a single ball", () => {
+        expect(POSITIONS.slice(0, 2).map(({ position }) => position)).toEqual([
+            "start of an AC match",
+            "start of a GC match",
+        ]);
+        expect(offered(aimOf("gc-start"))).toEqual(offered(aimOf("single-ball")));
+    });
+
     it("lays out only lawns that the shot played there can be played on", () => {
         for (const { id, plays } of POSITIONS) {
             const aim = aimOf(id);

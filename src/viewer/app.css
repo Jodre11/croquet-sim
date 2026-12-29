@@ -357,12 +357,13 @@ canvas.court.corner {
     height: calc(100% - 56px);
 }
 
-/* The large one has room under it for the button that parts joined balls, there or not, so that it never shifts. */
+/* The large one has room above it for four joined balls' buttons, there or not, so that it never shifts. */
 .views figure.main canvas.court.large {
-    height: calc(100% - 116px);
+    top: 164px;
+    height: calc(100% - 220px);
 }
 
-.views figure:has(canvas.court) > :not(canvas, .part) {
+.views figure:has(canvas.court) > :not(canvas) {
     top: 4px;
 }
 
@@ -390,8 +391,7 @@ canvas.stance.held {
 }
 
 .views figcaption,
-.views .tools button,
-.views .part {
+.views .tools button {
     padding: 2px 12px;
     border-radius: 999px;
     background: var(--panel);
@@ -399,20 +399,9 @@ canvas.stance.held {
 }
 
 /* A finger's width at the least: for a touchscreen, and hands that are not so steady. */
-.views .tools button,
-.views .part {
+.views .tools button {
     min-width: 44px;
     min-height: 44px;
-}
-
-.views .part {
-    position: absolute;
-    bottom: 8px;
-    left: 50%;
-    padding: 2px 20px;
-    font-weight: 600;
-    white-space: nowrap;
-    transform: translateX(-50%);
 }
 
 .views figcaption {
@@ -489,6 +478,105 @@ canvas.stance.held {
 .views .chooser button.ball[aria-pressed="true"] {
     outline: 3px solid var(--ink);
     outline-offset: -3px;
+}
+
+/* The balls' buttons keep within the view, however narrow, and the large map's own button is under it. */
+.views figure.main {
+    container-type: inline-size;
+}
+
+.views .tools:has(.chooser) {
+    flex-wrap: wrap;
+    justify-content: center;
+    left: 8px;
+}
+
+.views .main:has(canvas.court) .tools {
+    bottom: 4px;
+    align-content: space-between;
+    pointer-events: none;
+}
+
+.views .main:has(canvas.court) .tools > * {
+    pointer-events: auto;
+}
+
+/* With joined balls the row is long: what is moved is said under it, and the view's name goes to the bottom. */
+.views .chooser:has(.group) {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 4px 8px;
+    border-radius: 20px;
+}
+
+.views .chooser:has(.group) span {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    text-align: center;
+}
+
+.views .main:has(.chooser) figcaption {
+    top: auto;
+    bottom: 8px;
+}
+
+/* Joined balls stand together, each with what it is in the stroke, and the button that parts them. */
+.views .chooser .group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 6px;
+    border: 2px solid var(--muted);
+    border-radius: 16px;
+}
+
+.views .chooser .role {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 74px;
+}
+
+.views .chooser .role small {
+    font-size: 0.875rem;
+    line-height: 1.2;
+}
+
+.views .chooser .part {
+    margin-left: 4px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+@container (width < 540px) {
+    .views .chooser {
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 2px 8px;
+        border-radius: 16px;
+    }
+
+    .views .chooser .group {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .views .chooser .role {
+        min-width: 68px;
+    }
+
+    .views .chooser span {
+        order: 1;
+        width: 100%;
+        margin: 0;
+        text-align: center;
+    }
+
+    .views figure.main canvas.court.large {
+        top: 200px;
+        height: calc(100% - 256px);
+    }
 }
 
 .views .ball.blue {
@@ -599,11 +687,6 @@ canvas.top-down {
         display: none;
     }
 
-    /* Clear of the arrow that swaps the views. */
-    .views figure:not(:has(canvas.court)) .part {
-        bottom: 34px;
-    }
-
     /* Clear of what is said and the button, which take a row each. */
     .views .problem {
         top: 108px;
@@ -615,32 +698,13 @@ canvas.top-down {
         left: 8px;
     }
 
-    .views .chooser {
-        flex-wrap: wrap;
-        justify-content: center;
-        padding: 2px 8px;
-        border-radius: 16px;
-    }
-
-    .views .chooser span {
-        order: 1;
-        width: 100%;
-        margin: 0;
-        text-align: center;
-    }
-
     /* The map is no use smaller. */
     .views figure:has(canvas.court) {
         height: 340px;
     }
 
     .views figure.main:has(canvas.court) {
-        height: 560px;
-    }
-
-    .views figure.main canvas.court.large {
-        top: 132px;
-        height: calc(100% - 192px);
+        height: 620px;
     }
 }
 

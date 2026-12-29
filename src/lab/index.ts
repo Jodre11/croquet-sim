@@ -22,8 +22,11 @@ export { hammerStart } from "./hammer";
 export { flightOf, jumpStart, type Flight } from "./jump";
 export { openWorld } from "./lawn";
 export {
+    AC_FIRST,
     COURT,
     EAST_SPAN,
+    GC_FIRST,
+    GC_START,
     MATCH_START,
     NORTH_SPAN,
     START,
