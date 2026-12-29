@@ -548,7 +548,9 @@
     </div>
     <details>
         <summary>Exact figures</summary>
-        <p class="note">Moving one sets everything after it, the swing too, back to usual.</p>
+        <p class="note">
+            Moving one sets everything after it, the swing too, back to usual. The feet move nothing else.
+        </p>
         {#each SET_UP_STEPS as step (step)}
             <Slider
                 name={STEPS[step].name}

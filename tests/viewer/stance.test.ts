@@ -96,7 +96,8 @@ describe("the mallet's picture (set-up stage design §2)", () => {
                 const shot = changeAim(facing, facing, { ...facing.aim, away }).own;
                 for (const view of reaches(shot).map((stroke) => viewOf(shot, stroke))) {
                     for (const { name, width, height } of CANVASES) {
-                        const handles = handlesOf(fitStance(width, height, view, false), view);
+                        const fit = fitStance(width, height, view, false);
+                        const handles = handlesOf(fit, view);
                         for (const [step, [x, y]] of Object.entries(handles)) {
                             const which = `${name} ${id} ${step}`;
                             expect(x, which).toBeGreaterThanOrEqual(HANDLE);
@@ -106,6 +107,18 @@ describe("the mallet's picture (set-up stage design §2)", () => {
                         }
                     }
                 }
+            }
+        }
+    });
+
+    it.each(CANVASES)("keeps the shoe in view wherever the feet go, on a $name", ({ width, height }) => {
+        for (const { id, own: shot } of owns) {
+            const { least, most } = stepSpan(shot, shot, "feet");
+            for (const feet of [least, most]) {
+                const view = viewOf(shot, changeStep(shot, shot, "feet", feet));
+                const { left, scale } = fitStance(width, height, view, false);
+                expect(left + (view.stance.feet - 0.135) * scale, id).toBeGreaterThanOrEqual(0);
+                expect(left + (view.stance.feet + 0.135) * scale, id).toBeLessThanOrEqual(width);
             }
         }
     });
@@ -156,7 +169,7 @@ describe("a drag (set-up stage design §2)", () => {
         expect(across.setUp.bottom).toBeCloseTo(roll.setUp.bottom, 9);
     });
 
-    it("turns the shaft about the head after the finger, from where the feet had leant it too", () => {
+    it("turns the shaft about the head after the finger, wherever the feet are", () => {
         const drive = own("drive");
         for (const stroke of [drive, changeStep(drive, drive, "feet", 0.06)]) {
             const { lean, head, top } = stanceOf(drive, stroke);
@@ -174,6 +187,8 @@ describe("a drag (set-up stage design §2)", () => {
         const single = own("single-ball");
         const feet = drag(single, single, "feet", [200, 700], [30, 0]);
         expect(feet.setUp.feet).toBeCloseTo(30 / fitStance(629, 776, viewOf(single, single), false).scale, 9);
+        const [before, after] = [stanceOf(single, single), stanceOf(single, feet)];
+        expect(after).toEqual({ ...before, feet: after.feet });
         const { scale } = fitStance(629, 776, viewOf(single, single), true);
         const up = drag(single, single, "up", [200, 300], [0, -20]);
         expect(stanceOf(single, up).head.z - stanceOf(single, single).head.z).toBeCloseTo(20 / scale, 9);

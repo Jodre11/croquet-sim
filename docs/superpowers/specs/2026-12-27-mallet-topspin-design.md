@@ -109,7 +109,7 @@ can be rolling less than the usual one. The effect is right in kind and small.
 
 - **Hard balls at a hoop:** the leeway either side of dead centre (§3) has no measurement to check it, for no hoop test
   was played that hard.
-- **The feet's slider** still leans the mallet, as it meets the same swing earlier or later (set-up chain design §3). From
-  this shot, feet further back lean it back, and the top stays at 14%.
+- **The feet's control** leant the mallet until 2026-12-29. It now moves the feet alone (set-up chain design §3), as §4's
+  table has them.
 - **Reaching this shot from the others** by the controls needed wider spans: the feet 45 cm either way and the lean 20°
   ahead of the hands' usual. The shot's feet go with its hold, and fade to a roll's as the bottom hand goes down.

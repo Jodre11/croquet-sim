@@ -150,8 +150,7 @@ const SNAP = 5;
 
 /**
  * What `step` is once a drag begun at `from`, `begun` as the mallet was and `value` the step's, has come to `to`; its
- * `usual` value where that is all but it. A lean starts from how the mallet is seen, for the feet, which it sets back to
- * usual, may have been leaning it.
+ * `usual` value where that is all but it.
  */
 export function draggedStep(
     fit: StanceFit,
@@ -167,7 +166,7 @@ export function draggedStep(
     if (step === "lean") {
         const [hx, hy] = toPixel(fit, head);
         const turn = ([x, y]: Pixel): number => Math.atan2(x - hx, hy - y);
-        const next = lean + turn(to) - turn(from);
+        const next = value + turn(to) - turn(from);
         const reach = Math.hypot(from[0] - hx, from[1] - hy);
         return Math.abs(next - usual) * reach <= SNAP ? usual : next;
     }
