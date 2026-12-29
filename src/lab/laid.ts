@@ -4,7 +4,18 @@
  * from the striker's ball. Design: docs/superpowers/specs/2026-12-28-three-stages-design.md §3.
  */
 import { croquetGapAt } from "./canonical";
-import { COURT, MATCH_START, bearingOf, keptOn, onCourt, staysOn, type CourtPoint, type Place } from "./court";
+import {
+    COURT,
+    MATCH_START,
+    bearingOf,
+    keptInYard,
+    keptOn,
+    onCourt,
+    staysInYard,
+    staysOn,
+    type CourtPoint,
+    type Place,
+} from "./court";
 import type { LawnPoint } from "./frames";
 import { CUT_MOST, RUSH_LEAST } from "./rush";
 import type { Aim } from "./setUp";
@@ -133,15 +144,24 @@ export function roomMade(laid: Laid): Laid {
     return { ...laid, others };
 }
 
-/** `laid` with the balls of its stroke moved together, no further than it takes, to lie on the court. */
+/** Whether ball `i` of a stroke of `aim`'s is the croqueted one. */
+const isCroqueted = (aim: Aim, i: number): boolean => i === 1 && aim.type !== "single-ball";
+
+/**
+ * Whether the balls of `laid`'s stroke lie where they may: on the court, and a croqueted ball on the yard-line or inside
+ * it, as Law 14.2 has it lie before the stroke. The others round it may lie nearer the boundary (Law 18.4.3).
+ */
+const liesWell = (laid: Laid): boolean =>
+    playedAt(laid).every((lie, i) => (isCroqueted(laid.aim, i) ? staysInYard(lie) : staysOn(lie)));
+
+/** `laid` with the balls of its stroke moved together, no further than it takes, to lie where they may (liesWell). */
 export function broughtOn(laid: Laid): Laid {
     const { place } = laid;
-    const lies = playedAt(laid);
-    if (lies.every(staysOn)) {
+    if (liesWell(laid)) {
         return laid;
     }
-    const by = lies.map((lie) => {
-        const kept = keptOn({ ...lie, bearing: 0 });
+    const by = playedAt(laid).map((lie, i) => {
+        const kept = isCroqueted(laid.aim, i) ? keptInYard(lie) : keptOn({ ...lie, bearing: 0 });
         return { x: kept.x - lie.x, y: kept.y - lie.y };
     });
     const most = (key: "x" | "y"): number =>
@@ -252,8 +272,8 @@ function fourthPut(laid: Laid, third: ThirdBall, point: CourtPoint): Laid {
  */
 export function ballTo(laid: Laid, i: number, point: CourtPoint): Laid {
     const next = putTo(laid, i, point);
-    // No ball is taken off the court; where one is off it already, any may be moved.
-    return playedAt(next).every(staysOn) || !playedAt(laid).every(staysOn) ? next : laid;
+    // No ball is taken where it may not lie; where one is there already, any may be moved.
+    return liesWell(next) || !liesWell(laid) ? next : laid;
 }
 
 function putTo(laid: Laid, i: number, point: CourtPoint): Laid {
@@ -335,7 +355,7 @@ export function relaid(laid: Laid, aim: Aim): Laid {
             next = { place: keptOn(at), aim };
         }
     }
-    if (before.length !== count) {
+    if (before.length !== count || aim.type !== "single-ball") {
         next = broughtOn(next);
     }
     const kept = [...playedAt(next), ...lies.slice(count)];
@@ -391,7 +411,10 @@ function ordered(laid: Laid, first: readonly number[]): { readonly rest: CourtPo
     return { rest: rest.map((k) => lies[k] as CourtPoint), order: [...first, ...rest].map((k) => ballOf(laid, k)) };
 }
 
-/** Ball `i` of `laid`, brought to `point`, joined to ball `j`, which lies still: the striker's, aimed straight at it. */
+/**
+ * Ball `i` of `laid`, brought to `point`, joined to ball `j` as the striker's, aimed straight at it. Ball `j` lies still,
+ * or where it is nearer the boundary comes in to the yard-line, and any ball lying there makes room.
+ */
 function coupled(laid: Laid, i: number, j: number, point: CourtPoint): Laid | null {
     const lies = liesOf(laid);
     const [own, other] = [lies[i], lies[j]] as [CourtPoint, CourtPoint];
@@ -399,22 +422,24 @@ function coupled(laid: Laid, i: number, j: number, point: CourtPoint): Laid | nu
     const off = 2 * RADIUS + croquetGapAt(0);
     // Brought right onto it, the ball lies on the side it came from.
     const from = bearingTo(other, apartBy(point, other) < RADIUS ? own : point);
-    const way = roomRound(other, from, off, rest);
+    const croqueted = keptInYard(other);
+    const way = roomRound(croqueted, from, off, rest);
     if (way === null) {
         return null;
     }
     const { rush: _, third: __, ...aim } = laid.aim;
-    return {
-        place: { ...beyond(other, way, off), bearing: bearingOf(way + Math.PI) },
+    return roomMade({
+        place: { ...beyond(croqueted, way, off), bearing: bearingOf(way + Math.PI) },
         aim: { ...aim, type: "drive", split: 0 },
         others: rest,
         order,
-    };
+    });
 }
 
 /**
  * Ball `k` of `laid` joined to its pair as the third, on the bearing `way` from the croqueted ball or as near it as is
- * clear of the striker's. The pair lies still, or where `moves` goes to the third ball.
+ * clear of the striker's. The pair lies still, or where `moves` goes to the third ball, and all three then come in where
+ * that takes the croqueted ball over the yard-line.
  */
 function withThird(laid: Laid, k: number, way: number, moves: boolean): Laid | null {
     const { aim } = laid;
@@ -424,19 +449,19 @@ function withThird(laid: Laid, k: number, way: number, moves: boolean): Laid | n
     const croqueted = beyond(third, line - turn, -(2 * RADIUS + TOUCHING));
     const at = moves ? beyond(croqueted, line, -(2 * RADIUS + croquetGapAt(aim.split))) : laid.place;
     const { rest, order } = ordered(laid, [0, 1, k]);
-    const next: Laid = {
+    const next = broughtOn({
         place: { ...at, bearing: laid.place.bearing },
         aim: { ...aim, third: { apart: TOUCHING, turn } },
         others: rest,
         order,
-    };
-    const fits = playedAt(next).every((p) => staysOn(p) && rest.every((o) => apartBy(o, p) >= CLEAR));
+    });
+    const fits = liesWell(next) && playedAt(next).every((p) => rest.every((o) => apartBy(o, p) >= CLEAR));
     return fits ? next : null;
 }
 
 /**
  * A cannon's `laid` with the ball not in it joined as its fourth, brought to `point`; or, where the cannon `moves`, lying
- * still as the croqueted ball is brought to `point`, and all with it.
+ * still as the croqueted ball is brought to `point`, and all with it, as withThird's.
  */
 function withFourth(laid: Laid, third: ThirdBall, point: CourtPoint, moves: boolean): Laid | null {
     const { place } = laid;
@@ -447,11 +472,11 @@ function withFourth(laid: Laid, third: ThirdBall, point: CourtPoint, moves: bool
         const at = { ...place, x: place.x + point.x - croqueted.x, y: place.y + point.y - croqueted.y };
         const met = fourthPut({ ...laid, place: at, others }, third, own);
         const lie = playedAt(met)[3] as CourtPoint;
-        next = { ...met, place: { ...at, x: at.x + own.x - lie.x, y: at.y + own.y - lie.y } };
+        next = broughtOn({ ...met, place: { ...at, x: at.x + own.x - lie.x, y: at.y + own.y - lie.y } });
     } else {
         next = fourthPut({ ...laid, others }, third, point);
     }
-    return playedAt(next).every(staysOn) ? next : null;
+    return liesWell(next) ? next : null;
 }
 
 /**

@@ -16,6 +16,7 @@
 - In a croquet stroke the croqueted ball stays where it lies and the striker's ball goes round it, always touching it.
   Only then does the player aim, from the striker's ball, anywhere that still moves the croqueted ball.
 - The app opens as a match starts: blue on the baulk line, and the other three balls on the south boundary.
+- Association and golf croquet matches start in different ways, so each has its own layout (2026-12-29).
 - As far as possible the balls and the aim are moved by dragging in the views, not by sliders.
 - The simulator shows guidelines on every view. In a later game a player's ability decides how far along them they see.
 
@@ -49,6 +50,10 @@ at it. Assumptions, and what is left out:
 
 - as a match starts blue is straight in front of hoop 1, and the others 1.8 m apart to its right, just inside the
   boundary, so that they are on the court;
+- as a golf croquet match starts blue is 60 cm in from both boundaries at corner IV, for each ball is played from within a
+  yard of it, in the order blue, red, black and yellow ([Rules 1(e) and 5(b), 2013][gc]). It is aimed 1 m in front of hoop
+  1, and the others wait on the east boundary, 1.8 m apart;
+- only where the balls lie differs between the two: a stroke is still judged by the Laws of association croquet;
 - laying out another lawn sends the balls not in its stroke back there;
 - a ball met before the stroke is over is refused, and the mallet's meeting one is not looked at;
 - the side-on view and its inset show the stroke's own balls only.
@@ -83,14 +88,26 @@ wherever it starts (`src/lab/laid.ts`):
 **Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
 whatever colour, the other the croqueted, and the shot becomes a croquet stroke. A ball brought to those two, or that they
 are brought to, is the third, as in a cannon, and the last ball the fourth. Taken on past before it is let go, a ball comes off again and all is as it
-was. Once let go they are locked, and a button on the main view parts them, the last joined first: "Separate blue and
-red", or "Take black away". Assumptions, and what is left out:
+was. Once let go they are locked.
+
+Among the balls' buttons the joined ones stand together in a frame, the striker's first, each with what it is under it:
+striker's, croqueted or other. The button that parts them is in the frame too, the last joined first: "Separate", or
+"Take black away" (the user, 2026-12-29).
+
+**Joined balls lie on or inside the yard-line** (the user, 2026-12-29), so that there is room for the striker's ball all
+the way round the croqueted one. It is the croqueted ball that is held there, as the Laws have it: any ball but the
+striker's is brought in to the yard-line before a stroke (Laws 14.2 and 15.1.2 of the [7th edition, 2021][laws]), and the
+others are placed against it, nearer the boundary if the striker likes (Laws 18.3 and 18.4.3). A ball joined nearer the
+boundary comes straight in, and any lying there makes room; the group cannot be dragged over the line. Balls on their
+own lie anywhere on the court, as where a match starts. The map keeps the croqueted ball drawn where it lies, and any
+drawn too large to touch it stand off from it.
+
+Assumptions, and what is left out:
 
 - the croqueted ball moves the group, and any other ball in it goes round the croqueted (confirmed by the user);
 - the third ball touches the croqueted ball and not the striker's, wherever it is brought to (Law 18.4.1);
 - two balls cannot be joined while another two are;
-- the fourth touches the croqueted ball, the third or both, but not the striker's (Law 18.4.2 of the [7th edition,
-  2021][laws]), so it goes round either, and drops in against both when brought within 1 cm of there;
+- the fourth touches the croqueted ball, the third or both, but not the striker's (Law 18.4.2), so it goes round either, and drops in against both when brought within 1 cm of there;
 - the third and fourth change places by dragging alone (the user: "it would likely be desirable to be able to swap" them):
   while both touch the croqueted ball, whichever is dragged goes round the other as well. Where only one does, it takes the
   other along;
@@ -115,4 +132,5 @@ lines of the set-up, as a player reads it on the lawn, and not of the play: the 
 **The swing** is to be described by the user. Until then it has the whole stroke, side on, with the court in the corner
 and a button to swap them. The time bar and how the shot comes out are in it until the fourth stage has them.
 
+[gc]: https://worldcroquet.org/2013-golf-croquet-rules/
 [laws]: https://croquet.org.nz/wp-content/uploads/2021/05/Laws-7th-Edition-master-new.pdf

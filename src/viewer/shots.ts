@@ -4,8 +4,10 @@
  * out the lawn, sets the stroke up, or both (three stages design §2).
  */
 import {
+    AC_FIRST,
+    GC_FIRST,
+    GC_START,
     MAP_TYPES,
-    MATCH_START,
     angledHoopStart,
     bombardStart,
     canonicalPower,
@@ -45,6 +47,8 @@ export interface Shot {
     readonly position?: string;
     /** Where the lawn it lays out is, given its split (rad), if anywhere in particular. */
     readonly place?: (split: number) => Place;
+    /** Where the four balls lie on it before those in the stroke are put there; absent, as an association match starts. */
+    readonly lies?: readonly CourtPoint[];
     /** The shot it is played as, by id, where only its lawn is its own; absent, it is a shot to choose. */
     readonly plays?: string;
     /** The balls it is played with; absent, any its type is. */
@@ -55,10 +59,7 @@ export interface Shot {
 }
 
 /** The lawns the plain strokes lay out. */
-const PLAIN: Partial<Record<MapType, string>> = { drive: "two balls touching", "single-ball": "start of a match" };
-
-/** The first ball of a match, played north at hoop 1. */
-const matchPlace = (): Place => ({ ...(MATCH_START[0] as CourtPoint), bearing: 0 });
+const PLAIN: Partial<Record<MapType, string>> = { drive: "two balls touching", "single-ball": "start of an AC match" };
 
 export const SHOTS: readonly Shot[] = [
     ...MAP_TYPES.map((type) => ({
@@ -66,9 +67,19 @@ export const SHOTS: readonly Shot[] = [
         name: HOLD_NAMES[type],
         type,
         ...(PLAIN[type] === undefined ? {} : { position: PLAIN[type] }),
-        ...(type === "single-ball" ? { place: matchPlace } : {}),
+        ...(type === "single-ball" ? { place: () => AC_FIRST } : {}),
         start: (lawn: number) => ({ plan: textBook(type), extras: {}, power: canonicalPower(type, openWorld(lawn)) }),
     })),
+    {
+        id: "gc-start",
+        name: "single ball",
+        type: "single-ball",
+        position: "start of a GC match",
+        place: () => GC_FIRST,
+        lies: GC_START,
+        plays: "single-ball",
+        start: (lawn) => shotOf("single-ball").start(lawn),
+    },
     {
         id: "wafer",
         name: "wafer cannon",
@@ -154,11 +165,12 @@ export const SHOTS: readonly Shot[] = [
     },
 ];
 
-/** The shot the app opens on: the first of a match. */
+/** The shot the app opens on: the first of an association match. */
 export const FIRST = shotOf("single-ball");
 
-/** The shots that lay out a lawn, the first shown first. */
-export const POSITIONS = [FIRST, ...SHOTS.filter((s) => s !== FIRST)].filter(
+/** The shots that lay out a lawn, the starts of a match shown first. */
+const STARTS: readonly Shot[] = [FIRST, shotOf("gc-start")];
+export const POSITIONS = [...STARTS, ...SHOTS.filter((s) => !STARTS.includes(s))].filter(
     (s): s is Shot & { readonly position: string } => s.position !== undefined,
 );
 

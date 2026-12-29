@@ -134,6 +134,7 @@ describe("the court map", () => {
                 .slice(0, 2)
                 .map((p) => toCanvas(FIT, p)),
             4,
+            1,
         );
         for (const [x, y] of lies) {
             for (let way = 0; way < 360; way += 30) {
@@ -149,8 +150,9 @@ describe("the court map", () => {
             { x: 10.09, y: 10 },
         ];
         const [x, y] = px(10, 10);
-        expect(heldAt(FIT, [lies], x - 2, y)).toBe(0);
-        expect(heldAt(FIT, [lies], x + 7, y)).toBe(1);
+        // The croqueted ball is drawn where it lies, and the striker's clear of it.
+        expect(heldAt(FIT, [lies], x - 6, y)).toBe(0);
+        expect(heldAt(FIT, [lies], x + 1, y)).toBe(1);
     });
 
     it("closes up on the balls, the croqueted ball in the middle and the others to be picked up finely", () => {
@@ -217,6 +219,14 @@ describe("the court map", () => {
         expect(a).toEqual([100, 100]);
         expect(b).toEqual([100, 92]);
         expect(Math.hypot(c[0] - b[0], c[1] - b[1])).toBeCloseTo(8, 9);
+        const pair = [
+            [100, 100],
+            [100, 98],
+        ] as const;
+        expect(spread(pair, 4, 1)).toEqual([
+            [100, 106],
+            [100, 98],
+        ]);
         expect(
             spread(
                 [
