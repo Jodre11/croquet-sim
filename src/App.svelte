@@ -28,6 +28,7 @@
     import {
         changeAim,
         changeStep,
+        feetTell,
         ownShot,
         playOf,
         stanceOf,
@@ -653,6 +654,9 @@
                 {said === null
                     ? "Drag a round handle"
                     : `${STEPS[said].name}: ${STEPS[said].shown(stroke.setUp[said])}`}
+                {#if said === "feet" && !feetTell(stroke.swing)}
+                    (this shot plays the same)
+                {/if}
             </span>
             {#if main}
                 <button type="button" disabled={stroke.setUp === own.setUp} onclick={backToUsual}>

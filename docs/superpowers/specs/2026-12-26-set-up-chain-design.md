@@ -22,7 +22,8 @@ fault of standing too close, where the ball "bobbles" and pops off the top of th
    it moves nothing after it, except a lean or feet the striker can no longer take.
 2. **Set-up:** top hand, bottom hand, lean, feet, and the height the ball is met at ("2 could include fine adjustment of
    contact point or height"). Each step's usual value and span follow from the steps before it. Moving one sets all after
-   it back to usual, the swing included ("if the top hand is moved all the other settings reset to their defaults").
+   it back to usual, the swing included ("if the top hand is moved all the other settings reset to their defaults"), but
+   for the feet, which move nothing else (§3).
 3. **Swing:** the grip, back and down, through the ball, the finish, and a folded "fine tuning". These settings do not
    reset one another.
 
@@ -31,18 +32,28 @@ breadth below the top one down to the brass ring; lower would touch the head, a 
 
 ## 3. The feet
 
-The lean is the mallet's with the feet where they usually are. Moving the feet keeps the same swing, turning about the
-same point, and meets the ball earlier or later in it. The lean and the height at contact follow (`metAt`). The user:
-"The foot adjust is important for allowing extra top spin." Share of rolling as the ball leaves, at power 1:
+The feet move alone (the user, 2026-12-29: "We should be able to adjust the feet, within the limits, without changing the
+rest of the mallet"). The hands, the lean, the height the ball is met at and the swing stay as they are, and what moves
+is the lowest point of the hands' arc, which is where the player stands.
 
-| Feet forward | One ball | Drive's striker's ball | Drive's ratio |
-| --- | --- | --- | --- |
-| usual | 9 % | −2 % | 3.38 |
-| 40 mm | 15 % | 11 % | |
-| 80 mm | 27 % | 44 % | |
-| 120 mm | 40 % | 68 % | 2.71 |
+So they tell on the ball only where the hands travel through it (`feetTell`): the rolls, and the single ball with top. On
+every other named shot the hands are still as the ball is met, and the play is the same to the bit wherever the feet are.
+The picture says so.
 
-Feet back, the drive behaves like a stop: backspin to −19 % and a ratio of 4.35. None of this is checked against film.
+| Feet | Single ball with top: roll off the mallet | Pass roll: ratio | Full roll: ratio | Half roll: ratio |
+| --- | --- | --- | --- | --- |
+| 20 cm back | further than offered | 0.92 | 1.06 | 1.94 |
+| 10 cm back | 46 %, the ball off the flat of the face | 0.96 | 1.07 | 1.93 |
+| usual | 14 % | 0.94 | 1.01 | 1.94 |
+| 10 cm forward | 9 % | 0.86 | 1.00 | 1.94 |
+| 20 cm forward | 6 % | 0.84 | 1.00 | 1.94 |
+
+None of this is checked against film.
+
+Until then moving the feet kept the swing and met the ball earlier or later in it, so that the lean and the height at
+contact followed: a single ball met 12 cm nearer the player left with 40 % of rolling. The same stroke is still played,
+by leaning the mallet and meeting the ball higher on the face. Standing too close on a rush, which the request came from,
+is shown so too, and no longer by the feet alone.
 
 ## 4. A named shot is a preset
 
@@ -93,7 +104,7 @@ The named pass roll's ratio is 0.94 because it is played with a 4° split, and t
 None of these has a source yet; each is for the user or a coaching text to correct.
 
 - The lean may stand 25° behind to 20° ahead of the hands' usual one, within −10° to 45° (70° facing away).
-- The feet are offered 0.45 m either way, while the ball is still met at a playable lean.
+- The feet are offered 0.45 m either way, but no further than 0.5 m behind the ball or 0.6 m ahead of it.
 - The ball is met at most 25 mm off the face's centre: just inside the flat of the face.
 - The top hand goes no lower than the filmed rolls' fit at no power, 0.45 of the shaft. There is no model of the arms'
   reach.

@@ -1,22 +1,13 @@
 /**
  * The player's set-up as a chain (set-up chain design, 2026-12-26; the user's order): the top hand, the bottom hand, the
  * lean, the feet, the height the ball is met at, then the swing. Each step's usual value and span follow from the steps
- * before it, and changing one sets all after it back to their usual values. The usual lean and swing are the filmed
+ * before it, and changing one sets all after it back to their usual values, but for the feet, which move nothing else
+ * (the user, 2026-12-29). The usual lean and swing are the filmed
  * strokes', by where the hands are, so a stroke's name is a preset and nothing more; a named shot starts the chain with
  * its own habits: how far its values stand off those its hands usually give.
  */
 import { faceHalfHeight } from "../engine/impact/shape";
-import { dot } from "../engine/math/vec3";
-import {
-    contactPose,
-    downswingInputOf,
-    handsAheadFor,
-    handsOf,
-    headShapeOf,
-    START_GAP,
-    type StanceGeometry,
-} from "../engine/swing/buildContact";
-import { planDownswing } from "../engine/swing/downswing";
+import { handsAheadFor, handsOf, headShapeOf, START_GAP, type StanceGeometry } from "../engine/swing/buildContact";
 import { HAND_BREADTH, HANDLE_CAP, RING_HEIGHT, ROLL_TOP } from "../engine/swing/hands";
 import { DEFAULT_JAB, DEFAULT_TIMING, defaultProfile } from "../engine/swing/profile";
 import { canonicalUp } from "./canonical";
@@ -52,9 +43,8 @@ export type SetUpStep = (typeof SET_UP_STEPS)[number];
 export interface SetUp {
     readonly top: number;
     readonly bottom: number;
-    /** The mallet's lean where the feet stand as usual; the feet moved, the ball is met at another (metAt). */
     readonly lean: number;
-    /** How far forward of the usual place the feet are: the ball so much nearer the player in the swing. */
+    /** How far forward of the usual place the feet are, the mallet as it was: the hands' arc is lowest so much further on. */
     readonly feet: number;
     /** How far above the face's centre the ball is met. */
     readonly up: number;
@@ -138,9 +128,11 @@ const LEAN_LEAST = -10 * DEG;
 const LEAN_MOST = 45 * DEG;
 /** How far off the face's centre (m) the ball may be met: just inside the flat of the face. */
 export const UP_MOST = 0.025;
-/** The furthest (m) the feet are offered off their usual place, and the spacing at which their span is sought. */
+/** The furthest (m) the feet are offered off their usual place, and behind and ahead of the ball: assumptions. */
 const FEET_MOST = 0.45;
-const FEET_STEP = 0.005;
+const [STAND_BEHIND, STAND_AHEAD] = [0.5, 0.6];
+/** How near (m) the hands' arc's lowest point comes to where the engine no longer has an arc (buildContact's lowPointOf). */
+const ARC_MARGIN = 0.05;
 
 /** `value` kept in [`least`, `most`]. */
 const within = (value: number, least: number, most: number): number => Math.min(most, Math.max(least, value));
@@ -288,8 +280,8 @@ function usualLow(own: OwnShot, setUp: SetUp): number {
     return handsAheadFor(lean, top, own.setUp.up, GEOMETRY) + ARC_LOW * usualSwing(own, top, bottom).handReach;
 }
 
-/** Whether `own`'s hands travel, so that the feet set the arc they follow; else they are only where the player stands. */
-const armsSwing = (own: OwnShot): boolean => own.swing.carry > 0 || own.swing.handReach > 0;
+/** Whether where the feet are changes how `swing` plays: only where the hands travel, on an arc lowest at the feet. */
+export const feetTell = ({ carry, handReach }: Swing): boolean => carry > 0 || handReach > 0;
 
 /**
  * How far ahead of the usual place `own`'s player stands (m) with `setUp`'s hands: the shot's own habit. Where it sets
@@ -297,85 +289,15 @@ const armsSwing = (own: OwnShot): boolean => own.swing.carry > 0 || own.swing.ha
  */
 function standsOff(own: OwnShot, setUp: SetUp): number {
     const off = own.feet - usualLow(own, own.setUp);
-    if (!armsSwing(own)) {
+    if (!feetTell(own.swing)) {
         return off;
     }
     const moved = Math.abs(shareOf(setUp.top, setUp.bottom) - shareOf(own.setUp.top, own.setUp.bottom));
     return off * Math.max(0, 1 - moved / HALF_ROLL_SHARE);
 }
 
-/** Where the hands' arc is lowest (m ahead of the ball) before the feet are moved: usualLow with the shot's habit. */
-const arcLow = (own: OwnShot, setUp: SetUp): number =>
-    usualLow(own, setUp) + (armsSwing(own) ? standsOff(own, setUp) : 0);
-
 /** From the shaft to the ball's centre along the head (m), the ball against the face. */
 const FACE_TO_BALL = GEOMETRY.ballRadius + START_GAP + GEOMETRY.headLength / 2;
-
-/**
- * Where the mallet turns about as it meets the ball, seen from the ball's centre (m; along aim, up): the hands where
- * they are still, above them where they travel. Read from the plan of the stroke at power 1, so that the strength never
- * moves the set-up; the hands themselves where that plan is refused.
- */
-function swingCentre(own: OwnShot, { setUp, swing }: Stroke): { readonly x: number; readonly z: number } {
-    const { top, lean } = setUp;
-    const { up } = own.setUp;
-    const x = handsAheadFor(lean, top, up, GEOMETRY);
-    const z = (GEOMETRY.faceHalfHeight + top - up) * Math.cos(lean) + FACE_TO_BALL * Math.sin(lean);
-    try {
-        const feet = arcLow(own, setUp);
-        const { type, plan, extras } = played(own.aim, { lean, feet }, { ...setUp, up }, swing);
-        const setup = mapSetup(type, plan, 1, {}, 0, extras);
-        const { omega, handsVelocity: v } = planDownswing(downswingInputOf(setup, WORLD));
-        if (!(omega > 0)) {
-            return { x, z };
-        }
-        return { x: x - v.z / omega, z: z + dot(v, contactPose(setup, WORLD).aim) / omega };
-    } catch (error) {
-        if (error instanceof RangeError) {
-            return { x, z };
-        }
-        throw error;
-    }
-}
-
-/** How a ball is met: the lean (rad) and how far above the face's centre (m). */
-interface Meeting {
-    readonly lean: number;
-    readonly up: number;
-}
-
-/**
- * How the ball is met with the feet at each of `feet` (m forward of usual), all else `stroke`'s: the same swing, turning
- * about the same point, reaches the ball that much sooner. Its lean then and its height on the face follow.
- */
-function metAt(own: OwnShot, stroke: Stroke, feet: readonly number[]): readonly Meeting[] {
-    const { lean } = stroke.setUp;
-    const { up } = own.setUp;
-    if (feet.every((f) => f === 0)) {
-        return feet.map(() => ({ lean, up }));
-    }
-    const centre = swingCentre(own, stroke);
-    const [s, c] = [Math.sin(lean), Math.cos(lean)];
-    // The swing's centre in the mallet's frame: along the head to the ball's centre, and down the shaft to it.
-    const along = centre.z * s - centre.x * c;
-    const down = centre.z * c + centre.x * s;
-    return feet.map((f) => {
-        if (f === 0) {
-            return { lean, up };
-        }
-        const x = centre.x + f;
-        const now = Math.sqrt(Math.max(0, x * x + centre.z * centre.z - along * along));
-        return {
-            lean: Math.atan2(now * x + along * centre.z, now * centre.z - along * x),
-            up: up + down - now,
-        };
-    });
-}
-
-/** The lean and the height on the face at which `stroke` meets the ball, before its own height is set. */
-export function meeting(own: OwnShot, stroke: Stroke): Meeting {
-    return metAt(own, stroke, [stroke.setUp.feet])[0] as Meeting;
-}
 
 /** The usual value of `step`, given `stroke`'s steps before it; the set-up's steps from it on are not read. */
 function usualStep(own: OwnShot, stroke: Stroke, step: SetUpStep): number {
@@ -402,7 +324,7 @@ function usualStep(own: OwnShot, stroke: Stroke, step: SetUpStep): number {
         case "feet":
             return 0;
         case "up":
-            return within(meeting(own, stroke).up, -UP_MOST, UP_MOST);
+            return start.up;
     }
 }
 
@@ -418,22 +340,25 @@ function leanSpan(own: OwnShot, setUp: SetUp): { readonly least: number; readonl
     };
 }
 
-/** The feet's places (m forward of usual) that meet the ball at a playable lean. */
+/**
+ * The feet's places (m forward of usual) from which the player still reaches the ball, and at which the hands' arc spans
+ * it and the push after it.
+ */
 function feetSpan(own: OwnShot, stroke: Stroke): { readonly least: number; readonly most: number } {
-    const steps = Array.from({ length: Math.round(FEET_MOST / FEET_STEP) }, (_, i) => (i + 1) * FEET_STEP);
-    const feet = [...steps.map((d) => -d), ...steps];
-    const met = metAt(own, stroke, feet);
-    const reach = (side: -1 | 1): number => {
-        const from = side < 0 ? 0 : steps.length;
-        const out = met
-            .slice(from, from + steps.length)
-            .findIndex(({ lean }) => !(lean >= LEAN_LEAST && lean <= leanMost(own)));
-        return side * (out < 0 ? FEET_MOST : out * FEET_STEP);
+    const { setUp, swing } = stroke;
+    const { handArc, handReach } = swing;
+    const usual = standing(own, stroke) - setUp.feet;
+    const hands = handsAheadFor(setUp.lean, setUp.top, setUp.up, GEOMETRY);
+    return {
+        least: Math.min(
+            0,
+            Math.max(-FEET_MOST, -STAND_BEHIND - usual, hands + handReach - handArc + ARC_MARGIN - usual),
+        ),
+        most: Math.max(0, Math.min(FEET_MOST, STAND_AHEAD - usual, hands + handArc - ARC_MARGIN - usual)),
     };
-    return { least: reach(-1), most: reach(1) };
 }
 
-/** The span and usual value of `step`, given `stroke`'s steps before it; the set-up's steps from it on are not read. */
+/** The span and usual value of `step`, given `stroke`'s steps before it, and for the feet all the rest. */
 export function stepSpan(own: OwnShot, stroke: Stroke, step: SetUpStep): StepSpan {
     const { setUp } = stroke;
     const span = {
@@ -446,10 +371,16 @@ export function stepSpan(own: OwnShot, stroke: Stroke, step: SetUpStep): StepSpa
     return { ...span, usual: usualStep(own, stroke, step) };
 }
 
-/** `stroke` with `step` at `value`, kept within its span, and all after it, the swing included, at its usual value. */
+/**
+ * `stroke` with `step` at `value`, kept within its span, and all after it, the swing included, at its usual value; the
+ * feet alone move nothing else.
+ */
 export function changeStep(own: OwnShot, stroke: Stroke, step: SetUpStep, value: number): Stroke {
     const { least, most } = stepSpan(own, stroke, step);
     let next: Stroke = { ...stroke, setUp: { ...stroke.setUp, [step]: within(value, least, most) } };
+    if (step === "feet") {
+        return next;
+    }
     next = { ...next, swing: usualSwing(own, next.setUp.top, next.setUp.bottom) };
     for (const after of SET_UP_STEPS.slice(SET_UP_STEPS.indexOf(step) + 1)) {
         const setUp: SetUp = { ...next.setUp, [after]: usualStep(own, next, after) };
@@ -475,7 +406,7 @@ export function changeAim(own: OwnShot, stroke: Stroke, aim: Aim): { readonly ow
     return { own: next, stroke: kept };
 }
 
-/** Where the player stands (m ahead of the ball): under the hands' arc's lowest point, but for the shot's own habit. */
+/** Where the player stands (m ahead of the ball), and there the hands' arc is lowest where they travel. */
 export function standing(own: OwnShot, stroke: Stroke): number {
     return usualLow(own, stroke.setUp) + stroke.setUp.feet + standsOff(own, stroke.setUp);
 }
@@ -483,8 +414,7 @@ export function standing(own: OwnShot, stroke: Stroke): number {
 /** `stroke` as the lab plays it. */
 export function playOf(own: OwnShot, stroke: Stroke): Played {
     const { setUp, swing } = stroke;
-    const at = { lean: meeting(own, stroke).lean, feet: arcLow(own, setUp) + setUp.feet };
-    return played(own.aim, at, setUp, swing);
+    return played(own.aim, { lean: setUp.lean, feet: standing(own, stroke) }, setUp, swing);
 }
 
 /** A point of the aim's vertical plane (m): along the aim from the striker's ball's centre, and up from the lawn. */
@@ -507,8 +437,7 @@ export interface Stance {
 
 /** How `stroke`'s mallet lies as it meets the ball: by the set-up alone, so there is one though it cannot be played. */
 export function stanceOf(own: OwnShot, stroke: Stroke): Stance {
-    const { lean } = meeting(own, stroke);
-    const { top, bottom, up } = stroke.setUp;
+    const { top, bottom, lean, up } = stroke.setUp;
     const [s, c] = [Math.sin(lean), Math.cos(lean)];
     const head = { x: -FACE_TO_BALL * c - up * s, z: GEOMETRY.ballRadius + FACE_TO_BALL * s - up * c };
     const onShaft = (above: number): StancePoint => {
