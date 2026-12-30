@@ -548,6 +548,12 @@ canvas.stance.held {
     flex-direction: row-reverse;
 }
 
+/* As wide whichever it says, so that the buttons beside it keep still. */
+.views .tools .fine .look {
+    justify-content: center;
+    min-width: 108px;
+}
+
 .views .fine button:active:not(:disabled) {
     background: var(--ink);
     color: var(--panel);

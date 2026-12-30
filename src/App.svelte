@@ -778,17 +778,19 @@
                     what={chosen === "aim" ? "the aim" : `${named[chosen]}`}
                     disabled={!turns(laid, chosen)}
                     onturn={(by) => lay(turnedBySome(laid, chosen, by), true)}
-                />
-            {/if}
-            {#if key === mainView && key !== "lawn"}
-                <button
-                    type="button"
-                    data-testid="look"
-                    title={eyesUp ? "See the balls at your feet" : "See the target a little larger"}
-                    onclick={() => (eyesUp = !eyesUp)}
                 >
-                    {eyesUp ? "Look down" : "Look ahead"}
-                </button>
+                    {#if key !== "lawn"}
+                        <button
+                            type="button"
+                            class="look"
+                            data-testid="look"
+                            title={eyesUp ? "See the balls at your feet" : "See the target a little larger"}
+                            onclick={() => (eyesUp = !eyesUp)}
+                        >
+                            {eyesUp ? "Look down" : "Look ahead"}
+                        </button>
+                    {/if}
+                </FineTurn>
             {/if}
             {#if key === "lawn"}
                 <button type="button" onclick={() => (close = !close)}>

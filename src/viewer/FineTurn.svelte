@@ -3,7 +3,7 @@
     range (the user, 2026-12-30). A press is one small turn; held, it goes on turning, and after a while faster.
 -->
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, type Snippet } from "svelte";
     import { heldStep, HOLD, REPEAT } from "./fineTurn";
 
     interface Props {
@@ -13,8 +13,10 @@
         disabled: boolean;
         /** Turns it by so much (rad), clockwise. */
         onturn: (by: number) => void;
+        /** What stands between the two buttons. */
+        children?: Snippet;
     }
-    let { what, disabled, onturn }: Props = $props();
+    let { what, disabled, onturn, children }: Props = $props();
 
     const WAYS = [
         { way: -1, side: "left", key: "ArrowLeft", arrow: "M15 5L8 12L15 19" },
@@ -71,6 +73,9 @@
 
 <div class="fine" role="group" aria-label={`Turn ${what} a little`}>
     {#each WAYS as { way, side, arrow } (side)}
+        {#if way === 1}
+            {@render children?.()}
+        {/if}
         <button
             type="button"
             {disabled}

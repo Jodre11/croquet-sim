@@ -103,7 +103,7 @@ croqueted ball and a ball on its own do not turn, and the buttons then rest.
 **Looking ahead** (the user, 2026-12-30). On the lawn a far hoop looks larger than its size at that distance, but not by
 much: a mode shows the main view, down the aim or the arrowhead, 1.65 times as large, about the least that has the two
 balls of a croquet stroke out of it; a cannon's others may just show. More would be a lie. The horizon stays where it is, and the views beside it still show the balls. A
-button, "Look ahead" and then "Look down", changes it. A small turn keeps it; the balls or the aim moved in any other way
+button between those two (the user), "Look ahead" and then "Look down", changes it. A small turn keeps it; the balls or the aim moved in any other way
 take it off (the user), a ball that is dragged once it is let go, to stay under the finger.
 
 **Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
