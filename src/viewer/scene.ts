@@ -31,11 +31,25 @@ export interface Camera {
     readonly bearing: number;
     readonly back: number;
     readonly up: number;
+    /** How many times larger than life it shows things; absent: 1. */
+    readonly zoom?: number;
 }
 
-/** How far every view looks down (rad), and its focal length in canvas heights. */
+/** How far every view looks down (rad), its focal length and how far down it the horizon is, in canvas heights. */
 const PITCH = (15 * Math.PI) / 180;
 const FOCAL = 1.1;
+const HORIZON = 0.5 - FOCAL * Math.tan(PITCH);
+
+/**
+ * How much larger a view is with the eyes on the target: the least, all but a little, that has a croquet stroke's two
+ * balls out of it. A player's eye makes a far hoop that much of itself; more "would be a lie" (the user, 2026-12-30).
+ */
+const AHEAD = 1.65;
+
+/** `camera` with the eyes up from the balls to the target: the same view, a little larger, its horizon where it was. */
+export const lookingAhead = (camera: Camera): Camera => ({ ...camera, zoom: AHEAD });
+
+export const zoomOf = ({ zoom = 1 }: Camera): number => zoom;
 
 const wayOf = (bearing: number): CourtPoint => ({ x: Math.sin(bearing), y: Math.cos(bearing) });
 
@@ -57,7 +71,7 @@ export function arrowheadCamera(laid: Laid): Camera | null {
     return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.9, up: 0.6 };
 }
 
-/** The view a share `u` of the way from `a` to `b`, turning the shorter way. */
+/** The view a share `u` of the way from `a` to `b`, turning the shorter way, and no larger than life. */
 export function between(a: Camera, b: Camera, u: number): Camera {
     const part = (from: number, to: number): number => from + u * (to - from);
     return {
@@ -68,16 +82,16 @@ export function between(a: Camera, b: Camera, u: number): Camera {
     };
 }
 
-/** How far (rad) a view turns as the lawn in it is dragged `dx` (px) across a canvas of `height`. */
-export const turnBy = (dx: number, height: number): number => -dx / (FOCAL * height);
+/** How far (rad) a view turns as the lawn in it is dragged `dx` (px) across a canvas of `height`, `zoom` times larger. */
+export const turnBy = (dx: number, height: number, zoom = 1): number => -dx / (FOCAL * zoom * height);
 
 /**
- * `laid` once the lawn of a view `height` high is dragged `dx` (px) across, to move what is `held`: the striker's ball
+ * `laid` once the lawn of a view `height` high, `zoom` times larger than life, is dragged `dx` (px) across, to move what is `held`: the striker's ball
  * round the croqueted, or the aim. The lawn follows the finger; in a view not `down` the aim, that keeps still as the aim
  * turns, the aim's line does.
  */
-export function swept(laid: Laid, held: "aim" | 0, dx: number, height: number, down: boolean): Laid {
-    const turn = turnBy(dx, height);
+export function swept(laid: Laid, held: "aim" | 0, dx: number, height: number, down: boolean, zoom = 1): Laid {
+    const turn = turnBy(dx, height, zoom);
     return held === 0 ? goneRound(laid, turn) : aimedAt(laid, laid.place.bearing + (down ? turn : -turn));
 }
 
@@ -102,15 +116,15 @@ function seen(camera: Camera, p: Point): Point {
 /** The nearest (m) to the eye that anything is drawn. */
 const NEAR = 0.05;
 
-const onCanvas = (width: number, height: number, s: Point): [number, number] => [
-    width / 2 + (FOCAL * height * s.x) / s.z,
-    height / 2 + (FOCAL * height * s.y) / s.z,
-];
+const onCanvas = (width: number, height: number, zoom: number, s: Point): [number, number] => {
+    const focal = FOCAL * zoom * height;
+    return [width / 2 + (focal * s.x) / s.z, HORIZON * height + focal * (Math.tan(PITCH) + s.y / s.z)];
+};
 
 /** Where on a canvas of `width` by `height` `p` is seen from `camera`; null where it is behind the eye. */
 export function project(camera: Camera, width: number, height: number, p: Point): [number, number] | null {
     const s = seen(camera, p);
-    return s.z < NEAR ? null : onCanvas(width, height, s);
+    return s.z < NEAR ? null : onCanvas(width, height, zoomOf(camera), s);
 }
 
 /** Where the middle of a ball lying at `lie` is seen. */
@@ -121,7 +135,8 @@ export const ballSeen = (camera: Camera, width: number, height: number, lie: Cou
 export function ballAt(camera: Camera, width: number, height: number, x: number, y: number): CourtPoint | null {
     const eye = eyeOf(camera);
     const way = wayOf(camera.bearing);
-    const [right, down] = [(x - width / 2) / (FOCAL * height), (y - height / 2) / (FOCAL * height)];
+    const focal = FOCAL * zoomOf(camera) * height;
+    const [right, down] = [(x - width / 2) / focal, (y - HORIZON * height) / focal - Math.tan(PITCH)];
     const falls = Math.sin(PITCH) + down * Math.cos(PITCH);
     if (falls < 1e-3) {
         return null;
@@ -133,7 +148,7 @@ export function ballAt(camera: Camera, width: number, height: number, x: number,
 
 /** The radius (px) a ball lying at `lie` is seen at. */
 const sizeSeen = (camera: Camera, height: number, lie: CourtPoint): number =>
-    (FOCAL * height * RADIUS) / Math.max(NEAR, seen(camera, { ...lie, z: RADIUS }).z);
+    (FOCAL * zoomOf(camera) * height * RADIUS) / Math.max(NEAR, seen(camera, { ...lie, z: RADIUS }).z);
 
 /**
  * How near (m) ball `i` of `laid`, dragged to `to`, is to be to another to be joined to it: as far as one it is seen all
@@ -203,7 +218,7 @@ export function drawScene(
         ctx.beginPath();
         const shown = points.map((p) => seen(camera, p));
         cut(shown, open).forEach((s, i) => {
-            const at = onCanvas(width, height, s);
+            const at = onCanvas(width, height, zoomOf(camera), s);
             if (i === 0) {
                 ctx.moveTo(...at);
             } else {
@@ -223,7 +238,7 @@ export function drawScene(
     ];
     /** The width (px) of a thing `wide` (m) at `p`, never too thin to see. */
     const wideAt = (p: Point, wide: number, least: number): number =>
-        Math.max(least, (FOCAL * height * wide) / Math.max(NEAR, seen(camera, p).z));
+        Math.max(least, (FOCAL * zoomOf(camera) * height * wide) / Math.max(NEAR, seen(camera, p).z));
 
     ctx.setLineDash([]);
     ctx.fillStyle = c.sky;

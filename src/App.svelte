@@ -64,7 +64,7 @@
     import { savedHolding, saveHolding } from "./viewer/grips";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { aimCamera, arrowheadCamera } from "./viewer/scene";
+    import { aimCamera, arrowheadCamera, lookingAhead, type Camera } from "./viewer/scene";
     import { STEPS } from "./viewer/say";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { StanceView } from "./viewer/stance";
@@ -193,6 +193,13 @@
     /** Whether the lawn is close up on the balls. */
     let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && !pairShown ? "line" : enlarged);
+    /**
+     * Whether the main view, along the lawn, is of the target, a little larger, and not of the balls at the feet: until
+     * the balls or the aim are moved in any way but by a small turn (the user, 2026-12-30).
+     */
+    let eyesUp = $state(false);
+    const seenIn = (key: AimView, camera: Camera): Camera =>
+        eyesUp && key === mainView ? lookingAhead(camera) : camera;
     /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
     const swappable = $derived(pairShown && mainView !== "lawn");
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
@@ -278,6 +285,7 @@
      * wait.
      */
     function layOut(next: Shot): void {
+        eyesUp = false;
         shot = shotOf(next.plays ?? next.id);
         position = next.id;
         const start = ownShot(next.type, next.start(lawn));
@@ -330,12 +338,13 @@
 
     /**
      * The balls laid, and aimed, as the player has just moved them, with whatever hoop or peg is then ahead. Balls joined
-     * or parted take their usual shot, or the one from before the drag where it is back to those.
+     * or parted take their usual shot, or the one from before the drag where it is back to those. `fine`: by a small turn.
      */
-    function lay(next: Laid): void {
+    function lay(next: Laid, fine = false): void {
         if (next === laid) {
             return;
         }
+        eyesUp &&= fine;
         place = next.place;
         placed = true;
         others = roomMade(next).others ?? [];
@@ -358,6 +367,7 @@
      * shot is not played with takes their usual shot.
      */
     function aimAt(aim: Aim): void {
+        eyesUp = false;
         if (aim.goal !== own.aim.goal) {
             place = aim.goal === undefined ? START : placeFor(aim.goal, place);
             placed = placed && aim.goal !== undefined;
@@ -500,7 +510,7 @@
                     onshot={pickShot}
                     onaim={aimAt}
                     onstand={standAt}
-                    onlay={lay}
+                    onlay={(next) => lay(next)}
                     onstep={moveStep}
                     onswing={(setting, value) => {
                         stroke = { ...stroke, swing: { ...stroke.swing, [setting]: value } };
@@ -566,7 +576,7 @@
                                 framed={null}
                                 t={0}
                                 large={false}
-                                onlay={lay}
+                                onlay={(next) => lay(next)}
                                 onenlarge={() => undefined}
                             />
                             <figcaption>Lawn</figcaption>
@@ -589,7 +599,7 @@
                             {framed}
                             {t}
                             large={large === "court"}
-                            onlay={lay}
+                            onlay={(next) => lay(next)}
                             onenlarge={() => (large = "court")}
                         />
                         {#if large === "stroke"}
@@ -683,12 +693,27 @@
 {/snippet}
 
 {#snippet aimLine()}
-    <SceneView name={AIM_VIEWS.line} {laid} camera={aimCamera(laid)} down {chosen} onchoose={choose} onlay={lay} />
+    <SceneView
+        name={AIM_VIEWS.line}
+        {laid}
+        camera={seenIn("line", aimCamera(laid))}
+        down
+        {chosen}
+        onchoose={choose}
+        onlay={(next) => lay(next)}
+    />
 {/snippet}
 
 {#snippet arrowhead()}
     {#if notch !== null}
-        <SceneView name={AIM_VIEWS.arrowhead} {laid} camera={notch} {chosen} onchoose={choose} onlay={lay} />
+        <SceneView
+            name={AIM_VIEWS.arrowhead}
+            {laid}
+            camera={seenIn("arrowhead", notch)}
+            {chosen}
+            onchoose={choose}
+            onlay={(next) => lay(next)}
+        />
     {/if}
 {/snippet}
 
@@ -701,7 +726,7 @@
         {close}
         {chosen}
         onchoose={choose}
-        onlay={lay}
+        onlay={(next) => lay(next)}
         onenlarge={() => undefined}
     />
 {/snippet}
@@ -752,8 +777,18 @@
                 <FineTurn
                     what={chosen === "aim" ? "the aim" : `${named[chosen]}`}
                     disabled={!turns(laid, chosen)}
-                    onturn={(by) => lay(turnedBySome(laid, chosen, by))}
+                    onturn={(by) => lay(turnedBySome(laid, chosen, by), true)}
                 />
+            {/if}
+            {#if key === mainView && key !== "lawn"}
+                <button
+                    type="button"
+                    data-testid="look"
+                    title={eyesUp ? "See the balls at your feet" : "See the target a little larger"}
+                    onclick={() => (eyesUp = !eyesUp)}
+                >
+                    {eyesUp ? "Look down" : "Look ahead"}
+                </button>
             {/if}
             {#if key === "lawn"}
                 <button type="button" onclick={() => (close = !close)}>

@@ -616,6 +616,11 @@ canvas.stance.held {
         bottom: 60px;
     }
 
+    .views .main .tools > button,
+    .views .main .tools .fine button {
+        padding: 2px 8px;
+    }
+
     .views .chooser {
         flex-wrap: wrap;
         justify-content: center;

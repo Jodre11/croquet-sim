@@ -10,7 +10,7 @@
     import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
     import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
-    import { ballAt, ballSeen, between, drawScene, heldIn, reachIn, swept, type Camera } from "./scene";
+    import { ballAt, ballSeen, between, drawScene, heldIn, reachIn, swept, zoomOf, type Camera } from "./scene";
     import { redraws } from "./redraws.svelte";
 
     interface Props {
@@ -52,6 +52,19 @@
         untrack(() => camera),
         { easing: cubicOut, interpolate: (a, b) => (u) => between(a, b, u) },
     );
+    /** How much larger than life it shows things. */
+    const zoom = new Tween(
+        untrack(() => zoomOf(camera)),
+        { easing: cubicOut, duration: EASE },
+    );
+    const view = $derived<Camera>({ ...shown.current, zoom: zoom.current });
+    $effect(() => {
+        const to = zoomOf(camera);
+        // A ball dragged stays under the finger: the view is as large till it is let go.
+        if (held === null || sweeps) {
+            void zoom.set(to);
+        }
+    });
     /** Whether the view was kept still for a ball, and has yet to catch up. */
     let behind = false;
     $effect(() => {
@@ -88,7 +101,7 @@
         }
         void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
-        drawScene(ctx, width, height, shown.current, laid, coloursOf(canvas), chosen);
+        drawScene(ctx, width, height, view, laid, coloursOf(canvas), chosen);
     });
 
     function press(e: PointerEvent): void {
@@ -98,7 +111,7 @@
         pointer = e.pointerId;
         canvas?.setPointerCapture(e.pointerId);
         const { width, height } = size;
-        pressed = shown.current;
+        pressed = view;
         const on = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
         const holds = on === "aim" ? chosen : on;
         start = laid;
@@ -123,7 +136,10 @@
             return;
         }
         if (sweeps) {
-            onlay(swept(laid, held === "aim" ? held : 0, e.offsetX - last, size.height, down));
+            if (e.offsetX === last) {
+                return;
+            }
+            onlay(swept(laid, held === "aim" ? held : 0, e.offsetX - last, size.height, down, zoom.current));
             last = e.offsetX;
         } else if (held !== "aim") {
             const to = ballAt(pressed, size.width, size.height, e.offsetX - grip.x, e.offsetY - grip.y);
