@@ -18,8 +18,19 @@ import type { PathSample } from "./plannedPath";
 
 const RADIUS = openWorld(10).ball.radius;
 
-/** The peg's height (m) above the lawn, 18 inches: only drawn. */
+/** The peg's height (m) above the lawn, 18 inches (Law 5.1.1): only drawn. */
 export const PEG_HEIGHT = 0.4572;
+/** The extension that stands on it to hold the clips (Law 5.1.3): 6 inches high, and half an inch thick (m). */
+const EXTENSION = 0.1524;
+const EXTENSION_RADIUS = 0.00635;
+/** The least of the peg (m) that is white, from the lawn up (Law 5.1.2): the bands share the rest. */
+const WHITE = 0.1524;
+
+/**
+ * What shows of the carrots, the thick legs that hold a hoop in the ground: their radius (m), the tested hoop's
+ * (reference/hoop.json), and how far they stand out of it, by eye. Only drawn.
+ */
+export const CARROT = { radius: 0.0175, height: 0.01 };
 
 /** The page's colours (CSS variables, spec §3.4). */
 export interface Colours {
@@ -32,6 +43,10 @@ export interface Colours {
     readonly fourth: string;
     readonly firstHoop: string;
     readonly rover: string;
+    /** The peg's bands and its extension's, from the top down, and the white of the rest. */
+    readonly bands: readonly string[];
+    readonly secondBands: readonly string[];
+    readonly white: string;
     readonly planned: string;
     readonly played: string;
     readonly flag: string;
@@ -57,6 +72,9 @@ export function coloursOf(element: Element): Colours {
         fourth: v("fourth"),
         firstHoop: v("first-hoop"),
         rover: v("rover"),
+        bands: ["blue", "red", "black", "yellow"].map(v),
+        secondBands: ["green", "pink", "brown", "panel"].map(v),
+        white: v("panel"),
         planned: v("planned"),
         played: v("played"),
         flag: v("flag"),
@@ -159,9 +177,36 @@ function shaftEnd(
 /** Where a point is drawn. */
 type ToPixel = (p: SidePoint) => [number, number];
 
-/** The tops of `goal`'s wires, or of the peg. */
+/** The tops of `goal`'s wires, or of the peg's extension. */
 const postTops = (goal: Goal): SidePoint[] =>
-    postsOf(goal).map((p) => ({ x: p.along, z: goal.kind === "peg" ? PEG_HEIGHT : CROWN }));
+    postsOf(goal).map((p) => ({ x: p.along, z: goal.kind === "peg" ? PEG_HEIGHT + EXTENSION : CROWN + 2 * p.radius }));
+
+/** A length of the peg or its extension of one colour: its foot and top above the lawn, and its radius (m). */
+export interface PegPart {
+    readonly foot: number;
+    readonly top: number;
+    readonly radius: number;
+    readonly colour: string;
+}
+
+/**
+ * The peg, of `radius`, and its extension, from the lawn up. The Laws give the first colours' order on the peg (5.1.2)
+ * and leave the bands' depth open: here they share what need not be white. The second colours are on the extension, as
+ * the user has seen them (2026-12-29).
+ */
+export function pegParts(radius: number, c: Colours): PegPart[] {
+    const banded = (foot: number, top: number, wide: number, colours: readonly string[]): PegPart[] => {
+        const deep = (top - foot) / colours.length;
+        return colours
+            .map((colour, i) => ({ foot: top - (i + 1) * deep, top: top - i * deep, radius: wide, colour }))
+            .reverse();
+    };
+    return [
+        { foot: 0, top: WHITE, radius, colour: c.white },
+        ...banded(WHITE, PEG_HEIGHT, radius, c.bands),
+        ...banded(PEG_HEIGHT, PEG_HEIGHT + EXTENSION, EXTENSION_RADIUS, c.secondBands),
+    ];
+}
 
 /** A hoop's wires and crown, or the peg, at `scale` pixels a metre; nothing where `goal` is null. */
 export function drawPosts(
@@ -169,7 +214,7 @@ export function drawPosts(
     px: ToPixel,
     goal: Goal | null,
     scale: number,
-    colour: string,
+    c: Colours,
 ): void {
     if (goal === null) {
         return;
@@ -180,15 +225,35 @@ export function drawPosts(
         ctx.lineTo(...px(b));
         ctx.stroke();
     };
+    const posts = postsOf(goal);
+    if (goal.kind === "peg") {
+        for (const { along, radius } of posts) {
+            const parts = pegParts(radius, c);
+            // An edge round it all, for the white to show on the page.
+            for (const [edge, colourOf] of [
+                [2, () => c.muted],
+                [0, (part: PegPart) => part.colour],
+            ] as const) {
+                for (const part of parts) {
+                    ctx.strokeStyle = colourOf(part);
+                    ctx.lineWidth = Math.max(2, 2 * part.radius * scale) + edge;
+                    line({ x: along, z: part.foot }, { x: along, z: part.top });
+                }
+            }
+        }
+        return;
+    }
     const tops = postTops(goal);
-    ctx.strokeStyle = colour;
-    postsOf(goal).forEach((p, i) => {
+    ctx.strokeStyle = c.muted;
+    posts.forEach((p, i) => {
         ctx.lineWidth = Math.max(2, 2 * p.radius * scale);
         line({ x: p.along, z: 0 }, tops[i] as SidePoint);
+        ctx.lineWidth = Math.max(2, 2 * CARROT.radius * scale);
+        line({ x: p.along, z: 0 }, { x: p.along, z: CARROT.height });
     });
-    if (goal.kind === "hoop") {
-        line(tops[0] as SidePoint, tops[1] as SidePoint);
-    }
+    ctx.lineWidth = Math.max(2, 2 * (posts[0]?.radius ?? 0) * scale);
+    const [near, far] = posts.map((p) => ({ x: p.along, z: CROWN + p.radius })) as [SidePoint, SidePoint];
+    line(near, far);
 }
 
 /**
@@ -338,7 +403,7 @@ export function drawSideOn(
         }
     }
 
-    drawPosts(ctx, px, goal, scale, c.muted);
+    drawPosts(ctx, px, goal, scale, c);
 
     // The balls: in their set-up before a Run, else the frame's.
     const balls = frame?.balls ?? view.balls;

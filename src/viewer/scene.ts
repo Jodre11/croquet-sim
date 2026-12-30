@@ -9,7 +9,6 @@ import {
     aimedAt,
     goneRound,
     guidesOf,
-    joinedIn,
     liesOf,
     turnOf,
     type CourtPoint,
@@ -17,7 +16,7 @@ import {
     type Laid,
 } from "../lab/index";
 import { FIRST_HOOP, GRASP, ROVER, SLACK, guideColour, toBoundary, type Held } from "./courtMap";
-import { PEG_HEIGHT, type Colours } from "./draw";
+import { CARROT, pegParts, type Colours } from "./draw";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
@@ -50,13 +49,12 @@ export const aimCamera = ({ place }: Laid): Camera => ({
 
 /**
  * Square across the line between a croquet stroke's two balls, towards the side the aim is: the balls side by side, the
- * notch between them an arrowhead pointing away up the view. Null for a stroke with no touching balls.
+ * notch between them an arrowhead pointing away up the view. Null for a stroke with no touching balls. The eye is above
+ * the peg's top, as down the aim, so that the peg and the hoops stand against the lawn and not the sky.
  */
 export function arrowheadCamera(laid: Laid): Camera | null {
     const notch = guidesOf(laid).find((g) => g.of === "notch");
-    // Further off for four balls, to have them all in view.
-    const off = joinedIn(laid) === 4 ? 1.5 : 1;
-    return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.42 * off, up: 0.26 * off };
+    return notch === undefined ? null : { at: notch.from, bearing: notch.bearing, back: 0.9, up: 0.6 };
 }
 
 /** The view a share `u` of the way from `a` to `b`, turning the shorter way. */
@@ -287,27 +285,37 @@ export function drawScene(
         at: centre,
         draw: () => {
             const half = innerWidth / 2 + uprightRadius;
-            const post = (side: number, z: number): Point => ({
-                x: centre.x - side * half * normal.y,
-                y: centre.y + side * half * normal.x,
+            const post = (side: number, z: number, out = half): Point => ({
+                x: centre.x - side * out * normal.y,
+                y: centre.y + side * out * normal.x,
                 z,
             });
-            ctx.lineWidth = wideAt({ ...centre, z: CROWN }, 2 * uprightRadius, 2);
+            // The crown lies on the wires, its ends flush with their outsides.
+            const [crown, ends] = [CROWN + uprightRadius, half + uprightRadius];
             ctx.strokeStyle = c.panel;
-            line(post(-1, 0), post(-1, CROWN));
-            line(post(1, 0), post(1, CROWN));
+            ctx.lineWidth = wideAt({ ...centre, z: 0 }, 2 * CARROT.radius, 2);
+            line(post(-1, 0), post(-1, CARROT.height));
+            line(post(1, 0), post(1, CARROT.height));
+            ctx.lineWidth = wideAt({ ...centre, z: CROWN }, 2 * uprightRadius, 2);
+            line(post(-1, 0), post(-1, crown));
+            line(post(1, 0), post(1, crown));
             ctx.strokeStyle = id === FIRST_HOOP ? c.firstHoop : id === ROVER ? c.rover : c.panel;
-            line(post(-1, CROWN), post(1, CROWN));
+            line(post(-1, crown, ends), post(1, crown, ends));
         },
     }));
     const { peg } = COURT;
     const pegged = {
         at: peg.centre,
         draw: () => {
-            const foot = { ...peg.centre, z: 0 };
-            ctx.strokeStyle = c.panel;
-            ctx.lineWidth = wideAt(foot, 2 * peg.radius, 2);
-            line(foot, { ...foot, z: PEG_HEIGHT });
+            for (const { foot, top, radius, colour } of pegParts(peg.radius, c)) {
+                const [low, high] = [
+                    { ...peg.centre, z: foot },
+                    { ...peg.centre, z: top },
+                ];
+                ctx.strokeStyle = colour;
+                ctx.lineWidth = wideAt(low, 2 * radius, radius < peg.radius ? 1.5 : 3);
+                line(low, high);
+            }
         },
     };
     const colours = [c.striker, c.croqueted, c.third, c.fourth];

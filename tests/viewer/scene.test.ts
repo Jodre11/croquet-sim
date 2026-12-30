@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { COURT, START, aimedAt, goneRound, liesOf, onCourt, type CourtPoint, type Laid } from "../../src/lab/index";
-import type { Colours } from "../../src/viewer/draw";
+import {
+    COURT,
+    CROWN,
+    START,
+    aimedAt,
+    goneRound,
+    liesOf,
+    onCourt,
+    type CourtPoint,
+    type Laid,
+} from "../../src/lab/index";
+import { PEG_HEIGHT, type Colours } from "../../src/viewer/draw";
 import {
     aimCamera,
     arrowheadCamera,
@@ -56,6 +66,27 @@ describe("the views of the balls", () => {
             expect(a[0] + b[0]).toBeCloseTo(W, 6);
             // Looking right of the line, the croqueted ball, on along it, is on the left.
             expect(Math.sign(a[0] - b[0])).toBe(side);
+        }
+    });
+
+    it("shows the peg and the hoops whole from the yard-line, their tops against the grass and not the sky", () => {
+        const horizon = 0.5 - 1.1 * Math.tan(15 * DEG);
+        // From the west yard-line looking east, and from the south looking north.
+        for (const [place, looks] of [
+            [{ x: 1, y: COURT.peg.centre.y, bearing: 0 }, 90],
+            [{ x: COURT.peg.centre.x, y: 1, bearing: 270 * DEG }, 0],
+        ] as const) {
+            const camera = arrowheadCamera({ place, aim: { type: "drive", split: 0 } }) as Camera;
+            expect(Math.cos(camera.bearing - looks * DEG)).toBeCloseTo(1, 6);
+            const tops = [
+                { ...COURT.peg.centre, z: PEG_HEIGHT },
+                ...COURT.hoops.map(({ centre }) => ({ ...centre, z: CROWN })),
+            ];
+            for (const top of tops) {
+                const [, y] = project(camera, W, H, top) as [number, number];
+                expect(y).toBeGreaterThan(horizon * H);
+                expect(y).toBeLessThan(H);
+            }
         }
     });
 
@@ -162,7 +193,15 @@ describe("the views of the balls", () => {
                 points.length = 0;
                 for (const chosen of ["aim", 1] as const) {
                     points.length = 0;
-                    drawScene(ctx, W, H, camera, laid, {} as Colours, chosen);
+                    drawScene(
+                        ctx,
+                        W,
+                        H,
+                        camera,
+                        laid,
+                        { bands: [""], secondBands: [""] } as unknown as Colours,
+                        chosen,
+                    );
                     // Looking out of a corner there is little but the balls.
                     expect(points.length).toBeGreaterThan(20);
                     expect(points.every(Number.isFinite)).toBe(true);

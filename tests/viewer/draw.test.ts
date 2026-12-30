@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Frame, FramedPlay } from "../../src/lab/frames";
-import { drawSideOn, type Colours, type SideView } from "../../src/viewer/draw";
+import { PEG_HEIGHT, drawSideOn, pegParts, type Colours, type SideView } from "../../src/viewer/draw";
 
 /** A 2D context that records its path calls. */
 function recorder(): { ctx: CanvasRenderingContext2D; calls: { name: string; args: number[] }[] } {
@@ -35,6 +35,9 @@ const COLOURS: Colours = {
     third: "#111",
     firstHoop: "#00e",
     rover: "#e00",
+    bands: ["blue", "red", "black", "yellow"],
+    secondBands: ["green", "pink", "brown", "white"],
+    white: "white",
     planned: "#888",
     played: "#333",
     flag: "#f80",
@@ -94,6 +97,19 @@ function ballLines(calls: { name: string; args: number[] }[]): { centre: number[
 
 /** The comparison mode plan, task 5: the side-on drawing's fixed transform and the balls' crossed lines. */
 describe("drawSideOn", () => {
+    it("bands the peg from the top down, white to 6 inches up, its extension above it (Laws 5.1.2 and 5.1.3)", () => {
+        const parts = pegParts(0.019, COLOURS);
+        const peg = parts.filter((p) => p.top <= PEG_HEIGHT + 1e-9);
+        expect(peg.map((p) => p.colour).reverse()).toEqual(["blue", "red", "black", "yellow", "white"]);
+        expect(peg[0]?.top).toBeGreaterThanOrEqual(0.152);
+        const above = parts.slice(peg.length);
+        expect(above.map((p) => p.colour).reverse()).toEqual(["green", "pink", "brown", "white"]);
+        expect(above.every((p) => p.radius < 0.01)).toBe(true);
+        expect(parts[0]?.foot).toBe(0);
+        parts.slice(1).forEach((p, i) => expect(p.foot).toBeCloseTo(parts[i]?.top as number, 9));
+        expect(parts.at(-1)?.top).toBeCloseTo(0.61, 2);
+    });
+
     it("draws the origin at the transform's pixel, at its scale", () => {
         const { ctx, calls } = recorder();
         drawSideOn(ctx, 640, 120, viewOf(0, { origin: { x: 0, z: R }, at: [215, 60], scale: 2500 }), COLOURS);

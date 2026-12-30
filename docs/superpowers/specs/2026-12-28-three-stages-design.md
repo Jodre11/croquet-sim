@@ -65,8 +65,16 @@ player (the user, 2026-12-28):
 
 - the aim line, from behind the striker's ball, turning with the aim: the only one for a single ball;
 - the arrowhead, in a croquet stroke: square across the line between the two balls, on the side the aim is, so that the
-  notch between them points up the view. It turns as the striker's ball goes round, while it is dragged too;
+  notch between them points up the view. It turns as the striker's ball goes round, while it is dragged too. The eye is
+  60 cm up, above the peg's top, so that from a yard-line the far hoops and the peg are seen whole against the lawn (the
+  user, 2026-12-29);
 - the lawn, useful but secondary: whole, or close up on the balls, for placing a cannon finely.
+
+The peg is drawn with its colours and its extension, for plain white it was lost against the sky (the user, 2026-12-29):
+18 inches high, blue, red, black and yellow from the top down and white below, and on it the clips' extension, 6 inches
+high and half an inch thick (Laws 5.1.1 to 5.1.3). The Laws leave the bands' depth open: here each is 3 inches. The green,
+pink, brown and white are on the extension, as the user knows it. The hoops are 12 inches high to the top of the crown,
+with a centimetre of their carrots showing at the lawn, by eye; the carrots are only drawn.
 
 The main view, the aim line at first, is as tall as the window, and the others lie beside it. In a croquet stroke the key
 view may be the arrowhead instead, as for a take-off: a double-headed arrow between the two swaps them, and a button on
