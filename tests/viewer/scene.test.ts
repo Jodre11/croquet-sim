@@ -23,6 +23,7 @@ import {
     heldIn,
     lookingAhead,
     lookingDown,
+    lookingFrom,
     project,
     reachIn,
     standingBack,
@@ -94,6 +95,33 @@ describe("the views of the balls", () => {
                 expect(y).toBeLessThan(H);
             }
         }
+    });
+
+    it("looks from any spot at the nearest ball, from a player's own height (the user, 2026-12-30)", () => {
+        const laid: Laid = { ...SINGLE, others: [{ x: 20, y: 30 }] };
+        for (const [spot, ball] of [
+            [{ x: 3, y: 12 }, laid.place],
+            [{ x: 9, y: 13 }, laid.place],
+            [
+                { x: 21, y: 25 },
+                { x: 20, y: 30 },
+            ],
+            [
+                { x: 29, y: 36 },
+                { x: 20, y: 30 },
+            ],
+        ] as const) {
+            const camera = lookingFrom(laid, spot);
+            expect(camera).toMatchObject({ at: spot, back: 0, up: 1.6 });
+            const [x, y] = seenAt(camera, ball);
+            expect(x).toBeCloseTo(W / 2, 6);
+            expect(y).toBeCloseTo(H / 2, 6);
+        }
+        // Standing on it, the ball is at the feet, and still in view.
+        const camera = lookingFrom(laid, { x: laid.place.x, y: laid.place.y });
+        const [, y] = seenAt(camera, laid.place);
+        expect(y).toBeGreaterThan(H / 2);
+        expect(y).toBeLessThan(H);
     });
 
     it("looks ahead to a target a little larger, the balls at the feet out of view (the user, 2026-12-30)", () => {
@@ -248,10 +276,10 @@ describe("the views of the balls", () => {
         expect(down.place.bearing - PAIR.place.bearing).toBeCloseTo(turnBy(30, H), 9);
     });
 
-    it("sweeps the striker's ball round the croqueted, its aim with it", () => {
+    it("sweeps the striker's ball round the croqueted, its aim put back in line", () => {
         const round = swept(PAIR, 0, 30, H, false);
-        expect(round.aim.split).toBe(PAIR.aim.split);
-        expect(round.place.bearing - PAIR.place.bearing).toBeCloseTo(turnBy(30, H), 9);
+        expect(round.aim.split).toBe(0);
+        expect(round.place.bearing - (PAIR.place.bearing - PAIR.aim.split)).toBeCloseTo(turnBy(30, H), 9);
         const [was, is] = [liesOf(PAIR)[1], liesOf(round)[1]] as [CourtPoint, CourtPoint];
         expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeLessThan(1e-9);
     });
@@ -295,6 +323,46 @@ describe("the views of the balls", () => {
                     expect(points.length).toBeGreaterThan(20);
                     expect(points.every(Number.isFinite)).toBe(true);
                 }
+            }
+        }
+    });
+
+    it("draws a quick look with none of the guides", () => {
+        const nothing = (): void => undefined;
+        const colours = {
+            striker: "blue",
+            croqueted: "red",
+            panel: "white",
+            firstHoop: "first",
+            rover: "rover",
+            bands: ["band"],
+            secondBands: ["band"],
+        } as unknown as Colours;
+        const linesOf = (camera: Camera, guides: boolean): Set<string> => {
+            const drawn = new Set<string>();
+            const ctx = {
+                strokeStyle: "",
+                fillRect: nothing,
+                setLineDash: nothing,
+                beginPath: nothing,
+                fill: nothing,
+                stroke: () => drawn.add(ctx.strokeStyle),
+                moveTo: nothing,
+                lineTo: nothing,
+                ellipse: nothing,
+            };
+            drawScene(ctx as unknown as CanvasRenderingContext2D, W, H, camera, PAIR, colours, null, guides);
+            return drawn;
+        };
+        // From across the lawn, and with the balls at the feet.
+        for (const spot of [
+            { x: 14, y: 14 },
+            { x: 9.2, y: 12 },
+        ]) {
+            const camera = lookingFrom(PAIR, spot);
+            for (const colour of ["blue", "red"]) {
+                expect(linesOf(camera, true)).toContain(colour);
+                expect(linesOf(camera, false)).not.toContain(colour);
             }
         }
     });

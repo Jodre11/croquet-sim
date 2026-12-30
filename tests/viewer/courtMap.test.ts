@@ -23,6 +23,9 @@ import {
     fitCourt,
     fromCanvas,
     heldAt,
+    onAim,
+    pointerOf,
+    pressAt,
     spread,
     toCanvas,
     type CourtView,
@@ -117,6 +120,49 @@ describe("the court map", () => {
         expect(moved.y).toBeCloseTo(20, 9);
         expect(moved.bearing).toBe(START.bearing);
         expect(dragged(FIT, SINGLE, 0, -500, 300).place.x).toBe(EAST_SPAN.least);
+    });
+
+    it("takes hold of the aim by its line, as far as the boundary, and leaves the rest of the lawn", () => {
+        const place = { x: 9, y: 12, bearing: 90 * DEG };
+        for (const [x, y, on] of [
+            [15, 12, true],
+            [25, 12.5, true],
+            [15, 15, false],
+            [4, 12, false],
+        ] as const) {
+            expect(onAim(FIT, place, ...px(x, y))).toBe(on);
+        }
+    });
+
+    it("does with a press what the map is for: a ball, the aim's line, a look, or nothing", () => {
+        const laid: Laid = { ...SINGLE, place: { x: 5, y: 5, bearing: 0 }, others: [{ x: 20, y: 25 }] };
+        const press = (x: number, y: number, how: Parameters<typeof pressAt>[5]) =>
+            pressAt(FIT, laid.place, [liesOf(laid)], ...px(x, y), how);
+        const over = { moves: true, looks: true, chosen: 1 };
+        expect(press(5, 5, over)).toBe(0);
+        expect(press(20, 25, over)).toBe(1);
+        expect(press(5, 20, over)).toBe("aim");
+        expect(press(12, 12, over)).toBe("look");
+        // Not to be looked over: what is chosen, or else the aim.
+        expect(press(12, 12, { ...over, looks: false })).toBe(1);
+        expect(press(12, 12, { moves: true, looks: false })).toBe("aim");
+        // Only to be looked at, a ball is lawn like any other.
+        expect(press(5, 5, { ...over, moves: false })).toBe("look");
+        expect(press(5, 5, { moves: false, looks: false })).toBeNull();
+    });
+
+    it("points as a press does", () => {
+        expect(pointerOf(null, false, true, 0)).toBeUndefined();
+        expect(pointerOf("look", false, true, 0)).toMatch(/^url\("data:image\/svg\+xml,[^"]+"\) 16 16, zoom-in$/);
+        expect(pointerOf(0, false, true, 0)).toBe("grab");
+        expect(pointerOf(0, true, true, 0)).toBe("grabbing");
+        expect(pointerOf("aim", false, false, 0)).toBe("crosshair");
+        // To either side of the line, whichever way it runs.
+        const across = [0, 45, 90, 135, 180, 225, 270, 315, 360, -45].map((b) =>
+            pointerOf("aim", false, true, b * DEG),
+        );
+        const [ew, nwse, ns, nesw] = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"];
+        expect(across).toEqual([ew, nwse, ns, nesw, ew, nwse, ns, nesw, ew, nesw]);
     });
 
     it("joins a ball to one it is drawn all but touching, however small the balls are drawn", () => {

@@ -99,6 +99,32 @@ describe("laying a stroke's balls", () => {
         }
     });
 
+    it("puts the aim back in line once a joined ball is moved, by however little (the user, 2026-12-30)", () => {
+        const step = 0.02 * DEG;
+        for (const laid of [PAIR, CANNON]) {
+            const lies = liesOf(laid);
+            const split = 20 * DEG;
+            const wide = aimedAt(laid, lineOf(laid) + split);
+            expect(wide.aim.split).toBeCloseTo(split, 9);
+            for (const i of lies.keys()) {
+                const lie = lies[i] as CourtPoint;
+                const next = draggedTo(wide, wide, i, { x: lie.x + 0.02, y: lie.y + 0.01 }, BROUGHT);
+                expect(next.aim.split).toBe(0);
+                expect(next.place.bearing).toBeCloseTo(lineOf(next), 9);
+                expect(turnedBySome(wide, i, step).aim.split).toBe(i === 1 ? wide.aim.split : 0);
+            }
+            expect(turnedBySome(wide, "aim", step).aim.split).toBeCloseTo(split + step, 9);
+        }
+        // A ball on its own does not touch it, but one that joins them does.
+        const wide: Laid = { ...aimedAt(PAIR, lineOf(PAIR) + 20 * DEG), others: [{ x: 5, y: 20 }] };
+        expect(draggedTo(wide, wide, 2, { x: 6, y: 21 }, BROUGHT).aim).toEqual(wide.aim);
+        const [, red] = liesOf(wide) as [CourtPoint, CourtPoint];
+        const joined = draggedTo(wide, wide, 2, { x: red.x + 0.12, y: red.y }, BROUGHT);
+        expect([joinedIn(joined), joined.aim.split]).toEqual([3, 0]);
+        // Taken on past in the same drag, it leaves the aim as it was.
+        expect(draggedTo(wide, joined, 2, { x: 6, y: 21 }, BROUGHT).aim).toEqual(wide.aim);
+    });
+
     it("leaves a third ball where it lies, and stops the striker's ball short of it", () => {
         for (const laid of [CANNON, BOMBARD]) {
             expect(Math.max(...moved(laid, goneRound(laid, 20 * DEG)))).toBeLessThan(1e-9);

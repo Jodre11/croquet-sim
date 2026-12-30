@@ -117,6 +117,71 @@ export function heldAt(fit: Fit, sets: readonly (readonly CourtPoint[])[], x: nu
     return near?.i ?? "aim";
 }
 
+/** How near (px) the aim's line a press takes hold of it: less than a ball, to leave the lawn beside it to look from. */
+const LINE_GRASP = 12;
+
+/** Whether a press at (`x`, `y`) is on the aim's line, from the striker's ball at `place` to the boundary. */
+export function onAim(fit: Fit, place: Place, x: number, y: number): boolean {
+    const [ax, ay] = toCanvas(fit, place);
+    const [bx, by] = toCanvas(fit, onCourt(place, { along: toBoundary(place), across: 0 }));
+    const [dx, dy] = [bx - ax, by - ay];
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
+    return Math.hypot(x - ax - u * dx, y - ay - u * dy) <= LINE_GRASP;
+}
+
+/** What a press on the map does: takes hold of something, or looks over the lawn from there, or nothing. */
+export type Press = Held | "look" | null;
+
+/**
+ * What a press at (`x`, `y`) does, the balls to be had in any of `sets` as heldAt has them. Where the lawn `looks`, the
+ * aim is had only by its line, and open lawn is to look from; else a press there moves what is `chosen`.
+ */
+export function pressAt(
+    fit: Fit,
+    place: Place,
+    sets: readonly (readonly CourtPoint[])[],
+    x: number,
+    y: number,
+    how: { readonly moves: boolean; readonly looks: boolean; readonly chosen?: Held | undefined },
+): Press {
+    if (!how.moves) {
+        return how.looks ? "look" : null;
+    }
+    const on = heldAt(fit, sets, x, y);
+    if (on !== "aim") {
+        return on;
+    }
+    return how.looks ? (onAim(fit, place, x, y) ? on : "look") : (how.chosen ?? on);
+}
+
+/** An eye, dark edged with white to show on any ground. */
+const EYE =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke-linejoin="round">` +
+    `<path d="M3 16Q16 2 29 16Q16 30 3 16Z" stroke="#fff" stroke-width="6"/>` +
+    `<path d="M3 16Q16 2 29 16Q16 30 3 16Z" fill="#fff" stroke="#111" stroke-width="2.5"/>` +
+    `<circle cx="16" cy="16" r="4.5" fill="#111"/></svg>`;
+
+/** The pointer across the aim's line, for every eighth of a turn it bears from north. */
+const ACROSS = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"] as const;
+
+/**
+ * The CSS pointer that tells what a press `does`, or is doing once `held`: an eye to look, a hand to move a ball, arrows
+ * to either side to turn the aim, bearing `bearing`, by its line (`byLine`), and a cross to aim at the point itself.
+ */
+export function pointerOf(does: Press, held: boolean, byLine: boolean, bearing: number): string | undefined {
+    if (does === null) {
+        return undefined;
+    }
+    if (does === "look") {
+        return `url("data:image/svg+xml,${encodeURIComponent(EYE)}") 16 16, zoom-in`;
+    }
+    if (does !== "aim") {
+        return held ? "grabbing" : "grab";
+    }
+    const eighth = Math.round(bearing / (Math.PI / 4));
+    return byLine ? ACROSS[((eighth % 4) + 4) % 4] : "crosshair";
+}
+
 /** How far (px) from touching balls are drawn and still join, for a hand that is not so steady. */
 export const SLACK = 4;
 

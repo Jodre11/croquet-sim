@@ -312,6 +312,24 @@ canvas.court.corner {
     grid-row: 1 / -1;
 }
 
+/* A quick look while the map is held: over the main view, or over those beside the large lawn, and never the map. */
+.views figure.peek {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    grid-column: 1 / 2;
+    grid-row: 1 / -1;
+    pointer-events: none;
+}
+
+.views figure.peek.aside {
+    grid-column: 2 / 3;
+}
+
+.views:has(.peek) .swap {
+    visibility: hidden;
+}
+
 /* With no arrowhead the one view beside it has the whole height. */
 .views:not(.pair) figure:not(.main) {
     grid-row: 1 / -1;
@@ -370,11 +388,17 @@ canvas.court.corner {
     top: 4px;
 }
 
-/* The set-up's lawn is only to be seen: a finger on it scrolls the page. */
+/* The set-up's lawn is only to be looked over. */
 .views canvas.court.corner {
     border-radius: 8px;
-    cursor: default;
-    touch-action: auto;
+}
+
+/* To be held: a long touch looks from there, and selects nothing. */
+.views canvas.court.peeks {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 canvas.scene,
@@ -388,7 +412,7 @@ canvas.stance.held {
 }
 
 canvas.scene.still,
-canvas.court.still {
+canvas.court.still:not(.peeks) {
     cursor: default;
 }
 
@@ -810,6 +834,17 @@ canvas.top-down {
     .views figure.main {
         order: -1;
         height: var(--main);
+    }
+
+    /* The main view may be scrolled out of sight: the look takes the half of the window the finger is not in. */
+    .views figure.peek {
+        position: fixed;
+        inset: 8px 8px auto;
+        height: calc(50vh - 16px);
+    }
+
+    .views figure.peek.low {
+        inset: auto 8px 8px;
     }
 
     .views .swap {
