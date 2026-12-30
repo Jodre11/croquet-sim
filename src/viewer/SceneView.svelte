@@ -8,7 +8,7 @@
     import { cubicOut } from "svelte/easing";
     import { Tween } from "svelte/motion";
     import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
-    import type { Held } from "./courtMap";
+    import { TAP, type Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
     import {
         aimedRound,
@@ -51,6 +51,8 @@
     let sweeps = false;
     let last = 0;
     let from: readonly [number, number] = [0, 0];
+    /** Whether a ball pressed has yet to be dragged. */
+    let tapped = false;
     /** How far (px) from where a ball is seen it is held, and how far (m) from there it lies: apart only if out of view. */
     let grip = { x: 0, y: 0 };
     let beyond: CourtPoint = { x: 0, y: 0 };
@@ -139,6 +141,7 @@
         sweeps = held === "aim" || (round && on !== 0 && !above);
         last = e.offsetX;
         from = [e.offsetX, e.offsetY];
+        tapped = held !== "aim";
         const lie = held === "aim" ? undefined : liesOf(laid)[held];
         if (lie === undefined) {
             return;
@@ -153,6 +156,12 @@
     function drag(e: PointerEvent): void {
         if (held === null || e.pointerId !== pointer) {
             return;
+        }
+        if (tapped) {
+            if (Math.hypot(e.offsetX - from[0], e.offsetY - from[1]) < TAP) {
+                return;
+            }
+            tapped = false;
         }
         if (above && held === "aim") {
             onlay(aimedRound(pressed, size.width, size.height, start, from, [e.offsetX, e.offsetY]));

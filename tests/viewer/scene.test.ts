@@ -276,10 +276,10 @@ describe("the views of the balls", () => {
         expect(down.place.bearing - PAIR.place.bearing).toBeCloseTo(turnBy(30, H), 9);
     });
 
-    it("sweeps the striker's ball round the croqueted, its aim with it", () => {
+    it("sweeps the striker's ball round the croqueted, its aim put back in line", () => {
         const round = swept(PAIR, 0, 30, H, false);
-        expect(round.aim.split).toBe(PAIR.aim.split);
-        expect(round.place.bearing - PAIR.place.bearing).toBeCloseTo(turnBy(30, H), 9);
+        expect(round.aim.split).toBe(0);
+        expect(round.place.bearing - (PAIR.place.bearing - PAIR.aim.split)).toBeCloseTo(turnBy(30, H), 9);
         const [was, is] = [liesOf(PAIR)[1], liesOf(round)[1]] as [CourtPoint, CourtPoint];
         expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeLessThan(1e-9);
     });

@@ -88,13 +88,21 @@ wherever it starts (`src/lab/laid.ts`):
 
 | Chosen         | A drag moves                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------- |
-| striker's ball | round the croqueted ball, its aim with it, so that it starts straight through both; or freely |
+| striker's ball | round the croqueted ball, its aim with it, straight through both; or freely                   |
 | croqueted ball | all that are joined                                                                           |
 | any other ball | alone                                                                                         |
 | the aim        | the aim, swept sideways; on the map, its line, to the point dragged to                         |
 
+A joined ball moved, or another joined, puts the aim back in line, straight through the striker's and croqueted balls,
+and any split is then given afresh (the user, 2026-12-30): the balls come first, and the aim last. So it is by the
+buttons that turn a ball a little too, and when the croqueted ball takes the whole group elsewhere (assumed). A ball on
+its own leaves the aim be, and a rush keeps its cut (assumed). A tap that chooses a ball moves nothing: a drag begins
+6 px from where the ball was pressed.
+
 On the whole lawn's map a drag moves only what it takes hold of, a ball or the aim's line, for open lawn is to look from
 (see "A quick look"). Close up on the balls it moves what is chosen, wherever it starts, as in the other views.
+The mouse's pointer on the map tells what a press there will do (the user, 2026-12-30): an eye to look, a hand to move a
+ball, arrows to either side of the aim's line to turn it, and a cross where a press aims at that very point.
 
 **Lining up finely** (the user, 2026-12-30). At long range a drag is too coarse: its least step, a pixel, is some 0.06° in
 the main view, 3 cm at 29 m. Two buttons under the main view, "A little left" and "A little right", and the left and right

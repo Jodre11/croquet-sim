@@ -205,10 +205,20 @@ function turnedAim(laid: Laid, bearing: number): Laid {
 }
 
 /**
- * A croquet stroke's `laid` with the striker's ball gone round the croqueted by `angle` (rad, clockwise), taking its aim
- * with it. The other balls stay: a cannon's others stop it, and it is not moved into another ball, or off the court.
+ * A croquet stroke's `laid` aimed straight through the croqueted ball, no ball moved: as it is once a ball of the group is
+ * moved, for the player then to aim afresh (the user, 2026-12-30).
  */
-export const goneRound = (laid: Laid, angle: number): Laid => clearOfOthers(laid, wentRound(laid, angle));
+export const inLine = (laid: Laid): Laid =>
+    laid.aim.type === "single-ball" || laid.aim.split === 0 ? laid : aimedAt(laid, lineOf(laid));
+
+/**
+ * A croquet stroke's `laid` with the striker's ball gone round the croqueted by `angle` (rad, clockwise), its aim put
+ * back in line. The other balls stay: a cannon's others stop it, and it is not moved into another ball, or off the court.
+ */
+export function goneRound(laid: Laid, angle: number): Laid {
+    const from = inLine(laid);
+    return clearOfOthers(from, wentRound(from, angle));
+}
 
 function wentRound(laid: Laid, angle: number): Laid {
     const { aim } = laid;
@@ -246,7 +256,7 @@ export const turns = (laid: Laid, held: "aim" | number): boolean =>
  * about the one it touches. However small the turn, no ball changes places with another or is drawn in against one.
  */
 export function turnedBySome(laid: Laid, held: "aim" | number, angle: number): Laid {
-    const { place, aim } = laid;
+    const { place } = laid;
     if (!turns(laid, held)) {
         return laid;
     }
@@ -256,17 +266,18 @@ export function turnedBySome(laid: Laid, held: "aim" | number, angle: number): L
     if (held === 0) {
         return goneRound(laid, angle);
     }
-    const { third } = aim;
+    const from = inLine(laid);
+    const { split, third } = from.aim;
     if (third === undefined) {
         return laid;
     }
     // A turn is left positive.
     const next =
         held === 2
-            ? thirdTurned(third, aim.split, third.turn - angle, RADIUS)
-            : fourthTurned(third, aim.split, (third.fourth?.turn ?? 0) - angle, RADIUS);
-    const moved = clearOfOthers(laid, { ...laid, aim: { ...aim, third: next } });
-    return liesWell(moved) || !liesWell(laid) ? moved : laid;
+            ? thirdTurned(third, split, third.turn - angle, RADIUS)
+            : fourthTurned(third, split, (third.fourth?.turn ?? 0) - angle, RADIUS);
+    const moved = clearOfOthers(from, { ...from, aim: { ...from.aim, third: next } });
+    return liesWell(moved) || !liesWell(from) ? moved : from;
 }
 
 /** A croquet stroke's third ball moved to `point`, or as near it as it may lie. */
@@ -564,14 +575,16 @@ export function broughtTo(laid: Laid, i: number, point: CourtPoint, reach: numbe
 
 /**
  * `laid` as a drag that began at `start` moves ball `i` of it to `point`: joined to a ball it is brought within `reach`
- * (m) of, and off it again if taken on past before it is let go.
+ * (m) of, and off it again if taken on past before it is let go. A joined ball moved, or one more joined, puts the aim
+ * back in line.
  */
 export function draggedTo(start: Laid, laid: Laid, i: number, point: CourtPoint, reach: number): Laid {
-    const brought = broughtTo(start, i, point, reach);
+    const lined = i < joinedIn(start) ? inLine : (same: Laid): Laid => same;
+    const brought = broughtTo(lined(start), i, point, reach);
     if (brought !== null) {
-        return brought;
+        return inLine(brought);
     }
-    const from = joinedIn(laid) === joinedIn(start) ? laid : start;
+    const from = lined(joinedIn(laid) === joinedIn(start) ? laid : start);
     // A cannon's third and fourth balls may have changed places since.
     const ball = ballOf(start, i);
     return ballTo(from, from.order?.indexOf(ball) ?? ball, point);
