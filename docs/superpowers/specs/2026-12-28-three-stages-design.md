@@ -91,7 +91,10 @@ wherever it starts (`src/lab/laid.ts`):
 | striker's ball | round the croqueted ball, its aim with it, so that it starts straight through both; or freely |
 | croqueted ball | all that are joined                                                                           |
 | any other ball | alone                                                                                         |
-| the aim        | the aim, swept sideways; on the map, to the point pressed                                     |
+| the aim        | the aim, swept sideways; on the map, its line, to the point dragged to                         |
+
+On the whole lawn's map a drag moves only what it takes hold of, a ball or the aim's line, for open lawn is to look from
+(see "A quick look"). Close up on the balls it moves what is chosen, wherever it starts, as in the other views.
 
 **Lining up finely** (the user, 2026-12-30). At long range a drag is too coarse: its least step, a pixel, is some 0.06° in
 the main view, 3 cm at 29 m. Two buttons under the main view, "A little left" and "A little right", and the left and right
@@ -117,7 +120,13 @@ stay as they are.
   the middle, and all within 1 m of it are in view. What was ahead is up the view, and stays so: the balls lie still as
   the aim turns or one of them is moved. The aim turns as the finger goes round the striker's ball.
 
-The last two last until the player changes them or lays out other balls (assumed).
+- A quick look (the user, 2026-12-30): open lawn pressed on the whole lawn's map shows the nearest ball, and what hoops
+  and balls are about it, as a player standing there sees them, 1.6 m up. It has no guides, only the lawn as it is. It
+  lasts while the map is held: moved, the finger walks the player about, always looking at the ball then nearest. It
+  moves nothing, so that it is there stood back too, and in the set-up. It covers the main view, or those beside the
+  large lawn; on a phone, the half of the window that the finger is not in.
+
+"Look down" and "Stand back" last until the player changes them or lays out other balls (assumed).
 
 **Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
 whatever colour, the other the croqueted, and the shot becomes a croquet stroke. A ball brought to those two, or that they

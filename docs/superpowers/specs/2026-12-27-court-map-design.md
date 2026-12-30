@@ -50,7 +50,8 @@ north is written, for players know them (user, 2026-12-28). In the corner, a pre
 corner. Large:
 
 - drag the striker's ball to move the whole stroke; it cannot leave the court;
-- press or drag anywhere else to aim there, and near a hoop or the peg, at its middle.
+- press or drag anywhere else to aim there, and near a hoop or the peg, at its middle. In the aim stage that is for its
+  line to be dragged: a press on open lawn is a quick look from there (`2026-12-28-three-stages-design.md`).
 
 Three sliders do the same more finely, and from the keyboard. On a phone the corner views lie below the large one.
 

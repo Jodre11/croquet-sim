@@ -50,6 +50,7 @@
     import FineTurn from "./viewer/FineTurn.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
+    import Peek from "./viewer/Peek.svelte";
     import Readout from "./viewer/Readout.svelte";
     import SceneView from "./viewer/SceneView.svelte";
     import StanceCanvas from "./viewer/StanceCanvas.svelte";
@@ -64,7 +65,15 @@
     import { savedHolding, saveHolding } from "./viewer/grips";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { aimCamera, arrowheadCamera, lookingAhead, lookingDown, standingBack, type Camera } from "./viewer/scene";
+    import {
+        aimCamera,
+        arrowheadCamera,
+        lookingAhead,
+        lookingDown,
+        lookingFrom,
+        standingBack,
+        type Camera,
+    } from "./viewer/scene";
     import { STEPS } from "./viewer/say";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { StanceView } from "./viewer/stance";
@@ -168,7 +177,13 @@
     });
     /** The shot as it was when a pointer went down, null once it is up: for balls joined and taken off again in passing. */
     let before = $state.raw<{ by: number; shot: Shot; own: OwnShot; stroke: Stroke } | null>(null);
-    function pointerDown({ pointerId, isPrimary }: PointerEvent): void {
+    /** Where on the map the player looks from, while it is held, and whether that is in the window's upper half. */
+    let spot = $state.raw<CourtPoint | null>(null);
+    let high = $state(false);
+    function pointerDown({ pointerId, isPrimary, clientY }: PointerEvent): void {
+        if (isPrimary) {
+            high = clientY < window.innerHeight / 2;
+        }
         // Another finger put down leaves the first one's drag as it is.
         if (before === null || isPrimary) {
             before = { by: pointerId, shot, own, stroke };
@@ -595,6 +610,7 @@
                                 </svg>
                             </button>
                         {/if}
+                        {@render peek(mainView === "lawn")}
                     </div>
                 {:else if stage === "setUp"}
                     <div class="views pair">
@@ -608,9 +624,11 @@
                                 large={false}
                                 onlay={(next) => lay(next)}
                                 onenlarge={() => undefined}
+                                onpeek={(at) => (spot = at)}
                             />
                             <figcaption>Lawn</figcaption>
                         </figure>
+                        {@render peek(false)}
                     </div>
                 {:else}
                     <div class="row">
@@ -761,7 +779,16 @@
         onchoose={choose}
         onlay={(next) => lay(next)}
         onenlarge={() => undefined}
+        onpeek={close ? undefined : (at) => (spot = at)}
     />
+{/snippet}
+
+{#snippet peek(aside: boolean)}
+    {#if spot !== null}
+        <figure class={["peek", { aside, low: high }]} data-testid="peek">
+            <Peek name="From where you are pressing" {laid} camera={lookingFrom(laid, spot)} />
+        </figure>
+    {/if}
 {/snippet}
 
 {#snippet ballButton(ball: number, role: string)}
@@ -836,7 +863,14 @@
                 </FineTurn>
             {/if}
             {#if key === "lawn"}
-                <button type="button" onclick={() => (close = !close)}>
+                <button
+                    type="button"
+                    onclick={() => {
+                        close = !close;
+                        // Another finger may be holding the map, which is then no longer looked from.
+                        spot = null;
+                    }}
+                >
                     {close ? "Whole lawn" : "Zoom in"}
                 </button>
             {/if}

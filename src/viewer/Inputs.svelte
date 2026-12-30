@@ -377,6 +377,7 @@
         “Aim” and drag. To line up finely, press “A little left” or “A little right”, or the arrow keys, and hold to go
         on.
     </p>
+    <p class="note">For a quick look round, press on the grass on the lawn map, and hold. Let go to come back.</p>
     {#if own.aim.type !== "single-ball"}
         <p class="note">
             Drag {named[0]} to turn it round {named[1]}. Drag {named[1]} to move {joinedIn(laid) > 2

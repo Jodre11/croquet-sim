@@ -61,8 +61,11 @@ export const lookingAhead = (camera: Camera): Camera => ({ ...camera, zoom: AHEA
 const BACK = 4;
 const RISEN = 1.1;
 
-/** How high (m) it is straight above the balls: a player's own height, by eye. */
+/** How high (m) the eye of a player standing up is, by eye. */
 const STANDING = 1.6;
+
+/** The furthest down (rad) a player looks at a ball at the feet. */
+const AT_FEET = (75 * Math.PI) / 180;
 
 /** `camera` stood back from the balls, to see them and the target in one line (the user, 2026-12-30). */
 export const standingBack = (camera: Camera): Camera => ({ ...camera, back: BACK, up: RISEN });
@@ -71,6 +74,20 @@ export const standingBack = (camera: Camera): Camera => ({ ...camera, back: BACK
 export function lookingDown(laid: Laid, bearing: number): Camera {
     const { middle, room } = clusterOf(laid);
     return { at: middle, bearing, back: 0, up: STANDING, pitch: Math.PI / 2, room };
+}
+
+/** From a player's own height, standing at `spot`, at the nearest ball of `laid` (the user, 2026-12-30). */
+export function lookingFrom(laid: Laid, spot: CourtPoint): Camera {
+    const [near] = liesOf(laid)
+        .map(({ x, y }) => ({ east: x - spot.x, north: y - spot.y }))
+        .sort((a, b) => Math.hypot(a.east, a.north) - Math.hypot(b.east, b.north)) as [{ east: number; north: number }];
+    return {
+        at: spot,
+        bearing: bearingOf(Math.atan2(near.east, near.north)),
+        back: 0,
+        up: STANDING,
+        pitch: Math.min(AT_FEET, Math.atan2(STANDING - RADIUS, Math.hypot(near.east, near.north))),
+    };
 }
 
 export const zoomOf = ({ zoom = 1 }: Camera): number => zoom;
@@ -279,7 +296,7 @@ const OVERHEAD = 6;
 /** The grass a view shows beyond the boundary (m): as far as the horizon, to the eye. */
 const BEYOND = 200;
 
-/** `laid` seen from `camera`, on a canvas of `width` by `height`. */
+/** `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn. */
 export function drawScene(
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -288,8 +305,10 @@ export function drawScene(
     laid: Laid,
     c: Colours,
     chosen: Held | null = null,
+    guides = true,
 ): void {
-    const above = pitchOf(camera) > STEEP;
+    // At a ball at the feet, which has no guides, what stands behind it is still further off.
+    const above = guides && pitchOf(camera) > STEEP;
     const trace = (points: readonly Point[], open: boolean): void => {
         ctx.beginPath();
         const shown = points.map((p) => seen(camera, p));
@@ -344,7 +363,9 @@ export function drawScene(
             line(at(m), at(Math.min(end, m + dash)));
         }
     };
-    guidesOf(laid).forEach(drawGuide);
+    if (guides) {
+        guidesOf(laid).forEach(drawGuide);
+    }
 
     const ball = (lie: CourtPoint, colour: string, marked: boolean): void => {
         const at = ballSeen(camera, width, height, lie);

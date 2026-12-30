@@ -23,6 +23,7 @@ import {
     fitCourt,
     fromCanvas,
     heldAt,
+    onAim,
     spread,
     toCanvas,
     type CourtView,
@@ -117,6 +118,18 @@ describe("the court map", () => {
         expect(moved.y).toBeCloseTo(20, 9);
         expect(moved.bearing).toBe(START.bearing);
         expect(dragged(FIT, SINGLE, 0, -500, 300).place.x).toBe(EAST_SPAN.least);
+    });
+
+    it("takes hold of the aim by its line, as far as the boundary, and leaves the rest of the lawn", () => {
+        const place = { x: 9, y: 12, bearing: 90 * DEG };
+        for (const [x, y, on] of [
+            [15, 12, true],
+            [25, 12.5, true],
+            [15, 15, false],
+            [4, 12, false],
+        ] as const) {
+            expect(onAim(FIT, place, ...px(x, y))).toBe(on);
+        }
     });
 
     it("joins a ball to one it is drawn all but touching, however small the balls are drawn", () => {

@@ -117,6 +117,18 @@ export function heldAt(fit: Fit, sets: readonly (readonly CourtPoint[])[], x: nu
     return near?.i ?? "aim";
 }
 
+/** How near (px) the aim's line a press takes hold of it: less than a ball, to leave the lawn beside it to look from. */
+const LINE_GRASP = 12;
+
+/** Whether a press at (`x`, `y`) is on the aim's line, from the striker's ball at `place` to the boundary. */
+export function onAim(fit: Fit, place: Place, x: number, y: number): boolean {
+    const [ax, ay] = toCanvas(fit, place);
+    const [bx, by] = toCanvas(fit, onCourt(place, { along: toBoundary(place), across: 0 }));
+    const [dx, dy] = [bx - ax, by - ay];
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
+    return Math.hypot(x - ax - u * dx, y - ay - u * dy) <= LINE_GRASP;
+}
+
 /** How far (px) from touching balls are drawn and still join, for a hand that is not so steady. */
 export const SLACK = 4;
 
