@@ -504,6 +504,65 @@ canvas.stance.held {
     pointer-events: auto;
 }
 
+/* Down the aim and across the balls too: what is chosen at the top, the small turns at the bottom. */
+.views .main:has(canvas.scene) .tools {
+    bottom: 8px;
+    align-content: space-between;
+    pointer-events: none;
+}
+
+.views .main:has(canvas.scene) .tools > * {
+    pointer-events: auto;
+}
+
+/* The line's break between the two rows, however wide the view. */
+.views .main .tools:has(.fine)::before {
+    content: "";
+    order: 1;
+    width: 100%;
+}
+
+.views .main .tools:has(.fine) > :not(.chooser) {
+    order: 2;
+}
+
+.views .fine {
+    display: flex;
+    gap: 6px;
+}
+
+/* To be held down: a long touch selects nothing and opens no menu. */
+.views .tools .fine button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 1rem;
+    white-space: nowrap;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.views .fine button:last-child {
+    flex-direction: row-reverse;
+}
+
+.views .fine button:active:not(:disabled) {
+    background: var(--ink);
+    color: var(--panel);
+}
+
+.views .fine svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 /* With joined balls the row is long: what is moved is said under it, and the view's name goes to the bottom. */
 .views .chooser:has(.group) {
     flex-wrap: wrap;
@@ -553,6 +612,10 @@ canvas.stance.held {
 }
 
 @container (width < 540px) {
+    .views .main:has(canvas.scene) figcaption {
+        bottom: 60px;
+    }
+
     .views .chooser {
         flex-wrap: wrap;
         justify-content: center;
@@ -560,19 +623,32 @@ canvas.stance.held {
         border-radius: 16px;
     }
 
+    /* In two rows for up to three joined balls, clear of the horizon, where a long shot is lined up. */
+    .views .chooser:has(.group) {
+        padding: 2px;
+    }
+
     .views .chooser .group {
         flex-wrap: wrap;
         justify-content: center;
+        gap: 0;
+        padding: 2px;
     }
 
     .views .chooser .role {
-        min-width: 68px;
+        min-width: 62px;
     }
 
-    .views .chooser span {
+    .views .tools .chooser .part {
+        margin-left: 2px;
+        padding: 2px 8px;
+    }
+
+    .views .chooser span,
+    .views .chooser:has(.group) span {
         order: 1;
-        width: 100%;
-        margin: 0;
+        width: auto;
+        margin: 0 4px;
         text-align: center;
     }
 

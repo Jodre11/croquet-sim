@@ -363,7 +363,8 @@
 {#snippet aim()}
     <p class="note">
         Touch a ball and drag it. Bring it up to another and they join, for a croquet stroke. To turn the aim, touch
-        “Aim” and drag.
+        “Aim” and drag. To line up finely, press “A little left” or “A little right”, or the arrow keys, and hold to go
+        on.
     </p>
     {#if own.aim.type !== "single-ball"}
         <p class="note">

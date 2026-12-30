@@ -26,6 +26,10 @@ import {
     parted,
     relaid,
     roomMade,
+    turnOf,
+    turnedBySome,
+    turns,
+    type Guide,
     type Laid,
 } from "../../src/lab/laid";
 import { CUT_MOST, RUSH_LEAST } from "../../src/lab/rush";
@@ -463,6 +467,49 @@ describe("joining balls", () => {
                 touching(aimed);
             }
         }
+    });
+
+    it("turns by however little what is chosen, all else lying still (the user, 2026-12-30)", () => {
+        const step = 0.02 * DEG;
+        const chain = drag(THREE, 2, near(lie(THREE, 3), 0.12, 0.01));
+        /** The bearing of the line that `held` is lined up by. */
+        const lineTo = (laid: Laid, held: "aim" | number): number => {
+            if (held === "aim") {
+                return laid.place.bearing;
+            }
+            const of = held === 0 ? 1 : held;
+            return (guidesOf(laid).find((g) => g.of === of) as Guide).bearing;
+        };
+        for (const laid of [PAIR, THREE, FOUR, chain]) {
+            for (const held of ["aim", 0, 1, 2, 3] as const) {
+                const joined = joinedIn(laid);
+                expect(turns(laid, held)).toBe(held === "aim" || (held !== 1 && held < joined));
+                if (!turns(laid, held)) {
+                    expect(turnedBySome(laid, held, step)).toBe(laid);
+                    continue;
+                }
+                const ways = [1, -1].map((way) => {
+                    let next = laid;
+                    for (let i = 0; i < 10; i += 1) {
+                        next = turnedBySome(next, held, way * step);
+                    }
+                    expect(next.order).toEqual(laid.order);
+                    const turned = turnOf(lineTo(next, held) - lineTo(laid, held)) / (10 * step);
+                    for (const still of [0, 1, 2, 3].filter((k) => k < joined && k !== held)) {
+                        // A cannon's third ball takes with it a fourth that touches only that; an aim, the gap (TOUCH).
+                        if (!(laid === chain && held === 2 && still === 3)) {
+                            expect(apart(liesOf(next)[still], liesOf(laid)[still])).toBeLessThan(1e-4);
+                        }
+                    }
+                    return way * turned;
+                });
+                // One stopped by a ball it touches turns the other way.
+                expect(Math.max(...ways)).toBeCloseTo(1, 3);
+                expect(Math.min(...ways)).toBeGreaterThan(-1e-6);
+            }
+        }
+        expect(turnedBySome(SINGLE, "aim", step).place.bearing).toBeCloseTo(place.bearing + step, 12);
+        expect([0, 1, 2].map((held) => turns(BOMBARD, held))).toEqual([true, false, false]);
     });
 
     it("takes the fourth ball off first, and on again", () => {

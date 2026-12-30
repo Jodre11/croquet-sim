@@ -93,6 +93,13 @@ wherever it starts (`src/lab/laid.ts`):
 | any other ball | alone                                                                                         |
 | the aim        | the aim, swept sideways; on the map, to the point pressed                                     |
 
+**Lining up finely** (the user, 2026-12-30). At long range a drag is too coarse: its least step, a pixel, is some 0.06° in
+the main view, 3 cm at 29 m. Two buttons under the main view, "A little left" and "A little right", and the left and right
+arrow keys turn what is chosen: the aim, the striker's ball round the croqueted with its aim, or a cannon's other ball
+round the one it touches. Left turns the lines drawn from it to the left, whichever it is. A press turns 0.02°, 1 cm at
+29 m; held, it goes on turning, and after 1.5 s five times as fast (`src/viewer/fineTurn.ts`; figures assumed). The
+croqueted ball and a ball on its own do not turn, and the buttons then rest.
+
 **Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
 whatever colour, the other the croqueted, and the shot becomes a croquet stroke. A ball brought to those two, or that they
 are brought to, is the third, as in a cannon, and the last ball the fourth. Taken on past before it is let go, a ball comes off again and all is as it

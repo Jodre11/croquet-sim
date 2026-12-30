@@ -60,6 +60,8 @@ export {
     relaid,
     roomMade,
     turnOf,
+    turnedBySome,
+    turns,
     type Guide,
     type Laid,
 } from "./laid";

@@ -21,6 +21,8 @@
         relaid,
         roomMade,
         targetAt,
+        turnedBySome,
+        turns,
         type CourtPoint,
         type Laid,
         type Place,
@@ -45,6 +47,7 @@
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import CourtMap from "./viewer/CourtMap.svelte";
+    import FineTurn from "./viewer/FineTurn.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
@@ -746,6 +749,11 @@
         <div class="tools">
             {#if key === mainView}
                 {@render chooser()}
+                <FineTurn
+                    what={chosen === "aim" ? "the aim" : `${named[chosen]}`}
+                    disabled={!turns(laid, chosen)}
+                    onturn={(by) => lay(turnedBySome(laid, chosen, by))}
+                />
             {/if}
             {#if key === "lawn"}
                 <button type="button" onclick={() => (close = !close)}>
