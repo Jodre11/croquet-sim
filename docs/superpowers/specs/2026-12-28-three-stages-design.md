@@ -82,7 +82,7 @@ the lawn makes that the main view. Only the player changes it: a switch made by 
 disconcerting, hard to keep track of (the user, 2026-12-28).
 
 The player chooses what a drag moves, one of the balls or the aim, the same in all the views (the user, 2026-12-28): on
-the main view, or by pressing a ball. What is chosen is named there, and a chosen ball has a ring in each view. The aim's
+the main view, or by pressing a ball. A double tap anywhere but on a ball, in any of the views, chooses the aim (the user, 2026-12-30): with a finger, two quick taps, the second up to half a second after the first. What is chosen is named there, and a chosen ball has a ring in each view. The aim's
 line stays dashed, chosen or not: drawn whole it was disliked (the user, 2026-12-28). A drag then moves what is chosen
 wherever it starts (`src/lab/laid.ts`):
 
@@ -130,7 +130,7 @@ stay as they are.
 
 - A quick look (the user, 2026-12-30): open lawn pressed on the whole lawn's map shows the nearest ball, and what hoops
   and balls are about it, as a player standing there sees them, 1.6 m up. It has no guides, only the lawn as it is. It
-  lasts while the map is held: moved, the finger walks the player about, always looking at the ball then nearest. It
+  begins once the map has been held for 0.15 s, so that a tap does not flash it up, and lasts while it is held: moved, the finger walks the player about, always looking at the ball then nearest. It
   moves nothing, so that it is there stood back too, and in the set-up. It covers the main view, or those beside the
   large lawn; on a phone, the half of the window that the finger is not in.
 

@@ -1,6 +1,6 @@
 <!--
     A view of the balls on the court in three dimensions (three stages design §3). A drag moves what is chosen, a ball or
-    the aim, and a ball pressed is chosen. The view turns with the striker's ball going round the croqueted, and down the
+    the aim; a ball pressed is chosen, and by a double tap off the balls the aim. The view turns with the striker's ball going round the croqueted, and down the
     aim with the aim; else, and from above, it keeps still until the drag is let go.
 -->
 <script lang="ts">
@@ -8,7 +8,7 @@
     import { cubicOut } from "svelte/easing";
     import { Tween } from "svelte/motion";
     import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
-    import { TAP, type Held } from "./courtMap";
+    import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
     import {
         aimedRound,
@@ -24,6 +24,7 @@
         type Camera,
     } from "./scene";
     import { redraws } from "./redraws.svelte";
+    import { TAP, Taps } from "./taps";
 
     interface Props {
         name: string;
@@ -53,6 +54,7 @@
     let from: readonly [number, number] = [0, 0];
     /** Whether a ball pressed has yet to be dragged. */
     let tapped = false;
+    const taps = new Taps();
     /** How far (px) from where a ball is seen it is held, and how far (m) from there it lies: apart only if out of view. */
     let grip = { x: 0, y: 0 };
     let beyond: CourtPoint = { x: 0, y: 0 };
@@ -133,6 +135,7 @@
         const { width, height } = size;
         pressed = view;
         const on = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
+        taps.press({ x: e.offsetX, y: e.offsetY, at: e.timeStamp }, on === "aim");
         const holds = on === "aim" ? chosen : on;
         start = laid;
         round = holds === 0 && paired;
@@ -182,6 +185,9 @@
     }
     const release = (e: PointerEvent): void => {
         if (e.pointerId === pointer) {
+            if (e.type === "pointerup" && taps.release({ x: e.offsetX, y: e.offsetY, at: e.timeStamp })) {
+                onchoose("aim");
+            }
             held = null;
         }
     };

@@ -2,7 +2,8 @@
     The court from above (docs/superpowers/specs/2026-12-27-court-map-design.md): in a corner of the stroke, or large.
     Large, a ball is dragged to where it is to lie, and a press anywhere else aims the stroke there, or moves the ball
     chosen; in the corner, a press makes it large. Where the lawn may be looked over (onpeek), a press on open lawn looks
-    from there instead for as long as it is held, and the aim is turned by its line.
+    from there instead for as long as it is held, and the aim is turned by its line. A double tap off the balls chooses
+    the aim.
 -->
 <script lang="ts">
     import { onDestroy, untrack } from "svelte";
@@ -18,7 +19,6 @@
         lawnOf,
         pointerOf,
         pressAt,
-        TAP,
         toCanvas,
         type Fit,
         type Held,
@@ -26,6 +26,7 @@
     } from "./courtMap";
     import { coloursOf, fitCanvas, frameAt } from "./draw";
     import { redraws } from "./redraws.svelte";
+    import { TAP, Taps } from "./taps";
 
     interface Props {
         laid: Laid;
@@ -63,6 +64,11 @@
     let held: Held | null = $state(null);
     /** Whether open lawn is held, to look from there. */
     let peeking = $state(false);
+    /** Open lawn pressed that is not yet held so long, and how long (ms) that is: a tap is no look. */
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const LOOK = 150;
+    let looked: CourtPoint = { x: 0, y: 0 };
+    const taps = new Taps();
     /** Where on the canvas the pointer is, while it is over it. */
     let over = $state.raw<{ readonly x: number; readonly y: number } | null>(null);
     /** The pointer that holds it: another finger put down meanwhile is let be. */
@@ -117,17 +123,22 @@
 
     function press(e: PointerEvent): void {
         const takes = doesAt(e.offsetX, e.offsetY);
-        if (e.button !== 0 || peeking || held !== null || takes === null) {
+        if (e.button !== 0 || peeking || waiting !== undefined || held !== null || takes === null) {
             return;
         }
         pointer = e.pointerId;
         canvas?.setPointerCapture(e.pointerId);
+        const on = heldAt(fit, sets, e.offsetX, e.offsetY);
+        taps.press({ x: e.offsetX, y: e.offsetY, at: e.timeStamp }, large && !still && on === "aim");
         if (takes === "look") {
-            peeking = true;
-            drag(e);
+            looked = fromCanvas(fit, e.offsetX, e.offsetY);
+            waiting = setTimeout(() => {
+                waiting = undefined;
+                peeking = true;
+                onpeek?.(looked);
+            }, LOOK);
             return;
         }
-        const on = heldAt(fit, sets, e.offsetX, e.offsetY);
         held = takes;
         onchoose?.(held);
         kept = fit;
@@ -147,7 +158,9 @@
         if (e.pointerId !== pointer) {
             return;
         }
-        if (peeking) {
+        if (waiting !== undefined) {
+            looked = fromCanvas(fit, e.offsetX, e.offsetY);
+        } else if (peeking) {
             onpeek?.(fromCanvas(fit, e.offsetX, e.offsetY));
         } else if (held !== null) {
             if (tapped !== null && Math.hypot(e.offsetX - tapped[0], e.offsetY - tapped[1]) < TAP) {
@@ -169,6 +182,8 @@
         }
     }
     function endPeek(): void {
+        clearTimeout(waiting);
+        waiting = undefined;
         if (peeking) {
             peeking = false;
             onpeek?.(null);
@@ -177,6 +192,9 @@
     onDestroy(endPeek);
     /** A press on the small map enlarges it once released: a finger scrolling the page over it never gets here. */
     function release(e: PointerEvent): void {
+        if (e.pointerId === pointer && taps.release({ x: e.offsetX, y: e.offsetY, at: e.timeStamp })) {
+            onchoose?.("aim");
+        }
         letGo(e);
         if (!large) {
             onenlarge();

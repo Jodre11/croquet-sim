@@ -374,8 +374,8 @@
 {#snippet aim()}
     <p class="note">
         Touch a ball and drag it. Bring it up to another and they join, for a croquet stroke. To turn the aim, touch
-        “Aim” and drag. To line up finely, press “A little left” or “A little right”, or the arrow keys, and hold to go
-        on.
+        “Aim”, or tap the grass twice, and then drag. To line up finely, press “A little left” or “A little right”, or
+        the arrow keys, and hold to go on.
     </p>
     <p class="note">For a quick look round, press on the grass on the lawn map, and hold. Let go to come back.</p>
     {#if own.aim.type !== "single-ball"}

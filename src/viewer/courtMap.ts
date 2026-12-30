@@ -92,9 +92,6 @@ export type Held = number | "aim";
 /** How near (px) a ball a press takes hold of it: a fingertip. */
 export const GRASP = 22;
 
-/** How far (px) a press on a ball strays before it drags it: a tap, to choose the ball, moves nothing. */
-export const TAP = 6;
-
 /** The size (px) a ball is drawn at. */
 const sizeOf = (fit: Fit): number => Math.max(BALL_LEAST, RADIUS * fit.scale);
 
