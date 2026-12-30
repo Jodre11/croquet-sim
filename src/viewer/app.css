@@ -683,6 +683,25 @@ canvas.stance.held {
     }
 }
 
+/* On a phone that row is too long: the ways to look stand in one of their own, over the small turns. */
+@container (width < 420px) {
+    .views .fine {
+        display: grid;
+        grid-template-columns: repeat(6, auto);
+    }
+
+    .views .tools .fine button {
+        grid-column: span 3;
+        width: auto;
+        white-space: nowrap;
+    }
+
+    .views .tools .fine button[aria-pressed] {
+        grid-column: span 2;
+        order: -1;
+    }
+}
+
 .views .ball.blue {
     --ball: var(--blue);
 }
@@ -766,6 +785,7 @@ canvas.top-down {
     }
 
     .views {
+        --main: min(60vh, 460px);
         display: flex;
         flex-direction: column;
         height: auto;
@@ -777,11 +797,11 @@ canvas.top-down {
 
     .views figure.main {
         order: -1;
-        height: min(60vh, 460px);
+        height: var(--main);
     }
 
     .views .swap {
-        top: calc(min(60vh, 460px) + 4px);
+        top: calc(var(--main) + 4px);
         left: 50%;
         transform: translate(-50%, -50%) rotate(90deg);
     }
@@ -809,6 +829,13 @@ canvas.top-down {
 
     .views figure.main:has(canvas.court) {
         height: 620px;
+    }
+}
+
+/* Taller where the buttons take a second row (at the container's 420px), to have the balls clear of it. */
+@media (max-width: 451px) {
+    .views {
+        --main: min(68vh, 520px);
     }
 }
 
