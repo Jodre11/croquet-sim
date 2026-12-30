@@ -100,11 +100,21 @@ round the one it touches. Left turns the lines drawn from it to the left, whiche
 29 m; held, it goes on turning, and after 1.5 s five times as fast (`src/viewer/fineTurn.ts`; figures assumed). The
 croqueted ball and a ball on its own do not turn, and the buttons then rest.
 
-**Looking ahead** (the user, 2026-12-30). On the lawn a far hoop looks larger than its size at that distance, but not by
-much: a mode shows the main view, down the aim or the arrowhead, 1.65 times as large, about the least that has the two
-balls of a croquet stroke out of it; a cannon's others may just show. More would be a lie. The horizon stays where it is, and the views beside it still show the balls. A
-button between those two (the user), "Look ahead" and then "Look down", changes it. A small turn keeps it; the balls or the aim moved in any other way
-take it off (the user), a ball that is dragged once it is let go, to stay under the finger.
+**Ways to look** (the user, 2026-12-30). The main view, down the aim or the arrowhead, is from close behind the balls.
+Three buttons between those two change it, one at a time; pressed again, a button changes it back. The views beside it
+stay as they are.
+
+- "Look ahead": on the lawn a far hoop looks larger than its size at that distance, but not by much. The view is 1.65
+  times as large, about the least that has the two balls of a croquet stroke out of it; a cannon's others may just show.
+  More would be a lie. The horizon stays where it is. A small turn keeps it; the balls or the aim moved in any other way
+  take it off, a ball that is dragged once it is let go, to stay under the finger.
+- "Stand back": as if standing up and going back 4 paces, 4 m behind the balls, but only a little higher, 1.1 m up (the
+  user), to see them and the target in one line. In a game to come this is to be how a player sees the line better, the guides then not being drawn whole.
+- "Look down": straight down on the balls, close up, as for setting a cannon. The croqueted ball, or a single ball, is in
+  the middle, and all within 1 m of it are in view. What was ahead is up the view, and stays so: the balls lie still as
+  the aim turns or one of them is moved. The aim turns as the finger goes round the striker's ball.
+
+The last two last until the player changes them or lays out other balls (assumed).
 
 **Balls join** (the user, 2026-12-28). A ball brought up to another sticks to it: the ball moved is the striker's, of
 whatever colour, the other the croqueted, and the shot becomes a croquet stroke. A ball brought to those two, or that they

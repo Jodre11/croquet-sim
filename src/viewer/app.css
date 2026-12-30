@@ -408,7 +408,7 @@ canvas.stance.held {
 
 /* Plain words, level with the buttons, so as not to look like one of them (the user, 2026-12-30). */
 .views figcaption {
-    left: 12px;
+    left: 8px;
     font-size: 1rem;
     font-weight: 600;
     line-height: 44px;
@@ -551,12 +551,7 @@ canvas.stance.held {
     flex-direction: row-reverse;
 }
 
-/* As wide whichever it says, so that the buttons beside it keep still. */
-.views .tools .fine .look {
-    justify-content: center;
-    min-width: 108px;
-}
-
+.views .fine button[aria-pressed="true"],
 .views .fine button:active:not(:disabled) {
     background: var(--ink);
     color: var(--panel);
@@ -618,6 +613,22 @@ canvas.stance.held {
     margin-left: 4px;
     font-weight: 600;
     white-space: nowrap;
+}
+
+/* All five of the small turns and the ways to look in one row: their words on two lines. */
+@container (width < 640px) {
+    .views .fine {
+        gap: 4px;
+    }
+
+    .views .tools .fine button {
+        justify-content: center;
+        gap: 2px;
+        width: min-content;
+        padding: 2px 10px;
+        line-height: 1.15;
+        white-space: normal;
+    }
 }
 
 @container (width < 540px) {

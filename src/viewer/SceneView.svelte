@@ -1,7 +1,7 @@
 <!--
     A view of the balls on the court in three dimensions (three stages design §3). A drag moves what is chosen, a ball or
     the aim, and a ball pressed is chosen. The view turns with the striker's ball going round the croqueted, and down the
-    aim with the aim; else it keeps still until the drag is let go.
+    aim with the aim; else, and from above, it keeps still until the drag is let go.
 -->
 <script lang="ts">
     import { untrack } from "svelte";
@@ -10,7 +10,19 @@
     import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
     import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
-    import { ballAt, ballSeen, between, drawScene, heldIn, reachIn, swept, zoomOf, type Camera } from "./scene";
+    import {
+        aimedRound,
+        ballAt,
+        ballSeen,
+        between,
+        drawScene,
+        heldIn,
+        reachIn,
+        swept,
+        zoomFor,
+        zoomOf,
+        type Camera,
+    } from "./scene";
     import { redraws } from "./redraws.svelte";
 
     interface Props {
@@ -31,9 +43,12 @@
     /** The pointer that holds it: another finger put down meanwhile is let be. */
     let pointer = -1;
     const paired = $derived(laid.aim.type !== "single-ball");
-    /** Whether the drag sweeps the lawn across, and where the pointer last was. */
+    /** Whether it looks straight down on the balls. */
+    const above = $derived(camera.room !== undefined);
+    /** Whether the drag sweeps the lawn across, and where the pointer was, last and as it was pressed. */
     let sweeps = false;
     let last = 0;
+    let from: readonly [number, number] = [0, 0];
     /** How far (px) from where a ball is seen it is held, and how far (m) from there it lies: apart only if out of view. */
     let grip = { x: 0, y: 0 };
     let beyond: CourtPoint = { x: 0, y: 0 };
@@ -59,7 +74,7 @@
     );
     const view = $derived<Camera>({ ...shown.current, zoom: zoom.current });
     $effect(() => {
-        const to = zoomOf(camera);
+        const to = zoomFor(camera, size.width, size.height);
         // A ball dragged stays under the finger: the view is as large till it is let go.
         if (held === null || sweeps) {
             void zoom.set(to);
@@ -69,16 +84,17 @@
     let behind = false;
     $effect(() => {
         const to = camera;
-        const follows = held === "aim" ? down : round;
+        const follows = !above && (held === "aim" ? down : round);
         if (held !== null && !follows) {
             behind = true;
             return;
         }
-        const from = untrack(() => shown.target);
+        const was = untrack(() => shown.target);
         const jump = held === null ? JUMP : HELD_JUMP;
         const jumps =
-            Math.abs(turnOf(to.bearing - from.bearing)) > jump ||
-            Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) > jump;
+            to.up !== was.up ||
+            Math.abs(turnOf(to.bearing - was.bearing)) > jump ||
+            Math.hypot(to.at.x - was.at.x, to.at.y - was.at.y) > jump;
         void shown.set(to, { duration: behind || jumps ? EASE : 0 });
         behind = false;
     });
@@ -118,8 +134,9 @@
         round = holds === 0 && paired;
         held = holds;
         onchoose(held);
-        sweeps = held === "aim" || (round && on !== 0);
+        sweeps = held === "aim" || (round && on !== 0 && !above);
         last = e.offsetX;
+        from = [e.offsetX, e.offsetY];
         const lie = held === "aim" ? undefined : liesOf(laid)[held];
         if (lie === undefined) {
             return;
@@ -135,7 +152,9 @@
         if (held === null || e.pointerId !== pointer) {
             return;
         }
-        if (sweeps) {
+        if (above && held === "aim") {
+            onlay(aimedRound(pressed, size.width, size.height, start, from, [e.offsetX, e.offsetY]));
+        } else if (sweeps) {
             if (e.offsetX === last) {
                 return;
             }

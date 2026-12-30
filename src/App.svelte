@@ -64,7 +64,7 @@
     import { savedHolding, saveHolding } from "./viewer/grips";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { aimCamera, arrowheadCamera, lookingAhead, type Camera } from "./viewer/scene";
+    import { aimCamera, arrowheadCamera, lookingAhead, lookingDown, standingBack, type Camera } from "./viewer/scene";
     import { STEPS } from "./viewer/say";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { StanceView } from "./viewer/stance";
@@ -194,12 +194,33 @@
     let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && !pairShown ? "line" : enlarged);
     /**
-     * Whether the main view, along the lawn, is of the target, a little larger, and not of the balls at the feet: until
-     * the balls or the aim are moved in any way but by a small turn (the user, 2026-12-30).
+     * How else than from close behind the balls the main view, along the lawn, may be had (the user, 2026-12-30): stood
+     * back, of the target a little larger, or straight down on the balls. Looking ahead lasts until the balls or the aim
+     * are moved in any way but by a small turn.
      */
-    let eyesUp = $state(false);
+    const LOOKS = {
+        back: { says: "Stand back", tells: "See the balls and the target in one line" },
+        ahead: { says: "Look ahead", tells: "See the target a little larger" },
+        down: { says: "Look down", tells: "See the balls from above, close up" },
+    } as const;
+    type Look = keyof typeof LOOKS;
+    let look = $state<Look | null>(null);
+    /** What is up the view from above: where the view was looking, kept, so that the balls lie still as the aim turns. */
+    let upward = $state(0);
     const seenIn = (key: AimView, camera: Camera): Camera =>
-        eyesUp && key === mainView ? lookingAhead(camera) : camera;
+        key !== mainView || look === null
+            ? camera
+            : look === "down"
+              ? lookingDown(laid, upward)
+              : (look === "back" ? standingBack : lookingAhead)(camera);
+    function lookBy(next: Look | null): void {
+        look = next;
+        upward = (mainView === "arrowhead" ? notch : null)?.bearing ?? place.bearing;
+    }
+    function enlarge(next: AimView): void {
+        enlarged = next;
+        lookBy(look);
+    }
     /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
     const swappable = $derived(pairShown && mainView !== "lawn");
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
@@ -285,7 +306,7 @@
      * wait.
      */
     function layOut(next: Shot): void {
-        eyesUp = false;
+        look = null;
         shot = shotOf(next.plays ?? next.id);
         position = next.id;
         const start = ownShot(next.type, next.start(lawn));
@@ -336,6 +357,12 @@
         return target === null ? rest : { ...rest, goal: target.goal };
     }
 
+    function endLookingAhead(fine = false): void {
+        if (look === "ahead" && !fine) {
+            look = null;
+        }
+    }
+
     /**
      * The balls laid, and aimed, as the player has just moved them, with whatever hoop or peg is then ahead. Balls joined
      * or parted take their usual shot, or the one from before the drag where it is back to those. `fine`: by a small turn.
@@ -344,7 +371,7 @@
         if (next === laid) {
             return;
         }
-        eyesUp &&= fine;
+        endLookingAhead(fine);
         place = next.place;
         placed = true;
         others = roomMade(next).others ?? [];
@@ -367,7 +394,7 @@
      * shot is not played with takes their usual shot.
      */
     function aimAt(aim: Aim): void {
-        eyesUp = false;
+        endLookingAhead();
         if (aim.goal !== own.aim.goal) {
             place = aim.goal === undefined ? START : placeFor(aim.goal, place);
             placed = placed && aim.goal !== undefined;
@@ -558,7 +585,7 @@
                                 data-testid="swap-aim"
                                 aria-label="Swap the aim line and the arrowhead"
                                 title="Swap the aim line and the arrowhead"
-                                onclick={() => (enlarged = mainView === "line" ? "arrowhead" : "line")}
+                                onclick={() => enlarge(mainView === "line" ? "arrowhead" : "line")}
                             >
                                 <svg viewBox="0 0 24 24" aria-hidden="true">
                                     <path d="M3 12H21M8 7L3 12L8 17M16 7L21 12L16 17" />
@@ -780,15 +807,17 @@
                     onturn={(by) => lay(turnedBySome(laid, chosen, by), true)}
                 >
                     {#if key !== "lawn"}
-                        <button
-                            type="button"
-                            class="look"
-                            data-testid="look"
-                            title={eyesUp ? "See the balls at your feet" : "See the target a little larger"}
-                            onclick={() => (eyesUp = !eyesUp)}
-                        >
-                            {eyesUp ? "Look down" : "Look ahead"}
-                        </button>
+                        {#each Object.entries(LOOKS) as [way, { says, tells }] (way)}
+                            <button
+                                type="button"
+                                aria-pressed={look === way}
+                                data-testid="look-{way}"
+                                title={look === way ? "See the balls from close behind again" : tells}
+                                onclick={() => lookBy(look === way ? null : (way as Look))}
+                            >
+                                {says}
+                            </button>
+                        {/each}
                     {/if}
                 </FineTurn>
             {/if}
@@ -798,11 +827,11 @@
                 </button>
             {/if}
             {#if key !== mainView && (key === "lawn" || !swappable)}
-                <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => (enlarged = key)}>
+                <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => enlarge(key)}>
                     Enlarge
                 </button>
             {/if}
         </div>
-        <figcaption>{AIM_VIEWS[key]}</figcaption>
+        <figcaption>{key === mainView && look === "down" ? "From above" : AIM_VIEWS[key]}</figcaption>
     </figure>
 {/snippet}

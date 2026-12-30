@@ -7,6 +7,7 @@ import {
     COURT,
     CROWN,
     aimedAt,
+    bearingOf,
     goneRound,
     guidesOf,
     liesOf,
@@ -15,7 +16,7 @@ import {
     type Guide,
     type Laid,
 } from "../lab/index";
-import { FIRST_HOOP, GRASP, ROVER, SLACK, guideColour, toBoundary, type Held } from "./courtMap";
+import { FIRST_HOOP, GRASP, ROVER, SLACK, clusterOf, guideColour, toBoundary, type Held } from "./courtMap";
 import { CARROT, pegParts, type Colours } from "./draw";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
@@ -33,9 +34,13 @@ export interface Camera {
     readonly up: number;
     /** How many times larger than life it shows things; absent: 1. */
     readonly zoom?: number;
+    /** How far it looks down (rad); absent: PITCH. */
+    readonly pitch?: number;
+    /** How far about `at` it is to show (m), whatever the canvas (zoomFor); absent: `zoom` says how large it is. */
+    readonly room?: number;
 }
 
-/** How far every view looks down (rad), its focal length and how far down it the horizon is, in canvas heights. */
+/** How far a view along the lawn looks down (rad), its focal length and how far down it the horizon is, in canvas heights. */
 const PITCH = (15 * Math.PI) / 180;
 const FOCAL = 1.1;
 const HORIZON = 0.5 - FOCAL * Math.tan(PITCH);
@@ -49,7 +54,37 @@ const AHEAD = 1.65;
 /** `camera` with the eyes up from the balls to the target: the same view, a little larger, its horizon where it was. */
 export const lookingAhead = (camera: Camera): Camera => ({ ...camera, zoom: AHEAD });
 
+/**
+ * How far behind the ball and how high (m) the eye is, stood back: 4 paces of 0.75 m further, and "only a little bit
+ * higher" (the user, 2026-12-30).
+ */
+const BACK = 4;
+const RISEN = 1.1;
+
+/** How high (m) it is straight above the balls: a player's own height, by eye. */
+const STANDING = 1.6;
+
+/** `camera` stood back from the balls, to see them and the target in one line (the user, 2026-12-30). */
+export const standingBack = (camera: Camera): Camera => ({ ...camera, back: BACK, up: RISEN });
+
+/** Straight down on `laid`'s balls, close up, `bearing` being up the view (the user, 2026-12-30). */
+export function lookingDown(laid: Laid, bearing: number): Camera {
+    const { middle, room } = clusterOf(laid);
+    return { at: middle, bearing, back: 0, up: STANDING, pitch: Math.PI / 2, room };
+}
+
 export const zoomOf = ({ zoom = 1 }: Camera): number => zoom;
+const pitchOf = ({ pitch = PITCH }: Camera): number => pitch;
+
+/** The room (px) the buttons take at the top of a view, and as much at the bottom. */
+const BARS = 110;
+
+/** How many times larger than life `camera` is to show things on a canvas of `width` by `height`. */
+export const zoomFor = (camera: Camera, width: number, height: number): number =>
+    camera.room === undefined || width === 0
+        ? zoomOf(camera)
+        : (Math.max(BARS, Math.min(width / 2, height / 2 - BARS)) * (camera.up - RADIUS)) /
+          (FOCAL * height * camera.room);
 
 const wayOf = (bearing: number): CourtPoint => ({ x: Math.sin(bearing), y: Math.cos(bearing) });
 
@@ -79,6 +114,7 @@ export function between(a: Camera, b: Camera, u: number): Camera {
         bearing: a.bearing + u * turnOf(b.bearing - a.bearing),
         back: part(a.back, b.back),
         up: part(a.up, b.up),
+        pitch: part(pitchOf(a), pitchOf(b)),
     };
 }
 
@@ -95,6 +131,30 @@ export function swept(laid: Laid, held: "aim" | 0, dx: number, height: number, d
     return held === 0 ? goneRound(laid, turn) : aimedAt(laid, laid.place.bearing + (down ? turn : -turn));
 }
 
+/**
+ * `laid` once, seen from above by `camera`, the lawn is pressed at `from` (px) and dragged to `to`: aimed as much further
+ * round the striker's ball as the finger has gone.
+ */
+export function aimedRound(
+    camera: Camera,
+    width: number,
+    height: number,
+    laid: Laid,
+    from: readonly [number, number],
+    to: readonly [number, number],
+): Laid {
+    const { place } = laid;
+    const ways = [from, to].flatMap(([x, y]) => {
+        const p = ballAt(camera, width, height, x, y);
+        // On the ball itself there is no direction to aim in.
+        return p === null || Math.hypot(p.x - place.x, p.y - place.y) < RADIUS
+            ? []
+            : [Math.atan2(p.x - place.x, p.y - place.y)];
+    });
+    const [was, now] = ways;
+    return was === undefined || now === undefined ? laid : aimedAt(laid, bearingOf(place.bearing + turnOf(now - was)));
+}
+
 function eyeOf({ at, bearing, back, up }: Camera): Point {
     const way = wayOf(bearing);
     return { x: at.x - back * way.x, y: at.y - back * way.y, z: up };
@@ -104,27 +164,34 @@ function eyeOf({ at, bearing, back, up }: Camera): Point {
 function seen(camera: Camera, p: Point): Point {
     const eye = eyeOf(camera);
     const way = wayOf(camera.bearing);
+    const pitch = pitchOf(camera);
     const [dx, dy, dz] = [p.x - eye.x, p.y - eye.y, p.z - eye.z];
     const on = dx * way.x + dy * way.y;
     return {
         x: dx * way.y - dy * way.x,
-        y: -dz * Math.cos(PITCH) - on * Math.sin(PITCH),
-        z: on * Math.cos(PITCH) - dz * Math.sin(PITCH),
+        y: -dz * Math.cos(pitch) - on * Math.sin(pitch),
+        z: on * Math.cos(pitch) - dz * Math.sin(pitch),
     };
 }
 
 /** The nearest (m) to the eye that anything is drawn. */
 const NEAR = 0.05;
 
-const onCanvas = (width: number, height: number, zoom: number, s: Point): [number, number] => {
-    const focal = FOCAL * zoom * height;
-    return [width / 2 + (focal * s.x) / s.z, HORIZON * height + focal * (Math.tan(PITCH) + s.y / s.z)];
+/** How far down a canvas of `height` what `camera` looks straight at is seen (px): its middle, but for the horizon's sake. */
+const middleOf = (camera: Camera, height: number): number => {
+    const held = (0.5 - HORIZON) * (zoomOf(camera) - 1);
+    return height * (0.5 + (held * Math.cos(pitchOf(camera))) / Math.cos(PITCH));
+};
+
+const onCanvas = (camera: Camera, width: number, height: number, s: Point): [number, number] => {
+    const focal = FOCAL * zoomOf(camera) * height;
+    return [width / 2 + (focal * s.x) / s.z, middleOf(camera, height) + (focal * s.y) / s.z];
 };
 
 /** Where on a canvas of `width` by `height` `p` is seen from `camera`; null where it is behind the eye. */
 export function project(camera: Camera, width: number, height: number, p: Point): [number, number] | null {
     const s = seen(camera, p);
-    return s.z < NEAR ? null : onCanvas(width, height, zoomOf(camera), s);
+    return s.z < NEAR ? null : onCanvas(camera, width, height, s);
 }
 
 /** Where the middle of a ball lying at `lie` is seen. */
@@ -136,13 +203,14 @@ export function ballAt(camera: Camera, width: number, height: number, x: number,
     const eye = eyeOf(camera);
     const way = wayOf(camera.bearing);
     const focal = FOCAL * zoomOf(camera) * height;
-    const [right, down] = [(x - width / 2) / focal, (y - HORIZON * height) / focal - Math.tan(PITCH)];
-    const falls = Math.sin(PITCH) + down * Math.cos(PITCH);
+    const pitch = pitchOf(camera);
+    const [right, down] = [(x - width / 2) / focal, (y - middleOf(camera, height)) / focal];
+    const falls = Math.sin(pitch) + down * Math.cos(pitch);
     if (falls < 1e-3) {
         return null;
     }
     const far = (eye.z - RADIUS) / falls;
-    const on = far * (Math.cos(PITCH) - down * Math.sin(PITCH));
+    const on = far * (Math.cos(pitch) - down * Math.sin(pitch));
     return { x: eye.x + on * way.x + far * right * way.y, y: eye.y + on * way.y - far * right * way.x };
 }
 
@@ -201,6 +269,13 @@ const STRIPE = 1.8288;
 const DASH = 0.15;
 const CHALK = 0.008;
 
+/** How much finer those are close up from above, and past what pitch (rad) a view is from there. */
+const FINER = 0.2;
+const STEEP = 1;
+
+/** How far (m) along a guide it is drawn from there: well out of view. */
+const OVERHEAD = 6;
+
 /** The grass a view shows beyond the boundary (m): as far as the horizon, to the eye. */
 const BEYOND = 200;
 
@@ -214,11 +289,12 @@ export function drawScene(
     c: Colours,
     chosen: Held | null = null,
 ): void {
+    const above = pitchOf(camera) > STEEP;
     const trace = (points: readonly Point[], open: boolean): void => {
         ctx.beginPath();
         const shown = points.map((p) => seen(camera, p));
         cut(shown, open).forEach((s, i) => {
-            const at = onCanvas(width, height, zoomOf(camera), s);
+            const at = onCanvas(camera, width, height, s);
             if (i === 0) {
                 ctx.moveTo(...at);
             } else {
@@ -261,10 +337,11 @@ export function drawScene(
         const way = wayOf(guide.bearing);
         const end = toBoundary({ ...guide.from, bearing: guide.bearing });
         const at = (m: number): Point => ({ x: guide.from.x + m * way.x, y: guide.from.y + m * way.y, z: 0 });
+        const [dash, chalk] = above ? [FINER * DASH, 2 * FINER * CHALK] : [DASH, CHALK];
         ctx.strokeStyle = guideColour(guide, c, c.panel);
-        for (let m = 0; m < end; m += 2 * DASH) {
-            ctx.lineWidth = wideAt(at(m), CHALK, 1);
-            line(at(m), at(Math.min(end, m + DASH)));
+        for (let m = 0; m < (above ? Math.min(end, OVERHEAD) : end); m += 2 * dash) {
+            ctx.lineWidth = wideAt(at(m), chalk, 1);
+            line(at(m), at(Math.min(end, m + dash)));
         }
     };
     guidesOf(laid).forEach(drawGuide);
@@ -335,7 +412,7 @@ export function drawScene(
     };
     const colours = [c.striker, c.croqueted, c.third, c.fourth];
     const balls = liesOf(laid).map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
-    // The furthest first.
-    const far = ({ at }: { readonly at: CourtPoint }): number => seen(camera, { ...at, z: 0 }).z;
-    [...hoops, pegged, ...balls].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
+    // The furthest first: from above, the balls, under the hoops' crowns.
+    const far = ({ at }: { readonly at: CourtPoint }): number => (above ? 0 : seen(camera, { ...at, z: 0 }).z);
+    [...balls, ...hoops, pegged].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
 }
