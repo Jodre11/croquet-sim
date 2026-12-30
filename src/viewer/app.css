@@ -387,13 +387,17 @@ canvas.stance.held {
     cursor: grabbing;
 }
 
+canvas.scene.still,
+canvas.court.still {
+    cursor: default;
+}
+
 .views figcaption,
 .views .tools {
     position: absolute;
     top: 8px;
 }
 
-.views figcaption,
 .views .tools button {
     padding: 2px 12px;
     border-radius: 999px;
@@ -407,8 +411,12 @@ canvas.stance.held {
     min-height: 44px;
 }
 
+/* Plain words, level with the buttons, so as not to look like one of them (the user, 2026-12-30). */
 .views figcaption {
     left: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 44px;
     pointer-events: none;
 }
 
@@ -465,6 +473,13 @@ canvas.stance.held {
     margin-right: 4px;
 }
 
+/* In the buttons' place while the player only looks. */
+.views p.chooser {
+    min-height: 40px;
+    margin: 0;
+    padding: 2px 16px;
+}
+
 .views .chooser button[aria-pressed="true"] {
     background: var(--ink);
     color: var(--panel);
@@ -502,6 +517,66 @@ canvas.stance.held {
 
 .views .main:has(canvas.court) .tools > * {
     pointer-events: auto;
+}
+
+/* Down the aim and across the balls too: what is chosen at the top, the small turns at the bottom. */
+.views .main:has(canvas.scene) .tools {
+    bottom: 8px;
+    align-content: space-between;
+    pointer-events: none;
+}
+
+.views .main:has(canvas.scene) .tools > * {
+    pointer-events: auto;
+}
+
+/* The line's break between the two rows, however wide the view. */
+.views .main .tools:has(.fine)::before {
+    content: "";
+    order: 1;
+    width: 100%;
+}
+
+.views .main .tools:has(.fine) > :not(.chooser) {
+    order: 2;
+}
+
+.views .fine {
+    display: flex;
+    gap: 6px;
+}
+
+/* To be held down: a long touch selects nothing and opens no menu. */
+.views .tools .fine button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 1rem;
+    white-space: nowrap;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.views .fine button:last-child {
+    flex-direction: row-reverse;
+}
+
+.views .fine button[aria-pressed="true"],
+.views .fine button:active:not(:disabled) {
+    background: var(--ink);
+    color: var(--panel);
+}
+
+.views .fine svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 /* With joined balls the row is long: what is moved is said under it, and the view's name goes to the bottom. */
@@ -552,7 +627,32 @@ canvas.stance.held {
     white-space: nowrap;
 }
 
+/* All five of the small turns and the ways to look in one row: their words on two lines. */
+@container (width < 640px) {
+    .views .fine {
+        gap: 4px;
+    }
+
+    .views .tools .fine button {
+        justify-content: center;
+        gap: 2px;
+        width: min-content;
+        padding: 2px 10px;
+        line-height: 1.15;
+        white-space: normal;
+    }
+}
+
 @container (width < 540px) {
+    .views .main:has(canvas.scene) figcaption {
+        bottom: 52px;
+    }
+
+    .views .main .tools > button,
+    .views .main .tools .fine button {
+        padding: 2px 8px;
+    }
+
     .views .chooser {
         flex-wrap: wrap;
         justify-content: center;
@@ -560,25 +660,57 @@ canvas.stance.held {
         border-radius: 16px;
     }
 
+    /* In two rows for up to three joined balls, clear of the horizon, where a long shot is lined up. */
+    .views .chooser:has(.group) {
+        padding: 2px;
+    }
+
     .views .chooser .group {
         flex-wrap: wrap;
         justify-content: center;
+        gap: 0;
+        padding: 2px;
     }
 
     .views .chooser .role {
-        min-width: 68px;
+        min-width: 62px;
     }
 
-    .views .chooser span {
+    .views .tools .chooser .part {
+        margin-left: 2px;
+        padding: 2px 8px;
+    }
+
+    .views .chooser span,
+    .views .chooser:has(.group) span {
         order: 1;
-        width: 100%;
-        margin: 0;
+        width: auto;
+        margin: 0 4px;
         text-align: center;
     }
 
     .views figure.main canvas.court.large {
         top: 200px;
         height: calc(100% - 256px);
+    }
+}
+
+/* On a phone that row is too long: the ways to look stand in one of their own, over the small turns. */
+@container (width < 420px) {
+    .views .fine {
+        display: grid;
+        grid-template-columns: repeat(6, auto);
+    }
+
+    .views .tools .fine button {
+        grid-column: span 3;
+        width: auto;
+        white-space: nowrap;
+    }
+
+    .views .tools .fine button[aria-pressed] {
+        grid-column: span 2;
+        order: -1;
     }
 }
 
@@ -665,6 +797,7 @@ canvas.top-down {
     }
 
     .views {
+        --main: min(60vh, 460px);
         display: flex;
         flex-direction: column;
         height: auto;
@@ -676,11 +809,11 @@ canvas.top-down {
 
     .views figure.main {
         order: -1;
-        height: min(60vh, 460px);
+        height: var(--main);
     }
 
     .views .swap {
-        top: calc(min(60vh, 460px) + 4px);
+        top: calc(var(--main) + 4px);
         left: 50%;
         transform: translate(-50%, -50%) rotate(90deg);
     }
@@ -708,6 +841,13 @@ canvas.top-down {
 
     .views figure.main:has(canvas.court) {
         height: 620px;
+    }
+}
+
+/* Taller where the buttons take a second row (at the container's 420px), to have the balls clear of it. */
+@media (max-width: 451px) {
+    .views {
+        --main: min(68vh, 520px);
     }
 }
 

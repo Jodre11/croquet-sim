@@ -3,6 +3,7 @@ import {
     COURT,
     CROWN,
     START,
+    TOUCHING,
     aimedAt,
     goneRound,
     liesOf,
@@ -13,16 +14,21 @@ import {
 import { PEG_HEIGHT, type Colours } from "../../src/viewer/draw";
 import {
     aimCamera,
+    aimedRound,
     arrowheadCamera,
     ballAt,
     ballSeen,
     between,
     drawScene,
     heldIn,
+    lookingAhead,
+    lookingDown,
     project,
     reachIn,
+    standingBack,
     swept,
     turnBy,
+    zoomFor,
     type Camera,
 } from "../../src/viewer/scene";
 
@@ -90,13 +96,94 @@ describe("the views of the balls", () => {
         }
     });
 
-    it("finds a ball on the lawn from where it is seen", () => {
-        const camera = aimCamera(PAIR);
-        for (const p of [PAIR.place, { x: 10, y: 15 }, { x: 9.3, y: 12.1 }]) {
-            const at = ballAt(camera, W, H, ...seenAt(camera, p)) as CourtPoint;
-            expect(at.x).toBeCloseTo(p.x, 9);
-            expect(at.y).toBeCloseTo(p.y, 9);
+    it("looks ahead to a target a little larger, the balls at the feet out of view (the user, 2026-12-30)", () => {
+        for (const camera of [aimCamera(PAIR), arrowheadCamera(PAIR) as Camera]) {
+            const ahead = lookingAhead(camera);
+            for (const lie of liesOf(PAIR)) {
+                const top = project(ahead, W, H, { ...lie, z: 2 * COURT.ball.radius }) as [number, number];
+                const was = project(camera, W, H, { ...lie, z: 0 }) as [number, number];
+                expect(was[1]).toBeLessThan(H);
+                expect(top[1]).toBeGreaterThan(H);
+            }
+            const way = { x: Math.sin(camera.bearing), y: Math.cos(camera.bearing) };
+            const far = (along: number, z: number, from: Camera): [number, number] =>
+                project(from, W, H, { x: camera.at.x + along * way.x, y: camera.at.y + along * way.y, z }) as [
+                    number,
+                    number,
+                ];
+            const tall = (from: Camera): number => far(20, 0, from)[1] - far(20, CROWN, from)[1];
+            expect(tall(ahead) / tall(camera)).toBeGreaterThan(1.5);
+            expect(tall(ahead) / tall(camera)).toBeLessThan(1.7);
+            expect(far(1e7, 0, ahead)[1]).toBeCloseTo(far(1e7, 0, camera)[1], 3);
+            expect(far(20, 0, ahead)[0]).toBeCloseTo(W / 2, 6);
         }
+    });
+
+    it("stands back to have the balls and the target in one line (the user, 2026-12-30)", () => {
+        for (const camera of [aimCamera(PAIR), arrowheadCamera(PAIR) as Camera]) {
+            const back = standingBack(camera);
+            for (const lie of liesOf(PAIR)) {
+                const [x, y] = seenAt(back, lie);
+                expect(Math.abs(x - W / 2)).toBeLessThan(0.05 * W);
+                expect(y).toBeGreaterThan(0.4 * H);
+                expect(y).toBeLessThan(0.6 * H);
+            }
+        }
+    });
+
+    it("looks straight down on a cannon's balls, whole and the right way up (the user, 2026-12-30)", () => {
+        const cannon: Laid = { ...PAIR, aim: { ...PAIR.aim, third: { apart: TOUCHING, turn: -1.5 } } };
+        for (const [laid, w, h] of [
+            [SINGLE, W, H],
+            [PAIR, W, H],
+            [cannon, W, H],
+            [cannon, 396, 683],
+        ] as const) {
+            const { bearing } = laid.place;
+            const flat = lookingDown(laid, bearing);
+            const camera = { ...flat, zoom: zoomFor(flat, w, h) };
+            const lies = liesOf(laid);
+            const seen = lies.map((lie) => ballSeen(camera, w, h, lie) as [number, number]);
+            const middle = seen[laid === SINGLE ? 0 : 1] as [number, number];
+            expect(middle[0]).toBeCloseTo(w / 2, 6);
+            expect(middle[1]).toBeCloseTo(h / 2, 6);
+            lies.forEach((lie, i) => {
+                const [x, y] = seen[i] as [number, number];
+                expect(Math.min(x, w - x)).toBeGreaterThan(0);
+                expect(Math.min(y, h - y)).toBeGreaterThan(100);
+                const back = ballAt(camera, w, h, x, y) as CourtPoint;
+                expect(back.x).toBeCloseTo(lie.x, 9);
+                expect(back.y).toBeCloseTo(lie.y, 9);
+                expect(heldIn(camera, w, h, laid, x + 5, y)).toBe(i);
+            });
+            const [, ahead] = ballSeen(camera, w, h, onCourt(laid.place, { along: 0.1, across: 0 })) as [
+                number,
+                number,
+            ];
+            expect(ahead).toBeLessThan((seen[0] as [number, number])[1]);
+        }
+    });
+
+    it("turns the aim from above as the finger goes round the striker's ball", () => {
+        const flat = lookingDown(PAIR, PAIR.place.bearing);
+        const camera = { ...flat, zoom: zoomFor(flat, W, H) };
+        const at = (turn: number, along: number): [number, number] =>
+            seenAt(camera, onCourt({ ...PAIR.place, bearing: PAIR.place.bearing + turn }, { along, across: 0 }));
+        const aimed = aimedRound(camera, W, H, PAIR, at(1, 0.15), at(1.1, 0.2));
+        expect(aimed.place.bearing - PAIR.place.bearing).toBeCloseTo(0.1, 9);
+        // On the ball itself there is no direction.
+        expect(aimedRound(camera, W, H, PAIR, at(1, 0.15), at(0, 0.01))).toBe(PAIR);
+    });
+
+    it("finds a ball on the lawn from where it is seen", () => {
+        for (const camera of [aimCamera(PAIR), lookingAhead(aimCamera(PAIR))]) {
+            for (const p of [PAIR.place, { x: 10, y: 15 }, { x: 9.3, y: 12.1 }]) {
+                const at = ballAt(camera, W, H, ...seenAt(camera, p)) as CourtPoint;
+                expect(at.x).toBeCloseTo(p.x, 9);
+                expect(at.y).toBeCloseTo(p.y, 9);
+            }
+        }
+        const camera = aimCamera(PAIR);
         expect(ballAt(camera, W, H, W / 2, 0)).toBeNull();
     });
 
@@ -135,13 +222,15 @@ describe("the views of the balls", () => {
     });
 
     it("keeps the lawn under the finger as the view turns", () => {
-        const camera = aimCamera(SINGLE);
         const p = onCourt(SINGLE.place, { along: 20, across: 0 });
-        const by = turnBy(30, H);
-        expect(by).toBeLessThan(0);
-        const [x] = seenAt(aimCamera(aimedAt(SINGLE, camera.bearing + by)), p);
-        expect(x - W / 2).toBeGreaterThan(27);
-        expect(x - W / 2).toBeLessThan(33);
+        for (const seen of [(camera: Camera) => camera, lookingAhead]) {
+            const { zoom } = seen(aimCamera(SINGLE));
+            const turned = swept(SINGLE, "aim", 30, H, true, zoom);
+            expect(turned.place.bearing).toBeLessThan(SINGLE.place.bearing);
+            const [x] = seenAt(seen(aimCamera(turned)), p);
+            expect(x - W / 2).toBeGreaterThan(27);
+            expect(x - W / 2).toBeLessThan(33);
+        }
     });
 
     it("sweeps the aim across either view of a pair, the balls lying still, and the aim's line following the finger", () => {

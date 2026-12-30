@@ -28,6 +28,7 @@ import {
     exchanged,
     fourthPlace,
     fourthTo,
+    fourthTurned,
     isCannon,
     nearGap,
     roomToTurn,
@@ -234,6 +235,38 @@ function wentRound(laid: Laid, angle: number): Laid {
         bearing: bearingOf(line + split),
     };
     return staysOn(next) ? { place: next, aim: moved === undefined ? aim : { ...aim, third: moved } } : laid;
+}
+
+/** Whether `held` of `laid`, a ball or the aim, turns: the aim does, and a ball that goes round one it touches. */
+export const turns = (laid: Laid, held: "aim" | number): boolean =>
+    held === "aim" || (held !== 1 && held < joinedIn(laid) && joinedIn(laid) > 1);
+
+/**
+ * `laid` with `held` turned by `angle` (rad, clockwise), as far as it may: the aim about the striker's ball, and a ball
+ * about the one it touches. However small the turn, no ball changes places with another or is drawn in against one.
+ */
+export function turnedBySome(laid: Laid, held: "aim" | number, angle: number): Laid {
+    const { place, aim } = laid;
+    if (!turns(laid, held)) {
+        return laid;
+    }
+    if (held === "aim") {
+        return aimedAt(laid, place.bearing + angle);
+    }
+    if (held === 0) {
+        return goneRound(laid, angle);
+    }
+    const { third } = aim;
+    if (third === undefined) {
+        return laid;
+    }
+    // A turn is left positive.
+    const next =
+        held === 2
+            ? thirdTurned(third, aim.split, third.turn - angle, RADIUS)
+            : fourthTurned(third, aim.split, (third.fourth?.turn ?? 0) - angle, RADIUS);
+    const moved = clearOfOthers(laid, { ...laid, aim: { ...aim, third: next } });
+    return liesWell(moved) || !liesWell(laid) ? moved : laid;
 }
 
 /** A croquet stroke's third ball moved to `point`, or as near it as it may lie. */

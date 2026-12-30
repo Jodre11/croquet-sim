@@ -21,6 +21,8 @@
         relaid,
         roomMade,
         targetAt,
+        turnedBySome,
+        turns,
         type CourtPoint,
         type Laid,
         type Place,
@@ -45,6 +47,7 @@
     import Badges from "./viewer/Badges.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import CourtMap from "./viewer/CourtMap.svelte";
+    import FineTurn from "./viewer/FineTurn.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
     import Readout from "./viewer/Readout.svelte";
@@ -61,7 +64,7 @@
     import { savedHolding, saveHolding } from "./viewer/grips";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import { aimCamera, arrowheadCamera } from "./viewer/scene";
+    import { aimCamera, arrowheadCamera, lookingAhead, lookingDown, standingBack, type Camera } from "./viewer/scene";
     import { STEPS } from "./viewer/say";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { StanceView } from "./viewer/stance";
@@ -190,8 +193,38 @@
     /** Whether the lawn is close up on the balls. */
     let close = $state(false);
     const mainView = $derived(enlarged === "arrowhead" && !pairShown ? "line" : enlarged);
+    /**
+     * How else than from close behind the balls the main view, along the lawn, may be had (the user, 2026-12-30): stood
+     * back, of the target a little larger, or straight down on the balls. Looking ahead lasts until the balls or the aim
+     * are moved in any way but by a small turn.
+     */
+    const LOOKS = {
+        back: { says: "Stand back", tells: "See the balls and the target in one line" },
+        ahead: { says: "Look ahead", tells: "See the target a little larger" },
+        down: { says: "Look down", tells: "See the balls from above, close up" },
+    } as const;
+    type Look = keyof typeof LOOKS;
+    let look = $state<Look | null>(null);
+    /** What is up the view from above: where the view was looking, kept, so that the balls lie still as the aim turns. */
+    let upward = $state(0);
+    const seenIn = (key: AimView, camera: Camera): Camera =>
+        key !== mainView || look === null
+            ? camera
+            : look === "down"
+              ? lookingDown(laid, upward)
+              : (look === "back" ? standingBack : lookingAhead)(camera);
+    function lookBy(next: Look | null): void {
+        look = next;
+        upward = (mainView === "arrowhead" ? notch : null)?.bearing ?? place.bearing;
+    }
+    function enlarge(next: AimView): void {
+        enlarged = next;
+        lookBy(look);
+    }
     /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
     const swappable = $derived(pairShown && mainView !== "lawn");
+    /** Whether the player is stood back, only to look: no ball is moved then, nor the aim (the user, 2026-12-30). */
+    const still = $derived(stage === "aim" && look === "back" && mainView !== "lawn");
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -275,6 +308,7 @@
      * wait.
      */
     function layOut(next: Shot): void {
+        look = null;
         shot = shotOf(next.plays ?? next.id);
         position = next.id;
         const start = ownShot(next.type, next.start(lawn));
@@ -325,14 +359,21 @@
         return target === null ? rest : { ...rest, goal: target.goal };
     }
 
+    function endLookingAhead(fine = false): void {
+        if (look === "ahead" && !fine) {
+            look = null;
+        }
+    }
+
     /**
      * The balls laid, and aimed, as the player has just moved them, with whatever hoop or peg is then ahead. Balls joined
-     * or parted take their usual shot, or the one from before the drag where it is back to those.
+     * or parted take their usual shot, or the one from before the drag where it is back to those. `fine`: by a small turn.
      */
-    function lay(next: Laid): void {
-        if (next === laid) {
+    function lay(next: Laid, fine = false): void {
+        if (next === laid || still) {
             return;
         }
+        endLookingAhead(fine);
         place = next.place;
         placed = true;
         others = roomMade(next).others ?? [];
@@ -355,6 +396,7 @@
      * shot is not played with takes their usual shot.
      */
     function aimAt(aim: Aim): void {
+        endLookingAhead();
         if (aim.goal !== own.aim.goal) {
             place = aim.goal === undefined ? START : placeFor(aim.goal, place);
             placed = placed && aim.goal !== undefined;
@@ -493,11 +535,12 @@
                     {lawn}
                     {holding}
                     {laid}
+                    {still}
                     onposition={layOut}
                     onshot={pickShot}
                     onaim={aimAt}
                     onstand={standAt}
-                    onlay={lay}
+                    onlay={(next) => lay(next)}
                     onstep={moveStep}
                     onswing={(setting, value) => {
                         stroke = { ...stroke, swing: { ...stroke.swing, [setting]: value } };
@@ -545,7 +588,7 @@
                                 data-testid="swap-aim"
                                 aria-label="Swap the aim line and the arrowhead"
                                 title="Swap the aim line and the arrowhead"
-                                onclick={() => (enlarged = mainView === "line" ? "arrowhead" : "line")}
+                                onclick={() => enlarge(mainView === "line" ? "arrowhead" : "line")}
                             >
                                 <svg viewBox="0 0 24 24" aria-hidden="true">
                                     <path d="M3 12H21M8 7L3 12L8 17M16 7L21 12L16 17" />
@@ -563,7 +606,7 @@
                                 framed={null}
                                 t={0}
                                 large={false}
-                                onlay={lay}
+                                onlay={(next) => lay(next)}
                                 onenlarge={() => undefined}
                             />
                             <figcaption>Lawn</figcaption>
@@ -586,7 +629,7 @@
                             {framed}
                             {t}
                             large={large === "court"}
-                            onlay={lay}
+                            onlay={(next) => lay(next)}
                             onenlarge={() => (large = "court")}
                         />
                         {#if large === "stroke"}
@@ -680,12 +723,29 @@
 {/snippet}
 
 {#snippet aimLine()}
-    <SceneView name={AIM_VIEWS.line} {laid} camera={aimCamera(laid)} down {chosen} onchoose={choose} onlay={lay} />
+    <SceneView
+        name={AIM_VIEWS.line}
+        {laid}
+        camera={seenIn("line", aimCamera(laid))}
+        down
+        {still}
+        {chosen}
+        onchoose={choose}
+        onlay={(next) => lay(next)}
+    />
 {/snippet}
 
 {#snippet arrowhead()}
     {#if notch !== null}
-        <SceneView name={AIM_VIEWS.arrowhead} {laid} camera={notch} {chosen} onchoose={choose} onlay={lay} />
+        <SceneView
+            name={AIM_VIEWS.arrowhead}
+            {laid}
+            camera={seenIn("arrowhead", notch)}
+            {still}
+            {chosen}
+            onchoose={choose}
+            onlay={(next) => lay(next)}
+        />
     {/if}
 {/snippet}
 
@@ -696,9 +756,10 @@
         t={0}
         large
         {close}
+        {still}
         {chosen}
         onchoose={choose}
-        onlay={lay}
+        onlay={(next) => lay(next)}
         onenlarge={() => undefined}
     />
 {/snippet}
@@ -713,6 +774,10 @@
         title={label}
         onclick={() => (moving = ball)}
     ></button>
+{/snippet}
+
+{#snippet lookingOnly()}
+    <p class="chooser" data-testid="looking">Press “Stand back” again to aim</p>
 {/snippet}
 
 {#snippet chooser()}
@@ -745,7 +810,30 @@
         {@render body()}
         <div class="tools">
             {#if key === mainView}
-                {@render chooser()}
+                {#if still}
+                    {@render lookingOnly()}
+                {:else}
+                    {@render chooser()}
+                {/if}
+                <FineTurn
+                    what={chosen === "aim" ? "the aim" : `${named[chosen]}`}
+                    disabled={still || !turns(laid, chosen)}
+                    onturn={(by) => lay(turnedBySome(laid, chosen, by), true)}
+                >
+                    {#if key !== "lawn"}
+                        {#each Object.entries(LOOKS) as [way, { says, tells }] (way)}
+                            <button
+                                type="button"
+                                aria-pressed={look === way}
+                                data-testid="look-{way}"
+                                title={look === way ? "See the balls from close behind again" : tells}
+                                onclick={() => lookBy(look === way ? null : (way as Look))}
+                            >
+                                {says}
+                            </button>
+                        {/each}
+                    {/if}
+                </FineTurn>
             {/if}
             {#if key === "lawn"}
                 <button type="button" onclick={() => (close = !close)}>
@@ -753,11 +841,11 @@
                 </button>
             {/if}
             {#if key !== mainView && (key === "lawn" || !swappable)}
-                <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => (enlarged = key)}>
+                <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => enlarge(key)}>
                     Enlarge
                 </button>
             {/if}
         </div>
-        <figcaption>{AIM_VIEWS[key]}</figcaption>
+        <figcaption>{key === mainView && look === "down" ? "From above" : AIM_VIEWS[key]}</figcaption>
     </figure>
 {/snippet}

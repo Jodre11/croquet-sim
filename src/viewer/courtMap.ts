@@ -57,14 +57,20 @@ const ROOM = 0.12;
 const CLOSE = 0.2;
 
 /**
- * Close up on a canvas of `width` by `height`: the croqueted ball in the middle, for it lies still as the others are
- * moved, or a single ball, with every ball near it in view.
+ * What a close-up of `laid`'s balls shows: the croqueted ball in the middle, for it lies still as the others are moved,
+ * or a single ball, and the lawn so far (m) about it, with every ball near it.
  */
-export function fitBalls(width: number, height: number, laid: Laid): Fit {
+export function clusterOf(laid: Laid): { readonly middle: CourtPoint; readonly room: number } {
     const lies = liesOf(laid);
     const middle = (laid.aim.type === "single-ball" ? lies[0] : lies[1]) as CourtPoint;
     const near = lies.map((p) => Math.hypot(p.x - middle.x, p.y - middle.y)).filter((off) => off <= CLUSTER);
-    const scale = Math.min(width, height) / 2 / Math.max(CLOSE, Math.max(...near) + ROOM);
+    return { middle, room: Math.max(CLOSE, Math.max(...near) + ROOM) };
+}
+
+/** Close up on a canvas of `width` by `height`. */
+export function fitBalls(width: number, height: number, laid: Laid): Fit {
+    const { middle, room } = clusterOf(laid);
+    const scale = Math.min(width, height) / 2 / room;
     return { scale, left: width / 2 - middle.x * scale, base: height / 2 + middle.y * scale };
 }
 
