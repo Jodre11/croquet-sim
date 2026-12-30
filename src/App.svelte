@@ -223,6 +223,8 @@
     }
     /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
     const swappable = $derived(pairShown && mainView !== "lawn");
+    /** Whether the player is stood back, only to look: no ball is moved then, nor the aim (the user, 2026-12-30). */
+    const still = $derived(stage === "aim" && look === "back" && mainView !== "lawn");
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -368,7 +370,7 @@
      * or parted take their usual shot, or the one from before the drag where it is back to those. `fine`: by a small turn.
      */
     function lay(next: Laid, fine = false): void {
-        if (next === laid) {
+        if (next === laid || still) {
             return;
         }
         endLookingAhead(fine);
@@ -533,6 +535,7 @@
                     {lawn}
                     {holding}
                     {laid}
+                    {still}
                     onposition={layOut}
                     onshot={pickShot}
                     onaim={aimAt}
@@ -725,6 +728,7 @@
         {laid}
         camera={seenIn("line", aimCamera(laid))}
         down
+        {still}
         {chosen}
         onchoose={choose}
         onlay={(next) => lay(next)}
@@ -737,6 +741,7 @@
             name={AIM_VIEWS.arrowhead}
             {laid}
             camera={seenIn("arrowhead", notch)}
+            {still}
             {chosen}
             onchoose={choose}
             onlay={(next) => lay(next)}
@@ -751,6 +756,7 @@
         t={0}
         large
         {close}
+        {still}
         {chosen}
         onchoose={choose}
         onlay={(next) => lay(next)}
@@ -768,6 +774,10 @@
         title={label}
         onclick={() => (moving = ball)}
     ></button>
+{/snippet}
+
+{#snippet lookingOnly()}
+    <p class="chooser" data-testid="looking">Press “Stand back” again to aim</p>
 {/snippet}
 
 {#snippet chooser()}
@@ -800,10 +810,14 @@
         {@render body()}
         <div class="tools">
             {#if key === mainView}
-                {@render chooser()}
+                {#if still}
+                    {@render lookingOnly()}
+                {:else}
+                    {@render chooser()}
+                {/if}
                 <FineTurn
                     what={chosen === "aim" ? "the aim" : `${named[chosen]}`}
-                    disabled={!turns(laid, chosen)}
+                    disabled={still || !turns(laid, chosen)}
                     onturn={(by) => lay(turnedBySome(laid, chosen, by), true)}
                 >
                     {#if key !== "lawn"}

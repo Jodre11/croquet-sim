@@ -19,13 +19,15 @@
         large: boolean;
         /** Whether it is close up on the balls, and not the whole lawn. */
         close?: boolean;
+        /** Whether it is only to be looked at: a drag moves nothing. */
+        still?: boolean;
         /** What a drag moves, where there is a choice: else the aim, or the ball pressed. */
         chosen?: Held;
         onchoose?: (chosen: Held) => void;
         onlay: (laid: Laid) => void;
         onenlarge: () => void;
     }
-    let { laid, framed, t, large, close = false, chosen, onchoose, onlay, onenlarge }: Props = $props();
+    let { laid, framed, t, large, close = false, still = false, chosen, onchoose, onlay, onenlarge }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
@@ -59,11 +61,17 @@
         }
         void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
-        drawCourt(ctx, width, height, { laid, framed, t, large, chosen, fit }, coloursOf(canvas));
+        drawCourt(
+            ctx,
+            width,
+            height,
+            { laid, framed, t, large, chosen: still ? undefined : chosen, fit },
+            coloursOf(canvas),
+        );
     });
 
     function press(e: PointerEvent): void {
-        if (!large || (held !== null && e.pointerId !== pointer)) {
+        if (!large || still || (held !== null && e.pointerId !== pointer)) {
             return;
         }
         pointer = e.pointerId;
@@ -105,7 +113,7 @@
 </script>
 
 <canvas
-    class={["court", large ? "large" : "corner"]}
+    class={["court", large ? "large" : "corner", { still }]}
     bind:this={canvas}
     data-testid="court"
     aria-label="The court from above"

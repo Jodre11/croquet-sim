@@ -109,7 +109,10 @@ stay as they are.
   More would be a lie. The horizon stays where it is. A small turn keeps it; the balls or the aim moved in any other way
   take it off, a ball that is dragged once it is let go, to stay under the finger.
 - "Stand back": as if standing up and going back 4 paces, 4 m behind the balls, but only a little higher, 1.1 m up (the
-  user), to see them and the target in one line. In a game to come this is to be how a player sees the line better, the guides then not being drawn whole.
+  user), to see them and the target in one line. In a game to come this is to be how a player sees the line better, the
+  guides then not being drawn whole. It is only to look: stood back, the player can neither turn the aim nor move a ball
+  (the user), in that view, those beside it or the panels. In place of the balls' buttons it says how to go on: "Press
+  “Stand back” again to aim". Another layout ends it, and with the lawn made large they can be moved there (assumed).
 - "Look down": straight down on the balls, close up, as for setting a cannon. The croqueted ball, or a single ball, is in
   the middle, and all within 1 m of it are in view. What was ahead is up the view, and stays so: the balls lie still as
   the aim turns or one of them is moved. The aim turns as the finger goes round the striker's ball.

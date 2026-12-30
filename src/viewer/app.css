@@ -387,6 +387,11 @@ canvas.stance.held {
     cursor: grabbing;
 }
 
+canvas.scene.still,
+canvas.court.still {
+    cursor: default;
+}
+
 .views figcaption,
 .views .tools {
     position: absolute;
@@ -466,6 +471,13 @@ canvas.stance.held {
 
 .views .chooser span {
     margin-right: 4px;
+}
+
+/* In the buttons' place while the player only looks. */
+.views p.chooser {
+    min-height: 40px;
+    margin: 0;
+    padding: 2px 16px;
 }
 
 .views .chooser button[aria-pressed="true"] {

@@ -31,12 +31,14 @@
         camera: Camera;
         /** Whether the view is down the aim. */
         down?: boolean;
+        /** Whether it is only to be looked at: a drag moves nothing. */
+        still?: boolean;
         /** What a drag moves. */
         chosen: Held;
         onchoose: (chosen: Held) => void;
         onlay: (laid: Laid) => void;
     }
-    let { name, laid, camera, down = false, chosen, onchoose, onlay }: Props = $props();
+    let { name, laid, camera, down = false, still = false, chosen, onchoose, onlay }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
@@ -117,11 +119,11 @@
         }
         void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
-        drawScene(ctx, width, height, view, laid, coloursOf(canvas), chosen);
+        drawScene(ctx, width, height, view, laid, coloursOf(canvas), still ? null : chosen);
     });
 
     function press(e: PointerEvent): void {
-        if (held !== null && e.pointerId !== pointer) {
+        if (still || (held !== null && e.pointerId !== pointer)) {
             return;
         }
         pointer = e.pointerId;
@@ -178,7 +180,7 @@
 
 <canvas
     bind:this={canvas}
-    class={["scene", { held: held !== null }]}
+    class={["scene", { held: held !== null, still }]}
     aria-label={name}
     onpointerdown={press}
     onpointermove={drag}

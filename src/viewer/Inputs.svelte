@@ -70,6 +70,8 @@
         /** How the player holds the mallet, whatever the shot. */
         holding: Holding;
         laid: Laid;
+        /** Whether the balls and the aim are only to be looked at. */
+        still: boolean;
         onposition: (position: Shot) => void;
         onshot: (shot: Shot) => void;
         onaim: (aim: Aim) => void;
@@ -93,6 +95,7 @@
         lawn,
         holding,
         laid,
+        still,
         onposition,
         onshot,
         onaim,
@@ -239,7 +242,13 @@
             </button>
         </h2>
         {#if stage === key}
-            {@render body()}
+            {#if still && key === "aim"}
+                <p class="note">
+                    You are standing back, to look. Press “Stand back” again to turn the aim or move the balls.
+                </p>
+            {:else}
+                {@render body()}
+            {/if}
             {#if next !== null}
                 <button type="button" class="run" onclick={() => go(next)}>Next: {STAGES[next].name}</button>
             {:else}
@@ -277,6 +286,7 @@
         <span>Balls</span>
         <select
             value={balls}
+            disabled={still}
             data-testid="balls"
             onchange={(e) => onaim(withBalls(own.aim, e.currentTarget.value as Balls))}
         >
@@ -289,6 +299,7 @@
         <span>Ahead</span>
         <select
             value={own.aim.goal?.kind ?? "none"}
+            disabled={still}
             data-testid="goal"
             onchange={(e) => {
                 const { goal: _, ...rest } = own.aim;
