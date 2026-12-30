@@ -57,6 +57,10 @@
     function keyDown(e: KeyboardEvent): void {
         const pressed = WAYS.find(({ key }) => key === e.key);
         const modified = e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
+        if (modified && typeof holder === "string") {
+            // A Mac does not tell of a key let go while Cmd is down.
+            stop();
+        }
         // A slider or a list has its own use for the arrows.
         const taken = e.target instanceof Element && e.target.closest("input, select, textarea") !== null;
         if (pressed === undefined || disabled || modified || taken) {

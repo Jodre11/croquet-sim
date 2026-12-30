@@ -393,7 +393,6 @@ canvas.stance.held {
     top: 8px;
 }
 
-.views figcaption,
 .views .tools button {
     padding: 2px 12px;
     border-radius: 999px;
@@ -407,8 +406,12 @@ canvas.stance.held {
     min-height: 44px;
 }
 
+/* Plain words, level with the buttons, so as not to look like one of them (the user, 2026-12-30). */
 .views figcaption {
-    left: 8px;
+    left: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 44px;
     pointer-events: none;
 }
 
@@ -619,7 +622,7 @@ canvas.stance.held {
 
 @container (width < 540px) {
     .views .main:has(canvas.scene) figcaption {
-        bottom: 60px;
+        bottom: 52px;
     }
 
     .views .main .tools > button,
