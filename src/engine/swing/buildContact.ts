@@ -565,8 +565,8 @@ function validate(setup: ShotSetup, ballRadius: number): void {
     nonNegative(body.armMass, "profile.body.armMass");
     nonNegative(body.reachSlack, "profile.body.reachSlack");
     finiteNumber(body.backswingLimit, "profile.body.backswingLimit");
-    if (!(body.backswingLimit > 0 && body.backswingLimit <= Math.PI / 2)) {
-        fail(`profile.body.backswingLimit must lie in (0, π/2] (got ${body.backswingLimit})`);
+    if (!(body.backswingLimit > 0 && body.backswingLimit <= (2 * Math.PI) / 3)) {
+        fail(`profile.body.backswingLimit must lie in (0, 2π/3] (got ${body.backswingLimit})`);
     }
     finiteNumber(body.headRiseLimit, "profile.body.headRiseLimit");
     positive(body.headRiseLimit, "profile.body.headRiseLimit");
@@ -903,7 +903,7 @@ export interface StrokePlan {
  * - window, handWindow or dropTime ≤ 0; speedGain < 0; the preset's or the shot's gripTension or bottomGrip outside
  *   (0, 1]; handDrop < 0; the
  *   preset's or the shot's handReach < 0; the preset's or the shot's guideEffort outside [0, 1];
- *   armMass < 0; reachSlack < 0; a backswingLimit non-finite or outside (0, π/2]; the body's effort torque τ_0 < 0
+ *   armMass < 0; reachSlack < 0; a backswingLimit non-finite or outside (0, 2π/3]; the body's effort torque τ_0 < 0
  *   or its speed ω_max ≤ 0 (P2b.2b.2c.1 design §4.4); the body's hands' peak acceleration not positive; the preset's
  *   or the shot's pendulumAt or pendulumEffort outside [0, 1]; handArcLow outside [0, 1]; a jab negative or
  *   non-finite (P2b.2b.2b.3 design §6.1); handArcRadius not above the push length; a flex value not positive, or a
