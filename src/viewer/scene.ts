@@ -19,6 +19,7 @@ import {
 import { FAINT, SOFT, type Arc } from "./arcs";
 import { FIRST_HOOP, GRASP, ROVER, SLACK, clusterOf, guideColour, toBoundary, type Held } from "./courtMap";
 import { CARROT, pegParts, type Colours } from "./draw";
+import { CLOTH, POST, WHITE_PEG, type Marker } from "./markers";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
@@ -300,7 +301,24 @@ const NAMED = 400;
 /** The grass a view shows beyond the boundary (m): as far as the horizon, to the eye. */
 const BEYOND = 200;
 
-/** `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn, and `arcs`. */
+/** How near (m) the line from the eye to the balls a flag or a peg is taken up from: the room a swing and the feet need. */
+const LANE = 0.4;
+
+/**
+ * Whether what stands at `p` is between `camera`'s eye and the balls it looks at. Down the aim that is where the mallet
+ * swings and the player stands, and either may take it up for the stroke (AC Law 6.1, GC Rule 4.2.1(b)).
+ */
+export function inTheWay({ at, bearing, back }: Camera, p: CourtPoint): boolean {
+    const way = wayOf(bearing);
+    const [dx, dy] = [p.x - at.x, p.y - at.y];
+    const behind = -(dx * way.x + dy * way.y);
+    return behind > 0 && behind <= back && Math.abs(dx * way.y - dy * way.x) < LANE;
+}
+
+/**
+ * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn, `arcs`, and the
+ * `markers` round its edge.
+ */
 export function drawScene(
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -311,6 +329,7 @@ export function drawScene(
     chosen: Held | null = null,
     guides = true,
     arcs: readonly Arc[] = [],
+    markers: readonly Marker[] = [],
 ): void {
     // At a ball at the feet, which has no guides, what stands behind it is still further off.
     const above = guides && pitchOf(camera) > STEEP;
@@ -461,9 +480,37 @@ export function drawScene(
             }
         },
     };
+    const edging = markers
+        .filter(({ at }) => !inTheWay(camera, at))
+        .map(({ at, out, flag }) => ({
+            at,
+            draw: () => {
+                const { height: top, radius } = flag === undefined ? WHITE_PEG : POST;
+                ctx.strokeStyle = c.white;
+                ctx.lineWidth = wideAt({ ...at, z: top }, 2 * radius, 1.5);
+                line({ ...at, z: 0 }, { ...at, z: top });
+                if (flag === undefined) {
+                    return;
+                }
+                // Square to the way off the court, it faces the lawn and hangs over none of it.
+                const end = { x: at.x + CLOTH.width * out.y, y: at.y - CLOTH.width * out.x };
+                ctx.fillStyle = c.bands[flag] ?? c.ink;
+                const low = top - CLOTH.height;
+                trace(
+                    [
+                        { ...at, z: low },
+                        { ...end, z: low },
+                        { ...end, z: top },
+                        { ...at, z: top },
+                    ],
+                    false,
+                );
+                ctx.fill();
+            },
+        }));
     const colours = [c.striker, c.croqueted, c.third, c.fourth];
     const balls = liesOf(laid).map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
     // The furthest first: from above, the balls, under the hoops' crowns.
     const far = ({ at }: { readonly at: CourtPoint }): number => (above ? 0 : seen(camera, { ...at, z: 0 }).z);
-    [...balls, ...hoops, pegged].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
+    [...edging, ...balls, ...hoops, pegged].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
 }

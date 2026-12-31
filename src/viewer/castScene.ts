@@ -9,6 +9,7 @@ import { AC_FIRST, COURT, MATCH_START, type Laid } from "../lab/index";
 import { LEVER, TWO, type Pass, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
+import type { Marker } from "./markers";
 import { drawScene, project, type Camera } from "./scene";
 
 const { headLength, head } = defaultProfile.mallet;
@@ -121,17 +122,19 @@ export interface CastView {
     readonly ahead: number;
     /** How far the ball goes at each strength. */
     readonly arcs: readonly Arc[];
+    /** The flags and pegs round the lawn. */
+    readonly markers: readonly Marker[];
 }
 
 export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { turn, lowered, high, passes, marks, ahead, arcs }: CastView,
+    { turn, lowered, high, passes, marks, ahead, arcs, markers }: CastView,
     c: Colours,
 ): void {
     const camera = castCamera(lowered, ahead);
-    drawScene(ctx, width, height, camera, LAWN, c, null, false, arcs);
+    drawScene(ctx, width, height, camera, LAWN, c, null, false, arcs, markers);
     const { x: east, y: north } = AC_FIRST;
     const [sin, cos] = [Math.sin(AC_FIRST.bearing), Math.cos(AC_FIRST.bearing)];
     const at = ([along, across, up]: Point): [number, number] | null =>

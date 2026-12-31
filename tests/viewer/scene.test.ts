@@ -12,6 +12,7 @@ import {
     type Laid,
 } from "../../src/lab/index";
 import { PEG_HEIGHT, type Colours } from "../../src/viewer/draw";
+import { markersFor } from "../../src/viewer/markers";
 import {
     aimCamera,
     aimedRound,
@@ -318,6 +319,9 @@ describe("the views of the balls", () => {
                         laid,
                         { bands: [""], secondBands: [""] } as unknown as Colours,
                         chosen,
+                        true,
+                        [],
+                        markersFor("both"),
                     );
                     // Looking out of a corner there is little but the balls.
                     expect(points.length).toBeGreaterThan(20);

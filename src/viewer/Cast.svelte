@@ -23,6 +23,7 @@
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
     import type { TopHand } from "./grips";
+    import type { Marker } from "./markers";
     import Slider from "./Slider.svelte";
 
     interface Props {
@@ -30,8 +31,10 @@
         topHand: TopHand;
         /** The lawn's speed (s). */
         lawn: number;
+        /** The flags and pegs round the lawn. */
+        markers: readonly Marker[];
     }
-    let { topHand, lawn }: Props = $props();
+    let { topHand, lawn, markers }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
@@ -156,7 +159,16 @@
                 return down === null ? [] : [{ ...mark, down: down - top }];
             });
             const eased = ahead * ahead * (3 - 2 * ahead);
-            const view = { turn, passes, marks, arcs, ahead: eased, lowered: cast.lowered(), high: cast.high() };
+            const view = {
+                turn,
+                passes,
+                marks,
+                arcs,
+                markers,
+                ahead: eased,
+                lowered: cast.lowered(),
+                high: cast.high(),
+            };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -192,6 +204,7 @@
             large={false}
             still
             {arcs}
+            {markers}
             guides={false}
             onlay={() => undefined}
             onenlarge={() => undefined}
