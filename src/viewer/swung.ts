@@ -22,7 +22,7 @@ const FLAT_UP = (head.kind === "box" ? head.halfHeight : head.radius) - EDGE - I
 
 /** The least strength played: less would not move the ball to be seen. */
 const LEAST = 0.03;
-/** From how much of a stop a drive is played as a stop shot. */
+/** From how much of a stop a croquet stroke is played as a stop shot. */
 const STOPS = 0.5;
 
 /** How far (rad) from square the mallet's rounded edge meets a ball whose middle is `beyond` (m) past the flat. */
@@ -70,8 +70,9 @@ export function swungBy(
     const aim = aimedFrom(turned.aim, turned.place);
     const stop = stoppedBy(hit, style);
     const { play, met } = ((): { play: Played; met: number } => {
-        if (aim.type === "drive" && stop >= STOPS) {
-            const stopping = ownShot("stop-ac", startOn(shotOf("stop-ac"), aim, lawn));
+        const stopping = ownShot("stop-ac", startOn(shotOf("stop-ac"), aim, lawn));
+        // One set up as a stop, or more of one, is left as it is.
+        if (aim.type !== "single-ball" && stop >= STOPS && stroke.swing.drive > stopping.swing.drive) {
             return { play: playOf(stopping, stopping), met: stopping.setUp.up - hit.high };
         }
         const next = changeAim(own, stroke, aim);

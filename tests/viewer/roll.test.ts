@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playFrames, type FramedPlay } from "../../src/lab/frames";
 import { COURT, aimedFrom, onCourt, type CourtPoint, type Laid } from "../../src/lab/index";
-import { ownShot, stanceOf } from "../../src/lab/setUp";
+import { ownShot, stanceOf, type OwnShot } from "../../src/lab/setUp";
 import { Cast, glowOf, outcomeOf, sayHit, strengthOf, styleOf, type Hit, type Style } from "../../src/viewer/cast";
 import { castCamera } from "../../src/viewer/castScene";
 import { inWay } from "../../src/viewer/inWay";
@@ -60,8 +60,34 @@ describe("how a roll is swung", () => {
             cast.style = style;
             expect(cast.lowered()).toBe(1);
         }
-        const drive = ownShot("drive", shotOf("drive").start(10));
-        expect(styleOf(drive, drive, 1).planted).toBe(false);
+    });
+
+    it("is cast or not by the mallet's lean, whatever the shot is called", () => {
+        const leant = (own: OwnShot, degrees: number): Style =>
+            styleOf(own, { ...own, setUp: { ...own.setUp, lean: (degrees * Math.PI) / 180 } }, 1);
+        const start = (id: string) => ownShot(shotOf(id).type, shotOf(id).start(10));
+        for (const own of [HALF, start("drive"), start("single-ball"), start("stop-ac")]) {
+            for (const degrees of [-6, 0, 9]) {
+                expect(leant(own, degrees)).toMatchObject({ planted: false, pushed: false, beside: 0 });
+            }
+            for (const degrees of [11, 24]) {
+                expect(leant(own, degrees)).toMatchObject({ planted: true, pushed: false, beside: 0 });
+            }
+        }
+        // The hands push these all the way through, and a player facing away does not cast.
+        expect(leant(FULL, 6)).toMatchObject({ planted: true, pushed: true, beside: 1 });
+        expect(leant(start("hammer"), 0).planted).toBe(true);
+    });
+
+    it("is stopped as a drive is once it is flat enough to cast", () => {
+        const flat = { ...HALF, setUp: { ...HALF.setUp, lean: 0 } };
+        const hit: Hit = {
+            ...{ at: 0, speed: 3, line: 0, across: 0, high: 0, down: true, free: false, reach: 1 },
+            ...{ stop: 1, tapped: 0, follow: 0, push: null },
+        };
+        const { play } = swungBy(HALF, flat, laidWith(HALF), hit, 10);
+        expect(play.type).toBe("stop-ac");
+        expect(swungBy(HALF, HALF, laidWith(HALF), hit, 10).play.type).toBe("half-roll");
     });
 
     it("is a drive's swing in a half roll, let go or pushed through, and never from the side", () => {

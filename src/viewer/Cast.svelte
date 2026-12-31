@@ -153,10 +153,9 @@
     const holdAt = $derived.by(() => {
         const { one, two, hardest } = style.travel;
         const room = scaleOf(1) * (one + two + hardest);
-        return style.away ? room : 1 - room;
+        // On the aim as a drive's is, and in a half roll, whose balls are seen from the start, clear above them.
+        return style.away ? room : style.planted && !style.pushed ? 0.12 : 1 - room;
     });
-    /** How far across it is (%): in a half roll clear of the balls, which are as high up. */
-    const holdAcross = $derived(style.planted && !style.away && !style.pushed ? 30 : 50 + 6 * style.beside);
     let inviting = $state(true);
 
     /** The edge of the view, while a hand has the mallet back. */
@@ -335,7 +334,7 @@
             <div
                 class={["hold", { inviting, away: style.away }]}
                 style:top="{100 * (style.beside === 0 ? holdAt : 0.72)}%"
-                style:left="{holdAcross}%"
+                style:left="{50 + 6 * style.beside}%"
             >
                 <span class="ring"></span>
                 <span>

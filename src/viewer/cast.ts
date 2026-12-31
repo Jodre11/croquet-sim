@@ -7,7 +7,7 @@ import { faceHalfHeight } from "../engine/impact/shape";
 import { headShapeOf, plannedSpeed } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { COURT, mapSetup, openWorld, textBook } from "../lab/index";
-import { AWAY_BODY, HARDEST, ROLL_TYPES } from "../lab/play";
+import { AWAY_BODY, HARDEST } from "../lab/play";
 import { playOf, type OwnShot, type Stroke } from "../lab/setUp";
 
 const { mallet, body, stance } = defaultProfile;
@@ -62,7 +62,7 @@ export function travelIn(room: number, { travel, pushed }: Style = DRIVE): Trave
  */
 export interface Style {
     readonly away: boolean;
-    /** Whether the mallet is on the lawn from the start: a hammer and the rolls are not cast (the user, 2026-12-31). */
+    /** Whether the mallet is on the lawn from the start: a leant one is not cast, nor is a hammer (the user, 2026-12-31). */
     readonly planted: boolean;
     /** Whether the hands push it all the way, as in a full or a pass roll: how hard is their pace at the ball. */
     readonly pushed: boolean;
@@ -102,7 +102,7 @@ function speedsTo(most: number, speedOf: (strength: number) => number): Style["s
         }));
 }
 
-/** A drive, a stop shot or a single ball, struck facing the aim: the mallet as it hangs. */
+/** Any stroke struck facing the aim with the mallet all but upright: as it hangs. */
 export const DRIVE: Style = {
     away: false,
     planted: false,
@@ -136,14 +136,15 @@ const CARRYING: Travel = { one: CARRIED_BACK, two: 0, hardest: 0 };
 /** The hardest a roll is pushed: looking along the aim, for accuracy, and from beside it, for power. */
 const [HARDEST_FACING, HARDEST_BESIDE] = [1.5, 2];
 
-const isRoll = (type: string): boolean => (ROLL_TYPES as readonly string[]).includes(type);
+/** The furthest (rad) a mallet leans and may still be cast, forward or back: an assumption. */
+export const CASTS = (10 * Math.PI) / 180;
 
 /** Whether `stroke` of `own` is a roll pushed all the way, which may be played from beside the balls. */
 export const isPushed = ({ aim }: OwnShot, { swing }: Stroke): boolean =>
     aim.type !== "single-ball" && swing.carry >= CARRIED;
 
-/** How a roll is swung: a half roll as a drive is, but planted, and the others pushed. */
-function rollStyle(own: OwnShot, stroke: Stroke, beside: Style["beside"]): Style {
+/** How a stroke with the mallet leant is swung: as a drive is, but planted, or pushed where the hands carry it. */
+function leantStyle(own: OwnShot, stroke: Stroke, beside: Style["beside"]): Style {
     const { lean } = stroke.setUp;
     const { type, plan, extras } = playOf(own, stroke);
     const speedOf = (strength: number): number =>
@@ -160,10 +161,14 @@ function rollStyle(own: OwnShot, stroke: Stroke, beside: Style["beside"]): Style
     return { ...all, pushed: false, beside: 0, knee, two, highest: two, second: 2, travel: HAMMERING, speeds };
 }
 
-/** How `stroke` of `own` is swung, by a player `beside` the balls if it may be. */
+/**
+ * How `stroke` of `own` is swung, by a player `beside` the balls if it may be. It goes by the set-up and not the shot's
+ * name, which is only where the set-up started from (the user, 2026-12-31).
+ */
 export function styleOf(own: OwnShot, stroke: Stroke, beside: Style["beside"] = 0): Style {
     if (own.aim.away !== true) {
-        return isRoll(own.aim.type) || isPushed(own, stroke) ? rollStyle(own, stroke, beside) : DRIVE;
+        const cast = Math.abs(stroke.setUp.lean) <= CASTS && !isPushed(own, stroke);
+        return cast ? DRIVE : leantStyle(own, stroke, beside);
     }
     const { lean } = stroke.setUp;
     const { type, plan, extras } = playOf(own, stroke);
