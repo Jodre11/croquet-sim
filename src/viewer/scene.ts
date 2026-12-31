@@ -23,7 +23,7 @@ import { CARROT, pegParts, type Colours } from "./draw";
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
 
-interface Point extends CourtPoint {
+export interface Point extends CourtPoint {
     readonly z: number;
 }
 
@@ -43,7 +43,7 @@ export interface Camera {
 
 /** How far a view along the lawn looks down (rad), its focal length and how far down it the horizon is, in canvas heights. */
 const PITCH = (15 * Math.PI) / 180;
-const FOCAL = 1.1;
+export const FOCAL = 1.1;
 const HORIZON = 0.5 - FOCAL * Math.tan(PITCH);
 
 /**
@@ -300,7 +300,11 @@ const NAMED = 400;
 /** The grass a view shows beyond the boundary (m): as far as the horizon, to the eye. */
 const BEYOND = 200;
 
-/** `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn, and `arcs`. */
+/**
+ * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn, and `arcs`. The
+ * balls are where they are laid, or, once they are played, `now`, z being how high their middles are. `under` draws what
+ * is to be beneath them.
+ */
 export function drawScene(
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -311,6 +315,8 @@ export function drawScene(
     chosen: Held | null = null,
     guides = true,
     arcs: readonly Arc[] = [],
+    now: readonly Point[] = liesOf(laid).map((lie) => ({ ...lie, z: RADIUS })),
+    under: () => void = () => undefined,
 ): void {
     // At a ball at the feet, which has no guides, what stands behind it is still further off.
     const above = guides && pitchOf(camera) > STEEP;
@@ -397,13 +403,13 @@ export function drawScene(
         }
     });
 
-    const ball = (lie: CourtPoint, colour: string, marked: boolean): void => {
-        const at = ballSeen(camera, width, height, lie);
+    const ball = (lie: Point, colour: string, marked: boolean): void => {
+        const at = project(camera, width, height, lie);
         const under = project(camera, width, height, { ...lie, z: 0 });
         if (at === null || under === null) {
             return;
         }
-        const r = wideAt({ ...lie, z: RADIUS }, RADIUS, 2);
+        const r = wideAt(lie, RADIUS, 2);
         const disc = (x: number, y: number, wide: number, high: number, fill: string, alpha: number): void => {
             ctx.globalAlpha = alpha;
             ctx.fillStyle = fill;
@@ -462,8 +468,9 @@ export function drawScene(
         },
     };
     const colours = [c.striker, c.croqueted, c.third, c.fourth];
-    const balls = liesOf(laid).map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
+    const balls = now.map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
     // The furthest first: from above, the balls, under the hoops' crowns.
     const far = ({ at }: { readonly at: CourtPoint }): number => (above ? 0 : seen(camera, { ...at, z: 0 }).z);
+    under();
     [...balls, ...hoops, pegged].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
 }

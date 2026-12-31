@@ -13,7 +13,7 @@ import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import { stateAtTime } from "../engine/sample";
 import { simulateFreeMotion } from "../engine/simulate";
 import { strokeTrajectory } from "../engine/swing/trajectory";
-import { BALL_IDS, type BallId, type BallState, type BallStates } from "../engine/types";
+import { BALL_IDS, type BallId, type BallState, type BallStates, type ShotResult } from "../engine/types";
 import { defaultWorld } from "../engine/world";
 import {
     STILL,
@@ -84,11 +84,20 @@ export interface LawnPoint {
     readonly across: number;
 }
 
+/**
+ * The head's centre and its pitch (rad, the head's axis above horizontal); and seen from above, how far across the aim it
+ * is (m) and points (rad), left positive.
+ */
+export interface HeadPose extends SidePoint {
+    readonly pitch: number;
+    readonly across: number;
+    readonly yaw: number;
+}
+
 /** One frame (spec §3.4): times in s from the planned contact, positions in the aim's vertical plane. */
 export interface Frame {
     readonly t: number;
-    /** The head's centre and its pitch (rad, the head's axis above horizontal). */
-    readonly head: SidePoint & { readonly pitch: number };
+    readonly head: HeadPose;
     /** The top and bottom hands on the shaft. */
     readonly top: SidePoint;
     readonly bottom: SidePoint;
@@ -138,6 +147,8 @@ export interface FramedPlay {
     readonly impactEnd: number;
     /** The mallet's finish (s from the planned contact), at least DEPARTURE after the impact. */
     readonly strokeEnd: number;
+    /** When the striker's ball has settled to rolling (s from the planned contact), settledAt's. */
+    readonly settled: number;
     /** The play's end (s from the planned contact): every ball at rest on the lawn read. */
     readonly finish: number;
     /** The balls' departures, striker's first. */
@@ -223,6 +234,32 @@ export function turned(frames: readonly Frame[]): Frame[] {
     });
 }
 
+/** How long (s) a ball rolls, or lies still, before it has settled: a meeting any sooner is still to be watched. */
+const SETTLING = 0.5;
+
+/**
+ * When `ball` has settled to rolling, or to rest, in `events` (s): down on the lawn, done with skidding, and not about to
+ * be sent skidding or hopping again by another ball, a hoop or the peg.
+ */
+export function settledAt(events: ShotResult["events"], ball: BallId): number {
+    let since: number | null = null;
+    for (const event of events) {
+        if (event.kind !== "phase" || event.ball !== ball) {
+            continue;
+        }
+        const settles = event.phase === "rolling" || event.phase === "stationary";
+        if (settles) {
+            since ??= event.t;
+        } else if (since !== null) {
+            if (event.t - since >= SETTLING) {
+                return since;
+            }
+            since = null;
+        }
+    }
+    return since ?? 0;
+}
+
 /** A watch recording each pass's impact steps every IMPACT_STEP, and the first slip; the last pass's are kept. */
 function frameWatch(): { readonly watch: PlayWatch; readonly watched: () => Watched | null } {
     // The face's key is the striker's: every map set-up's striker is blue (canonicalSetup).
@@ -301,6 +338,7 @@ export function playFrames(
         impactStart: 0,
         impactEnd: 0,
         strokeEnd: 0,
+        settled: 0,
         finish: 0,
         departures: [],
         rush: null,
@@ -339,7 +377,13 @@ export function playFrames(
         const top = add(socket, scale(shaft, drive.arc.radius));
         const bottom = add(socket, scale(shaft, drive.hands.bottom));
         return {
-            head: { x: along(state.position), z: fine(state.position.z), pitch: Math.atan2(axis.z, dot(axis, aim)) },
+            head: {
+                x: along(state.position),
+                z: fine(state.position.z),
+                pitch: Math.atan2(axis.z, dot(axis, aim)),
+                across: fine(dot(sub(state.position, start), left)),
+                yaw: Math.atan2(dot(axis, left), dot(axis, aim)),
+            },
             top: { x: along(top), z: fine(top.z) },
             bottom: { x: along(bottom), z: fine(bottom.z) },
             low: headLowestPoint(state, head),
@@ -556,6 +600,7 @@ export function playFrames(
         impactStart: whole.impactStart,
         impactEnd: end,
         strokeEnd,
+        settled: end + settledAt(rolled.events, setup.striker),
         finish,
         departures: [hStriker, hOther, ...further.map((id) => handover[id])]
             .filter((b) => b !== undefined)

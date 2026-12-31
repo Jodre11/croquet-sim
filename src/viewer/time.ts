@@ -63,3 +63,16 @@ export function advance(
     const rate = slow ? Math.min(playbackRate(t, impact.start, impact.end), playbackRate(t, met, met)) : 1;
     return Math.min(end, t + wall * speed * rate);
 }
+
+/** How fast a slow-motion replay goes: the swing, and from just before the ball is hit until it rolls. */
+const [SWING_RATE, STRIKE_RATE] = [0.25, 0.1];
+/** How long (s) before the impact it is down to that. */
+const NEARLY = 0.03;
+
+/** The rate at `t` (s) of a slow-motion replay whose ball is hit at `impactStart` and rolls from `settled`: then as it was. */
+export function slowly(t: number, impactStart: number, settled: number): number {
+    if (t >= settled) {
+        return 1;
+    }
+    return STRIKE_RATE + (SWING_RATE - STRIKE_RATE) * smooth((impactStart - NEARLY - t) / EASE);
+}

@@ -13,6 +13,7 @@ import {
     onCourt,
     staysInYard,
     staysOn,
+    targetAt,
     type CourtPoint,
     type Place,
 } from "./court";
@@ -90,6 +91,13 @@ const playedAt = ({ place, aim }: Laid): CourtPoint[] => ballsAt(aim).map((p) =>
 
 /** Where all `laid`'s balls lie on the court, the striker's first and those not in the stroke last. */
 export const liesOf = (laid: Laid): CourtPoint[] => [...playedAt(laid), ...(laid.others ?? [])];
+
+/** `aim` with the hoop or peg that `at` has ahead of it. */
+export function aimedFrom(aim: Aim, at: Place): Aim {
+    const { goal: _, ...rest } = aim;
+    const target = targetAt(at);
+    return target === null ? rest : { ...rest, goal: target.goal };
+}
 
 const apartBy = (a: CourtPoint, b: CourtPoint): number => Math.hypot(a.x - b.x, a.y - b.y);
 

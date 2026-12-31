@@ -1,0 +1,145 @@
+/**
+ * The shot a player's own swing plays (shot played design §2): the stroke as set up, at the strength, on the line and as
+ * far off the ball's middle as the mallet came through, and what came of it in plain words.
+ */
+import type { FramedPlay } from "../lab/frames";
+import { headShapeOf } from "../engine/swing/buildContact";
+import { defaultProfile } from "../engine/swing/profile";
+import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
+import type { Deed } from "../lab/court";
+import { changeAim, ownShot, playOf, type OwnShot, type Played, type Stroke } from "../lab/setUp";
+import { slowed, stoppedBy, strengthOf, type Hit } from "./cast";
+import { shotOf, startOn } from "./shots";
+
+const RADIUS = COURT.ball.radius;
+const head = headShapeOf(defaultProfile.mallet.head);
+const EDGE = head.kind === "box" ? head.edgeRadius : 0;
+/** Numerical: kept inside the flat of the face, whose very edge the engine may round to be off it. */
+const INSIDE = 1e-6;
+/** How far (m) from the face's middle its flat goes, to the side and up: the engine plays no contact beyond it. */
+const FLAT_ACROSS = (head.kind === "box" ? head.halfWidth : head.radius) - EDGE - INSIDE;
+const FLAT_UP = (head.kind === "box" ? head.halfHeight : head.radius) - EDGE - INSIDE;
+
+/** The least strength played: less would not move the ball to be seen. */
+const LEAST = 0.03;
+/** From how much of a stop a drive is played as a stop shot. */
+const STOPS = 0.5;
+
+/** Why `own` is not played by a swing of the player's own; null where it is. */
+export function unswung({ aim }: OwnShot): string | null {
+    if (aim.away === true) {
+        return "A hammer shot cannot be swung like this yet.";
+    }
+    return aim.type === "drive" || aim.type === "stop-ac" || aim.type === "single-ball"
+        ? null
+        : "A roll cannot be swung like this yet.";
+}
+
+/** How far (rad) from square the mallet's rounded edge meets a ball whose middle is `beyond` (m) past the flat. */
+const glance = (beyond: number): number => Math.asin(Math.min(1, Math.max(0, beyond) / (RADIUS + EDGE)));
+const within = (value: number, most: number): number => Math.min(most, Math.max(-most, value));
+
+/**
+ * How the mallet came through, to draw it: as the lab has it, but for a ball caught with the face's edge, which the lab
+ * plays met on the flat, along the line it goes off on.
+ */
+export interface CameThrough {
+    /** The aim as it was set up, and the line the mallet came through on (rad). */
+    readonly aimed: number;
+    readonly line: number;
+    /** How much further to the right of the ball, and on, the mallet was than the lab has it (m). */
+    readonly right: number;
+    readonly on: number;
+}
+
+/** A stroke as a swing played it: what the lab plays, and the balls with the line the striker's is played along. */
+export interface Swung {
+    readonly play: Played;
+    readonly laid: Laid;
+    readonly came: CameThrough;
+}
+
+/**
+ * `stroke` of `own` on `laid`'s balls as `hit` played it, on a lawn of speed `lawn` (s). The balls lie where they were:
+ * only the mallet's line turns, so a croquet stroke's split changes with it. Off the flat of the face the ball leaves
+ * square to the mallet's edge, with only as much of its speed as goes that way: an assumption, for the engine refuses it.
+ */
+export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn: number): Swung {
+    const aside = Math.sign(hit.across) * glance(Math.abs(hit.across) - FLAT_ACROSS);
+    const up = stroke.setUp.up - hit.high;
+    const down = glance(-up - FLAT_UP);
+    // A mallet to the right of the ball's middle sends it to the left.
+    const turned = aimedAt(laid, laid.place.bearing + hit.line - aside);
+    const aim = aimedFrom(turned.aim, turned.place);
+    const stop = stoppedBy(hit);
+    const { play, met } = ((): { play: Played; met: number } => {
+        if (aim.type === "drive" && stop >= STOPS) {
+            const stopping = ownShot("stop-ac", startOn(shotOf("stop-ac"), aim, lawn));
+            return { play: playOf(stopping, stopping), met: stopping.setUp.up - hit.high };
+        }
+        const next = changeAim(own, stroke, aim);
+        const { swing } = next.stroke;
+        const drive = stop > 0 && aim.type === "single-ball" ? Math.min(swing.drive, -stop) : swing.drive;
+        return { play: playOf(next.own, { ...next.stroke, swing: { ...swing, drive } }), met: up };
+    })();
+    return {
+        play: {
+            ...play,
+            power: Math.max(LEAST, slowed(strengthOf(hit), Math.cos(aside) * Math.cos(down))),
+            extras: { ...play.extras, up: within(met, FLAT_UP), side: within(hit.across, FLAT_ACROSS) },
+        },
+        laid: { ...turned, aim: { ...aim, type: play.type } },
+        came: {
+            aimed: laid.place.bearing,
+            line: laid.place.bearing + hit.line,
+            right: hit.across - within(hit.across, FLAT_ACROSS),
+            on: (RADIUS + EDGE) * (1 - Math.cos(aside)),
+        },
+    };
+}
+
+/** The least (m) a ball goes that is told of. */
+const TOLD = 0.05;
+
+/** What a ball did at each hoop and the peg, in order: only the last of it at each, and whether off the wire. */
+function sayDeeds(deeds: readonly Deed[]): string {
+    const said = [...new Set(deeds.map(({ id }) => id))].map((id) => {
+        const did = new Set(deeds.filter((d) => d.id === id).map((d) => d.did));
+        const name = nameOf(id);
+        if (did.has("ran")) {
+            return `running ${name}${did.has("hit") ? " off the wire" : ""}`;
+        }
+        if (did.has("jaws")) {
+            return `stopping in the jaws of ${name}`;
+        }
+        return did.has("crown")
+            ? `into the top of ${name}, which is not played`
+            : `hitting ${id === "peg" ? name : `a wire of ${name}`}`;
+    });
+    return said.length === 0 ? "" : `, ${said.join(" and ")}`;
+}
+
+/** What came of `framed` in plain words, its balls named as a frame lists them. */
+export function sayPlay(framed: FramedPlay, names: readonly string[]): string[] {
+    if (framed.rejected !== null) {
+        return [`The shot cannot be played like that: ${framed.rejected}.`];
+    }
+    const [first, last] = [framed.frames[0], framed.frames.at(-1)];
+    const listed = (frame: typeof first) => [...(frame?.lawn ?? []), ...(frame?.others ?? [])];
+    const from = listed(first);
+    const said = listed(last).flatMap((to, i) => {
+        const was = from[i] ?? to;
+        const far = Math.hypot(to.along - was.along, to.across - was.across);
+        const [name, did] = [names[i] ?? "A ball", framed.court?.[i]];
+        const left = did?.left == null ? "" : ", and off the court";
+        const named = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+        const deeds = sayDeeds(did?.deeds ?? []);
+        return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${deeds}${left}.`];
+    });
+    const { klass } = framed.sample;
+    return [
+        ...said,
+        ...(klass === "unlawful" ? ["A fault: the mallet hit the ball twice, or stayed on it."] : []),
+        ...(klass === "turf" ? ["The mallet dug into the lawn."] : []),
+    ];
+}
