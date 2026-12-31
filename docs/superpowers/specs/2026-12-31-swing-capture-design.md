@@ -133,3 +133,6 @@ finds how far back it goes along the aim before its head or its shaft comes to o
 Assumptions: the mallet is kept 5 mm clear of things; its shaft is 25 mm thick; and it goes back along the aim, lowered, so a cast in the air is stopped where a hit would be.
 
 Left out: the same check on the lab's own shots, and on the follow-through, which still goes through what is ahead.
+
+For the games, later: AC and GC differ on what the mallet hitting an obstacle means (the user, 2026-12-31). Nothing is
+judged here, for the mallet stops short of touching anything. The laws of each are to be read when the games are built.
