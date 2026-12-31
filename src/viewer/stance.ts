@@ -4,7 +4,7 @@
  * nothing but what is dragged moves.
  */
 import type { SidePoint } from "../lab/frames";
-import type { Goal } from "../lab/index";
+import { COURT, type Goal, type Place } from "../lab/index";
 import type { SetUpStep, Stance } from "../lab/setUp";
 import { HAND_BREADTH } from "../engine/swing/hands";
 import { drawBall, drawHead, drawPosts, type Colours, type HeadShape } from "./draw";
@@ -26,6 +26,8 @@ export interface StanceView {
     readonly holding: Holding;
     /** Whether the player faces away from the aim. */
     readonly away: boolean;
+    /** Where the striker's ball lies on the court, and the aim's bearing. */
+    readonly place: Place;
 }
 
 /** How the mallet is seen: from the side, whole; close up at the ball; or from above, as the player does. */
@@ -59,12 +61,17 @@ const CLEAR = 56;
 /** What the view from above has in view (m): ahead of the ball, behind it and to a side; and what is kept clear (px) over it. */
 const BELOW = { ahead: 0.46, behind: 0.64, side: 0.28, over: 26 };
 
+/** Which side of the mallet both feet are, 1 its left: the top hand's, for one beside it; 0 for one astride it. */
+const feetSide = ({ style, topHand }: Holding): -1 | 0 | 1 => (style === "centre" ? 0 : topHand === "left" ? 1 : -1);
+
 /** `view` fitted to a canvas of `width` by `height`, as `seen`. */
 export function fitStance(width: number, height: number, view: StanceView, seen: Seen): StanceFit {
     if (seen === "above") {
         const { ahead, behind, side, over } = BELOW;
         const scale = Math.max(1, Math.min(width / (2 * side), (height - over - CLEAR) / (ahead + behind)));
-        return { seen, width, scale, left: width / 2, base: over + ahead * scale };
+        // Beside the mallet both feet are to one side of it, which has the more room.
+        const across = 0.5 + 0.12 * feetSide(view.holding);
+        return { seen, width, scale, left: width * across, base: over + ahead * scale };
     }
     if (seen === "close") {
         const scale = Math.min(width / NEAR.across, Math.max(1, height - 2 * CLEAR) / (NEAR.up + NEAR.under));
@@ -96,17 +103,51 @@ const FOOT = 0.27;
 /** How wide (m) the mallet's head is drawn from above. */
 const HEAD_WIDE = 0.06;
 
+/** How wide (m) a shoe is, and how far to a side of the aim the feet are, middle to middle: astride, and beside it. */
+const SHOE_WIDE = 0.1;
+const [ASTRIDE, NEAR_FOOT, FAR_FOOT] = [0.13, 0.12, 0.3];
+/** How far (m) behind the front foot the other is for a player beside the mallet: by eye. */
+const SPLIT = 0.22;
+
+/** A foot seen from above: its toe (m ahead of the ball, and left of the aim). */
+export interface Foot {
+    readonly foot: "left" | "right";
+    readonly along: number;
+    readonly across: number;
+}
+
+/**
+ * The player's feet, facing the aim, the front one's toe at the stance's. Astride the mallet they are level. Beside it
+ * they are split, the mallet outside the leg on the bottom hand's side and that foot the one behind (set-up stage
+ * design §2).
+ */
+export function feetOf({ stance, holding }: Pick<StanceView, "stance" | "holding">): readonly Foot[] {
+    const side = feetSide(holding);
+    if (side === 0) {
+        return [
+            { foot: "left", along: stance.feet, across: ASTRIDE },
+            { foot: "right", along: stance.feet, across: -ASTRIDE },
+        ];
+    }
+    const [front, back] = side === 1 ? (["left", "right"] as const) : (["right", "left"] as const);
+    return [
+        { foot: front, along: stance.feet, across: side * FAR_FOOT },
+        { foot: back, along: stance.feet - SPLIT, across: side * NEAR_FOOT },
+    ];
+}
+
 /** A place on the lawn (m ahead of the ball, and left of the aim) seen from above. */
 const fromAbove = (fit: StanceFit, along: number, across: number): Pixel => [
     fit.left - across * fit.scale,
     fit.base - along * fit.scale,
 ];
 
-/** Where the feet's handle is, seen from above: at the right-hand end of the toes' line, kept in view. */
-export function toesHandle(fit: StanceFit, { stance }: StanceView): Pixel {
+/** Where the feet's handle is, seen from above: at the end of the toes' line on the feet's side, kept in view. */
+export function toesHandle(fit: StanceFit, { stance, holding }: StanceView): Pixel {
     const [, y] = fromAbove(fit, stance.feet, 0);
     const [least, most] = [fit.base - BELOW.ahead * fit.scale, fit.base + BELOW.behind * fit.scale];
-    return [fit.width - HANDLE - 8, Math.max(least, Math.min(most, y))];
+    const x = feetSide(holding) === 1 ? HANDLE + 8 : fit.width - HANDLE - 8;
+    return [x, Math.max(least, Math.min(most, y))];
 }
 
 /** The shaft's end, `stance` as it is. */
@@ -339,9 +380,69 @@ function drawHandle(
     ctx.restore();
 }
 
+/** The mown stripes' width (m), as the lawn's other views have them. */
+const STRIPE = 1.8288;
+/** How far (m) the grass goes on beyond the boundary: out of view. */
+const BEYOND = 2;
+
+/** The lawn from above, `place` where the ball is and the aim up the canvas: its stripes, and the boundary near it. */
+function drawLawn(ctx: CanvasRenderingContext2D, fit: StanceFit, { x, y, bearing }: Place, c: Colours): void {
+    const { width, length } = COURT.lawn;
+    const [s, k] = [fit.scale * Math.sin(bearing), fit.scale * Math.cos(bearing)];
+    ctx.save();
+    // From here in metres, east and north, as the court's.
+    ctx.transform(k, -s, -s, -k, fit.left - k * x + s * y, fit.base + s * x + k * y);
+    ctx.fillStyle = c.rough;
+    ctx.fillRect(-BEYOND, -BEYOND, width + 2 * BEYOND, length + 2 * BEYOND);
+    for (let from = 0, i = 0; from < width; from += STRIPE, i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? c.grass : c.mown;
+        ctx.fillRect(from, 0, Math.min(STRIPE, width - from), length);
+    }
+    ctx.strokeStyle = c.panel;
+    ctx.lineWidth = 0.02;
+    ctx.strokeRect(0, 0, width, length);
+    ctx.restore();
+}
+
+/** A shoe from above, white and laced as a player's are. */
+function drawSole(ctx: CanvasRenderingContext2D, fit: StanceFit, { foot, along, across }: Foot, c: Colours): void {
+    const m = fit.scale;
+    ctx.save();
+    ctx.translate(...fromAbove(fit, along, across));
+    // From here in metres, the toe at the top and the big toe to the right, as a left foot's is.
+    ctx.scale(foot === "left" ? m : -m, m);
+    const half = SHOE_WIDE / 2;
+    ctx.beginPath();
+    ctx.moveTo(0.012, 0);
+    ctx.bezierCurveTo(half, 0, half, 0.05, 0.042, 0.1);
+    ctx.bezierCurveTo(0.03, 0.15, 0.036, 0.19, 0.036, 0.23);
+    ctx.bezierCurveTo(0.036, FOOT + 0.013, -0.036, FOOT + 0.013, -0.036, 0.23);
+    ctx.bezierCurveTo(-0.036, 0.18, -half, 0.14, -half, 0.09);
+    ctx.bezierCurveTo(-half, 0.035, -0.025, 0, 0.012, 0);
+    ctx.closePath();
+    ctx.fillStyle = c.panel;
+    ctx.fill();
+    ctx.strokeStyle = c.ink;
+    ctx.lineWidth = 1.5 / m;
+    ctx.stroke();
+    // The laces, and the opening behind them.
+    ctx.strokeStyle = c.muted;
+    ctx.beginPath();
+    for (const back of [0.085, 0.105, 0.125]) {
+        ctx.moveTo(-0.02, back);
+        ctx.lineTo(0.02, back);
+    }
+    ctx.stroke();
+    ctx.fillStyle = c.muted;
+    ctx.beginPath();
+    ctx.ellipse(0, 0.195, 0.024, 0.048, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
+}
+
 /**
- * The ball, the mallet's head behind it, and lines across where the toes are and where they are as a standard, as the
- * player looks down on them. No shoes, for a player may stand astride the mallet or beside it (the user, 2026-12-31).
+ * The lawn as the player looks down on it: the ball, the mallet's head behind it, their feet, and on the grass, no more
+ * than stitched (the user, 2026-12-31), a line where the toes are and another where they are as a standard.
  */
 function drawAbove(
     ctx: CanvasRenderingContext2D,
@@ -351,8 +452,9 @@ function drawAbove(
     held: boolean,
     c: Colours,
 ): void {
-    const { stance, balls, radius, head } = view;
+    const { stance, balls, radius, head, holding, place } = view;
     const m = fit.scale;
+    drawLawn(ctx, fit, place, c);
     const line = (from: Pixel, to: Pixel, colour: string, dash: number[], thick: number): void => {
         ctx.strokeStyle = colour;
         ctx.lineWidth = thick;
@@ -364,6 +466,22 @@ function drawAbove(
         ctx.setLineDash([]);
     };
     line(fromAbove(fit, 0, 0), [fit.left, 0], c.striker, [6, 5], 1.5);
+    const handle = toesHandle(fit, view);
+    const toes = handle[1];
+    const [, standard] = fromAbove(fit, view.standardFeet, 0);
+    line([0, toes], [width, toes], c.panel, [3, 4], 1.5);
+    if (Math.abs(toes - standard) > 1) {
+        line([0, standard], [width, standard], c.panel, [12, 8], 1.5);
+    }
+    // Clear of the feet, and of the handle.
+    const onLeft = feetSide(holding) !== 1;
+    ctx.fillStyle = c.ink;
+    ctx.font = "600 14px system-ui, sans-serif";
+    ctx.textAlign = onLeft ? "left" : "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("Standard", onLeft ? 8 : width - 8, standard - 4);
+
+    feetOf(view).forEach((foot) => drawSole(ctx, fit, foot, c));
     const long = head.length * Math.cos(stance.lean) * m;
     const [hx, hy] = fromAbove(fit, stance.head.x, 0);
     ctx.fillStyle = c.ink;
@@ -372,22 +490,6 @@ function drawAbove(
         const colour = [c.striker, c.croqueted, c.third, c.fourth][i] ?? c.ink;
         drawBall(ctx, fromAbove(fit, ball.x, ball.across), radius * m, 0, colour, c.background);
     });
-    const handle = toesHandle(fit, view);
-    const toes = handle[1];
-    const [, standard] = fromAbove(fit, view.standardFeet, 0);
-    line([0, standard], [width, standard], c.muted, [10, 6], 2);
-    line([0, toes], [handle[0], toes], c.ink, [], 4);
-    // Each name on the far side of its line from the other, the standard above where they are at one.
-    const ahead = toes < standard - 0.5;
-    ctx.font = "600 15px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    const name = (text: string, y: number, over: boolean, colour: string): void => {
-        ctx.fillStyle = colour;
-        ctx.textBaseline = over ? "bottom" : "top";
-        ctx.fillText(text, 8, y + (over ? -4 : 5));
-    };
-    name("Standard", standard, !ahead, c.muted);
-    name("Your toes", toes, ahead, c.ink);
     drawHandle(ctx, handle, Math.PI / 2, { text: "", left: false }, held, width, c);
 }
 
