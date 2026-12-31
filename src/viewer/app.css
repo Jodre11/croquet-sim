@@ -330,9 +330,69 @@ canvas.court.corner {
     visibility: hidden;
 }
 
-/* The player's feet between the face and the lawn, and the tallest of the three, for they are dragged there. */
-.views.below {
-    grid-template-rows: minmax(0, 9fr) minmax(0, 17fr) minmax(0, 8fr);
+/*
+ * The set-up's: the mallet and the feet over the face and the lawn (the user, 2026-12-31). The mallet is as wide as it is
+ * tall, and any more height is a void over it. It keeps its place with the feet shown or not, for they come and go as a
+ * hand is dragged; without them the lawn has theirs too.
+ */
+@media (min-width: 801px) {
+    .views.set-up {
+        grid-template-columns: minmax(0, 1fr) clamp(220px, 37%, 560px);
+        grid-template-rows: minmax(0, 5fr) minmax(0, 3fr);
+        height: max(600px, calc(100vh - 82px));
+    }
+
+    .views.set-up figure.main {
+        grid-area: 1 / 1;
+    }
+
+    .views.set-up figure.close {
+        grid-area: 2 / 1;
+    }
+
+    .views.set-up figure.above {
+        grid-area: 1 / 2;
+    }
+
+    .views.set-up figure.lawn {
+        grid-area: 1 / 2 / -1;
+    }
+
+    .views.set-up.below figure.lawn {
+        grid-area: 2 / 2;
+    }
+}
+
+/* On a tablet held upright the mallet has the whole width, and the others lie under it, the feet the tallest. */
+@media (min-width: 801px) and (max-aspect-ratio: 1/1) {
+    .views.set-up {
+        grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+        grid-template-rows: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr);
+    }
+
+    .views.set-up figure.main {
+        grid-area: 1 / 1 / auto / -1;
+    }
+
+    .views.set-up figure.close {
+        grid-area: 2 / 1 / auto / -1;
+    }
+
+    .views.set-up figure.above {
+        grid-area: 2 / 2 / -1;
+    }
+
+    .views.set-up figure.lawn {
+        grid-area: 3 / 1 / auto / -1;
+    }
+
+    .views.set-up.below figure.close {
+        grid-area: 2 / 1;
+    }
+
+    .views.set-up.below figure.lawn {
+        grid-area: 3 / 1;
+    }
 }
 
 /* With no arrowhead the one view beside it has the whole height. */
@@ -447,6 +507,17 @@ canvas.court.still:not(.peeks) {
     font-weight: 600;
     line-height: 44px;
     pointer-events: none;
+}
+
+/* Over the balls, clear of the shaft. */
+.views.set-up figure.close figcaption {
+    right: 8px;
+    left: auto;
+}
+
+/* It would lie on the map, which is plain without. */
+.views.set-up figure.lawn figcaption {
+    display: none;
 }
 
 /* What a drag has hold of, and its value, on two lines where the view is narrow. */

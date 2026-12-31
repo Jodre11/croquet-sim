@@ -18,6 +18,11 @@ stage this is, and the set-up chain (`2026-12-26-set-up-chain-design.md`), whose
   the feet, a line stitched across where the toes are, and another where they are as a standard (below).
 - **The lawn**, small, only to be seen.
 
+They lie in two rows, the mallet and the feet over the face and the lawn. At first the mallet had the whole height, with "a
+large void" over it, and the other three were "squished in together" beside it (the user, 2026-12-31). The mallet keeps its
+place where the feet are not shown, for they come and go as a hand is dragged, and the lawn then has theirs too. On a
+tablet held upright the mallet has the whole width and the others lie under it; on a phone all four lie one under another.
+
 A round handle, 44 px across, marks what may be dragged and which way:
 
 | Handle      | A drag                                                              |

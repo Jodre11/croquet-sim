@@ -58,8 +58,13 @@ const [SIDE, OVER, UNDER] = [28, 60, 24];
 /** The same over and under the close-up. */
 const CLEAR = 56;
 
-/** What the view from above has in view (m): ahead of the ball, behind it and to a side; and what is kept clear (px) over it. */
-const BELOW = { ahead: 0.46, behind: 0.64, side: 0.28, over: 26 };
+/**
+ * What the view from above has in view (m): ahead of the ball, behind it, and to the side both feet are of the mallet they
+ * are beside, clear of the handle there; and what is kept clear (px) over it.
+ */
+const BELOW = { ahead: 0.46, behind: 0.64, side: 0.36, over: 26 };
+/** How far off the middle of that view the mallet is with both feet beside it, of its width. */
+const OFF_MIDDLE = 0.12;
 
 /** Which side of the mallet both feet are, 1 its left: the top hand's, for one beside it; 0 for one astride it. */
 const feetSide = ({ style, topHand }: Holding): -1 | 0 | 1 => (style === "centre" ? 0 : topHand === "left" ? 1 : -1);
@@ -68,9 +73,9 @@ const feetSide = ({ style, topHand }: Holding): -1 | 0 | 1 => (style === "centre
 export function fitStance(width: number, height: number, view: StanceView, seen: Seen): StanceFit {
     if (seen === "above") {
         const { ahead, behind, side, over } = BELOW;
-        const scale = Math.max(1, Math.min(width / (2 * side), (height - over - CLEAR) / (ahead + behind)));
-        // Beside the mallet both feet are to one side of it, which has the more room.
-        const across = 0.5 + 0.12 * feetSide(view.holding);
+        const room = (0.5 + OFF_MIDDLE) * width - 2 * HANDLE - 8;
+        const scale = Math.max(1, Math.min(room / side, (height - over - CLEAR) / (ahead + behind)));
+        const across = 0.5 + OFF_MIDDLE * feetSide(view.holding);
         return { seen, width, scale, left: width * across, base: over + ahead * scale };
     }
     if (seen === "close") {

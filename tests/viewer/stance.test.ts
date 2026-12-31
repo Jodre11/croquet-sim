@@ -56,6 +56,8 @@ const viewOf = (shot: OwnShot, stroke: Stroke): StanceView => ({
 /** The main picture on a desktop and on a phone, and its handles' radius (px). */
 const CANVASES = [
     { name: "desktop", width: 629, height: 776 },
+    { name: "tablet", width: 405, height: 423 },
+    { name: "upright tablet", width: 452, height: 490 },
     { name: "phone", width: 358, height: 460 },
 ];
 const HANDLE = 22;
@@ -249,7 +251,9 @@ describe("a drag (set-up stage design §2)", () => {
 
 describe("the feet from above (set-up stage design §2)", () => {
     const PANES = [
-        { name: "desktop", width: 235, height: 334 },
+        { name: "desktop", width: 397, height: 505 },
+        { name: "tablet", width: 243, height: 423 },
+        { name: "upright tablet", width: 242, height: 596 },
         { name: "phone", width: 343, height: 360 },
     ];
 
