@@ -1,6 +1,7 @@
 /**
- * The player's grip, and which hand is on top (the user, 2026-12-29): settings of the whole game, as the mallet's
- * dimensions are, and not of one shot. They are only drawn: where the hands are is the set-up's. The three grips are as
+ * The player's grip, which hand is on top (the user, 2026-12-29) and whether they stand astride the mallet or beside it
+ * (the user, 2026-12-31): settings of the whole game, as the mallet's
+ * dimensions are, and not of one shot. They are only drawn: where the hands and the toes are is the set-up's. The three grips are as
  * Oxford Croquet's coaching notes have them
  * (https://oxfordcroquet.org/coach/beginners/bcn1/, read 2026-12-29, SHA-256 3c578764…35bb25).
  */
@@ -33,13 +34,18 @@ export const TOP_HANDS = {
 } as const;
 export type TopHand = keyof typeof TOP_HANDS;
 
-/** How the player holds a mallet. */
+/** Where the player stands to the mallet: it swings between the feet, or outside the leg on the bottom hand's side. */
+export const STYLES = { centre: { name: "Centre" }, side: { name: "Side" } } as const;
+export type Style = keyof typeof STYLES;
+
+/** How the player holds a mallet, and stands to it. */
 export interface Holding {
     readonly grip: Grip;
     readonly topHand: TopHand;
+    readonly style: Style;
 }
 
-const KEYS = { grip: "croquet-sim.grip", topHand: "croquet-sim.top-hand" } as const;
+const KEYS = { grip: "croquet-sim.grip", topHand: "croquet-sim.top-hand", style: "croquet-sim.style" } as const;
 
 /** What is kept on this device under `key`; `usual` where that is none of `choices`, or none can be read. */
 function saved<T extends string>(key: string, choices: Readonly<Record<T, unknown>>, usual: T): T {
@@ -51,16 +57,18 @@ function saved<T extends string>(key: string, choices: Readonly<Record<T, unknow
     }
 }
 
-/** How the player last chose to hold it on this device; the standard grip, the left hand on top, where none was. */
+/** How the player last chose to hold it on this device; the standard grip, the left hand on top, astride it, where none was. */
 export const savedHolding = (): Holding => ({
     grip: saved(KEYS.grip, GRIPS, "standard"),
     topHand: saved(KEYS.topHand, TOP_HANDS, "left"),
+    style: saved(KEYS.style, STYLES, "centre"),
 });
 
-export function saveHolding({ grip, topHand }: Holding): void {
+export function saveHolding({ grip, topHand, style }: Holding): void {
     try {
         localStorage.setItem(KEYS.grip, grip);
         localStorage.setItem(KEYS.topHand, topHand);
+        localStorage.setItem(KEYS.style, style);
     } catch {
         // The browser keeps nothing: it holds until the page is left.
     }

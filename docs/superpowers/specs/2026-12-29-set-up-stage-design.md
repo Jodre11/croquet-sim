@@ -14,9 +14,14 @@ stage this is, and the set-up chain (`2026-12-26-set-up-chain-design.md`), whose
 
 - **The mallet**, large: the mallet at the ball, side on, the hands on the shaft and the player's shoe under the lawn's line.
 - **The face and the ball**, close up, for the height at which the ball is met is too small a thing on the large view.
-- **Your feet**, from above, as the player looks down on them: the ball in front, the mallet's head behind it, a line across
-  where the toes are, and another where they are as a standard (below).
+- **Your feet**, from above, as the player looks down on them: the lawn, the ball in front, the mallet's head behind it,
+  the feet, a line stitched across where the toes are, and another where they are as a standard (below).
 - **The lawn**, small, only to be seen.
+
+They lie in two rows, the mallet and the feet over the face and the lawn. At first the mallet had the whole height, with "a
+large void" over it, and the other three were "squished in together" beside it (the user, 2026-12-31). The mallet keeps its
+place where the feet are not shown, for they come and go as a hand is dragged, and the lawn then has theirs too. On a
+tablet held upright the mallet has the whole width and the others lie under it; on a phone all four lie one under another.
 
 A round handle, 44 px across, marks what may be dragged and which way:
 
@@ -64,8 +69,19 @@ The face's angle stays as the lean has it. Arms and mallet swung stiffly as one 
 feet go back; the user would have expected some change, "but maybe it doesn't. Maybe I just push through it", and the
 stroke has them push through: the hands go on ahead of the feet, the shaft no more leant.
 
-No shoes are drawn from above, "as the player may elect to play by the side" of the mallet and not astride it: only how
-far forward the toes are, which is all the stroke depends on. The standard line is the shot's usual place for the hands
+The feet are drawn on the lawn from above, astride the mallet or beside it, for "the player may elect to play by the side":
+a button in the view switches (the user, 2026-12-31), and the browser keeps it, as it does the grip. It is only drawn: the
+stroke depends on how far forward the front toe is and nothing else. With the feet there, the toes' line is "more subtle,
+like stitches" (the user).
+
+- Astride, the feet are level, the mallet midway.
+- Beside it, the mallet is outside the leg on the bottom hand's side: the right leg's with the left hand on top, as Oxford
+  Croquet's notes have it for a right-handed player ([Beginners' Coaching Notes 1][notes], read again 2026-12-31).
+- There the feet are split, and "we're worried about the front foot" (the user): its toe is the one dragged. The front foot
+  is the one beside the mallet, the right with the left hand on top (the user, 2026-12-31, asked which). The notes let
+  either lead in the side style. How far apart the feet are, 22 cm from toe to toe along the aim, is an assumption.
+
+The standard line is the shot's usual place for the hands
 and lean as they are; a shot whose feet are set back to swing the arms is measured from where they would be otherwise, so
 one with top is seen to stand 20 cm back from it.
 
@@ -97,12 +113,12 @@ has the left hand on top, but many play the other way round ([CroquetDev, Techni
 player facing the aim is seen from their right, so the right hand shows its back, and the left its fingers and thumb;
 facing away, the other way about.
 
-Both change only how the hands are drawn. Assumptions, and what is left out:
+Both change only how the hands, and beside the mallet the feet, are drawn. Assumptions, and what is left out:
 
 - each shot is drawn in the player's one grip, though the same notes hold the mallet otherwise for a hammer shot;
 - it does not change where the hands usually are, though the notes put the Irish grip lower on the shaft and the Solomon
   and Irish hands close together;
-- the feet are drawn as one shoe, though a right-handed player often stands with the right foot a little further back.
+- side on the feet are drawn as one shoe, though a right-handed player often stands with the right foot a little further back.
 
 [notes]: https://oxfordcroquet.org/coach/beginners/bcn1/
 [technique]: https://croquetdev.com/technique.html

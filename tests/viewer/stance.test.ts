@@ -21,6 +21,7 @@ import { plannedPath, type PathSample } from "../../src/viewer/plannedPath";
 import { SHOTS } from "../../src/viewer/shots";
 import {
     draggedStep,
+    feetOf,
     fitStance,
     handlesOf,
     stepAt,
@@ -47,13 +48,16 @@ const viewOf = (shot: OwnShot, stroke: Stroke): StanceView => ({
     radius: RADIUS,
     head: HEAD,
     goal: null,
-    holding: { grip: "standard", topHand: "left" },
+    holding: { grip: "standard", topHand: "left", style: "centre" },
     away: shot.aim.away ?? false,
+    place: { x: 5, y: 5, bearing: 0 },
 });
 
 /** The main picture on a desktop and on a phone, and its handles' radius (px). */
 const CANVASES = [
     { name: "desktop", width: 629, height: 776 },
+    { name: "tablet", width: 405, height: 423 },
+    { name: "upright tablet", width: 452, height: 490 },
     { name: "phone", width: 358, height: 460 },
 ];
 const HANDLE = 22;
@@ -247,7 +251,9 @@ describe("a drag (set-up stage design §2)", () => {
 
 describe("the feet from above (set-up stage design §2)", () => {
     const PANES = [
-        { name: "desktop", width: 235, height: 334 },
+        { name: "desktop", width: 397, height: 505 },
+        { name: "tablet", width: 243, height: 423 },
+        { name: "upright tablet", width: 242, height: 596 },
         { name: "phone", width: 343, height: 360 },
     ];
 
@@ -368,6 +374,44 @@ describe("the feet from above (set-up stage design §2)", () => {
         }
     });
 
+    it("are level astride the mallet, and split beside it, the front toe where the toes are", () => {
+        const view = viewOf(own("drive"), own("drive"));
+        const toe = view.stance.feet;
+        const [left, right] = feetOf(view);
+        expect([left?.along, right?.along]).toEqual([toe, toe]);
+        expect(left?.across).toBeCloseTo(-(right?.across ?? 0), 12);
+        // The left hand on top: the mallet outside the right leg, and the right foot in front.
+        for (const [topHand, front, way] of [
+            ["left", "right", 1],
+            ["right", "left", -1],
+        ] as const) {
+            const feet = feetOf({ ...view, holding: { grip: "standard", topHand, style: "side" } });
+            const ahead = feet.find(({ foot }) => foot === front);
+            const behind = feet.find(({ foot }) => foot !== front);
+            expect(ahead?.along).toBe(toe);
+            expect(behind?.along).toBeLessThan(toe - 0.1);
+            expect(way * (ahead?.across ?? 0)).toBeGreaterThan(0.08);
+            expect(way * (behind?.across ?? 0)).toBeGreaterThan(way * (ahead?.across ?? 0));
+        }
+    });
+
+    it.each(PANES)("are in view and clear of their handle, on a $name", ({ width, height }) => {
+        const shot = viewOf(own("drive"), own("drive"));
+        for (const topHand of ["left", "right"] as const) {
+            for (const style of ["centre", "side"] as const) {
+                const view: StanceView = { ...shot, holding: { grip: "standard", topHand, style } };
+                const fit = fitStance(width, height, view, "above");
+                const [x] = toesHandle(fit, view);
+                for (const { across } of feetOf(view)) {
+                    const middle = fit.left - across * fit.scale;
+                    expect(Math.abs(middle - x), `${topHand} ${style}`).toBeGreaterThan(HANDLE + 0.05 * fit.scale);
+                    expect(middle, `${topHand} ${style}`).toBeGreaterThan(0.05 * fit.scale);
+                    expect(middle, `${topHand} ${style}`).toBeLessThan(width - 0.05 * fit.scale);
+                }
+            }
+        }
+    });
+
     it("have as their standard the shot's usual place, which the shot with top stands back from", () => {
         for (const { id, own: shot } of owns) {
             const back = id === "topspin" || id === "hoop" ? 0.2 : 0;
@@ -382,15 +426,15 @@ describe("how the player holds the mallet (set-up stage design §3)", () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("is kept between visits, and is the usual way where none can be read", () => {
-        const usual = { grip: "standard", topHand: "left" };
+        const usual = { grip: "standard", topHand: "left", style: "centre" };
         const kept = new Map<string, string>();
         vi.stubGlobal("localStorage", {
             getItem: (key: string) => kept.get(key) ?? null,
             setItem: (key: string, value: string) => kept.set(key, value),
         });
         expect(savedHolding()).toEqual(usual);
-        saveHolding({ grip: "irish", topHand: "right" });
-        expect(savedHolding()).toEqual({ grip: "irish", topHand: "right" });
+        saveHolding({ grip: "irish", topHand: "right", style: "side" });
+        expect(savedHolding()).toEqual({ grip: "irish", topHand: "right", style: "side" });
         for (const key of kept.keys()) {
             kept.set(key, "toString");
         }
@@ -399,7 +443,7 @@ describe("how the player holds the mallet (set-up stage design §3)", () => {
             throw new Error("refused");
         };
         vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse });
-        expect(() => saveHolding({ grip: "solomon", topHand: "right" })).not.toThrow();
+        expect(() => saveHolding({ grip: "solomon", topHand: "right", style: "side" })).not.toThrow();
         expect(savedHolding()).toEqual(usual);
     });
 });

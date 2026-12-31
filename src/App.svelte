@@ -63,7 +63,7 @@
     import { loadData } from "./viewer/data";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
-    import { savedHolding, saveHolding } from "./viewer/grips";
+    import { savedHolding, saveHolding, type Holding } from "./viewer/grips";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
     import {
@@ -118,6 +118,10 @@
     let large = $state<"court" | "stroke">("stroke");
     /** How the player holds the mallet, whatever the shot. */
     let holding = $state.raw(savedHolding());
+    function hold(next: Holding): void {
+        holding = next;
+        saveHolding(next);
+    }
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -273,6 +277,7 @@
         goal,
         holding,
         away: own.aim.away ?? false,
+        place,
     });
     /** The step of the set-up last taken hold of. */
     let step = $state<SetUpStep | null>(null);
@@ -582,8 +587,7 @@
                         replay();
                     }}
                     onhold={(next) => {
-                        holding = next;
-                        saveHolding(next);
+                        hold(next);
                     }}
                     onstage={openStage}
                     onplay={frameSpan.end > frameSpan.start ? playShot : null}
@@ -629,13 +633,13 @@
                         {@render peek(mainView === "lawn")}
                     </div>
                 {:else if stage === "setUp"}
-                    <div class={["views", "pair", { below }]}>
+                    <div class={["views", "pair", "set-up", { below }]}>
                         {@render setUpView("close", "Face and ball")}
                         {@render setUpView("side", "Mallet")}
                         {#if below}
                             {@render setUpView("above", "Your feet")}
                         {/if}
-                        <figure>
+                        <figure class="lawn">
                             <CourtMap
                                 {laid}
                                 framed={null}
@@ -727,7 +731,7 @@
 {#snippet setUpView(seen: Seen, name: string)}
     {@const main = seen === "side"}
     {@const said = main ? (step === "up" ? null : step) : seen === "close" ? "up" : "feet"}
-    <figure class={{ main, above: seen === "above" }}>
+    <figure class={{ main, above: seen === "above", close: seen === "close" }}>
         <StanceCanvas
             {name}
             view={stanceView}
@@ -752,6 +756,17 @@
                 </button>
             {/if}
         </div>
+        {#if seen === "above"}
+            <div class="tools">
+                <button
+                    type="button"
+                    data-testid="style"
+                    onclick={() => hold({ ...holding, style: holding.style === "side" ? "centre" : "side" })}
+                >
+                    {holding.style === "side" ? "Switch to centre" : "Switch to side"}
+                </button>
+            </div>
+        {/if}
         {#if main && problem !== ""}
             <p class="problem" role="status">{problem}</p>
         {/if}
