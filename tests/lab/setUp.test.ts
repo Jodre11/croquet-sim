@@ -10,10 +10,10 @@ import {
     SWING_SPANS,
     TOP_LEAST,
     TOP_MOST,
+    UP_MOST,
     changeAim,
     changeStep,
     feetSwingArms,
-    feetTell,
     ownShot,
     playOf,
     standing,
@@ -78,8 +78,11 @@ function reach(from: OwnShot, to: OwnShot): { own: OwnShot; stroke: Stroke } {
     const held = changeStep(aimed, changeStep(aimed, begun, "top", to.setUp.top), "bottom", to.setUp.bottom);
     // The feet's place is read, and its span taken, with the swing it is for.
     const leant = { ...changeStep(aimed, held, "lean", to.setUp.lean), swing: to.swing };
-    const feet = feetTell(to.swing) ? goal.feet - playOf(aimed, leant).plan.feet : 0;
-    const stood = changeStep(aimed, leant, "feet", feet);
+    // Where the hands are still their arc is not read, and the feet with it. Else the ball is first met high on the face,
+    // for the mallet rises as the feet go, and what is left of the face is how far they may.
+    const travel = to.swing.carry > 0 || to.swing.handReach > 0;
+    const feet = travel ? goal.feet - playOf(aimed, leant).plan.feet : 0;
+    const stood = changeStep(aimed, travel ? changeStep(aimed, leant, "up", UP_MOST) : leant, "feet", feet);
     return { own: aimed, stroke: { ...changeStep(aimed, stood, "up", to.setUp.up), swing: to.swing } };
 }
 
@@ -139,12 +142,13 @@ describe("the chain (set-up chain design §2)", () => {
         }
     });
 
-    it("resets every later setting, the swing's included, and no earlier one; the feet none at all", () => {
+    it("resets every later setting, the swing's included, and no earlier one; the feet none but the height", () => {
         const roll = own("full-roll");
         const swing = { ...roll.swing, drive: -0.5, power: 0.4 };
         const played: Stroke = { setUp: { ...roll.setUp, lean: 0.4, feet: 0.05, up: 0.01 }, swing };
         const feet = changeStep(roll, played, "feet", 0.02);
-        expect(feet).toEqual({ setUp: { ...played.setUp, feet: 0.02 }, swing });
+        expect(feet).toEqual({ setUp: { ...played.setUp, feet: 0.02, up: feet.setUp.up }, swing });
+        expect(feet.setUp.up).toBeCloseTo(0.01 + 0.25 * (0.05 ** 2 - 0.02 ** 2), 12);
         const leant = changeStep(roll, played, "lean", 0.45);
         expect(leant).toEqual({
             setUp: { ...played.setUp, lean: 0.45, feet: 0, up: roll.setUp.up },
@@ -198,14 +202,18 @@ describe("the feet (set-up chain design §3)", () => {
                 const moved = playOf(shot, stroke);
                 expect(stroke.setUp).toEqual({ ...shot.setUp, feet, up: stroke.setUp.up });
                 if (!feetSwingArms(shot)) {
-                    expect(moved).toEqual({ ...usual, plan: { ...usual.plan, feet: moved.plan.feet } });
+                    expect(moved).toEqual({
+                        ...usual,
+                        plan: { ...usual.plan, feet: moved.plan.feet },
+                        extras: { ...usual.extras, up: stroke.setUp.up },
+                    });
                 }
                 expect(moved.plan.feet - usual.plan.feet).toBeCloseTo(feet, 12);
                 const at = standing(shot, changeStep(shot, shot, "feet", feet));
                 expect(at).toBeGreaterThanOrEqual(-0.5 - 1e-12);
                 expect(at).toBeLessThanOrEqual(0.6 + 1e-12);
             }
-            expect(most - least).toBeGreaterThan(0.4);
+            expect(most - least).toBeGreaterThan(0.12);
         },
     );
 
@@ -257,6 +265,28 @@ describe("the feet (set-up chain design §3)", () => {
         expect(there.swing).toEqual(set.swing);
     });
 
+    it.each(owns)("$id: the further they go the thinner the ball is met, until it would be missed", ({ own: shot }) => {
+        const { least, most } = stepSpan(shot, shot, "feet");
+        const up = (feet: number): number => changeStep(shot, shot, "feet", feet).setUp.up;
+        // By the square of how far they are from where the swing is lowest: 1 cm for 20 cm, as the shot with top has it.
+        const off = feetSwingArms(shot) ? shot.feet - own("single-ball").feet : 0;
+        for (const feet of [least, least / 2, most / 2, most]) {
+            expect(up(feet) - shot.setUp.up).toBeCloseTo(0.25 * (off ** 2 - (off + feet) ** 2), 9);
+            expect(up(feet)).toBeGreaterThanOrEqual(-UP_MOST - 1e-12);
+        }
+        // There and back is where it was, for the face never runs out within the span.
+        const back = changeStep(shot, changeStep(shot, shot, "feet", least), "feet", 0);
+        expect(back.setUp.up).toBeCloseTo(shot.setUp.up, 12);
+    });
+
+    it("go back in an upright stroke until the ball is at the face's lower edge", () => {
+        for (const id of ["single-ball", "drive", "topspin", "stop-ac"]) {
+            const shot = own(id);
+            const { least } = stepSpan(shot, shot, "feet");
+            expect(changeStep(shot, shot, "feet", least).setUp.up, id).toBeLessThan(-0.96 * UP_MOST);
+        }
+    });
+
     it("swing no arms in a croquet stroke, a braked or jabbed stroke, or one facing away", () => {
         const through = owns.filter((o) => feetSwingArms(o.own)).map((o) => o.id);
         expect(through).toEqual(expect.arrayContaining(["single-ball", "topspin", "rush", "roquet", "hoop", "peg"]));
@@ -265,26 +295,26 @@ describe("the feet (set-up chain design §3)", () => {
         }
     });
 
-    it("tell on the ball only where the hands travel", () => {
-        const rollOf = (id: string, feet: number, power?: number): number => {
+    it("tell on the ball by the height it is met at, and by the arc where the hands travel", () => {
+        const rollOf = (id: string, feet: number, power?: number, up?: number): number => {
             const shot = own(id);
-            const stood = changeStep(shot, shot, "feet", feet);
+            const gone = changeStep(shot, shot, "feet", feet);
+            const stood = up === undefined ? gone : changeStep(shot, gone, "up", up);
             const swing = power === undefined ? stood.swing : { ...stood.swing, power };
             const { type, plan, firmness, extras, ...played } = playOf(shot, { ...stood, swing });
             const { frames, impactEnd, radius } = playFrames(type, plan, played.power, firmness, 10, extras);
             const i = frames.findIndex(({ t }) => t > impactEnd + 0.002);
             const [a, b] = frames.slice(i, i + 2) as [Frame, Frame];
-            const gone = (b.balls[0] as SidePoint).x - (a.balls[0] as SidePoint).x;
-            return (((b.spin[0] as number) - (a.spin[0] as number)) * radius) / gone;
+            const run = (b.balls[0] as SidePoint).x - (a.balls[0] as SidePoint).x;
+            return (((b.spin[0] as number) - (a.spin[0] as number)) * radius) / run;
         };
-        expect(feetTell(own("single-ball").swing)).toBe(false);
-        expect(rollOf("single-ball", 0.1)).toBe(rollOf("single-ball", 0));
+        expect(rollOf("single-ball", 0.1, undefined, 0)).toBe(rollOf("single-ball", 0));
+        expect(rollOf("single-ball", 0.1)).not.toBe(rollOf("single-ball", 0));
         // Feet back put top on, and "soft won't do much" (the user).
         const top = (power: number): number => rollOf("single-ball", -0.2, power) - rollOf("single-ball", 0, power);
         expect(top(1)).toBeGreaterThan(0.03);
         expect(top(0.1)).toBeLessThan(0.7 * top(1));
         // The arms swinging up through the ball, feet further back give it more top, the shaft no different.
-        expect(feetTell(own("topspin").swing)).toBe(true);
         expect(rollOf("topspin", 0) - rollOf("topspin", 0.1)).toBeGreaterThan(0.03);
     });
 });

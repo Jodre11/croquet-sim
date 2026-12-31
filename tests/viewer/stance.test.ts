@@ -218,8 +218,11 @@ describe("a drag (set-up stage design §2)", () => {
         const feet = drag(single, single, "feet", [200, 700], [30, 0]);
         expect(feet.setUp.feet).toBeCloseTo(30 / fitStance(629, 776, viewOf(single, single), "side").scale, 9);
         const [before, after] = [stanceOf(single, single), stanceOf(single, feet)];
-        expect(after).toEqual({ ...before, feet: after.feet });
-        // Set back, they swing the arms, and the mallet is held a little higher for it, no more leant.
+        // The mallet meets the ball a little higher for it, no more leant.
+        expect(after.lean).toBe(before.lean);
+        expect(after.head.x).toBeCloseTo(before.head.x, 12);
+        expect(after.head.z - before.head.z).toBeCloseTo(0.25 * feet.setUp.feet ** 2, 9);
+        // Set back, they swing the arms too.
         const back = drag(single, single, "feet", [200, 700], [-30, 0]);
         const [low, high] = [before, stanceOf(single, back)];
         expect(high.lean).toBe(low.lean);
@@ -287,6 +290,51 @@ describe("the feet from above (set-up stage design §2)", () => {
         // Level with the ball for a jump, and as filmed for a hammer.
         expect(toes("jump")).toBeCloseTo(0, 9);
         expect(toes("hammer")).toBeCloseTo(0.45, 9);
+    });
+
+    it("stay where the body can hold the mallet, however the player sets up", () => {
+        for (const { id, own: facing } of owns) {
+            for (const away of [false, true]) {
+                const shot = changeAim(facing, facing, { ...facing.aim, away }).own;
+                for (const stroke of reaches(shot)) {
+                    const { least, most } = stepSpan(shot, stroke, "feet");
+                    const aheadAt = (feet: number): number => {
+                        const s = stanceOf(shot, changeStep(shot, stroke, "feet", feet));
+                        return (away ? -1 : 1) * (s.feet - s.top.x);
+                    };
+                    // Usual is always offered, wherever that is.
+                    const usual = aheadAt(0);
+                    for (const ahead of [aheadAt(least), aheadAt(most)]) {
+                        // Neither the hands behind the player nor out of reach in front.
+                        // To 2 cm, for the ball met lower on a leant face moves the hands a little.
+                        expect(ahead, id).toBeLessThan(Math.max(0.12, usual + 1e-9));
+                        expect(ahead, id).toBeGreaterThan(Math.min(-0.42, usual - 1e-9));
+                    }
+                }
+            }
+        }
+    });
+
+    it("are a low roll's with its hands and lean, whatever shot the player began from", () => {
+        // Not the half roll's, whose hold is all but the jump's and the hammer's, and their habit of where to stand with it.
+        for (const id of ["full-roll", "pass-roll"]) {
+            const roll = own(id);
+            for (const from of ["drive", "jump", "hammer"]) {
+                const first = own(from);
+                const { own: shot, stroke } = changeAim(first, first, { ...first.aim, away: false });
+                const held = changeStep(
+                    shot,
+                    changeStep(shot, stroke, "top", roll.setUp.top),
+                    "bottom",
+                    roll.setUp.bottom,
+                );
+                const leant = changeStep(shot, held, "lean", roll.setUp.lean);
+                expect(
+                    Math.abs(stanceOf(shot, leant).feet - stanceOf(roll, roll).feet),
+                    `${from} to ${id}`,
+                ).toBeLessThan(0.04);
+            }
+        }
     });
 
     it("go a third as far as the hands' low point as the mallet is leant, and with the feet all the way", () => {

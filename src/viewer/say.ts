@@ -1,5 +1,5 @@
 /** How the inputs' values are said, and what the set-up's steps are called. */
-import { feetSwingArms, feetTell, type OwnShot, type SetUpStep, type Stroke } from "../lab/setUp";
+import { UP_MOST, feetSwingArms, type OwnShot, type SetUpStep, type Stroke } from "../lab/setUp";
 
 const DEG = Math.PI / 180;
 
@@ -16,12 +16,16 @@ export const sided = (
     none: string,
 ): string => (show(Math.abs(value)) === show(0) ? none : `${show(Math.abs(value))} ${value > 0 ? more : less}`);
 
+/** Where the ball is met low enough on the face (m from its centre) to be called thin: an assumption. */
+const THIN = -0.8 * UP_MOST;
+
 /** What `stroke`'s feet do for the shot, where that needs saying; empty where it does not. */
 export function feetSay(own: OwnShot, stroke: Stroke): string {
-    if (feetSwingArms(own) && stroke.swing.carry > 0) {
-        return "your arms swing up";
+    const { feet, up } = stroke.setUp;
+    if (feet !== 0 && up < own.setUp.up && up <= THIN) {
+        return "you will hit it thin";
     }
-    return stroke.setUp.feet === 0 || feetTell(stroke.swing) ? "" : "no effect on this shot";
+    return feetSwingArms(own) && stroke.swing.carry > 0 ? "your arms swing up" : "";
 }
 
 /** Each step of the set-up: its name, and its value as shown. */

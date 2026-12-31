@@ -30,8 +30,8 @@ A round handle, 44 px across, marks what may be dragged and which way:
 | (from above) | moves the feet up or down the view, from anywhere in it            |
 
 The hands, the shaft above them and the shoe may be dragged themselves. As in the chain, moving one sets all after it
-back to usual, so a press moves nothing until it has gone 4 px. The feet never move the hands or the lean, and where they
-do not change how the shot plays the picture says so (`2026-12-26-set-up-chain-design.md` §3). Within 5 px of its usual value a step
+back to usual, so a press moves nothing until it has gone 4 px. The feet never move the hands along the shaft or the lean, but do
+move how high the ball is met (below), and the picture says where it will be hit thin. Within 5 px of its usual value a step
 takes it.
 
 The feet from above are the user's (2026-12-31): seen side on they are "fine but it's not how a player views it", and with
@@ -50,9 +50,19 @@ has "a little bit in front of where the tip of the feet" is, varying by player. 
   source: the rolls' within 3 cm of the back of the ball, where Riches has the front toe; the stop shot's 3 cm behind the
   drive's, Bowdon club's "an inch/3cms or so".
 - The jump's (level with the ball) and the hammer's (as filmed) were read as the toes themselves, and are drawn there.
+- A player facing away has a mallet leant forward come to them, and the toes go with it all the way.
 
-Feet dragged move the arc and the toes alike. They go no further back than 0.5 m behind the ball, as before for an upright
-stroke; for a leant one that was measured from the arc, and let the toes be 0.8 m behind it.
+Feet dragged move the arc and the toes alike, and the mallet meets the ball higher the further they go from their usual
+place, either way, for the swing is lowest over the feet: by the square, 1 cm for 20 cm, as the shot with top already had
+it and near what a circle about the shoulder gives. So the ball comes lower on the face, and is hit thin, and the feet stop
+where it would be on the face's lower edge, 32 cm from usual if it is usually met at the centre: "it would become impossible
+to hit the ball, wouldn't it? And at the limits, you'd always thin it" (the user, 2026-12-31). They stop sooner where the
+body could not hold the mallet: the toes 10 cm ahead of the top hand, or 40 cm behind it, both assumptions. Before, a
+drive's toes could be 45 cm ahead of the hands. Within the face, a thin hit costs the ball little of its distance.
+
+The face's angle stays as the lean has it. Arms and mallet swung stiffly as one would tip it back about 4° for each 10 cm the
+feet go back; the user would have expected some change, "but maybe it doesn't. Maybe I just push through it", and the
+stroke has them push through: the hands go on ahead of the feet, the shaft no more leant.
 
 No shoes are drawn from above, "as the player may elect to play by the side" of the mallet and not astride it: only how
 far forward the toes are, which is all the stroke depends on. The standard line is the shot's usual place for the hands
