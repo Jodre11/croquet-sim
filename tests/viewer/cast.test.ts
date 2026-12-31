@@ -1,0 +1,315 @@
+import { describe, expect, it } from "vitest";
+import {
+    CLEAR,
+    Cast,
+    HIGHEST,
+    KNEE,
+    LEVER,
+    SHOWN_LATE,
+    USUAL,
+    outcomeOf,
+    sayHit,
+    stopOf,
+    strengthOf,
+    type Hit,
+} from "../../src/viewer/cast";
+
+/** The hand's travel (px) for a radian. */
+const SCALE = 240;
+const START = 1000;
+
+/** A hand on `cast` from (`x`, `y`), moved to each place in turn over its time (ms), every 8 ms; where it ends. */
+function hand(cast: Cast, at: number, path: readonly (readonly [x: number, y: number, over: number])[]) {
+    let [x, y] = [0, 0];
+    for (const [toX, toY, over] of path) {
+        const steps = Math.max(1, Math.round(over / 8));
+        for (let i = 1; i <= steps; i++) {
+            cast.move({ x: x + ((toX - x) * i) / steps, y: y + ((toY - y) * i) / steps, at: at + (over * i) / steps });
+        }
+        [x, y, at] = [toX, toY, at + over];
+    }
+    return { x, y, at };
+}
+
+/** A lowered mallet, the button long down, held at the ball. */
+function planted(): Cast {
+    const cast = new Cast(SCALE);
+    cast.lower(true, START - 500);
+    cast.press({ x: 0, y: 0, at: START });
+    return cast;
+}
+
+/** `cast` on by `ms` from `at`, a frame at a time. */
+function on(cast: Cast, at: number, ms: number): void {
+    for (let t = 0; t <= ms; t += 16) {
+        cast.advance(at + t);
+    }
+}
+
+/** A planted mallet drawn back `turn` (rad) and `x` (px) to the side, then let go once still. */
+function letGo(turn: number, x = 0): { cast: Cast; at: number } {
+    const cast = planted();
+    const { at } = hand(cast, START, [
+        [x, turn * SCALE, 600],
+        [x, turn * SCALE, 100],
+    ]);
+    cast.release({ at });
+    return { cast, at };
+}
+
+const hitOf = (cast: Cast): Hit => {
+    expect(cast.hit).not.toBeNull();
+    return cast.hit as Hit;
+};
+
+describe("a mallet let go", () => {
+    it("comes through at the speed its height gives it, dead straight, about half a second on", () => {
+        const { cast, at } = letGo(1);
+        on(cast, at, 1300);
+        const hit = hitOf(cast);
+        expect(hit.speed).toBeCloseTo(Math.sqrt(2 * 9.81 * LEVER * (1 - Math.cos(1))), 1);
+        expect(hit.at - at).toBeGreaterThan(400);
+        expect(hit.at - at).toBeLessThan(600);
+        expect(hit.across).toBeCloseTo(0, 6);
+        expect(hit.line).toBeCloseTo(0, 6);
+        expect(hit.free).toBe(true);
+        expect(outcomeOf(hit)).toBe("clean");
+        expect(cast.over).toBe(true);
+        expect(hit.follow).toBeCloseTo(LEVER, 2);
+        // However seldom the browser draws it.
+        const seldom = letGo(1);
+        seldom.cast.advance(seldom.at + 1300);
+        expect(hitOf(seldom.cast).follow).toBeCloseTo(LEVER, 2);
+    });
+
+    it("has the engine's strength of 1 from as far back as that swings", () => {
+        const { cast, at } = letGo(KNEE);
+        on(cast, at, 900);
+        expect(strengthOf(hitOf(cast))).toBeCloseTo(1, 1);
+    });
+
+    it("drawn back crooked, comes through the ball's middle but off the line, the other way", () => {
+        const { cast, at } = letGo(1, 40);
+        on(cast, at, 900);
+        const hit = hitOf(cast);
+        expect(hit.line).toBeLessThan(-0.05);
+        expect(Math.abs(hit.across)).toBeLessThan(0.005);
+    });
+
+    it("is stopped by a tap as it meets the ball, and only then", () => {
+        const { cast, at } = letGo(1);
+        on(cast, at, 900);
+        const due = hitOf(cast).at + SHOWN_LATE;
+        for (const [off, stop] of [
+            [-75, 0.5],
+            [-30, 1],
+            [0, 1],
+            [40, 1],
+            [75, 0.5],
+        ] as const) {
+            const again = letGo(1);
+            on(again.cast, again.at, due + off - again.at - 1);
+            again.cast.press({ x: 0, y: 0, at: due + off });
+            on(again.cast, due + off, 300);
+            const hit = hitOf(again.cast);
+            expect(hit.stop).toBeCloseTo(stop, 1);
+            expect(hit.tapped).toBeCloseTo(off, -1);
+        }
+    });
+
+    it("goes no further back than the arms do, however fast it was flicked", () => {
+        const cast = planted();
+        cast.move({ x: 0, y: 200, at: START + 8 });
+        cast.release({ at: START + 9 });
+        for (let t = 0; t < 1500; t += 16) {
+            cast.advance(START + 9 + t);
+            expect(cast.turn.along).toBeGreaterThanOrEqual(-HIGHEST - 1e-9);
+        }
+        expect(hitOf(cast).speed).toBeLessThan(5);
+    });
+
+    it("is caught by a hand put on it well before the ball", () => {
+        const { cast, at } = letGo(1);
+        on(cast, at, 200);
+        cast.press({ x: 0, y: 0, at: at + 220 });
+        on(cast, at + 220, 900);
+        expect(cast.hit).toBeNull();
+        expect(cast.held).toBe(true);
+        expect(cast.turn.along).toBeLessThan(-0.3);
+    });
+});
+
+describe("a mallet swung by the hand", () => {
+    it("hits as hard as the hand brings it through, and says how far the hand went on", () => {
+        const cast = planted();
+        const { at } = hand(cast, START, [
+            [0, 200, 500],
+            [0, -120, 160],
+        ]);
+        on(cast, at, 300);
+        const hit = hitOf(cast);
+        expect(hit.speed).toBeCloseTo((LEVER * 320) / SCALE / 0.16, 1);
+        expect(hit.follow).toBeCloseTo((LEVER * 120) / SCALE, 2);
+        expect(hit.push).toBeCloseTo(0, 1);
+        expect(hit.free).toBe(false);
+    });
+
+    it("is a stop where the hand pulls up at the ball, and tells speeding up from slowing", () => {
+        const swing = (path: readonly (readonly [number, number, number])[]): Hit => {
+            const cast = planted();
+            on(cast, hand(cast, START, [[0, 200, 500], ...path]).at, 800);
+            return hitOf(cast);
+        };
+        expect(sayHit(swing([[0, -8, 160]]))).toContain("Stopped at the ball.");
+        expect(
+            swing([
+                [0, 0, 200],
+                [0, -120, 60],
+            ]).push,
+        ).toBeGreaterThan(0.5);
+        expect(
+            swing([
+                [0, 0, 100],
+                [0, -120, 240],
+            ]).push,
+        ).toBeLessThan(-0.5);
+    });
+
+    it("takes a hand held off to one side as being on line, so long as it comes back the same way", () => {
+        const cast = new Cast(SCALE);
+        cast.lower(true, START - 500);
+        cast.press({ x: 300, y: 500, at: START });
+        cast.move({ x: 300, y: 700, at: START + 400 });
+        cast.move({ x: 300, y: 560, at: START + 440 });
+        cast.move({ x: 300, y: 400, at: START + 480 });
+        on(cast, START + 480, 300);
+        expect(hitOf(cast).across).toBeCloseTo(0, 9);
+        expect(hitOf(cast).line).toBeCloseTo(0, 9);
+    });
+
+    it("forgives some of a wander, and none of it from as far back as strength 2 needs", () => {
+        const across = (back: number): number => {
+            const cast = planted();
+            on(
+                cast,
+                hand(cast, START, [
+                    [0, back * SCALE, 500],
+                    [12, 0, 150],
+                    [12, -60, 40],
+                ]).at,
+                300,
+            );
+            return hitOf(cast).across;
+        };
+        const whole = (LEVER * 12) / SCALE;
+        expect(across(0.5 * KNEE)).toBeCloseTo(USUAL.wander * whole, 3);
+        expect(across(1.1 * KNEE)).toBeCloseTo(whole, 3);
+    });
+
+    it("reads the line over the whole way to the ball, though the hand trembles", () => {
+        const cast = planted();
+        const { at } = hand(cast, START, [
+            [0, 200, 500],
+            [20, 10, 150],
+            [18, 11, 8],
+            [20, -80, 60],
+        ]);
+        on(cast, at, 300);
+        expect(hitOf(cast).line).toBeCloseTo(USUAL.wander * (20 / 190), 1);
+    });
+
+    it("goes past strength 2 only from the area at the back", () => {
+        const strength = (back: number): number => strengthOf({ speed: 11, reach: back });
+        expect(strength(0.9 * KNEE)).toBe(2);
+        expect(strength(HIGHEST)).toBeGreaterThan(2);
+    });
+
+    it("starts the next swing from the ball, though the last has yet to settle", () => {
+        const cast = planted();
+        const { at } = hand(cast, START, [
+            [0, 200, 500],
+            [0, -120, 160],
+        ]);
+        on(cast, at, 300);
+        cast.release({ at: at + 300 });
+        cast.press({ x: 50, y: 50, at: at + 350 });
+        expect(cast.hit).toBeNull();
+        expect(cast.turn).toEqual({ across: 0, along: 0 });
+    });
+
+    it("hits nothing drawn back over the ball, nor pushed at it from where it hangs", () => {
+        const cast = planted();
+        const { at } = hand(cast, START, [[0, -80, 200]]);
+        on(cast, at, 300);
+        expect(cast.hit).toBeNull();
+        expect(cast.turn.along).toBe(0);
+    });
+});
+
+describe("casting and the button", () => {
+    /** A cast mallet swung back and through, the button pressed or let go `before` (ms) the ball. */
+    function timed(before: number, press: boolean): Cast {
+        const cast = new Cast(SCALE);
+        if (!press) {
+            cast.lower(true, START - 500);
+        }
+        cast.press({ x: 0, y: 0, at: START });
+        const back = hand(cast, START, [[0, 200, 500]]).at;
+        const ball = back + 400;
+        for (let t = back; t <= ball + 100; t += 4) {
+            if (t >= ball - before && t < ball - before + 4) {
+                cast.lower(press, t);
+            }
+            cast.move({ x: 0, y: 200 - ((t - back) * 200) / 400, at: t });
+        }
+        on(cast, ball + 100, 300);
+        return cast;
+    }
+
+    it("casts over the ball and hits nothing, but shows the path", () => {
+        const cast = new Cast(SCALE);
+        cast.press({ x: 0, y: 0, at: START });
+        const { at } = hand(cast, START, [
+            [0, 150, 400],
+            [0, -100, 300],
+            [0, 150, 400],
+            [0, -100, 300],
+        ]);
+        on(cast, at, 100);
+        expect(cast.hit).toBeNull();
+        expect(cast.passes).toHaveLength(2);
+        expect(cast.high()).toBe(CLEAR);
+    });
+
+    it("hits it clean once lowered in time, thin a little late, and not at all later still", () => {
+        expect(outcomeOf(hitOf(timed(250, true)))).toBe("clean");
+        expect(outcomeOf(hitOf(timed(130, true)))).toBe("thin");
+        expect(outcomeOf(hitOf(timed(40, true)))).toBe("over");
+    });
+
+    it("hits it thin with the head up a little early, over it earlier still, and cleanly once it has gone", () => {
+        expect(outcomeOf(hitOf(timed(-20, false)))).toBe("clean");
+        expect(outcomeOf(hitOf(timed(40, false)))).toBe("clean");
+        expect(outcomeOf(hitOf(timed(150, false)))).toBe("thin");
+        expect(outcomeOf(hitOf(timed(260, false)))).toBe("over");
+        expect(sayHit(hitOf(timed(150, false)))[0]).toMatch(/Stay down/);
+        expect(sayHit(hitOf(timed(130, true)))[0]).toMatch(/sooner/);
+    });
+
+    it("does not move the mallet under the hand", () => {
+        const cast = new Cast(SCALE);
+        cast.press({ x: 0, y: 0, at: START });
+        const { at } = hand(cast, START, [[5, 150, 400]]);
+        const was = cast.turn;
+        cast.lower(true, at);
+        on(cast, at, 400);
+        expect(cast.turn).toEqual(was);
+        expect(cast.lowered()).toBe(1);
+    });
+});
+
+describe("stopOf", () => {
+    it("is whole near the ball and fades to none", () => {
+        expect([0, 50, -50, 75, 100, -200].map(stopOf)).toEqual([1, 1, 1, 0.5, 0, 0]);
+    });
+});
