@@ -33,6 +33,10 @@ const FLAT = 0.025;
 
 /** How far back (rad) it must be drawn for a swing forward to hit. */
 const DRAWN = 0.05;
+/** By how far back (rad) the mallet has taken the hand's new way back as its line. */
+const LINED = 0.3;
+/** How many times as much of a wander counts at the hardest as up to strength 2. */
+const HARDER = 2.5;
 /** Over how long (ms) a hand's speed is read, and how much of the way to the ball (rad) its line is. */
 const PACE = 40;
 const APPROACH = 0.35;
@@ -49,18 +53,20 @@ const GRAVITY = 9.81 / LEVER;
 const STEP = 1;
 /** The longest (ms) it is moved on at once. */
 const LONGEST = 5000;
+/** How much of its speed at the ball a mallet let go loses from the very back: the arms give, where a hand would push. */
+const LOST = 0.1;
 /** How soon a mallet that hits nothing comes to hang still (1/s). */
 const SETTLING = 6;
 
 /** What is tuned by trying. */
 export interface Tuning {
-    /** How much (0 to 1) of the hand's wander to the side the mallet takes, before it is drawn far back. */
+    /** How much (0 to 1) of the hand's wander to the side the mallet takes, up to strength 2. */
     readonly wander: number;
     /** How long (ms) lowering and lifting take. */
     readonly lowering: number;
     readonly lifting: number;
 }
-export const USUAL: Tuning = { wander: 0.5, lowering: 200, lifting: 350 };
+export const USUAL: Tuning = { wander: 0.2, lowering: 200, lifting: 350 };
 
 /** Two angles of the shaft (rad) from hanging down: to the right, and forward. */
 export interface Turn {
@@ -97,6 +103,15 @@ export interface Hit {
     readonly push: number | null;
 }
 
+/** How the hand itself (px) came back to the ball on one swing, before any help: what the tuning is set by. */
+export interface Stray {
+    /** How far to the right of where it went back past the ball it came through. */
+    readonly aside: number;
+    /** How far back it went, and how far to the right it was there. */
+    readonly back: number;
+    readonly lean: number;
+}
+
 interface Sample extends Turn {
     readonly at: number;
 }
@@ -125,8 +140,16 @@ export class Cast {
     #turn: Turn = { across: 0, along: 0 };
     #speed: Turn = { across: 0, along: 0 };
     #now = 0;
-    /** Where the hand took hold, and the mallet's turn there as the hand has it; null while it is let go. */
-    #hold: { readonly x: number; readonly y: number; readonly turn: Turn } | null = null;
+    /** Where the hand took hold, and how far forward the mallet was there; null while it is let go. */
+    #hold: { readonly x: number; readonly y: number; readonly along: number } | null = null;
+    /** The hand's own turn since then, and what of it across is on line: it goes from one to the other in a backswing. */
+    #hand: Turn = { across: 0, along: 0 };
+    #line = { from: 0, to: 0 };
+    /** The hand's own turn across at the farthest back. */
+    #far = 0;
+    /** The farthest back (rad) the mallet has been since it was let go. */
+    #top = 0;
+    #stray: Stray | null = null;
     /** Whether the mallet was stopped, by a tap, and stays where it is. */
     #stopped = false;
     #samples: Sample[] = [];
@@ -159,9 +182,17 @@ export class Cast {
     get held(): boolean {
         return this.#hold !== null;
     }
+    /** How far down the screen (px, as a touch's) the hand has the mallet back as far as strength 2 needs. */
+    get area(): number | null {
+        return this.#hold === null ? null : this.#hold.y + (this.#hold.along + KNEE) * this.#scale;
+    }
     /** The last swings forward past the ball, the latest last. */
     get passes(): readonly (readonly Turn[])[] {
         return this.#passes;
+    }
+    /** How the hand came through on the last swing it held on to. */
+    get stray(): Stray | null {
+        return this.#stray;
     }
     set scale(scale: number) {
         this.#scale = scale;
@@ -218,7 +249,11 @@ export class Cast {
         }
         this.#stopped = false;
         const { across, along } = this.#turn;
-        this.#hold = { x, y, turn: { across: across / this.#share(), along } };
+        this.#hold = { x, y, along };
+        this.#hand = { across: 0, along };
+        this.#far = 0;
+        const line = -across / this.#share(this.#reach);
+        this.#line = { from: line, to: line };
         this.#samples = [{ ...this.#turn, at }];
     }
 
@@ -228,12 +263,34 @@ export class Cast {
             return;
         }
         this.#now = Math.max(this.#now, at);
-        let along = within(hold.turn.along + (hold.y - y) / this.#scale, -HIGHEST, FURTHEST);
+        let along = within(hold.along + (hold.y - y) / this.#scale, -HIGHEST, FURTHEST);
         // Not yet drawn back, a lowered mallet has the ball in its way.
         if (!this.#armed && this.#hit === null && this.#turn.along <= 0 && this.high() < OVER) {
             along = Math.min(0, along);
         }
-        const across = (hold.turn.across + (x - hold.x) / this.#scale) * this.#share(along);
+        const was = this.#hand;
+        const hand = { across: (x - hold.x) / this.#scale, along };
+        this.#hand = hand;
+        const setsOut = along < 0 && this.#turn.along >= 0;
+        if (setsOut) {
+            // The way back is the line to come through on, however far the hand has drifted since the last.
+            this.#line = { from: was.across - this.#turn.across / this.#share(0), to: was.across };
+        }
+        const reach = Math.max(setsOut ? 0 : this.#reach, -along);
+        if (setsOut || along < -this.#reach) {
+            this.#far = hand.across;
+        }
+        if (this.#armed && was.along < 0 && along >= 0) {
+            const crossed = was.across + (-was.along / (along - was.along)) * (hand.across - was.across);
+            const { to } = this.#line;
+            this.#stray = {
+                aside: this.#scale * (crossed - to),
+                back: this.#scale * this.#reach,
+                lean: this.#scale * (this.#far - to),
+            };
+        }
+        const { from, to } = this.#line;
+        const across = (hand.across - from - smooth(Math.min(1, reach / LINED)) * (to - from)) * this.#share(reach);
         const last = this.#samples[this.#samples.length - 1];
         // One pixel's move split by the browser into two at one time says nothing of speed.
         if (last !== undefined && at <= last.at) {
@@ -249,6 +306,7 @@ export class Cast {
         if (this.#hold !== null) {
             this.#speed = this.#pace(at);
             this.#hold = null;
+            this.#top = -this.#turn.along;
         }
         this.advance(at);
     }
@@ -264,7 +322,7 @@ export class Cast {
             const s = STEP / 1000;
             const { across, along } = this.#turn;
             const size = Math.hypot(across, along);
-            const pull = size < 1e-9 ? GRAVITY : (GRAVITY * Math.sin(size)) / size;
+            const pull = this.#gravity() * (size < 1e-9 ? 1 : Math.sin(size) / size);
             const drag = this.#over || this.high() >= CLEAR ? SETTLING : 0;
             const speed = {
                 across: this.#speed.across - s * (pull * across + drag * this.#speed.across),
@@ -280,14 +338,27 @@ export class Cast {
             }
             const kept = Math.max(1, far);
             this.#go({ across: to.across / kept, along: to.along / kept }, this.#now, true);
+            this.#top = Math.max(this.#top, -this.#turn.along);
         }
         this.#follow();
     }
 
-    /** How much of the hand's wander the mallet takes: all of it once drawn back as far as strength 2 needs. */
-    #share(along = this.#turn.along): number {
-        const far = within(2 * (Math.max(this.#reach, -along) / KNEE) - 1, 0, 1);
-        return this.tuning.wander + far * (1 - this.tuning.wander);
+    /**
+     * What gravity does to a mallet let go. Dropped from past where strength 2 needs it gains nothing by the height, and
+     * loses a little: only a hand that brings it through makes use of that (the user, 2026-12-31).
+     */
+    #gravity(): number {
+        if (this.#top <= KNEE) {
+            return GRAVITY;
+        }
+        const kept = 1 - (LOST * (this.#top - KNEE)) / (HIGHEST - KNEE);
+        return (GRAVITY * kept ** 2 * (1 - Math.cos(KNEE))) / (1 - Math.cos(this.#top));
+    }
+
+    /** How much of the hand's wander the mallet takes on a swing from `reach` (rad) back: more past strength 2. */
+    #share(reach: number): number {
+        const far = within((reach - KNEE) / (HIGHEST - KNEE), 0, 1);
+        return Math.min(1, this.tuning.wander * (1 + far * (HARDER - 1)));
     }
 
     /** The hand's speed (rad/s) over the last PACE before `at`. */
@@ -308,8 +379,9 @@ export class Cast {
         if (!this.#armed || along >= 0 || this.high() >= OVER) {
             return null;
         }
+        const gravity = this.#gravity();
         for (let t = 0; t <= MISSES; t += STEP) {
-            speed -= (STEP / 1000) * GRAVITY * Math.sin(along);
+            speed -= (STEP / 1000) * gravity * Math.sin(along);
             along += (STEP / 1000) * speed;
             if (along >= 0) {
                 return t;
@@ -453,6 +525,20 @@ export function outcomeOf({ high, across }: Pick<Hit, "high" | "across">): Outco
 const DEG = 180 / Math.PI;
 const side = (value: number): string => (value > 0 ? "right" : "left");
 
+/** What `strays` say of the hand, in plain words, and how far off the ball's middle they are at `wander` and `scale`. */
+export function sayStrays(strays: readonly Stray[], wander: number, scale: number): string {
+    const middle = (values: readonly number[]): number =>
+        [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+    const aside = middle(strays.map((s) => Math.abs(s.aside)));
+    const back = middle(strays.map((s) => s.back));
+    const lean = middle(strays.map((s) => Math.atan2(s.lean, s.back) * DEG));
+    const off = (1000 * LEVER * wander * aside) / scale;
+    return (
+        `last ${strays.length}: swung back ${back.toFixed(0)} pixels and came through ${aside.toFixed(0)} to one side, ` +
+        `which is ${off.toFixed(0)} mm of mallet. Drawn back ${Math.abs(lean).toFixed(0)}° to the ${side(lean)}.`
+    );
+}
+
 /** `hit` in plain words, a sentence for each thing about it. */
 export function sayHit(hit: Hit): string[] {
     const advice = hit.down ? "Lower the mallet a little sooner." : "Stay down until the ball has gone.";
@@ -472,6 +558,9 @@ export function sayHit(hit: Hit): string[] {
     }
     const line = Math.abs(hit.line * DEG);
     said.push(`Strength ${strengthOf(hit).toFixed(1)}, ${hit.free ? "let go" : "pushed through"}.`);
+    if (hit.free && hit.reach > 1.02 * KNEE && strengthOf(hit) < 1) {
+        said.push("Let go from too far back, which loses a little: push it through from there.");
+    }
     said.push(line < 0.25 ? "Dead straight." : `Came through ${line.toFixed(1)}° to the ${side(hit.line)}.`);
     const off = Math.abs(hit.across * 1000);
     said.push(

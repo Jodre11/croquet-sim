@@ -88,11 +88,33 @@ describe("a mallet let go", () => {
         expect(strengthOf(hitOf(cast))).toBeCloseTo(1, 1);
     });
 
+    it("gains nothing from further back, and loses a little: only a push makes use of that", () => {
+        const strength = (back: number): number => {
+            const { cast, at } = letGo(back);
+            on(cast, at, 1500);
+            return strengthOf(hitOf(cast));
+        };
+        const [short, best, past, most] = [0.9 * KNEE, KNEE, (KNEE + HIGHEST) / 2, HIGHEST].map(strength) as [
+            number,
+            number,
+            number,
+            number,
+        ];
+        expect(short).toBeLessThan(best);
+        expect(past).toBeLessThan(best);
+        expect(most).toBeLessThan(past);
+        expect(most).toBeGreaterThan(0.75);
+        expect(best).toBeLessThan(1.02);
+        const { cast, at } = letGo(HIGHEST);
+        on(cast, at, 1500);
+        expect(sayHit(hitOf(cast)).join(" ")).toMatch(/too far back/);
+    });
+
     it("drawn back crooked, comes through the ball's middle but off the line, the other way", () => {
         const { cast, at } = letGo(1, 40);
         on(cast, at, 900);
         const hit = hitOf(cast);
-        expect(hit.line).toBeLessThan(-0.05);
+        expect(hit.line).toBeLessThan(-0.02);
         expect(Math.abs(hit.across)).toBeLessThan(0.005);
     });
 
@@ -187,7 +209,7 @@ describe("a mallet swung by the hand", () => {
         expect(hitOf(cast).line).toBeCloseTo(0, 9);
     });
 
-    it("forgives some of a wander, and none of it from as far back as strength 2 needs", () => {
+    it("forgives most of a wander up to strength 2, and less of it from the area at the back", () => {
         const across = (back: number): number => {
             const cast = planted();
             on(
@@ -203,7 +225,45 @@ describe("a mallet swung by the hand", () => {
         };
         const whole = (LEVER * 12) / SCALE;
         expect(across(0.5 * KNEE)).toBeCloseTo(USUAL.wander * whole, 3);
-        expect(across(1.1 * KNEE)).toBeCloseTo(whole, 3);
+        expect(across(0.99 * KNEE)).toBeCloseTo(USUAL.wander * whole, 3);
+        expect(across(HIGHEST)).toBeCloseTo(2.5 * USUAL.wander * whole, 3);
+    });
+
+    it("takes each way back as the line, whatever the hand drifted before, and never jumps", () => {
+        const cast = new Cast(SCALE);
+        cast.press({ x: 0, y: 0, at: START });
+        const path: [number, number, number][] = [];
+        for (let i = 1; i <= 4; i++) {
+            path.push([30 * i - 30, 150, 400], [30 * i - 30, -60, 300], [30 * i, -60, 200]);
+        }
+        const { at } = hand(cast, START, path);
+        cast.lower(true, at);
+        let was = cast.turn.across;
+        for (let i = 1; i <= 210; i++) {
+            cast.move({ x: 120, y: -60 + i, at: at + 2 * i });
+            expect(Math.abs(cast.turn.across - was)).toBeLessThan(0.005);
+            was = cast.turn.across;
+        }
+        for (let i = 1; i <= 210; i++) {
+            cast.move({ x: 120, y: 150 - i, at: at + 600 + i });
+        }
+        on(cast, at + 810, 300);
+        expect(hitOf(cast).across).toBeCloseTo(0, 6);
+        expect(hitOf(cast).line).toBeCloseTo(0, 6);
+    });
+
+    it("tells how the hand itself came through, cast or hit", () => {
+        const cast = new Cast(SCALE);
+        cast.press({ x: 0, y: 0, at: START });
+        expect(cast.stray).toBeNull();
+        hand(cast, START, [
+            [10, 200, 500],
+            [6, 0, 200],
+            [6, -40, 50],
+        ]);
+        expect(cast.stray?.aside).toBeCloseTo(6, 0);
+        expect(cast.stray?.back).toBeCloseTo(200, 0);
+        expect(cast.stray?.lean).toBeCloseTo(10, 0);
     });
 
     it("reads the line over the whole way to the ball, though the hand trembles", () => {
@@ -219,6 +279,9 @@ describe("a mallet swung by the hand", () => {
     });
 
     it("goes past strength 2 only from the area at the back", () => {
+        const cast = planted();
+        cast.move({ x: 0, y: cast.area ?? 0, at: START + 400 });
+        expect(cast.turn.along).toBeCloseTo(-KNEE, 9);
         const strength = (back: number): number => strengthOf({ speed: 11, reach: back });
         expect(strength(0.9 * KNEE)).toBe(2);
         expect(strength(HIGHEST)).toBeGreaterThan(2);

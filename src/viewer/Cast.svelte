@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
-    import { Cast, USUAL, sayHit, strengthOf, type Hit, type Touch } from "./cast";
+    import { Cast, USUAL, sayHit, sayStrays, strengthOf, type Hit, type Stray, type Touch } from "./cast";
     import { drawCast, scaleOf } from "./castScene";
     import { coloursOf, fitCanvas } from "./draw";
     import type { TopHand } from "./grips";
@@ -24,6 +24,12 @@
     const cast = new Cast(scaleOf(600));
     const said = $derived(hit === null ? [] : sayHit(hit));
 
+    /** How the hand itself came through of late, a mouse and a finger apart: what the tuning is set by. */
+    let strays = $state.raw<Readonly<Record<"Mouse" | "Finger", readonly Stray[]>>>({ Mouse: [], Finger: [] });
+    let kind: keyof typeof strays = "Mouse";
+    let told: Stray | null = null;
+    let scale = $state(scaleOf(600));
+
     /** The pointers on the mallet and on the button: any other finger is let be. */
     let swinging = -1;
     let leaning = -1;
@@ -34,6 +40,7 @@
             return;
         }
         swinging = e.pointerId;
+        kind = e.pointerType === "mouse" ? "Mouse" : "Finger";
         canvas?.setPointerCapture(e.pointerId);
         cast.press(touchOf(e));
     }
@@ -89,11 +96,17 @@
         frame = requestAnimationFrame(tick);
         cast.advance(now);
         hit = cast.hit;
+        if (cast.stray !== null && cast.stray !== told) {
+            told = cast.stray;
+            strays = { ...strays, [kind]: [...strays[kind].slice(-19), told] };
+        }
         if (canvas !== undefined) {
             const { ctx, width, height } = fitCanvas(canvas);
-            cast.scale = scaleOf(height);
+            scale = scaleOf(height);
+            cast.scale = scale;
             const { turn, passes } = cast;
-            const view = { turn, passes, hit: cast.hit, lowered: cast.lowered(), high: cast.high() };
+            const area = cast.area === null ? null : cast.area - canvas.getBoundingClientRect().top;
+            const view = { turn, passes, area, lowered: cast.lowered(), high: cast.high() };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -136,10 +149,15 @@
 </div>
 <details class="panel inputs">
     <summary>How forgiving it is</summary>
+    {#each ["Mouse", "Finger"] as const as each (each)}
+        {#if strays[each].length > 0}
+            <p>{each}, {sayStrays(strays[each], tuning.wander, scale)}</p>
+        {/if}
+    {/each}
     <Slider
         name="How much of your wander off line counts"
         value={tuning.wander}
-        least={0.1}
+        least={0.05}
         most={1}
         usual={USUAL.wander}
         shown={(v) => `${Math.round(100 * v)}%`}
