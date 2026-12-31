@@ -4,7 +4,7 @@
  */
 import { COURT, CROWN, ballOf, fromAim, liesOf, nameOf, type CourtPoint, type Laid } from "../lab/index";
 import { NAMES } from "./balls";
-import { HIGHEST, LEVER } from "./cast";
+import { DRIVE, LEVER, type Style } from "./cast";
 import { EXTENSION, PEG_HEIGHT } from "./draw";
 import { HALF_HEIGHT, HALF_LENGTH, HALF_WIDTH } from "./headScene";
 
@@ -63,11 +63,11 @@ function thingsAbout(laid: Laid): Thing[] {
     ];
 }
 
-/** Whether a lowered mallet drawn `back` (rad) along the aim would be in `piece`. */
-function meets(back: number, { along, across, up, radius }: Piece): boolean {
+/** Whether a lowered mallet drawn `back` (rad) along the aim, swung in `style`, would be in `piece`. */
+function meets(back: number, { along, across, up, radius }: Piece, { hands, lean }: Style): boolean {
     // From the hands, along the head and up the shaft from its middle.
-    const [on, over] = [along + RADIUS + HALF_LENGTH, up - RADIUS - LEVER];
-    const [sin, cos] = [Math.sin(back), Math.cos(back)];
+    const [on, over] = [along - hands.along, up - hands.up];
+    const [sin, cos] = [Math.sin(lean + back), Math.cos(lean + back)];
     const [x, z] = [on * cos - over * sin, on * sin + over * cos + LEVER];
     const past = (value: number, half: number): number => Math.max(0, Math.abs(value) - half);
     const near = radius + CLEARANCE;
@@ -82,13 +82,13 @@ export interface InWay {
     readonly back: number;
 }
 
-/** What is in the way of a backswing at `laid`; null where the mallet goes as far back as arms take it. */
-export function inWay(laid: Laid): InWay | null {
-    // Nothing further off than the mallet is long is ever met.
-    const far = LEVER + 2 * HALF_LENGTH + 2 * RADIUS;
+/** What is in the way of a backswing in `style` at `laid`; null where the mallet goes as far back as arms take it. */
+export function inWay(laid: Laid, style = DRIVE): InWay | null {
+    // Nothing further from the hands than the mallet is long is ever met.
+    const far = Math.abs(style.hands.along) + LEVER + 2 * HALF_LENGTH;
     const things = thingsAbout(laid).filter(({ pieces }) => pieces.some((p) => Math.hypot(p.along, p.across) < far));
-    for (let back = 0; back <= HIGHEST; back += TURN) {
-        const met = things.find(({ pieces }) => pieces.some((piece) => meets(back, piece)));
+    for (let back = 0; back <= style.highest; back += TURN) {
+        const met = things.find(({ pieces }) => pieces.some((piece) => meets(back, piece, style)));
         if (met !== undefined) {
             return { name: met.name, back: Math.max(0, back - TURN) };
         }

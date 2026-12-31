@@ -2,14 +2,12 @@
  * The player's own swing as the player sees it (swing capture design): the lawn from standing height, tilting down to the
  * ball as the mallet is lowered, with the mallet, its shadow and the paths it has come through on.
  */
-import { COURT, type Laid, type Place } from "../lab/index";
-import { LEVER, TWO, type Pass, type Turn } from "./cast";
+import type { Laid, Place } from "../lab/index";
+import { DRIVE, LEVER, TWO, type Pass, type Style, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
 import { CORNERS, HALF_HEIGHT, HALF_LENGTH, hull, type Local as Point } from "./headScene";
 import { drawScene, project, type Camera } from "./scene";
-
-const RADIUS = COURT.ball.radius;
 
 const DEG = Math.PI / 180;
 /**
@@ -21,15 +19,23 @@ const BENT = { back: 0.2, up: 1.4, pitch: 92 * DEG, zoom: 0.8 } as const;
 /** Stood up with the eyes on the lawn ahead, to judge how hard to hit it. */
 const AHEAD = { back: 0.35, up: 1.6, pitch: 15 * DEG, zoom: 1 } as const;
 
+/**
+ * A hammer's: the player stands on the far side of the ball, facing back over it, so the mallet goes up before them and is
+ * in sight all the way.
+ */
+const TURNED = { back: 0.45, up: 1.6, pitch: 45 * DEG, zoom: 0.58 } as const;
+const TURNED_BENT = { back: 0.42, up: 1.5, pitch: 41 * DEG, zoom: 0.58 } as const;
+
 /** The view of the ball at `place` with the mallet `lowered` (0 to 1), or with the eyes that far up from it to look `ahead` (0 to 1). */
-export function castCamera(place: Place, lowered: number, ahead = 0): Camera {
+export function castCamera(place: Place, lowered: number, ahead = 0, { away } = DRIVE): Camera {
+    const [stood, bent] = away ? [TURNED, TURNED_BENT] : [STANDING, BENT];
     const part = (key: keyof typeof STANDING): number => {
-        const down = STANDING[key] + lowered * (BENT[key] - STANDING[key]);
+        const down = stood[key] + lowered * (bent[key] - stood[key]);
         return down + ahead * (AHEAD[key] - down);
     };
     return {
         at: { x: place.x, y: place.y },
-        bearing: place.bearing,
+        bearing: place.bearing + (away ? Math.PI : 0),
         back: part("back"),
         up: part("up"),
         pitch: part("pitch"),
@@ -55,9 +61,13 @@ function turned([x, y, z]: Point, { along, across }: Turn): Point {
 }
 
 /** Where a point of the mallet is, `from` the head's middle as it hangs at the ball, `high` (m) over a lowered one. */
-function onMallet([x, y, z]: Point, turn: Turn, high: number): Point {
-    const [along, across, up] = turned([x, y, z - LEVER], turn);
-    return [along - RADIUS - HALF_LENGTH, across, up + LEVER + RADIUS + high];
+function onMallet([x, y, z]: Point, turn: Turn, high: number, { away, lean, hands }: Style): Point {
+    const hung: Point = [x, y, z - LEVER];
+    // A leant shaft goes to one side about itself, and then round with the swing.
+    const [along, across, up] = away
+        ? turned(turned(hung, { along: 0, across: turn.across }), { along: turn.along - lean, across: 0 })
+        : turned(hung, turn);
+    return [along + hands.along, across, up + hands.up + high];
 }
 
 /** A strength's place in the backswing. */
@@ -65,6 +75,8 @@ export interface Mark {
     readonly short: string;
     /** Which of the strengths' colours it has (Colours.strengths). */
     readonly tint: number;
+    /** How far back (rad) the mallet is for it, and how far down the canvas (px) the hand. */
+    readonly back: number;
     readonly down: number;
 }
 
@@ -77,6 +89,7 @@ const COMES = 0.08;
 
 export interface CastView {
     readonly laid: Laid;
+    readonly style: Style;
     readonly turn: Turn;
     readonly lowered: number;
     readonly high: number;
@@ -85,8 +98,8 @@ export interface CastView {
     readonly marks: readonly Mark[];
     /** How far the eyes are up from the ball (0 to 1), to look at the lawn ahead. */
     readonly ahead: number;
-    /** How far down the canvas (px) the hand is with the mallet at what is in its way, and what that is, if anything. */
-    readonly stop: { readonly name: string; readonly down: number } | null;
+    /** Where the mallet and the hand are with the mallet at what is in its way, and what that is, if anything. */
+    readonly stop: (Pick<Mark, "back" | "down"> & { readonly name: string }) | null;
     /** How far the ball goes at each strength. */
     readonly arcs: readonly Arc[];
 }
@@ -95,10 +108,10 @@ export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { laid, turn, lowered, high, passes, marks, stop, ahead, arcs }: CastView,
+    { laid, style, turn, lowered, high, passes, marks, stop, ahead, arcs }: CastView,
     c: Colours,
 ): void {
-    const camera = castCamera(laid.place, lowered, ahead);
+    const camera = castCamera(laid.place, lowered, ahead, style);
     drawScene(ctx, width, height, camera, laid, c, null, false, arcs);
     const { x: east, y: north, bearing } = laid.place;
     const [sin, cos] = [Math.sin(bearing), Math.cos(bearing)];
@@ -125,7 +138,7 @@ export function drawCast(
         trace(
             seen(
                 turns.map((t) => {
-                    const [along, across] = onMallet([HALF_LENGTH, 0, 0], t, 0);
+                    const [along, across] = onMallet([HALF_LENGTH, 0, 0], t, 0, style);
                     return [along, across, 0];
                 }),
             ),
@@ -133,7 +146,7 @@ export function drawCast(
         ctx.stroke();
     });
 
-    const corners = CORNERS.map((p) => onMallet(p, turn, high));
+    const corners = CORNERS.map((p) => onMallet(p, turn, high, style));
     const shape = (points: readonly Point[]): void => {
         trace(hull(seen(points)));
         ctx.closePath();
@@ -150,14 +163,49 @@ export function drawCast(
     // A line along the head's top, to sight by.
     ctx.strokeStyle = c.panel;
     ctx.lineWidth = 2;
-    trace(seen([-HALF_LENGTH, HALF_LENGTH].map((x) => onMallet([x, 0, HALF_HEIGHT], turn, high))));
+    trace(seen([-HALF_LENGTH, HALF_LENGTH].map((x) => onMallet([x, 0, HALF_HEIGHT], turn, high, style))));
     ctx.stroke();
     // As much of the shaft as leaves the head in sight.
     ctx.strokeStyle = c.planned;
     ctx.globalAlpha = 0.75;
     ctx.lineWidth = Math.max(4, 0.012 * height);
-    trace(seen([HALF_HEIGHT, 0.45 * LEVER].map((z) => onMallet([0, 0, z], turn, high))));
+    trace(seen([HALF_HEIGHT, 0.45 * LEVER].map((z) => onMallet([0, 0, z], turn, high, style))));
     ctx.stroke();
+
+    /** A line across the view, `short` of a strength beside it. */
+    const rule = ({ short, tint }: Mark, down: number): void => {
+        ctx.strokeStyle = c.strengths[tint] ?? c.panel;
+        ctx.lineWidth = 4;
+        trace([
+            [0, down],
+            [width, down],
+        ]);
+        ctx.stroke();
+        ctx.fillStyle = c.panel;
+        ctx.textBaseline = "bottom";
+        ctx.fillText(`Strength ${short}`, 12, down - 5);
+    };
+    if (style.away) {
+        // The mallet is in sight, so it is where the head comes to that is marked, and not where the hand does.
+        const level = (back: number): number =>
+            at(onMallet([0, 0, 0], { across: 0, along: -back }, high, style))?.[1] ?? 0;
+        ctx.globalAlpha = 1;
+        ctx.textAlign = "left";
+        ctx.font = "16px system-ui, sans-serif";
+        if (stop !== null) {
+            const top = level(stop.back);
+            ctx.globalAlpha = 0.5;
+            ctx.fillStyle = c.ink;
+            ctx.fillRect(0, 0, width, top);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = c.panel;
+            ctx.textBaseline = "bottom";
+            ctx.fillText(`No further back: ${stop.name} is in the way`, 12, top - 8);
+        }
+        marks.forEach((mark) => rule(mark, level(mark.back)));
+        ctx.restore();
+        return;
+    }
 
     // The area for the hardest shots, over the mallet, which goes out of sight beneath it (the user, 2026-12-31).
     const area = marks.find(({ tint }) => tint === HARDEST_TINT)?.down ?? height;
@@ -186,18 +234,7 @@ export function drawCast(
     // The marks are the hand's: beside a mallet still in sight, which is not where the hand is, they would mislead.
     const front = turn.along < 0 ? Math.min(...corners.map((p) => at(p)?.[1] ?? Infinity)) : 0;
     const gone = Math.min(1, Math.max(0, 1 - (Math.min(area, height) - front) / (COMES * height)));
-    ctx.textBaseline = "bottom";
-    for (const { short, tint, down } of gone > 0 ? marks : []) {
-        ctx.globalAlpha = gone;
-        ctx.strokeStyle = c.strengths[tint] ?? c.panel;
-        ctx.lineWidth = 4;
-        trace([
-            [0, down],
-            [width, down],
-        ]);
-        ctx.stroke();
-        ctx.fillStyle = c.panel;
-        ctx.fillText(`Strength ${short}`, 12, down - 5);
-    }
+    ctx.globalAlpha = gone;
+    (gone > 0 ? marks : []).forEach((mark) => rule(mark, mark.down));
     ctx.restore();
 }

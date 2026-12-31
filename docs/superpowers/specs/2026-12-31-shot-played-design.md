@@ -34,7 +34,7 @@
 - **A miss plays nothing**: over the ball, or wide of it.
 - **The follow-through is not used**, beyond a stop: how far the hand goes on, and whether it speeds up, are told but
   change nothing yet.
-- **Rolls and hammer shots** cannot be swung, and the screen says so.
+- **Rolls** cannot be swung, and the screen says so. A hammer can (swing capture design §9).
 
 ## 3. What is seen
 

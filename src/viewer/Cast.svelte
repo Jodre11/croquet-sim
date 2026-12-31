@@ -8,7 +8,6 @@
     import {
         Cast,
         DRAWN,
-        ROOM,
         USUAL,
         backFor,
         glowOf,
@@ -16,6 +15,7 @@
         outcomeOf,
         sayHit,
         sayStrays,
+        styleOf,
         travelIn,
         type Glow,
         type Hit,
@@ -35,6 +35,7 @@
     import { sayPlay, swungBy, unswung, type Swung } from "./swung";
     import type { FramedPlay } from "../lab/frames";
     import { ballOf, liesOf, type Laid } from "../lab/index";
+    import { AWAY_BODY } from "../lab/play";
     import type { OwnShot, Stroke } from "../lab/setUp";
 
     interface Props {
@@ -52,16 +53,33 @@
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
     let tuning = $state.raw(USUAL);
+    /** How the shot set up is swung. */
+    const style = $derived(styleOf(own, stroke));
     // Worked out before there is a swing: the first hit would otherwise wait for it, and lose the hand meanwhile.
-    const places = SHOWN.map(({ strength, short }, tint) => ({ short, tint, back: backFor(strength) }));
+    const places = $derived(
+        SHOWN.flatMap(({ strength, short }, tint) =>
+            strength > style.second ? [] : [{ short, tint, back: backFor(strength, style) }],
+        ),
+    );
     const cast = new Cast(scaleOf(600));
-    const said = $derived(hit === null ? [] : sayHit(hit));
+    const said = $derived(hit === null ? [] : sayHit(hit, style));
     /** What is in the way of the backswing, if anything, and the most there is room for. */
-    const blocked = $derived(inWay(laid));
-    const most = $derived(blocked === null ? Infinity : mostFrom(blocked.back));
+    const blocked = $derived(inWay(laid, style));
+    const most = $derived(blocked === null ? Infinity : mostFrom(blocked.back, style));
     $effect(() => {
+        cast.style = style;
         cast.room = blocked?.back ?? Infinity;
     });
+    /** What else might get at a ball with something behind it. */
+    const instead = $derived(
+        style.away
+            ? stroke.setUp.lean < AWAY_BODY.leanLimit - 0.01
+                ? " Leaning the mallet more might clear it."
+                : ""
+            : own.aim.type === "single-ball"
+              ? " A hammer shot might get over it."
+              : "",
+    );
     const named = $derived(blocked === null ? "" : `${blocked.name.charAt(0).toUpperCase()}${blocked.name.slice(1)}`);
     /** Why the shot set up cannot be swung; null where it can. */
     const barred = $derived.by(() => {
@@ -70,7 +88,7 @@
             return `${why} Pick a drive, a stop shot or a single ball.`;
         }
         return blocked !== null && blocked.back <= DRAWN
-            ? `This shot cannot be played: ${blocked.name} is in the way, with no room to swing the mallet back.`
+            ? `This shot cannot be played: ${blocked.name} is in the way, with no room to swing the mallet back.${instead}`
             : null;
     });
     /** The balls by name, as the stroke has them. */
@@ -125,8 +143,12 @@
     let drawnAt = 0;
     const RAISE = 300;
 
-    /** How far down the view (a share) a hand has all the room it needs below it, and whether it is shown where. */
-    const HOLD = 1 - scaleOf(1) * ROOM;
+    /** How far down the view (a share) a hand has all the room it needs to draw back, and whether it is shown where. */
+    const holdAt = $derived.by(() => {
+        const { one, two, hardest } = style.travel;
+        const room = scaleOf(1) * (one + two + hardest);
+        return style.away ? room : 1 - room;
+    });
     let inviting = $state(true);
 
     /** The edge of the view, while a hand has the mallet back. */
@@ -152,8 +174,9 @@
         looking = false;
         kind = e.pointerType === "mouse" ? "Mouse" : "Finger";
         canvas?.setPointerCapture(e.pointerId);
-        const room = ((canvas?.getBoundingClientRect().bottom ?? 0) - e.clientY) / scale;
-        cast.press(touchOf(e), travelIn(room));
+        const { top = 0, bottom = 0 } = canvas?.getBoundingClientRect() ?? {};
+        const room = (style.away ? e.clientY - top : bottom - e.clientY) / scale;
+        cast.press(touchOf(e), travelIn(room, style));
     }
     function swing(e: PointerEvent): void {
         if (e.pointerId !== swinging) {
@@ -221,7 +244,7 @@
         }
         const { across, along } = cast.turn;
         inviting = !cast.held && !looking && Math.hypot(across, along) < 0.05;
-        const back = glowOf(along);
+        const back = glowOf(along, style);
         const next = cast.held ? back : { ...glow, bright: 0 };
         if (next.bright !== glow.bright || next.past !== glow.past) {
             glow = next;
@@ -238,14 +261,14 @@
             const { top } = canvas.getBoundingClientRect();
             const room = blocked?.back ?? Infinity;
             const end = blocked === null ? null : cast.downAt(blocked.back);
-            const stop = blocked === null || end === null ? null : { name: blocked.name, down: end - top };
+            const stop = blocked === null || end === null ? null : { ...blocked, down: end - top };
             const marks = places.flatMap(({ back, ...mark }) => {
                 const down = back > room ? null : cast.downAt(back);
-                return down === null ? [] : [{ ...mark, down: down - top }];
+                return down === null ? [] : [{ ...mark, back, down: down - top }];
             });
             const eased = ahead * ahead * (3 - 2 * ahead);
             const { lowered: down, high } = { lowered: cast.lowered(), high: cast.high() };
-            const view = { laid, turn, passes, marks, stop, arcs, ahead: eased, lowered: down, high };
+            const view = { laid, style, turn, passes, marks, stop, arcs, ahead: eased, lowered: down, high };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -276,13 +299,15 @@
                 oncontextmenu={(e) => e.preventDefault()}
             ></canvas>
             <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
-            <div class={["hold", { inviting }]} style:top="{100 * HOLD}%">
+            <div class={["hold", { inviting, away: style.away }]} style:top="{100 * holdAt}%">
                 <span class="ring"></span>
-                <span>Hold here, draw back</span>
+                <span>{style.away ? "Hold here, push up" : "Hold here, draw back"}</span>
             </div>
-            <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
-                Look ahead
-            </button>
+            {#if !style.away}
+                <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
+                    Look ahead
+                </button>
+            {/if}
             <CourtMap
                 {laid}
                 framed={null}
@@ -322,10 +347,13 @@
         {#if blocked !== null}
             <p data-testid="blocked">
                 <strong>{named} is in the way of your backswing.</strong> There is room for strength {most.toFixed(1)} at
-                the most.
+                the most.{instead}
             </p>
         {/if}
-        {#if said.length === 0}
+        {#if said.length === 0 && style.away}
+            <p>You are facing back over the ball, which goes behind you. Press on the ring and hold, then push up.</p>
+            <p>To hit the ball, hold “Lower” as well, push the mallet up, and pull it down or let go.</p>
+        {:else if said.length === 0}
             <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
             <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
         {:else}
@@ -337,7 +365,7 @@
         <summary>How forgiving it is</summary>
         {#each ["Mouse", "Finger"] as const as each (each)}
             {#if strays[each].length > 0}
-                <p>{each}, {sayStrays(strays[each], tuning.wander, scale)}</p>
+                <p>{each}, {sayStrays(strays[each], tuning.wander, scale, style)}</p>
             {/if}
         {/each}
         <Slider
@@ -428,6 +456,12 @@
         opacity: 0;
         transition: opacity 150ms linear;
         pointer-events: none;
+    }
+
+    /* Its words above it, clear of the ball. */
+    .hold.away {
+        flex-direction: column-reverse;
+        transform: translate(-50%, calc(32px - 100%));
     }
 
     .hold.inviting {

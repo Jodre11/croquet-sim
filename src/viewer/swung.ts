@@ -8,7 +8,7 @@ import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
 import type { Deed } from "../lab/court";
 import { changeAim, ownShot, playOf, type OwnShot, type Played, type Stroke } from "../lab/setUp";
-import { slowed, stoppedBy, strengthOf, type Hit } from "./cast";
+import { slowed, stoppedBy, strengthOf, styleOf, type Hit } from "./cast";
 import { shotOf, startOn } from "./shots";
 
 const RADIUS = COURT.ball.radius;
@@ -27,9 +27,6 @@ const STOPS = 0.5;
 
 /** Why `own` is not played by a swing of the player's own; null where it is. */
 export function unswung({ aim }: OwnShot): string | null {
-    if (aim.away === true) {
-        return "A hammer shot cannot be swung like this yet.";
-    }
     return aim.type === "drive" || aim.type === "stop-ac" || aim.type === "single-ball"
         ? null
         : "A roll cannot be swung like this yet.";
@@ -71,7 +68,8 @@ export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn
     // A mallet to the right of the ball's middle sends it to the left.
     const turned = aimedAt(laid, laid.place.bearing + hit.line - aside);
     const aim = aimedFrom(turned.aim, turned.place);
-    const stop = stoppedBy(hit);
+    const style = styleOf(own, stroke);
+    const stop = stoppedBy(hit, style);
     const { play, met } = ((): { play: Played; met: number } => {
         if (aim.type === "drive" && stop >= STOPS) {
             const stopping = ownShot("stop-ac", startOn(shotOf("stop-ac"), aim, lawn));
@@ -85,7 +83,7 @@ export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn
     return {
         play: {
             ...play,
-            power: Math.max(LEAST, slowed(strengthOf(hit), Math.cos(aside) * Math.cos(down))),
+            power: Math.max(LEAST, slowed(strengthOf(hit, style), Math.cos(aside) * Math.cos(down), style)),
             extras: { ...play.extras, up: within(met, FLAT_UP), side: within(hit.across, FLAT_ACROSS) },
         },
         laid: { ...turned, aim: { ...aim, type: play.type } },

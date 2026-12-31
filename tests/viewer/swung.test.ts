@@ -77,11 +77,10 @@ describe("a stroke as it was swung", () => {
         expect(ratio(played(swing("drive", { stop: 1 })))).toBeGreaterThan(1.2 * ratio(played(swing("drive", {}))));
     });
 
-    it("is not for a roll or a hammer shot", () => {
+    it("is not for a roll", () => {
         expect(unswung(own("single-ball"))).toBeNull();
         expect(unswung(own("drive"))).toBeNull();
         expect(unswung(own("full-roll"))).toMatch(/roll/);
-        expect(unswung(own("hammer"))).toMatch(/hammer/);
     });
 
     it("tells how far each ball went, and only those that did", () => {
