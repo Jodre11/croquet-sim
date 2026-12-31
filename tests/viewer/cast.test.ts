@@ -232,7 +232,7 @@ describe("a mallet swung by the hand", () => {
         const whole = (LEVER * 12) / SCALE;
         expect(across(0.5 * KNEE)).toBeCloseTo(USUAL.wander * whole, 3);
         expect(across(TWO)).toBeCloseTo(USUAL.wander * whole, 3);
-        expect(across(HIGHEST)).toBeCloseTo(2.5 * USUAL.wander * whole, 3);
+        expect(across(HIGHEST)).toBeCloseTo(1.5 * USUAL.wander * whole, 3);
     });
 
     it("takes each way back as the line, whatever the hand drifted before, and never jumps", () => {
@@ -294,6 +294,9 @@ describe("a mallet swung by the hand", () => {
         // Strength 2 is 9.0 m/s: most of that is enough, and half is not.
         expect(pushed(TWO, 7.4)).toBeCloseTo(2, 6);
         expect(pushed(TWO, 4.5)).toBeLessThan(1.5);
+        // The hardest is 11.5 m/s, and takes little more of a push than that.
+        expect(pushed(HIGHEST, 7.6)).toBeCloseTo(3, 6);
+        expect(pushed(HIGHEST, 6)).toBeLessThan(2.6);
         expect(strengthOf({ speed: 7.4, reach: TWO, free: true })).toBeLessThan(1.7);
     });
 

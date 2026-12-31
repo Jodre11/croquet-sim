@@ -60,7 +60,7 @@ view, and `Cast.svelte` is the screen.
 | What | Value |
 | --- | --- |
 | The wander that counts up to strength 2 | a fifth |
-| The same at the hardest, growing through the area | two and a half times that |
+| The same at the hardest, growing through the area | one and a half times that |
 | How far back the mallet has taken the hand's new way back as its line | 0.3 rad |
 | The speed lost by a mallet let go from the very back | a tenth |
 | How long lowering takes | 0.2 s |
@@ -111,7 +111,10 @@ in, and a planted mallet did not line up with the area. This section replaces wh
 - **The glow** builds from 0.6 of strength 1, is full just short of it, and goes from its colour to strength 2's as the
   strength does. It is there only while a hand is on the mallet. `--strength-1`, `--strength-1h` and `--strength-2` in
   `src/viewer/app.css` are the colours, for the arcs and the marks as well.
-- More of a wander counts from past strength 2, as before.
+- **Past strength 2** more of a wander counts, up to half as much again at the hardest. It was two and a half times, which
+  the user found too hard: their hand came through 45 px aside, the middle of 15 swings of 591 px in a view 975 px high,
+  which is a clean hit at 2 and was 64 mm off at the hardest, and is now 38 mm. The push that is enough falls from four
+  fifths to 0.65 there, so the hardest takes about the push that 2 does.
 - **The paths swung through on** are the last two only. Each fades away over 10 s, and a hit clears them.
 
 The room, the four fifths and the half are assumptions, to be set by trying.

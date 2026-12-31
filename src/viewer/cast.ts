@@ -48,6 +48,9 @@ export function travelIn(room: number): Travel {
     return { one: fits * ROOMY.one, two: fits * ROOMY.two, hardest: fits * ROOMY.hardest };
 }
 
+/** How far a swing from `reach` (rad) back is from strength 2 to the hardest (0 to 1). */
+const pastTwo = (reach: number): number => within((reach - TWO) / (HIGHEST - TWO), 0, 1);
+
 /** Where the mallet is (rad forward) with the hand at `hand`, and the other way about. */
 function malletAt(hand: number, { one, two, hardest }: Travel): number {
     const back = -hand;
@@ -81,7 +84,7 @@ const DRAWN = 0.05;
 /** By how far back (rad) the mallet has taken the hand's new way back as its line. */
 const LINED = 0.3;
 /** How many times as much of a wander counts at the hardest as up to strength 2. */
-const HARDER = 2.5;
+const HARDER = 1.5;
 /** Over how long (ms) a hand's speed is read, and how much of the way to the ball (rad) its line is. */
 const PACE = 40;
 const APPROACH = 0.35;
@@ -101,8 +104,11 @@ const LONGEST = 5000;
 /** How many of the last swings show the path they came through on, and how long (ms) one takes to fade away. */
 const SHOWS = 2;
 const FADES = 10_000;
-/** How much of a backswing's most speed a hand must bring it through at to get all of it. */
-const ENOUGH = 0.8;
+/**
+ * How much of a backswing's most speed a hand must bring it through at to get all of it: up to strength 2, and at the
+ * hardest, which so takes about the push that 2 does. Its price is the wander (the user, 2026-12-31).
+ */
+const [ENOUGH, HARDEST_ENOUGH] = [0.8, 0.65];
 /** How much of its speed at the ball a mallet let go loses from the very back: the arms give, where a hand would push. */
 const LOST = 0.1;
 /** How soon a mallet that hits nothing comes to hang still (1/s). */
@@ -424,8 +430,7 @@ export class Cast {
 
     /** How much of the hand's wander the mallet takes on a swing from `reach` (rad) back: more past strength 2. */
     #share(reach: number): number {
-        const far = within((reach - TWO) / (HIGHEST - TWO), 0, 1);
-        return Math.min(1, this.tuning.wander * (1 + far * (HARDER - 1)));
+        return Math.min(1, this.tuning.wander * (1 + pastTwo(reach) * (HARDER - 1)));
     }
 
     /** The hand's speed (rad/s) over the last PACE before `at`. */
@@ -631,7 +636,8 @@ export function backFor(strength: number): number {
 
 /** The strength `hit` was: by the head's speed, and never more than its backswing gives. */
 export function strengthOf({ speed, reach, free }: Pick<Hit, "speed" | "reach" | "free">): number {
-    return Math.min(strengthAt(free ? speed : speed / ENOUGH), mostFrom(reach));
+    const enough = ENOUGH + pastTwo(reach) * (HARDEST_ENOUGH - ENOUGH);
+    return Math.min(strengthAt(free ? speed : speed / enough), mostFrom(reach));
 }
 
 /** What came of a hit. */
