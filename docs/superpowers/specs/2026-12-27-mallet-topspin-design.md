@@ -105,7 +105,76 @@ At the same pace off the mallet, on a 10 s lawn:
 The ball with top leaves rising a little more, so a hard one skims further before the lawn grips it, and further on it
 can be rolling less than the usual one. The effect is right in kind and small.
 
-## 6. Open
+## 6. The feet set the arms (2026-12-31)
+
+The user: "Putting the feet back kind of implies that you're going to swing through the ball. Otherwise, why would you?"
+And: "I think, as the player puts more into a drive the hands naturally travel. If the player continues the arc of the
+mallet, that travel is possibly extended"; "I set my feet back for top and focus on hitting the ball with the 'right'
+weight. If I want spin I know 'soft' won't do much."
+
+So a player chooses the feet and the weight, and the arms follow (`armsAt`). A single ball swung through takes §4's arms
+from how far back the feet are: none at the usual place or ahead of it, all of §4's 30% and 10 mm at 20 cm, no more
+beyond. A braked or jabbed stroke, one facing away and every croquet stroke are left as they were. "Single ball with top"
+is now the single ball with its feet 20 cm back, to the bit but for round-off.
+
+**The hands' travel needs no rule of its own.** At one share of the backswing it grows with the strength:
+
+| Backswing, arms 30% | Hands' travel to the ball | On after it | Roll off the mallet, usual | Feet 20 cm back |
+|---|---|---|---|---|
+| 0.1 of the most | 2.5 cm | 0.6 cm | 12.6% | 15.1% |
+| 0.25 | 6 cm | 1.4 cm | 9.9% | 13.0% |
+| 0.5 | 12.5 cm | 2.6 cm | 9.1% | 13.4% |
+| all of it | 25 cm | 5 cm | 8.7% | 14.2% |
+| all, at half effort | 25 cm | 15 cm | 8.4% | 14.0% |
+| all, at full effort | 25 cm | 19 cm | 8.4% | 14.0% |
+
+The top added is 2.5 points of a slow ball's roll and 5.5 of a fast one's, so soft does little, as the user says.
+
+**By the square, an assumption.** At 10 cm the roll is the usual ball's whatever the arms' share, for there the tilt of
+the hands' arc makes up just what the slower turn of the mallet loses. Nearer than that the arms only cost top. A share
+that grows in step with the feet takes the roll from 8.7% to 7.9% at 6 cm back; by the square it is 8.4%.
+
+| Feet back, all the backswing | Arms' share | Ball leaves at | Roll |
+|---|---|---|---|
+| 0 cm | 0% | 3.99 m/s | 8.7% |
+| 6 cm | 2.7% | 3.97 | 8.4% |
+| 10 cm | 7.5% | 3.93 | 8.6% |
+| 15 cm | 17% | 3.86 | 10.3% |
+| 20 cm | 30% | 3.72 | 14.2% |
+| 25 cm | 30% | 3.74 | 17.6% |
+| 30 cm | 30% | 2.09 | a mishit, off the flat of the face |
+
+**Not yet done:**
+
+- **The hands of the usual stroke stay still** however hard it is, so the first half of the user's account, that they
+  travel in any hard drive, is not in it. Arms given a share with the feet as usual take the roll below the film's 9 to
+  12% (6.7% at a tenth, 4.5% at 30%). With the ball 10 cm further forward it stays at 8.7% at any share, so the film
+  cannot tell that stroke from the usual one. It would move the usual feet, and change every single-ball shot.
+- **Strength is the backswing's, not the ball's.** With the feet 20 cm back the ball leaves 7% slower at a full
+  backswing and 14% faster at full effort. "The right weight" wants a strength that means the ball's pace: the Swing
+  stage's to settle.
+
+## 7. How hard the hardest stroke is
+
+The user, 2026-12-31: "I'm also concerned that our hardest available drive is not hard enough but I don't want to corrupt
+the envelope."
+
+At full effort the mallet meets the ball at 8.87 m/s. That cap is a placeholder: the body's torque was fitted to reach
+9 m/s, 1.1 times the 8.18 m/s then read for the film's A4D (`reference/swing.json`, `effortTorque`). Gugan's tables have
+A4D at 8.54 m/s and the single-ball roll A4R at 9.12 m/s, and say of neither that it was as hard as the player could hit.
+No measured top speed has been found.
+
+| Full effort, 10 s lawn | Mallet | Balls leave at | Striker's ball runs |
+|---|---|---|---|
+| Drive | 8.87 m/s | 4.67 and 10.06 m/s | 9.1 m, ratio 3.48 |
+| Single ball | 8.87 m/s | 11.34 m/s | 36.4 m |
+| Single ball, feet 20 cm back | 10.02 m/s | 12.91 m/s | 46.2 m |
+
+Nothing is changed. Two ways would leave every stroke now in the envelope as it is: the arms' swing, which already adds
+13% within the body's limits, and strengths offered past 2, more effort from the same fitted body. Refitting the torque
+would change every stroke past a full backswing.
+
+## 8. Open
 
 - **Hard balls at a hoop:** the leeway either side of dead centre (§3) has no measurement to check it, for no hoop test
   was played that hard.

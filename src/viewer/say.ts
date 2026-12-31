@@ -1,5 +1,5 @@
 /** How the inputs' values are said, and what the set-up's steps are called. */
-import type { SetUpStep } from "../lab/setUp";
+import { feetSwingArms, feetTell, type OwnShot, type SetUpStep, type Stroke } from "../lab/setUp";
 
 const DEG = Math.PI / 180;
 
@@ -15,6 +15,14 @@ export const sided = (
     less: string,
     none: string,
 ): string => (show(Math.abs(value)) === show(0) ? none : `${show(Math.abs(value))} ${value > 0 ? more : less}`);
+
+/** What `stroke`'s feet do for the shot, where that needs saying; empty where it does not. */
+export function feetSay(own: OwnShot, stroke: Stroke): string {
+    if (feetSwingArms(own) && stroke.swing.carry > 0) {
+        return "your arms swing up";
+    }
+    return stroke.setUp.feet === 0 || feetTell(stroke.swing) ? "" : "no effect on this shot";
+}
 
 /** Each step of the set-up: its name, and its value as shown. */
 export const STEPS: Readonly<Record<SetUpStep, { readonly name: string; readonly shown: (value: number) => string }>> =
