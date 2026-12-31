@@ -117,8 +117,12 @@ function sayDeeds(deeds: readonly Deed[]): string {
     return said.length === 0 ? "" : `, ${said.join(" and ")}`;
 }
 
-/** What came of `framed` in plain words, its balls named as a frame lists them. */
-export function sayPlay(framed: FramedPlay, names: readonly string[]): string[] {
+/** Whether damage to the lawn is a fault in `play`: hampered, meant to jump, or a croquet stroke (Laws 29.1.14, 29.2.3). */
+const careful = ({ type, extras }: Played): boolean =>
+    type !== "single-ball" || extras.away === true || extras.jump === true;
+
+/** What came of `play` as `framed` in plain words, its balls named as a frame lists them. */
+export function sayPlay(play: Played, framed: FramedPlay, names: readonly string[]): string[] {
     if (framed.rejected !== null) {
         return [`The shot cannot be played like that: ${framed.rejected}.`];
     }
@@ -135,9 +139,11 @@ export function sayPlay(framed: FramedPlay, names: readonly string[]): string[] 
         return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${deeds}${left}.`];
     });
     const { klass } = framed.sample;
+    const deep = Math.max(1, Math.round(-1000 * Math.min(...framed.frames.map(({ low }) => low))));
+    const fault = careful(play) ? ": a fault, if the mark could affect a later shot" : "";
     return [
         ...said,
         ...(klass === "unlawful" ? ["A fault: the mallet hit the ball twice, or stayed on it."] : []),
-        ...(klass === "turf" ? ["The mallet dug into the lawn."] : []),
+        ...(klass === "turf" ? [`The mallet dug ${deep} mm into the lawn${fault}.`] : []),
     ];
 }

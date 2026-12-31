@@ -152,7 +152,12 @@ half roll's lean and spread hands, and a drive's one swing with no push. `styleO
   heads came at 3.9 to 7.7 m/s (`probes/compare/2026-12-26-hammers.md`), which is 1.2 to 1.65 here; none is known to have
   been as hard as could be. The lab's own slider still goes to 3.
 - **The lawn stops it**, so no stop or follow-through is measured or told.
-- **Pulled too hard it digs in**, from about 1.3 at the usual 31° of lean, and the words after the shot say so.
+- **Pulled too hard it digs in**, from a little over 1.2 at the usual 31° of lean. The words after the shot say how deep,
+  and that it is a fault if the mark could affect a later shot, as in any hampered stroke, jump or croquet stroke (Laws
+  29.1.14 and 29.2.3). The user found this a reasonable limit (2026-12-31).
+- **That a gentle one stays off the lawn is an assumption:** the set-up has the player check the mallet after the hit
+  (`drive` −0.5). Without that, every one from strength 0.6 marks it, by 3 mm or more. The user has never damaged a lawn
+  with one, but worries about it.
 - **The steepness is the set-up's.** The steeper it is the nearer a hoop it clears: 35° at 0.4 m from the ball's middle,
   39° at 0.35 m, 49° at 0.3 m, 62° at 0.2 m. The filmed ones, 150 and 300 mm from the hoop, clear it by this if that is
   from the ball's edge, but for the shallowest, at 31°. A steep one is likely to hit the ball twice, which is a fault.

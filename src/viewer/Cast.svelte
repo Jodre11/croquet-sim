@@ -127,7 +127,7 @@
                 lower(false, performance.now());
                 struck = { ...swung, framed: result.framed };
             } else {
-                came = sayPlay(result.framed, names);
+                came = sayPlay(swung.play, result.framed, names);
             }
         } catch (error) {
             failed = `The shot cannot be played like that: ${error instanceof Error ? error.message : String(error)}.`;
@@ -360,7 +360,7 @@
                 framed={struck.framed}
                 laid={struck.laid}
                 came={struck.came}
-                onseen={() => (came = struck === null ? [] : sayPlay(struck.framed, names))}
+                onseen={() => (came = struck === null ? [] : sayPlay(struck.play, struck.framed, names))}
                 onagain={again}
             />
         {/if}

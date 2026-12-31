@@ -37,6 +37,7 @@ const swing = (id: string, hit: Partial<Hit>, split = 0): Swung => {
 };
 const played = ({ play, laid }: Swung): FramedPlay =>
     playFrames(play.type, play.plan, play.power, play.firmness, 10, { ...play.extras, court: laid.place });
+const told = (swung: Swung): string[] => sayPlay(swung.play, played(swung), NAMES);
 
 describe("a stroke as it was swung", () => {
     it("is the one set up, at the strength it was hit, where the hit was clean", () => {
@@ -84,10 +85,10 @@ describe("a stroke as it was swung", () => {
     });
 
     it("tells how far each ball went, and only those that did", () => {
-        const both = sayPlay(played(swing("drive", {})), NAMES);
+        const both = told(swing("drive", {}));
         expect(both[0]).toMatch(/^Blue went \d+\.\d m/);
         expect(both[1]).toMatch(/^Red went \d+\.\d m/);
-        expect(sayPlay(played(swing("single-ball", {})), NAMES).filter((s) => s.includes("went"))).toHaveLength(1);
+        expect(told(swing("single-ball", {})).filter((s) => s.includes("went"))).toHaveLength(1);
     });
 
     it("tells what a hoop did: run clean, or off the wire, or not for the wire", () => {
@@ -95,7 +96,7 @@ describe("a stroke as it was swung", () => {
         const laid: Laid = { place: AC_FIRST, aim: aimedFrom(own.aim, AC_FIRST) };
         const said = (degrees: number): string | undefined => {
             const hit = { ...CLEAN, speed: 3.35, reach: 1.3, line: degrees * DEG };
-            return sayPlay(played(swungBy(own, own, laid, hit, 10)), NAMES)[0];
+            return told(swungBy(own, own, laid, hit, 10))[0];
         };
         expect(said(0)).toMatch(/^Blue went \d\.\d m, running hoop 1\.$/);
         expect(said(0.05)).toMatch(/running hoop 1 off the wire\.$/);

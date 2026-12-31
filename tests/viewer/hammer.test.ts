@@ -8,7 +8,7 @@ import { castCamera } from "../../src/viewer/castScene";
 import { inWay } from "../../src/viewer/inWay";
 import { project } from "../../src/viewer/scene";
 import { shotOf } from "../../src/viewer/shots";
-import { swungBy, unswung } from "../../src/viewer/swung";
+import { sayPlay, swungBy, unswung } from "../../src/viewer/swung";
 
 const DEG = Math.PI / 180;
 const SCALE = 240;
@@ -186,5 +186,18 @@ describe("a hammer as it was swung", () => {
         const framed: FramedPlay = playFrames(play.type, play.plan, play.power, play.firmness, 10, play.extras);
         expect(framed.rejected).toBeNull();
         expect(framed.frames.at(-1)?.lawn[0]?.along).toBeGreaterThan(7);
+    });
+
+    it("is kept off the lawn when let go, and digs in when pulled hard, a fault for one so hampered", () => {
+        const told = (hit: Hit): string => {
+            const { play } = swungBy(own, own, laidWith(), hit, 10);
+            const framed = playFrames(play.type, play.plan, play.power, play.firmness, 10, play.extras);
+            return sayPlay(play, framed, ["blue"]).join(" ");
+        };
+        const pulled = (speed: number): Hit => ({ ...hitOf(letGo()), free: false, reach: STYLE.highest, speed });
+        expect(told(hitOf(letGo()))).not.toMatch(/lawn/);
+        const deep = (speed: number): number => Number(/dug (\d+) mm .*: a fault, if/.exec(told(pulled(speed)))?.[1]);
+        expect(deep(5)).toBeGreaterThan(1);
+        expect(deep(7.6)).toBeGreaterThan(deep(5));
     });
 });
