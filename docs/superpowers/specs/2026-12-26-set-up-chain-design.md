@@ -50,7 +50,12 @@ The picture says so.
 
 None of this is checked against film.
 
-Until then moving the feet kept the swing and met the ball earlier or later in it, so that the lean and the height at
+Since 2026-12-31 the feet also swing the arms in a single ball that is swung through, and hold the mallet up to 10 mm
+higher for it: the user's "Putting the feet back kind of implies that you're going to swing through the ball"
+(`2026-12-27-mallet-topspin-design.md` §6). The hands, the lean, the strength and the rest of the swing still stay. The
+table's first column is from before that: its feet moved with the arms' part kept.
+
+Until 2026-12-29 moving the feet kept the swing and met the ball earlier or later in it, so that the lean and the height at
 contact followed: a single ball met 12 cm nearer the player left with 40 % of rolling. The same stroke is still played,
 by leaning the mallet and meeting the ball higher on the face. Standing too close on a rush, which the request came from,
 is shown so too, and no longer by the feet alone.

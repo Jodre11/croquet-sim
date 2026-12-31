@@ -201,7 +201,7 @@
     const target = $derived(targetAt(place));
     /** What the hoop or peg ahead is called. */
     const ahead = $derived(target === null || target.goal.kind === "peg" ? "Peg" : `Hoop ${target.id}`);
-    const usual = $derived(usualSwing(own, stroke.setUp.top, stroke.setUp.bottom));
+    const usual = $derived(usualSwing(own, stroke.setUp));
 
     /** Each stage in a line, for when it is closed. */
     const summary: Record<Stage, string> = $derived({
@@ -562,7 +562,8 @@
     <details>
         <summary>Exact figures</summary>
         <p class="note">
-            Moving one sets everything after it, the swing too, back to usual. The feet move nothing else.
+            Moving one sets everything after it, the swing too, back to usual. The feet leave the hands and the lean
+            alone.
         </p>
         {#each SET_UP_STEPS as step (step)}
             <Slider

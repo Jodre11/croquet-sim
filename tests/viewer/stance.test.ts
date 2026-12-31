@@ -189,6 +189,13 @@ describe("a drag (set-up stage design §2)", () => {
         expect(feet.setUp.feet).toBeCloseTo(30 / fitStance(629, 776, viewOf(single, single), false).scale, 9);
         const [before, after] = [stanceOf(single, single), stanceOf(single, feet)];
         expect(after).toEqual({ ...before, feet: after.feet });
+        // Set back, they swing the arms, and the mallet is held a little higher for it, no more leant.
+        const back = drag(single, single, "feet", [200, 700], [-30, 0]);
+        const [low, high] = [before, stanceOf(single, back)];
+        expect(high.lean).toBe(low.lean);
+        expect(high.head.x).toBeCloseTo(low.head.x, 12);
+        expect(high.head.z).toBeGreaterThan(low.head.z);
+        expect(high.head.z - low.head.z).toBeLessThan(0.011);
         const { scale } = fitStance(629, 776, viewOf(single, single), true);
         const up = drag(single, single, "up", [200, 300], [0, -20]);
         expect(stanceOf(single, up).head.z - stanceOf(single, single).head.z).toBeCloseTo(20 / scale, 9);

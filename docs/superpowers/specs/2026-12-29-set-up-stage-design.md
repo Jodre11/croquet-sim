@@ -23,12 +23,12 @@ A round handle, 44 px across, marks what may be dragged and which way:
 | Top hand    | moves it along the shaft                                            |
 | Bottom hand | moves it along the shaft, down to the brass ring                    |
 | Lean        | turns the shaft about the head                                      |
-| Feet        | moves them along the aim, and nothing else                          |
+| Feet        | moves them along the aim; back, a single ball's arms swing up       |
 | (close-up)  | moves the face up or down the ball, from anywhere in the view       |
 
 The hands, the shaft above them and the shoe may be dragged themselves. As in the chain, moving one sets all after it
-back to usual, so a press moves nothing until it has gone 4 px. The feet move nothing else, and where they do not change
-how the shot plays the picture says so (`2026-12-26-set-up-chain-design.md` §3). Within 5 px of its usual value a step
+back to usual, so a press moves nothing until it has gone 4 px. The feet never move the hands or the lean, and where they
+do not change how the shot plays the picture says so (`2026-12-26-set-up-chain-design.md` §3). Within 5 px of its usual value a step
 takes it.
 
 The views keep their scale and place whatever the set-up, so that only what is dragged, and what follows from it, moves.

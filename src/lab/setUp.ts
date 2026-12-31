@@ -1,8 +1,8 @@
 /**
  * The player's set-up as a chain (set-up chain design, 2026-12-26; the user's order): the top hand, the bottom hand, the
  * lean, the feet, the height the ball is met at, then the swing. Each step's usual value and span follow from the steps
- * before it, and changing one sets all after it back to their usual values, but for the feet, which move nothing else
- * (the user, 2026-12-29). The usual lean and swing are the filmed strokes', by where the hands are, so a stroke's name is
+ * before it, and changing one sets all after it back to their usual values, but for the feet, which leave the hands and the
+ * lean alone (the user, 2026-12-29) and in a single ball set how far the arms swing (2026-12-31). The usual lean and swing are the filmed strokes', by where the hands are, so a stroke's name is
  * a preset and nothing more; a named shot starts the chain with its own habits: how far its values stand off those its
  * hands usually give.
  */
@@ -24,6 +24,7 @@ import {
     type MapType,
     type StrokeExtras,
 } from "./play";
+import { ARM, armsAt, type Arms } from "./topspin";
 
 const DEG = Math.PI / 180;
 const WORLD = openWorld(10);
@@ -137,6 +138,9 @@ const ARC_MARGIN = 0.05;
 /** `value` kept in [`least`, `most`]. */
 const within = (value: number, least: number, most: number): number => Math.min(most, Math.max(least, value));
 
+/** `u` of the way from `a` to `b`. */
+const between = (a: number, b: number, u: number): number => (u === 1 ? b : a + u * (b - a));
+
 /** How far down the bottom hand is (0 to 1), from touching the top hand to the lowest it goes. */
 function shareOf(top: number, bottom: number): number {
     const together = top - HAND_BREADTH;
@@ -245,10 +249,9 @@ export function usualFor(top: number, bottom: number): { readonly lean: number; 
     const k = above < 0 ? ANCHORS.length - 1 : above;
     const [last, next] = [ANCHORS[k - 1], ANCHORS[k]] as [(typeof ANCHORS)[number], (typeof ANCHORS)[number]];
     const u = within((share - last.share) / (next.share - last.share), 0, 1);
-    const between = (a: number, b: number): number => (u === 1 ? b : a + u * (b - a));
     return {
-        lean: between(last.lean, next.lean),
-        swing: eachSetting((key) => between(last.swing[key], next.swing[key])),
+        lean: between(last.lean, next.lean, u),
+        swing: eachSetting((key) => between(last.swing[key], next.swing[key], u)),
     };
 }
 
@@ -257,8 +260,8 @@ function eachSetting(of: (key: SwingSetting) => number): Swing {
     return Object.fromEntries(SWING_SETTINGS.map((key) => [key, of(key)])) as Record<SwingSetting, number>;
 }
 
-/** The usual swing of `own` with the hands at `top` and `bottom`: what they usually give, and `own`'s habits. */
-export function usualSwing(own: OwnShot, top: number, bottom: number): Swing {
+/** The swing `own` usually has with the hands at `top` and `bottom`: what they usually give, and `own`'s habits. */
+function handsSwing(own: OwnShot, top: number, bottom: number): Swing {
     const { setUp: start, swing } = own;
     if (top === start.top && bottom === start.bottom) {
         return swing;
@@ -277,11 +280,43 @@ const ARC_LOW = defaultProfile.drive.drive.handArcLow;
 /** Where the hands' arc is usually lowest (m ahead of the ball), `setUp`'s hands and lean settled: mid-push. */
 function usualLow(own: OwnShot, setUp: SetUp): number {
     const { top, bottom, lean } = setUp;
-    return handsAheadFor(lean, top, own.setUp.up, GEOMETRY) + ARC_LOW * usualSwing(own, top, bottom).handReach;
+    return handsAheadFor(lean, top, own.setUp.up, GEOMETRY) + ARC_LOW * handsSwing(own, top, bottom).handReach;
 }
 
 /** Whether where the feet are changes how `swing` plays: only where the hands travel, on an arc lowest at the feet. */
 export const feetTell = ({ carry, handReach }: Swing): boolean => carry > 0 || handReach > 0;
+
+/**
+ * Whether setting the feet back swings `own`'s arms: a single ball swung through, not one braked, jabbed or played facing
+ * away. "Putting the feet back kind of implies that you're going to swing through the ball" (the user, 2026-12-31).
+ */
+export const feetSwingArms = ({ aim, swing }: OwnShot): boolean =>
+    aim.type === "single-ball" && aim.away !== true && swing.drive >= 0 && swing.jab === 0;
+
+/** The arms' part in `own` with `setUp`'s hands and feet, by how far behind the hands' usual place the player stands. */
+const armsOf = (own: OwnShot, setUp: SetUp): Arms =>
+    armsAt(feetSwingArms(own) ? -(standsOff(own, setUp) + setUp.feet) : 0);
+
+/** Numerical: a share of the backswing no more than round-off, for hands that are still. */
+const ROUND_OFF = 1e-9;
+
+/** The usual swing of `own` with `setUp`'s hands and feet: what they usually give, and `own`'s habits. */
+export function usualSwing(own: OwnShot, setUp: SetUp): Swing {
+    const { setUp: start } = own;
+    const hands = handsSwing(own, setUp.top, setUp.bottom);
+    if (
+        !feetSwingArms(own) ||
+        (setUp.top === start.top && setUp.bottom === start.bottom && setUp.feet === start.feet)
+    ) {
+        return hands;
+    }
+    // The shot's own arms are its stance's, which `share` already has.
+    const { share } = armsOf(own, setUp);
+    const rest = hands.carry - armsOf(own, start).share;
+    const others = rest > ROUND_OFF ? rest : 0;
+    const handArc = share > 0 ? between(hands.handArc, ARM, share / (others + share)) : hands.handArc;
+    return { ...hands, carry: Math.min(SWING_SPANS.carry.most, others + share), handArc };
+}
 
 /**
  * How far ahead of the usual place `own`'s player stands (m) with `setUp`'s hands: the shot's own habit. It goes with the
@@ -321,7 +356,7 @@ function usualStep(own: OwnShot, stroke: Stroke, step: SetUpStep): number {
         case "feet":
             return 0;
         case "up":
-            return start.up;
+            return start.up + armsOf(own, start).higher - armsOf(own, setUp).higher;
     }
 }
 
@@ -369,19 +404,27 @@ export function stepSpan(own: OwnShot, stroke: Stroke, step: SetUpStep): StepSpa
 }
 
 /**
- * `stroke` with `step` at `value`, kept within its span, and all after it, the swing included, at its usual value; the
- * feet alone move nothing else.
+ * `stroke` with `step` at `value`, kept within its span, and all after it, the swing included, at its usual value. The
+ * feet move nothing else but, where they swing the arms, the arms' part and how high the mallet is held for it.
  */
 export function changeStep(own: OwnShot, stroke: Stroke, step: SetUpStep, value: number): Stroke {
     const { least, most } = stepSpan(own, stroke, step);
     let next: Stroke = { ...stroke, setUp: { ...stroke.setUp, [step]: within(value, least, most) } };
     if (step === "feet") {
-        return next;
+        if (!feetSwingArms(own)) {
+            return next;
+        }
+        const higher = armsOf(own, next.setUp).higher - armsOf(own, stroke.setUp).higher;
+        const { carry, handArc } = usualSwing(own, next.setUp);
+        return {
+            setUp: { ...next.setUp, up: within(next.setUp.up - higher, -UP_MOST, UP_MOST) },
+            swing: { ...next.swing, carry, handArc },
+        };
     }
-    next = { ...next, swing: usualSwing(own, next.setUp.top, next.setUp.bottom) };
+    next = { ...next, swing: usualSwing(own, next.setUp) };
     for (const after of SET_UP_STEPS.slice(SET_UP_STEPS.indexOf(step) + 1)) {
         const setUp: SetUp = { ...next.setUp, [after]: usualStep(own, next, after) };
-        next = { setUp, swing: usualSwing(own, setUp.top, setUp.bottom) };
+        next = { setUp, swing: usualSwing(own, setUp) };
     }
     return next;
 }

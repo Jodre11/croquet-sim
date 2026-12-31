@@ -30,7 +30,6 @@
     import {
         changeAim,
         changeStep,
-        feetTell,
         ownShot,
         playOf,
         stanceOf,
@@ -74,7 +73,7 @@
         standingBack,
         type Camera,
     } from "./viewer/scene";
-    import { STEPS } from "./viewer/say";
+    import { STEPS, feetSay } from "./viewer/say";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
@@ -723,8 +722,8 @@
                 {said === null
                     ? "Drag a round handle"
                     : `${STEPS[said].name}: ${STEPS[said].shown(stroke.setUp[said])}`}
-                {#if said === "feet" && !feetTell(stroke.swing)}
-                    (no effect)
+                {#if said === "feet" && feetSay(own, stroke) !== ""}
+                    ({feetSay(own, stroke)})
                 {/if}
             </span>
             {#if main}
