@@ -126,7 +126,8 @@ export function drawCast(
     c: Colours,
 ): void {
     const camera = castCamera(laid.place, lowered, ahead, style);
-    drawScene(ctx, width, height, camera, laid, c, null, false, arcs);
+    // The aim to swing along: in a split it is not through both balls (the user, 2026-12-31).
+    drawScene(ctx, width, height, camera, laid, c, null, { aim: laid.place.bearing, solid: 1 }, arcs);
     const { x: east, y: north, bearing } = laid.place;
     const [sin, cos] = [Math.sin(bearing), Math.cos(bearing)];
     const at = ([along, across, up]: Point): [number, number] | null =>

@@ -262,7 +262,7 @@ export interface CourtView {
     /** How far the ball goes at each strength. */
     readonly arcs?: readonly Arc[] | undefined;
     /** Whether the aim and the stroke's other lines are drawn; absent, they are. */
-    readonly guides?: boolean | undefined;
+    readonly guides?: boolean | "aim" | undefined;
 }
 
 /** What a guide is drawn in: its ball's colour, or the notch's own. */
@@ -323,7 +323,8 @@ export function drawCourt(
     // The guides, each to the boundary.
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
-    for (const guide of view.guides === false ? [] : guidesOf(laid)) {
+    const { guides = true } = view;
+    for (const guide of guidesOf(laid).filter(({ of }) => guides === true || (guides === "aim" && of === "aim"))) {
         const from = { ...guide.from, bearing: guide.bearing };
         ctx.strokeStyle = guideColour(guide, c, c.muted);
         line(from, onCourt(from, { along: toBoundary(from), across: 0 }));

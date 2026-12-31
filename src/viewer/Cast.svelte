@@ -361,7 +361,7 @@
                 large={false}
                 still
                 {arcs}
-                guides={false}
+                guides="aim"
                 onlay={() => undefined}
                 onenlarge={() => undefined}
             />

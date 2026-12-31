@@ -294,6 +294,16 @@ const STEEP = 1;
 /** How far (m) along a guide it is drawn from there: well out of view. */
 const OVERHEAD = 6;
 
+/** How long the dashes are (m) of an aim seen on its own from over the ball, stood up or bent, and how wide it is. */
+const AIM_DASH = 0.05;
+const AIM_CHALK = 0.005;
+
+/** The aim alone of the guides: which way it goes from the striker's ball (rad), and how solid it is (0 to 1). */
+export interface AimLine {
+    readonly aim: number;
+    readonly solid: number;
+}
+
 /** The least (px) a view is wide for its arcs to be named. */
 const NAMED = 400;
 
@@ -301,7 +311,7 @@ const NAMED = 400;
 const BEYOND = 200;
 
 /**
- * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn, and `arcs`. The
+ * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, the aim alone, or as it is on the lawn, and `arcs`. The
  * balls are where they are laid, or, once they are played, `now`, z being how high their middles are. `under` draws what
  * is to be beneath them.
  */
@@ -313,13 +323,13 @@ export function drawScene(
     laid: Laid,
     c: Colours,
     chosen: Held | null = null,
-    guides = true,
+    guides: boolean | AimLine = true,
     arcs: readonly Arc[] = [],
     now: readonly Point[] = liesOf(laid).map((lie) => ({ ...lie, z: RADIUS })),
     under: () => void = () => undefined,
 ): void {
     // At a ball at the feet, which has no guides, what stands behind it is still further off.
-    const above = guides && pitchOf(camera) > STEEP;
+    const above = guides === true && pitchOf(camera) > STEEP;
     const trace = (points: readonly Point[], open: boolean): void => {
         ctx.beginPath();
         const shown = points.map((p) => seen(camera, p));
@@ -362,20 +372,24 @@ export function drawScene(
     const edge = corners(0, 0, EAST, NORTH);
     edge.forEach((p, i) => line(p, edge[(i + 1) % edge.length] as Point));
 
-    /** `guide` along the lawn to the boundary, in dashes. */
-    const drawGuide = (guide: Guide): void => {
+    /** `guide` along the lawn to the boundary, in dashes that long and wide (m), and never under `least` (px) wide. */
+    const drawGuide = (guide: Guide, dash: number, chalk: number, least = 1): void => {
         const way = wayOf(guide.bearing);
         const end = toBoundary({ ...guide.from, bearing: guide.bearing });
         const at = (m: number): Point => ({ x: guide.from.x + m * way.x, y: guide.from.y + m * way.y, z: 0 });
-        const [dash, chalk] = above ? [FINER * DASH, 2 * FINER * CHALK] : [DASH, CHALK];
         ctx.strokeStyle = guideColour(guide, c, c.panel);
         for (let m = 0; m < (above ? Math.min(end, OVERHEAD) : end); m += 2 * dash) {
-            ctx.lineWidth = wideAt(at(m), chalk, 1);
+            ctx.lineWidth = wideAt(at(m), chalk, least);
             line(at(m), at(Math.min(end, m + dash)));
         }
     };
-    if (guides) {
-        guidesOf(laid).forEach(drawGuide);
+    if (guides === true) {
+        const [dash, chalk] = above ? [FINER * DASH, 2 * FINER * CHALK] : [DASH, CHALK];
+        guidesOf(laid).forEach((guide) => drawGuide(guide, dash, chalk));
+    } else if (guides !== false && guides.solid > 0) {
+        ctx.globalAlpha = guides.solid;
+        drawGuide({ from: laid.place, bearing: guides.aim, of: "aim" }, AIM_DASH, AIM_CHALK, 2);
+        ctx.globalAlpha = 1;
     }
     arcs.forEach(({ says, tint, runs, labels }, i) => {
         ctx.strokeStyle = c.strengths[tint] ?? c.panel;

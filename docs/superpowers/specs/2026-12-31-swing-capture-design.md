@@ -17,7 +17,9 @@ stays as the lab's.
 - **Drawn back into an area near the bottom of the screen**, the swing may go above strength 2, with less tolerance.
 - **Only a hand that brings it through gains from that area.** Let go, the most a mallet gives is strength 1, from the
   area's edge; let go from within the area it gives a little less, so there is a reward for drawing back just so far.
-- **No aim line while swinging:** the aim is set by then, and is only a guide.
+- **The aim is a dotted line in every view from above** that a player aims or swings in, for in a split it does not go
+  through both balls, and it is something to follow. (There was to be none while swinging; the user changed that the same
+  day, once croquet strokes could be swung.)
 - **A region in front of the ball** measures the follow-through, or push, of a hand that holds on.
 - **A tap as a falling mallet meets the ball** is a jab or a stop.
 - **Lifting too soon** is the beginner's looking up: a thin hit, or a miss.
