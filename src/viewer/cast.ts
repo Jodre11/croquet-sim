@@ -7,7 +7,7 @@ import { faceHalfHeight } from "../engine/impact/shape";
 import { headShapeOf, plannedSpeed } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { COURT, mapSetup, openWorld, textBook } from "../lab/index";
-import { AWAY_BODY, HARDEST } from "../lab/play";
+import { AWAY_BODY, HARDEST, ROLL_TYPES } from "../lab/play";
 import { playOf, type OwnShot, type Stroke } from "../lab/setUp";
 
 const { mallet, body, stance } = defaultProfile;
@@ -47,7 +47,11 @@ const TIGHTEST = 0.5;
  * The travel with `room` (rad) of screen below the hand, which it all fits on if it can, every part cut alike. A mouse and
  * a finger have the same (the user, 2026-12-31), though only a finger runs out of glass.
  */
-export function travelIn(room: number, { travel }: Style = DRIVE): Travel {
+export function travelIn(room: number, { travel, pushed }: Style = DRIVE): Travel {
+    // A roll is as hard as the hand is fast, wherever it takes hold.
+    if (pushed) {
+        return travel;
+    }
     const fits = within(room / all(travel), TIGHTEST, 1);
     return { one: fits * travel.one, two: fits * travel.two, hardest: fits * travel.hardest };
 }
@@ -58,6 +62,14 @@ export function travelIn(room: number, { travel }: Style = DRIVE): Travel {
  */
 export interface Style {
     readonly away: boolean;
+    /** Whether the mallet is on the lawn from the start: a hammer and the rolls are not cast (the user, 2026-12-31). */
+    readonly planted: boolean;
+    /** Whether the hands push it all the way, as in a full or a pass roll: how hard is their pace at the ball. */
+    readonly pushed: boolean;
+    /** How much of the way back (0 to 1) the hands carry it, the lean as it was: the rest is the mallet turning. */
+    readonly carry: number;
+    /** Which side of the mallet the player watches the balls from, 1 its left; 0 where they look along the aim. */
+    readonly beside: -1 | 0 | 1;
     /** How far forward (rad) the shaft leans as it meets the ball. */
     readonly lean: number;
     /** Where the hands are (m): along the aim from the ball's middle, and up. */
@@ -93,6 +105,10 @@ function speedsTo(most: number, speedOf: (strength: number) => number): Style["s
 /** A drive, a stop shot or a single ball, struck facing the aim: the mallet as it hangs. */
 export const DRIVE: Style = {
     away: false,
+    planted: false,
+    pushed: false,
+    carry: 0,
+    beside: 0,
     lean: 0,
     hands: handsAt(0),
     knee: KNEE,
@@ -111,10 +127,43 @@ export const DRIVE: Style = {
  */
 const HARDEST_HAMMER = 1.6;
 
-/** How `stroke` of `own` is swung. */
-export function styleOf(own: OwnShot, stroke: Stroke): Style {
+/** From how much of the way carried by the hands a roll is pushed: a half roll's tenth is a drive's swing. */
+const CARRIED = 0.5;
+/** How far back (rad) the hands take a mallet they carry: half a metre, for a roll wants no more. */
+const CARRIED_BACK = 0.6;
+/** The travel of a hand that carries the mallet, which keeps up with it all the way. */
+const CARRYING: Travel = { one: CARRIED_BACK, two: 0, hardest: 0 };
+/** The hardest a roll is pushed: looking along the aim, for accuracy, and from beside it, for power. */
+const [HARDEST_FACING, HARDEST_BESIDE] = [1.5, 2];
+
+const isRoll = (type: string): boolean => (ROLL_TYPES as readonly string[]).includes(type);
+
+/** Whether `stroke` of `own` is a roll pushed all the way, which may be played from beside the balls. */
+export const isPushed = ({ aim }: OwnShot, { swing }: Stroke): boolean =>
+    aim.type !== "single-ball" && swing.carry >= CARRIED;
+
+/** How a roll is swung: a half roll as a drive is, but planted, and the others pushed. */
+function rollStyle(own: OwnShot, stroke: Stroke, beside: Style["beside"]): Style {
+    const { lean } = stroke.setUp;
+    const { type, plan, extras } = playOf(own, stroke);
+    const speedOf = (strength: number): number =>
+        plannedSpeed(mapSetup(type, plan, strength, {}, 0, extras), openWorld(10));
+    const all = { away: false, planted: true, carry: stroke.swing.carry, lean, hands: handsAt(lean) };
+    const speeds = speedsTo(2, speedOf);
+    if (isPushed(own, stroke)) {
+        const [knee, second] = [CARRIED_BACK, beside === 0 ? HARDEST_FACING : HARDEST_BESIDE];
+        return { ...all, pushed: true, beside, knee, two: knee, highest: knee, second, travel: CARRYING, speeds };
+    }
+    // From as far back as it must fall from for the engine's strength of 1.
+    const knee = Math.acos(Math.max(-1, Math.cos(lean) - speedOf(1) ** 2 / (2 * 9.81 * LEVER))) - lean;
+    const two = knee + TWO - KNEE;
+    return { ...all, pushed: false, beside: 0, knee, two, highest: two, second: 2, travel: HAMMERING, speeds };
+}
+
+/** How `stroke` of `own` is swung, by a player `beside` the balls if it may be. */
+export function styleOf(own: OwnShot, stroke: Stroke, beside: Style["beside"] = 0): Style {
     if (own.aim.away !== true) {
-        return DRIVE;
+        return isRoll(own.aim.type) || isPushed(own, stroke) ? rollStyle(own, stroke, beside) : DRIVE;
     }
     const { lean } = stroke.setUp;
     const { type, plan, extras } = playOf(own, stroke);
@@ -124,6 +173,10 @@ export function styleOf(own: OwnShot, stroke: Stroke): Style {
     const two = knee + TWO - KNEE;
     return {
         away: true,
+        planted: true,
+        pushed: false,
+        carry: 0,
+        beside: 0,
         lean,
         hands: handsAt(lean),
         knee,
@@ -151,7 +204,7 @@ function malletAt(hand: number, { one, two, hardest }: Travel, style: Style): nu
         ? (hand / one) * style.knee
         : back <= one + two
           ? -style.knee - ((back - one) / two) * (style.two - style.knee)
-          : hardest === 0
+          : hardest <= 0
             ? -style.two
             : -style.two - ((back - one - two) / hardest) * (style.highest - style.two);
 }
@@ -164,8 +217,9 @@ function handAt(along: number, { one, two, hardest }: Travel, style: Style): num
           : -one - two - pastTwo(back, style) * hardest;
 }
 
-/** How far forward (rad) an arm lets it follow through. */
+/** How far forward (rad) an arm lets it follow through, and lets the hands go on over the lawn with it in a roll. */
 const FURTHEST = (120 * Math.PI) / 180;
+const ROLLS_ON = 0.7;
 
 /** How high (m) over a lowered mallet a cast one is. */
 export const CLEAR = 0.12;
@@ -180,6 +234,8 @@ export const DRAWN = 0.05;
 const LINED = 0.3;
 /** How many times as much of a wander counts at the hardest as up to strength 2. */
 const HARDER = 1.5;
+/** How many times as much counts from beside the balls, where the line cannot be sighted along: an assumption. */
+const UNSIGHTED = 1.5;
 /** Over how long (ms) a hand's speed is read, and how much of the way to the ball (rad) its line is. */
 const PACE = 40;
 const APPROACH = 0.35;
@@ -206,7 +262,7 @@ const FADES = 10_000;
 const [ENOUGH, HARDEST_ENOUGH] = [0.8, 0.65];
 /** How much of its speed at the ball a mallet let go loses from the very back: the arms give, where a hand would push. */
 const LOST = 0.1;
-/** How soon (1/s) a player catches a hammer that has come past the ball, and brings it back to it. */
+/** How soon (1/s) a player catches a planted mallet that has come past the ball, and brings it back to it. */
 const CATCHING = 20;
 /** How soon a mallet that hits nothing comes to hang still (1/s). */
 const SETTLING = 6;
@@ -383,13 +439,18 @@ export class Cast {
     get #facing(): 1 | -1 {
         return this.#style.away ? -1 : 1;
     }
+    /** Where a touch is as the aim has it (px): to its right, and back down it. From the left the aim goes to the left. */
+    #seen({ x, y }: Pick<Touch, "x" | "y">): { readonly x: number; readonly y: number } {
+        const { beside } = this.#style;
+        return beside === 0 ? { x: this.#facing * x, y: this.#facing * y } : { x: -beside * y, y: beside * x };
+    }
 
     /**
-     * How far lowered it is (0 to 1) at `at`: the head's height and the view's tilt both. A hammer always is: it is
+     * How far lowered it is (0 to 1) at `at`: the head's height and the view's tilt both. A planted one always is: it is
      * practised short of the ball, not over it (the user, 2026-12-31).
      */
     lowered(at = this.#now): number {
-        return this.#style.away ? 1 : smooth(this.#lowering(at));
+        return this.#style.planted ? 1 : smooth(this.#lowering(at));
     }
     #lowering(at: number): number {
         const { on, from, at: since } = this.#down;
@@ -431,15 +492,15 @@ export class Cast {
             this.#finish();
             return;
         }
-        // A hammer is stopped by the lawn, whatever the hand does.
-        const due = this.#hold === null && !this.#style.away ? this.#timeToBall() : null;
+        // A tap makes a stop shot of a drive alone.
+        const due = this.#hold === null && !this.#style.planted ? this.#timeToBall() : null;
         if (due !== null && due + SHOWN_LATE <= MISSES) {
             this.#tap = seen;
             return;
         }
         this.#stopped = false;
         const { across, along } = this.#turn;
-        this.#hold = { x: this.#facing * x, y: this.#facing * y, along };
+        this.#hold = { ...this.#seen({ x, y }), along };
         this.#travel = travel;
         this.#hand = { across: 0, along };
         this.#far = 0;
@@ -454,9 +515,10 @@ export class Cast {
             return;
         }
         this.#now = Math.max(this.#now, at);
+        const seen = this.#seen({ x, y });
         let along = within(
             malletAt(
-                handAt(hold.along, this.#travel, this.#style) + (hold.y - this.#facing * y) / this.#scale,
+                handAt(hold.along, this.#travel, this.#style) + (hold.y - seen.y) / this.#scale,
                 this.#travel,
                 this.#style,
             ),
@@ -468,7 +530,7 @@ export class Cast {
             along = Math.min(0, along);
         }
         const was = this.#hand;
-        const hand = { across: (this.#facing * x - hold.x) / this.#scale, along };
+        const hand = { across: (seen.x - hold.x) / this.#scale, along };
         this.#hand = hand;
         const setsOut = along < 0 && this.#turn.along >= 0;
         if (setsOut) {
@@ -506,6 +568,11 @@ export class Cast {
             this.#speed = this.#pace(at);
             this.#hold = null;
             this.#top = -this.#turn.along;
+            // The hands carry it: with none on it, it goes nowhere.
+            if (this.#style.pushed) {
+                this.#speed = { across: 0, along: 0 };
+                this.#armed = false;
+            }
         }
         this.advance(at);
     }
@@ -521,7 +588,7 @@ export class Cast {
             const s = STEP / 1000;
             const { across, along } = this.#turn;
             const pull = this.#pull();
-            const drag = this.#style.away ? 0 : this.#over || this.high() >= CLEAR ? SETTLING : 0;
+            const drag = this.#style.planted ? 0 : this.#over || this.high() >= CLEAR ? SETTLING : 0;
             const speed = {
                 across: this.#speed.across + s * (pull.across - drag * this.#speed.across),
                 along: this.#speed.along + s * (pull.along - drag * this.#speed.along),
@@ -544,15 +611,15 @@ export class Cast {
     /** How a mallet let go speeds up (rad/s²). */
     #pull(): Turn {
         const { across, along } = this.#turn;
-        const { away, lean } = this.#style;
+        const { planted, pushed, lean } = this.#style;
         const gravity = this.#gravity();
-        if (!away) {
+        if (!planted) {
             const size = Math.hypot(across, along);
             const pull = gravity * (size < 1e-9 ? 1 : Math.sin(size) / size);
             return { across: -pull * across, along: -pull * along };
         }
         const { across: aside, along: on } = this.#speed;
-        if (along >= 0) {
+        if (along >= 0 || pushed) {
             const caught = (at: number, speed: number): number => -CATCHING * (CATCHING * at + 2 * speed);
             return { across: caught(across, aside), along: caught(along, on) };
         }
@@ -561,9 +628,12 @@ export class Cast {
         return { across: -(gravity * Math.cos(from) + on * on) * across, along: gravity * Math.sin(from) };
     }
 
-    /** How far forward (rad) it goes: a hammer to the lawn. */
+    /** How far forward (rad) it goes: a hammer to the lawn, and a roll as far as the arms reach. */
     #furthest(): number {
-        const { away, lean } = this.#style;
+        const { away, planted, lean } = this.#style;
+        if (planted && !away) {
+            return ROLLS_ON;
+        }
         // How high the bottom of the face is over the lawn at the ball, and how fast the head comes down there.
         const [sin, cos] = [Math.sin(lean), Math.cos(lean)];
         const gap = RADIUS * (1 + sin) - HALF_HEIGHT * cos;
@@ -585,7 +655,8 @@ export class Cast {
 
     /** How much of the hand's wander the mallet takes on a swing from `reach` (rad) back: more past strength 2. */
     #share(reach: number): number {
-        return Math.min(1, this.tuning.wander * (1 + pastTwo(reach, this.#style) * (HARDER - 1)));
+        const unsighted = this.#style.beside === 0 ? 1 : UNSIGHTED;
+        return Math.min(1, this.tuning.wander * unsighted * (1 + pastTwo(reach, this.#style) * (HARDER - 1)));
     }
 
     /** The hand's speed (rad/s) over the last PACE before `at`. */
@@ -626,7 +697,7 @@ export class Cast {
             this.#pass = [];
         }
         this.#reach = Math.max(this.#reach, -to.along);
-        this.#armed ||= to.along <= -DRAWN;
+        this.#armed ||= to.along <= -DRAWN && !(free && this.#style.pushed);
         // A swing starts from as far back as it goes: a hand's tremor on the way through does not start another.
         if (to.along < (this.#pass[0]?.along ?? 0)) {
             this.#pass = [];
@@ -659,9 +730,10 @@ export class Cast {
     #strike(turn: Turn, at: number, free: boolean): void {
         const pace = free ? this.#speed : this.#pace(at);
         const start = this.#pass.filter((p) => p.along <= -APPROACH).at(-1) ?? (this.#pass[0] as Turn);
-        // Seen from above: a hammer comes down as well as on.
+        // Seen from above: a leant mallet comes down as well as on, as far as it is not carried.
+        const { carry, lean } = this.#style;
         const lineOf = (across: number, along: number): number =>
-            Math.atan2(across, along * Math.cos(this.#style.lean));
+            Math.atan2(across, along * (carry + (1 - carry) * Math.cos(lean)));
         const line = lineOf(turn.across - start.across, turn.along - start.along);
         const off = this.#tap === null ? null : this.#tap - at;
         const stop = off === null ? 0 : stopOf(off);
@@ -730,6 +802,9 @@ const [GLOWS, BRIGHTEST] = [0.6, 0.95];
 
 /** How the view glows with the mallet `along` (rad) forward, for a player who cannot see it behind them. */
 export function glowOf(along: number, style = DRIVE): Glow {
+    if (style.pushed) {
+        return { bright: 0, past: 0 };
+    }
     const most = mostFrom(Math.max(0, -along), style);
     return {
         bright: smooth(within((most - GLOWS) / (BRIGHTEST - GLOWS), 0, 1)),
@@ -764,6 +839,9 @@ function speedAt(strength: number, style: Style): number {
  * even in the speed's square, which is about how far the ball goes, so that each part of the hand's way counts alike.
  */
 export function mostFrom(reach: number, style = DRIVE): number {
+    if (style.pushed) {
+        return style.second;
+    }
     const one = speedAt(1, style) ** 2;
     if (reach <= style.knee) {
         return strengthAt(Math.sqrt((one * drop(style, reach)) / drop(style, style.knee)), style);
@@ -783,8 +861,11 @@ export function backFor(strength: number, style = DRIVE): number {
     return style.knee + ((speedAt(strength, style) ** 2 - one) / (two - one)) * (style.two - style.knee);
 }
 
-/** The strength `hit` was: by the head's speed, and never more than its backswing gives. */
+/** The strength `hit` was: by the head's speed, and never more than its backswing gives, but in a roll that is pushed. */
 export function strengthOf({ speed, reach, free }: Pick<Hit, "speed" | "reach" | "free">, style = DRIVE): number {
+    if (style.pushed) {
+        return Math.min(style.second, strengthAt(speed, style));
+    }
     const enough = ENOUGH + pastTwo(reach, style) * (HARDEST_ENOUGH - ENOUGH);
     return Math.min(strengthAt(free ? speed : speed / enough, style), mostFrom(reach, style));
 }
@@ -807,8 +888,12 @@ export function outcomeOf({ high, across }: Pick<Hit, "high" | "across">): Outco
 }
 
 const DEG = 180 / Math.PI;
-/** Which side `value` is to, as the player sees it: one facing away has the aim's right on their left. */
-const side = (value: number, { away }: Style): string => (value > 0 !== away ? "right" : "left");
+/**
+ * Which side `value` is to, as the player sees it: one facing away has the aim's right on their left, and one beside the
+ * balls has it further from them or nearer.
+ */
+const side = (value: number, { away, beside }: Style): string =>
+    beside !== 0 ? (value > 0 === beside > 0 ? "far side" : "near side") : value > 0 !== away ? "right" : "left";
 
 /** What `strays` say of the hand, in plain words, and how far off the ball's middle they are at `wander` and `scale`. */
 export function sayStrays(strays: readonly Stray[], wander: number, scale: number, style = DRIVE): string {
@@ -824,9 +909,14 @@ export function sayStrays(strays: readonly Stray[], wander: number, scale: numbe
     );
 }
 
-/** How much of a stop (0 to 1) `hit` was: by a tap, or by the hand going no further than the ball. A hammer never is. */
-export const stoppedBy = ({ stop, free, follow }: Pick<Hit, "stop" | "free" | "follow">, { away } = DRIVE): number =>
-    away ? 0 : !free && follow !== null && follow < STOPPED ? 1 : stop;
+/** Whether the hands went on through the ball with `hit`: all there is to a roll's push, however hard (design §10). */
+export const wentOn = ({ follow }: Pick<Hit, "follow">): boolean => follow === null || follow >= STOPPED;
+
+/** How much of a stop (0 to 1) `hit` was: by a tap, or by the hand going no further than the ball. A planted one never is. */
+export const stoppedBy = (
+    { stop, free, follow }: Pick<Hit, "stop" | "free" | "follow">,
+    { planted } = DRIVE,
+): number => (planted ? 0 : !free && follow !== null && follow < STOPPED ? 1 : stop);
 
 /** `hit` in plain words, a sentence for each thing about it. */
 export function sayHit(hit: Hit, style = DRIVE): string[] {
@@ -847,9 +937,12 @@ export function sayHit(hit: Hit, style = DRIVE): string[] {
     }
     const line = Math.abs(hit.line * DEG);
     const [strength, most] = [strengthOf(hit, style), mostFrom(hit.reach, style)];
-    const short = !hit.free && most - strength > 0.1 ? `, from a backswing for ${most.toFixed(1)}` : "";
+    const short =
+        !style.pushed && !hit.free && most - strength > 0.1 ? `, from a backswing for ${most.toFixed(1)}` : "";
     said.push(
-        `Strength ${strength.toFixed(1)}, ${hit.free ? "let go" : style.away ? "pulled down" : "pushed through"}${short}.`,
+        style.pushed
+            ? `Strength ${strength.toFixed(1)}.`
+            : `Strength ${strength.toFixed(1)}, ${hit.free ? "let go" : style.away ? "pulled down" : "pushed through"}${short}.`,
     );
     if (hit.free && hit.reach > 1.02 * style.knee && strength < 1) {
         said.push(
@@ -865,7 +958,14 @@ export function sayHit(hit: Hit, style = DRIVE): string[] {
     const off = Math.abs(hit.across * 1000);
     const aside = `${off.toFixed(0)} mm to the ${side(hit.across, style)} of the ball's middle.`;
     said.push(off < 0.5 ? "In the middle of the mallet." : off < 2 ? `Nearly in the middle, ${aside}` : aside);
-    if (style.away) {
+    if (style.pushed && hit.follow !== null) {
+        said.push(
+            wentOn(hit)
+                ? "Your hands went on through the ball."
+                : "Your hands stopped at the ball, so there was no push, and your ball falls short.",
+        );
+    }
+    if (style.planted) {
         return said;
     }
     if (hit.tapped !== null) {

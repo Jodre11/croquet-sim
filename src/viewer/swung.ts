@@ -8,7 +8,7 @@ import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
 import type { Deed } from "../lab/court";
 import { changeAim, ownShot, playOf, type OwnShot, type Played, type Stroke } from "../lab/setUp";
-import { slowed, stoppedBy, strengthOf, styleOf, type Hit } from "./cast";
+import { slowed, stoppedBy, strengthOf, styleOf, wentOn, type Hit, type Style } from "./cast";
 import { shotOf, startOn } from "./shots";
 
 const RADIUS = COURT.ball.radius;
@@ -24,13 +24,6 @@ const FLAT_UP = (head.kind === "box" ? head.halfHeight : head.radius) - EDGE - I
 const LEAST = 0.03;
 /** From how much of a stop a drive is played as a stop shot. */
 const STOPS = 0.5;
-
-/** Why `own` is not played by a swing of the player's own; null where it is. */
-export function unswung({ aim }: OwnShot): string | null {
-    return aim.type === "drive" || aim.type === "stop-ac" || aim.type === "single-ball"
-        ? null
-        : "A roll cannot be swung like this yet.";
-}
 
 /** How far (rad) from square the mallet's rounded edge meets a ball whose middle is `beyond` (m) past the flat. */
 const glance = (beyond: number): number => Math.asin(Math.min(1, Math.max(0, beyond) / (RADIUS + EDGE)));
@@ -61,14 +54,20 @@ export interface Swung {
  * only the mallet's line turns, so a croquet stroke's split changes with it. Off the flat of the face the ball leaves
  * square to the mallet's edge, with only as much of its speed as goes that way: an assumption, for the engine refuses it.
  */
-export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn: number): Swung {
+export function swungBy(
+    own: OwnShot,
+    stroke: Stroke,
+    laid: Laid,
+    hit: Hit,
+    lawn: number,
+    style: Style = styleOf(own, stroke),
+): Swung {
     const aside = Math.sign(hit.across) * glance(Math.abs(hit.across) - FLAT_ACROSS);
     const up = stroke.setUp.up - hit.high;
     const down = glance(-up - FLAT_UP);
     // A mallet to the right of the ball's middle sends it to the left.
     const turned = aimedAt(laid, laid.place.bearing + hit.line - aside);
     const aim = aimedFrom(turned.aim, turned.place);
-    const style = styleOf(own, stroke);
     const stop = stoppedBy(hit, style);
     const { play, met } = ((): { play: Played; met: number } => {
         if (aim.type === "drive" && stop >= STOPS) {
@@ -78,7 +77,9 @@ export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn
         const next = changeAim(own, stroke, aim);
         const { swing } = next.stroke;
         const drive = stop > 0 && aim.type === "single-ball" ? Math.min(swing.drive, -stop) : swing.drive;
-        return { play: playOf(next.own, { ...next.stroke, swing: { ...swing, drive } }), met: up };
+        // Hands that stop at the ball push it no further: how hard they push else hardly tells (swing capture design §10).
+        const handReach = style.pushed && !wentOn(hit) ? 0 : swing.handReach;
+        return { play: playOf(next.own, { ...next.stroke, swing: { ...swing, drive, handReach } }), met: up };
     })();
     return {
         play: {

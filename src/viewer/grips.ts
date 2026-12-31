@@ -45,6 +45,10 @@ export interface Holding {
     readonly style: Style;
 }
 
+/** Where the player watches a full or a pass roll from: along the aim, or beside the balls (the user, 2026-12-31). */
+const WATCHED = { along: true, beside: true } as const;
+const WATCHED_KEY = "croquet-sim.rolls-watched";
+
 const KEYS = { grip: "croquet-sim.grip", topHand: "croquet-sim.top-hand", style: "croquet-sim.style" } as const;
 
 /** What is kept on this device under `key`; `usual` where that is none of `choices`, or none can be read. */
@@ -71,5 +75,16 @@ export function saveHolding({ grip, topHand, style }: Holding): void {
         localStorage.setItem(KEYS.style, style);
     } catch {
         // The browser keeps nothing: it holds until the page is left.
+    }
+}
+
+/** Whether the player last chose on this device to play rolls from beside the balls. */
+export const savedBeside = (): boolean => saved<keyof typeof WATCHED>(WATCHED_KEY, WATCHED, "along") === "beside";
+
+export function saveBeside(beside: boolean): void {
+    try {
+        localStorage.setItem(WATCHED_KEY, beside ? "beside" : "along");
+    } catch {
+        // As saveHolding.
     }
 }

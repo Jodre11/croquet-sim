@@ -4,7 +4,7 @@ import { AC_FIRST, aimedFrom, liesOf, type Laid } from "../../src/lab/index";
 import { ownShot, type OwnShot } from "../../src/lab/setUp";
 import { strengthOf, type Hit } from "../../src/viewer/cast";
 import { shotOf } from "../../src/viewer/shots";
-import { sayPlay, swungBy, unswung, type Swung } from "../../src/viewer/swung";
+import { sayPlay, swungBy, type Swung } from "../../src/viewer/swung";
 
 const DEG = Math.PI / 180;
 const PLACE = { x: 14, y: 6, bearing: 0 };
@@ -76,12 +76,6 @@ describe("a stroke as it was swung", () => {
         expect(swing("drive", { stop: 0.2 }).play.type).toBe("drive");
         const ratio = (framed: FramedPlay): number => framed.sample.byLawn[10]?.ratio ?? NaN;
         expect(ratio(played(swing("drive", { stop: 1 })))).toBeGreaterThan(1.2 * ratio(played(swing("drive", {}))));
-    });
-
-    it("is not for a roll", () => {
-        expect(unswung(own("single-ball"))).toBeNull();
-        expect(unswung(own("drive"))).toBeNull();
-        expect(unswung(own("full-roll"))).toMatch(/roll/);
     });
 
     it("tells how far each ball went, and only those that did", () => {

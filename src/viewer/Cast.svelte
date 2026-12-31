@@ -11,6 +11,7 @@
         USUAL,
         backFor,
         glowOf,
+        isPushed,
         mostFrom,
         outcomeOf,
         sayHit,
@@ -26,13 +27,13 @@
     import { drawCast, scaleOf } from "./castScene";
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
-    import type { TopHand } from "./grips";
+    import { saveBeside, savedBeside, type TopHand } from "./grips";
     import { inWay } from "./inWay";
     import { NAMES } from "./balls";
     import { createRunner, type WorkerLike } from "./runner";
     import Slider from "./Slider.svelte";
     import Struck from "./Struck.svelte";
-    import { sayPlay, swungBy, unswung, type Swung } from "./swung";
+    import { sayPlay, swungBy, type Swung } from "./swung";
     import type { FramedPlay } from "../lab/frames";
     import { ballOf, liesOf, type Laid } from "../lab/index";
     import { AWAY_BODY } from "../lab/play";
@@ -53,12 +54,18 @@
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
     let tuning = $state.raw(USUAL);
-    /** How the shot set up is swung. */
-    const style = $derived(styleOf(own, stroke));
+    /** Whether the shot is one that may be played from beside the balls, and whether the player is to. */
+    const pushed = $derived(isPushed(own, stroke));
+    let beside = $state(savedBeside());
+    /** How the shot set up is swung. With the left hand on top the player stands to the left of the mallet. */
+    const style = $derived(styleOf(own, stroke, !beside ? 0 : topHand === "left" ? 1 : -1));
     // Worked out before there is a swing: the first hit would otherwise wait for it, and lose the hand meanwhile.
+    const speeds = $derived(style.speeds());
     const places = $derived(
         SHOWN.flatMap(({ strength, short }, tint) =>
-            strength > style.second ? [] : [{ short, tint, back: backFor(strength, style) }],
+            speeds.length === 0 || style.pushed || strength > style.second
+                ? []
+                : [{ short, tint, back: backFor(strength, style) }],
         ),
     );
     const cast = new Cast(scaleOf(600));
@@ -82,15 +89,11 @@
     );
     const named = $derived(blocked === null ? "" : `${blocked.name.charAt(0).toUpperCase()}${blocked.name.slice(1)}`);
     /** Why the shot set up cannot be swung; null where it can. */
-    const barred = $derived.by(() => {
-        const why = unswung(own);
-        if (why !== null) {
-            return `${why} Pick a drive, a stop shot or a single ball.`;
-        }
-        return blocked !== null && blocked.back <= DRAWN
+    const barred = $derived(
+        blocked !== null && blocked.back <= DRAWN
             ? `This shot cannot be played: ${blocked.name} is in the way, with no room to swing the mallet back.${instead}`
-            : null;
-    });
+            : null,
+    );
     /** The balls by name, as the stroke has them. */
     const names = $derived(liesOf(laid).map((_, i) => NAMES[ballOf(laid, i)] ?? "ball"));
 
@@ -109,7 +112,7 @@
     async function playHit(made: Hit): Promise<void> {
         working = true;
         try {
-            const swung = swungBy(own, stroke, laid, made, lawn);
+            const swung = swungBy(own, stroke, laid, made, lawn, style);
             const { type, plan, power, firmness, extras } = swung.play;
             const { place, others } = swung.laid;
             const result = await runner.run({
@@ -149,6 +152,8 @@
         const room = scaleOf(1) * (one + two + hardest);
         return style.away ? room : 1 - room;
     });
+    /** How far across it is (%): in a half roll clear of the balls, which are as high up. */
+    const holdAcross = $derived(style.planted && !style.away && !style.pushed ? 30 : 50 + 6 * style.beside);
     let inviting = $state(true);
 
     /** The edge of the view, while a hand has the mallet back. */
@@ -207,6 +212,12 @@
             cast.release({ at });
         }
     }
+    /** The other way to watch a roll: the mallet is let go, for its way across the screen changes. */
+    function watch(next: boolean): void {
+        letGo(performance.now());
+        beside = next;
+        saveBeside(next);
+    }
     /** Back to the swing screen, with nothing held from the last swing. */
     function again(): void {
         letGo(performance.now());
@@ -232,7 +243,7 @@
     }
     function key(e: KeyboardEvent): void {
         // While a shot is shown, the space bar is for its buttons.
-        if (e.code === "Space" && struck === null && !style.away) {
+        if (e.code === "Space" && struck === null && !style.planted) {
             e.preventDefault();
             if (!e.repeat) {
                 lower(e.type === "keydown", e.timeStamp);
@@ -299,7 +310,7 @@
     <p class="panel said" role="status">{barred}</p>
 {:else}
     <div
-        class={["cast", { mirrored: topHand === "right", alone: style.away }]}
+        class={["cast", { mirrored: topHand === "right", alone: style.planted, coached: style.pushed }]}
         style:--striker="var(--{names[0]})"
         style:--croqueted="var(--{names[1]})"
         style:--third="var(--{names[2]})"
@@ -318,11 +329,27 @@
                 oncontextmenu={(e) => e.preventDefault()}
             ></canvas>
             <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
-            <div class={["hold", { inviting, away: style.away }]} style:top="{100 * holdAt}%">
+            <div
+                class={["hold", { inviting, away: style.away }]}
+                style:top="{100 * (style.beside === 0 ? holdAt : 0.72)}%"
+                style:left="{holdAcross}%"
+            >
                 <span class="ring"></span>
-                <span>{style.away ? "Hold here, push up" : "Hold here, draw back"}</span>
+                <span>
+                    {style.away
+                        ? "Hold here, push up"
+                        : style.beside === 0
+                          ? "Hold here, draw back"
+                          : style.beside > 0
+                            ? "Hold here, draw back to the right"
+                            : "Hold here, draw back to the left"}
+                </span>
             </div>
-            {#if !style.away}
+            {#if pushed}
+                <button type="button" class="look" data-testid="watch" onclick={() => watch(!beside)}>
+                    {beside ? "Look along the line" : "Play by the side"}
+                </button>
+            {:else if !style.away}
                 <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
                     Look ahead
                 </button>
@@ -339,7 +366,7 @@
                 onenlarge={() => undefined}
             />
         </div>
-        {#if !style.away}
+        {#if !style.planted}
             <button
                 type="button"
                 class={["lower", { on: lowered }]}
@@ -368,8 +395,10 @@
     <div class="panel said" role="status">
         {#if blocked !== null}
             <p data-testid="blocked">
-                <strong>{named} is in the way of your backswing.</strong> There is room for strength {most.toFixed(1)} at
-                the most.{instead}
+                <strong>{named} is in the way of your backswing.</strong>
+                {style.pushed
+                    ? "There is room for a short one."
+                    : `There is room for strength ${most.toFixed(1)} at the most.${instead}`}
             </p>
         {/if}
         {#if said.length === 0 && style.away}
@@ -378,6 +407,27 @@
                 Pull down or let go to hit it. To practise, stop short of the ball: the first swing to reach it is the
                 shot.
             </p>
+        {:else if said.length === 0 && style.pushed}
+            <p>
+                Press on the ring and hold. Draw back a little, then push {style.beside === 0
+                    ? "up the screen"
+                    : `to the ${style.beside > 0 ? "left" : "right"}`}, through the balls and on.
+            </p>
+            <ul>
+                <li>
+                    Start softly and speed up smoothly: how fast your hand is moving at the ball is how hard you hit.
+                </li>
+                <li>Hold on, and keep your hand moving past the ball. If it stops there, your ball falls short.</li>
+                <li>
+                    {style.beside === 0
+                        ? "Looking along the line is for accuracy. Play by the side for more power."
+                        : "By the side you can hit harder, but it is not so easy to keep to the line."}
+                </li>
+                <li>To practise, stop short of the ball: the first swing to reach it is the shot.</li>
+            </ul>
+        {:else if said.length === 0 && style.planted}
+            <p>Press on the ring and hold, draw back, then swing through or let go.</p>
+            <p>To practise, stop short of the ball: the first swing to reach it is the shot.</p>
         {:else if said.length === 0}
             <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
             <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
@@ -402,7 +452,7 @@
             shown={(v) => `${Math.round(100 * v)}%`}
             onmove={(wander) => tune({ wander })}
         />
-        {#if !style.away}
+        {#if !style.planted}
             <Slider
                 name="Time to lower the mallet"
                 value={tuning.lowering}
@@ -446,6 +496,11 @@
 
     .cast.alone {
         grid-template-columns: 1fr;
+    }
+
+    /* Room for what matters in the stroke to be read beneath it. */
+    .cast.coached {
+        height: max(420px, calc(100dvh - 235px));
     }
 
     .cast > * {
@@ -528,6 +583,11 @@
         pointer-events: none;
     }
 
+    /* Clear of the ring and its words, which are low in the view. */
+    .coached .lawn :global(canvas.court.corner) {
+        inset: 8px auto auto 8px;
+    }
+
     .swing {
         display: block;
         width: 100%;
@@ -573,5 +633,10 @@
 
     .said p {
         margin: 2px 0;
+    }
+
+    .said ul {
+        margin: 2px 0;
+        padding-left: 1.2em;
     }
 </style>

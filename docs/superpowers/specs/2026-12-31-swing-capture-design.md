@@ -25,8 +25,7 @@ stays as the lab's.
   back.
 - It must be playable, not cruel, and reward accuracy, which only trying it can settle. Everyone is treated the same; an
   idea about handicaps comes later.
-- It is for drives and stops, and hammers (§9). Rolls need another mechanism, still to come, as do the user's ideas for what is seen once
-  the shot is worked out.
+- It is for drives and stops, hammers (§9) and rolls (§10).
 
 ## 2. The rules
 
@@ -168,19 +167,45 @@ half roll's lean and spread hands, and a drive's one swing with no push. `styleO
 Left out: how far it goes at each strength, which depends on the lean; the hands rising through the hit, as filmed; and
 the player's own feet and legs, or a hoop they would be standing in.
 
-## 10. The rolls (proposed, not built)
+## 10. The rolls
 
-- **There is no casting** (the user, 2026-12-31). A roll is planted from the start, as a hammer is (§9).
+The user (2026-12-31) agreed to the rolls as below, and added the view from the side.
 
-What a player's hand changes in the engine, each roll at its text book on a 10 s lawn:
+- **There is no casting.** A roll is planted from the start, as a hammer is (§9), and practised short of the ball.
+- **A half roll is swung as a drive is**, let go or pushed through, with strengths marked by how far back it is.
+- **A full or a pass roll is pushed.** The hands carry the mallet, its lean held, and hold on all the way. Its strength is
+  the hand's pace at the ball, however short the backswing, so nothing is marked. Let go, it is no shot.
+- **The hands are to go on past the ball.** Stopped within 0.15 m of it, as a drive's stop is, there is no push and the
+  striker's ball falls short.
+- **It may be played from beside the balls**, watching them and not the aim, as many players do; a button on the screen
+  changes between the two, and the last chosen is kept on the device. With the left hand on top the player stands to the
+  left of the mallet, so the aim goes to the left of the screen; with the right, to the right.
+- **What matters in the stroke is told on the screen** for these two. A half roll's should be obvious, and has two lines.
 
-| Roll | Ratio as set up | With no push | With the mallet checked at the ball |
+A stroke is pushed where the hands carry more than half of its backswing, whatever its name.
+
+What a player's hand changes in the engine, each roll at its text book on a 10 s lawn (croqueted ball's distance over the
+striker's):
+
+| Roll | Ratio as set up | With the hands not going on | With the mallet checked at the ball |
 | --- | --- | --- | --- |
 | Half | 1.94 | 2.01 | 1.96 |
 | Full | 1.01 | 1.50 | 1.30 |
 | Pass | 0.94 | 1.43 | 1.43 |
 
-- **Whether there is a push matters; how hard it is does not.** In a full roll a push of 0, 0.25, 0.5 or 1 gives a ratio of
-  1.00 to 1.01, and so does one over 0.1 m or 0.4 m. No push at all leaves the striker's ball at 1.3 m in place of 3.0 m.
-- **A half roll hardly has one.** Its lean, which is set up, matters more: 6° less gives 2.35, and 6° more 1.57.
-- **Strength alone keeps the ratio** up to 1: 1.92 to 1.95 in a half roll, 1.01 to 1.04 in a full one.
+- **Whether the hands go on matters; how hard they push, or how far, does not.** In a full roll a push of 0 to 1 gives 1.00
+  to 1.01, and so does going on by 10 mm or by 0.4 m. Not going on leaves the striker's ball at 1.3 m in place of 3.0 m.
+- **In a half roll the lean, which is set up, matters more:** 6° less gives 2.35, and 6° more 1.57.
+- **Strength alone keeps the ratio** up to 1: 1.92 to 1.95 in a half roll, 1.01 to 1.04 in a full one. At 1.5 a full roll's
+  is 1.28 and at 2 it is 1.35.
+
+Assumptions, to be tuned by trying:
+
+| What | Value |
+| --- | --- |
+| Which way gives what: looking along the aim is for accuracy, and from beside for power | the user named the two, not which is which |
+| The hardest a roll is pushed, along the aim and from beside | 1.5, 2 |
+| How much more of a wander counts from beside | half as much again |
+| How far back the hands take it | 0.5 m |
+
+Left out: how hard a practice push was, which is not told; and a side player's own drives, which are still seen from over the ball.
