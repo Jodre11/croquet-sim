@@ -640,6 +640,9 @@ export function strengthOf({ speed, reach, free }: Pick<Hit, "speed" | "reach" |
     return Math.min(strengthAt(free ? speed : speed / enough), mostFrom(reach));
 }
 
+/** The strength whose head speed is `share` of `strength`'s. */
+export const slowed = (strength: number, share: number): number => strengthAt(share * speedAt(strength));
+
 /** What came of a hit. */
 export type Outcome = "over" | "wide" | "thin" | "edge" | "clean";
 
@@ -669,6 +672,10 @@ export function sayStrays(strays: readonly Stray[], wander: number, scale: numbe
         `which is ${off.toFixed(0)} mm of mallet. Drawn back ${Math.abs(lean).toFixed(0)}° to the ${side(lean)}.`
     );
 }
+
+/** How much of a stop (0 to 1) `hit` was: by a tap, or by the hand going no further than the ball. */
+export const stoppedBy = ({ stop, free, follow }: Pick<Hit, "stop" | "free" | "follow">): number =>
+    !free && follow !== null && follow < STOPPED ? 1 : stop;
 
 /** `hit` in plain words, a sentence for each thing about it. */
 export function sayHit(hit: Hit): string[] {

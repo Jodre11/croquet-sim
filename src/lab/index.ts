@@ -46,6 +46,7 @@ export {
     BROUGHT,
     SPLIT_MOST,
     aimedAt,
+    aimedFrom,
     ballOf,
     ballTo,
     ballsAt,

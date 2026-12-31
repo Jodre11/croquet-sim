@@ -62,10 +62,10 @@ function partsOnLawn(ring: readonly CourtPoint[]): CourtPoint[][] {
     return parts.filter(({ length }) => length > 1);
 }
 
-/** The arcs for the striker's ball of `laid` on a lawn of speed `lawn` (s): none for a croquet stroke, yet. */
+/** The arcs for the striker's ball of `laid` on a lawn of speed `lawn` (s): none for a croquet stroke, or a rush, yet. */
 export function arcsOf({ place, aim }: Laid, lawn: number): Arc[] {
     const reach = REACH[lawn];
-    if (reach === undefined || aim.type !== "single-ball") {
+    if (reach === undefined || aim.type !== "single-ball" || aim.rush !== undefined) {
         return [];
     }
     return SHOWN.flatMap(({ short }, i) => {

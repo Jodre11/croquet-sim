@@ -163,6 +163,8 @@ export interface StrokeExtras {
     readonly dip?: number;
     /** How far above the face's centre the ball is met (m), the stroke's `contact.up`. */
     readonly up?: number;
+    /** How far to the left of the face's middle, down the aim, the ball is met (m), the stroke's `contact.side`. */
+    readonly side?: number;
     /** Whether the striker is trying to make the ball jump, the set-up's `jumpAttempt` (Law 29.2.3). */
     readonly jump?: boolean;
     /**
@@ -455,7 +457,7 @@ export function mapSetup(
                 arc: base.stroke.timing.arc + early,
                 ...(extras.dip === undefined ? {} : { dip: extras.dip }),
             },
-            ...(extras.up === undefined ? {} : { contact: { ...base.stroke.contact, up: extras.up } }),
+            contact: { up: extras.up ?? base.stroke.contact.up, side: extras.side ?? base.stroke.contact.side },
             ...extrasStroke(extras, extras.away === true ? { ...base.stroke.grip, ...AWAY_HOLD } : base.stroke.grip),
         },
     };

@@ -37,6 +37,7 @@ export function frameBetween(frames: readonly Frame[], t: number): Frame | null 
         low: mix(a.low, b.low, u),
         balls: each(a.balls, b.balls, (p, q) => side(p, q, u)),
         lawn: each(a.lawn, b.lawn, (p, q) => lawn(p, q, u)),
+        ...(a.others === undefined ? {} : { others: each(a.others, b.others ?? [], (p, q) => lawn(p, q, u)) }),
         spin: each(a.spin, b.spin, (p, q) => mix(p, q, u)),
         turf: mix(a.turf, b.turf, u),
         face: mix(a.face, b.face, u),

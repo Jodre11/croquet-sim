@@ -5,7 +5,7 @@
 import { faceHalfHeight } from "../engine/impact/shape";
 import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
-import { AC_FIRST, COURT, MATCH_START, type Laid } from "../lab/index";
+import { COURT, type Laid, type Place } from "../lab/index";
 import { LEVER, TWO, type Pass, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
@@ -17,31 +17,30 @@ const HALF_LENGTH = headLength / 2;
 const HALF_WIDTH = (head.kind === "box" ? head.faceWidth : head.diameter) / 2;
 const HALF_HEIGHT = faceHalfHeight(headShapeOf(head));
 
-/** The lawn it is played on: the first ball of a match, straight in front of hoop 1. */
-export const LAWN: Laid = {
-    place: AC_FIRST,
-    aim: { type: "single-ball", split: 0 },
-    others: MATCH_START.slice(1),
-};
-
 const DEG = Math.PI / 180;
 /**
  * From the player's own eyes, all but over the ball: stood up, the ball low in the view and the lawn beyond it; and bent
  * over it, the ball near the top. So a mallet drawn back goes out of sight before it rises far, as a player's does.
  */
-const VIEW = { at: AC_FIRST, bearing: AC_FIRST.bearing } as const;
 const STANDING = { back: 0.35, up: 1.6, pitch: 50 * DEG, zoom: 0.55 } as const;
 const BENT = { back: 0.2, up: 1.4, pitch: 92 * DEG, zoom: 0.8 } as const;
 /** Stood up with the eyes on the lawn ahead, to judge how hard to hit it. */
 const AHEAD = { back: 0.35, up: 1.6, pitch: 15 * DEG, zoom: 1 } as const;
 
-/** The view with the mallet `lowered` (0 to 1), or with the eyes that far up from it to look `ahead` (0 to 1). */
-export function castCamera(lowered: number, ahead = 0): Camera {
+/** The view of the ball at `place` with the mallet `lowered` (0 to 1), or with the eyes that far up from it to look `ahead` (0 to 1). */
+export function castCamera(place: Place, lowered: number, ahead = 0): Camera {
     const part = (key: keyof typeof STANDING): number => {
         const down = STANDING[key] + lowered * (BENT[key] - STANDING[key]);
         return down + ahead * (AHEAD[key] - down);
     };
-    return { ...VIEW, back: part("back"), up: part("up"), pitch: part("pitch"), zoom: part("zoom") };
+    return {
+        at: { x: place.x, y: place.y },
+        bearing: place.bearing,
+        back: part("back"),
+        up: part("up"),
+        pitch: part("pitch"),
+        zoom: part("zoom"),
+    };
 }
 
 /** How far (px) the hand moves on a canvas of `height` for each radian: the hardest swing takes half of it. */
@@ -111,6 +110,7 @@ const [SEEN, WITHIN, SOLID] = [0.16, 0.4, 0.92];
 const COMES = 0.08;
 
 export interface CastView {
+    readonly laid: Laid;
     readonly turn: Turn;
     readonly lowered: number;
     readonly high: number;
@@ -127,13 +127,13 @@ export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { turn, lowered, high, passes, marks, ahead, arcs }: CastView,
+    { laid, turn, lowered, high, passes, marks, ahead, arcs }: CastView,
     c: Colours,
 ): void {
-    const camera = castCamera(lowered, ahead);
-    drawScene(ctx, width, height, camera, LAWN, c, null, false, arcs);
-    const { x: east, y: north } = AC_FIRST;
-    const [sin, cos] = [Math.sin(AC_FIRST.bearing), Math.cos(AC_FIRST.bearing)];
+    const camera = castCamera(laid.place, lowered, ahead);
+    drawScene(ctx, width, height, camera, laid, c, null, false, arcs);
+    const { x: east, y: north, bearing } = laid.place;
+    const [sin, cos] = [Math.sin(bearing), Math.cos(bearing)];
     const at = ([along, across, up]: Point): [number, number] | null =>
         project(camera, width, height, {
             x: east + along * sin + across * cos,

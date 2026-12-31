@@ -1,6 +1,7 @@
 <!--
     The player's own swing, to try (swing capture design): one hand on the lawn swings the mallet, and the other, on the
-    button down the side or the space bar, lowers it to the ball. No shot is played yet.
+    button down the side or the space bar, lowers it to the ball. A hit plays the shot set up, which is then shown
+    (Struck).
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
@@ -10,6 +11,7 @@
         USUAL,
         backFor,
         glowOf,
+        outcomeOf,
         sayHit,
         sayStrays,
         travelIn,
@@ -19,19 +21,30 @@
         type Touch,
     } from "./cast";
     import { SHOWN, arcsOf } from "./arcs";
-    import { LAWN, drawCast, scaleOf } from "./castScene";
+    import { drawCast, scaleOf } from "./castScene";
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
     import type { TopHand } from "./grips";
+    import { NAMES } from "./balls";
+    import { createRunner, type WorkerLike } from "./runner";
     import Slider from "./Slider.svelte";
+    import Struck from "./Struck.svelte";
+    import { sayPlay, swungBy, unswung, type Swung } from "./swung";
+    import type { FramedPlay } from "../lab/frames";
+    import { ballOf, liesOf, type Laid } from "../lab/index";
+    import type { OwnShot, Stroke } from "../lab/setUp";
 
     interface Props {
         /** The hand that swings: the other's side of the screen has the button. */
         topHand: TopHand;
         /** The lawn's speed (s). */
         lawn: number;
+        /** The shot picked, the stroke as the player has set it up, and the balls as they lie. */
+        own: OwnShot;
+        stroke: Stroke;
+        laid: Laid;
     }
-    let { topHand, lawn }: Props = $props();
+    let { topHand, lawn, own, stroke, laid }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
@@ -40,9 +53,54 @@
     const places = SHOWN.map(({ strength, short }, tint) => ({ short, tint, back: backFor(strength) }));
     const cast = new Cast(scaleOf(600));
     const said = $derived(hit === null ? [] : sayHit(hit));
+    /** Why the shot set up cannot be swung; null where it can. */
+    const barred = $derived(unswung(own));
+    /** The balls by name, as the stroke has them. */
+    const names = $derived(liesOf(laid).map((_, i) => NAMES[ballOf(laid, i)] ?? "ball"));
+
+    /** The shot the last hit played, while it is shown; and what is said meanwhile, and of a hit that could not be. */
+    let struck = $state.raw<(Swung & { readonly framed: FramedPlay }) | null>(null);
+    let working = $state(false);
+    let failed = $state("");
+    /** What came of the last shot, once it has been seen. */
+    let came = $state.raw<readonly string[]>([]);
+    /** The hit last played, by when it was. */
+    let answered: number | null = null;
+    const runner = createRunner(
+        () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike,
+    );
+    onDestroy(() => runner.dispose());
+    async function playHit(made: Hit): Promise<void> {
+        working = true;
+        try {
+            const swung = swungBy(own, stroke, laid, made, lawn);
+            const { type, plan, power, firmness, extras } = swung.play;
+            const { place, others } = swung.laid;
+            const result = await runner.run({
+                type,
+                plan,
+                power,
+                lawn,
+                firmness,
+                extras: { ...extras, court: place, ...(others === undefined ? {} : { others }) },
+            });
+            if (result === "superseded") {
+                return;
+            }
+            if (result.framed.rejected === null) {
+                lower(false, performance.now());
+                struck = { ...swung, framed: result.framed };
+            } else {
+                came = sayPlay(result.framed, names);
+            }
+        } catch (error) {
+            failed = `The shot cannot be played like that: ${error instanceof Error ? error.message : String(error)}.`;
+        }
+        working = false;
+    }
 
     /** How far the ball goes at each strength, to judge by. */
-    const arcs = $derived(arcsOf(LAWN, lawn));
+    const arcs = $derived(arcsOf(laid, lawn));
     /** Whether the player has their eyes up to look ahead, how far up they are (0 to 1), and how long (ms) that takes. */
     let looking = $state(false);
     let ahead = 0;
@@ -68,9 +126,10 @@
 
     const touchOf = (e: PointerEvent): Touch => ({ x: e.clientX, y: e.clientY, at: e.timeStamp });
     function press(e: PointerEvent): void {
-        if (swinging !== -1 || e.button !== 0) {
+        if (swinging !== -1 || e.button !== 0 || working) {
             return;
         }
+        [came, failed] = [[], ""];
         swinging = e.pointerId;
         looking = false;
         kind = e.pointerType === "mouse" ? "Mouse" : "Finger";
@@ -113,7 +172,8 @@
         }
     }
     function key(e: KeyboardEvent): void {
-        if (e.code === "Space") {
+        // While a shot is shown, the space bar is for its buttons.
+        if (e.code === "Space" && struck === null) {
             e.preventDefault();
             if (!e.repeat) {
                 lower(e.type === "keydown", e.timeStamp);
@@ -134,6 +194,13 @@
         ahead = looking ? Math.min(1, ahead + by) : Math.max(0, ahead - by);
         drawnAt = now;
         hit = cast.hit;
+        if (hit !== null && cast.over && hit.at !== answered) {
+            answered = hit.at;
+            const outcome = outcomeOf(hit);
+            if (outcome !== "over" && outcome !== "wide") {
+                void playHit(hit);
+            }
+        }
         const { across, along } = cast.turn;
         inviting = !cast.held && !looking && Math.hypot(across, along) < 0.05;
         const back = glowOf(along);
@@ -145,7 +212,7 @@
             told = cast.stray;
             strays = { ...strays, [kind]: [...strays[kind].slice(-19), told] };
         }
-        if (canvas !== undefined) {
+        if (canvas !== undefined && struck === null) {
             const { ctx, width, height } = fitCanvas(canvas);
             scale = scaleOf(height);
             cast.scale = scale;
@@ -156,7 +223,8 @@
                 return down === null ? [] : [{ ...mark, down: down - top }];
             });
             const eased = ahead * ahead * (3 - 2 * ahead);
-            const view = { turn, passes, marks, arcs, ahead: eased, lowered: cast.lowered(), high: cast.high() };
+            const { lowered: down, high } = { lowered: cast.lowered(), high: cast.high() };
+            const view = { laid, turn, passes, marks, arcs, ahead: eased, lowered: down, high };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -165,98 +233,118 @@
 
 <svelte:window onkeydown={key} onkeyup={key} onblur={(e) => lower(false, e.timeStamp)} />
 
-<div class={["cast", { mirrored: topHand === "right" }]}>
-    <div class="lawn">
-        <canvas
-            class="swing"
-            bind:this={canvas}
-            aria-label="The ball and your mallet"
-            onpointerdown={press}
-            onpointermove={swing}
-            onpointerup={release}
-            onpointercancel={release}
-            oncontextmenu={(e) => e.preventDefault()}
-        ></canvas>
-        <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
-        <div class={["hold", { inviting }]} style:top="{100 * HOLD}%">
-            <span class="ring"></span>
-            <span>Hold here, draw back</span>
-        </div>
-        <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
-            Look ahead
-        </button>
-        <CourtMap
-            laid={LAWN}
-            framed={null}
-            t={0}
-            large={false}
-            still
-            {arcs}
-            guides={false}
-            onlay={() => undefined}
-            onenlarge={() => undefined}
-        />
-    </div>
-    <button
-        type="button"
-        class={["lower", { on: lowered }]}
-        aria-pressed={lowered}
-        onpointerdown={lean}
-        onpointerup={straighten}
-        onpointercancel={straighten}
-        oncontextmenu={(e) => e.preventDefault()}
+{#if barred !== null}
+    <p class="panel said" role="status">{barred} Pick a drive, a stop shot or a single ball.</p>
+{:else}
+    <div
+        class={["cast", { mirrored: topHand === "right" }]}
+        style:--striker="var(--{names[0]})"
+        style:--croqueted="var(--{names[1]})"
+        style:--third="var(--{names[2]})"
+        style:--fourth="var(--{names[3]})"
     >
-        <strong>Lower</strong>
-        <span>Hold to reach the ball</span>
-        <span class="note">or hold the space bar</span>
-    </button>
-</div>
-<div class="panel said" role="status">
-    {#if said.length === 0}
-        <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
-        <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
-    {:else}
-        <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
-    {/if}
-</div>
-<details class="panel inputs">
-    <summary>How forgiving it is</summary>
-    {#each ["Mouse", "Finger"] as const as each (each)}
-        {#if strays[each].length > 0}
-            <p>{each}, {sayStrays(strays[each], tuning.wander, scale)}</p>
+        <div class="lawn">
+            <canvas
+                class="swing"
+                bind:this={canvas}
+                aria-label="The ball and your mallet"
+                onpointerdown={press}
+                onpointermove={swing}
+                onpointerup={release}
+                onpointercancel={release}
+                oncontextmenu={(e) => e.preventDefault()}
+            ></canvas>
+            <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
+            <div class={["hold", { inviting }]} style:top="{100 * HOLD}%">
+                <span class="ring"></span>
+                <span>Hold here, draw back</span>
+            </div>
+            <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
+                Look ahead
+            </button>
+            <CourtMap
+                {laid}
+                framed={null}
+                t={0}
+                large={false}
+                still
+                {arcs}
+                guides={false}
+                onlay={() => undefined}
+                onenlarge={() => undefined}
+            />
+        </div>
+        <button
+            type="button"
+            class={["lower", { on: lowered }]}
+            aria-pressed={lowered}
+            onpointerdown={lean}
+            onpointerup={straighten}
+            onpointercancel={straighten}
+            oncontextmenu={(e) => e.preventDefault()}
+        >
+            <strong>Lower</strong>
+            <span>Hold to reach the ball</span>
+            <span class="note">or hold the space bar</span>
+        </button>
+        {#if struck !== null}
+            <Struck
+                framed={struck.framed}
+                laid={struck.laid}
+                onseen={() => (came = struck === null ? [] : sayPlay(struck.framed, names))}
+                onagain={() => (struck = null)}
+            />
         {/if}
-    {/each}
-    <Slider
-        name="How much of your wander off line counts"
-        value={tuning.wander}
-        least={0.05}
-        most={1}
-        usual={USUAL.wander}
-        shown={(v) => `${Math.round(100 * v)}%`}
-        onmove={(wander) => tune({ wander })}
-    />
-    <Slider
-        name="Time to lower the mallet"
-        value={tuning.lowering}
-        least={50}
-        most={600}
-        usual={USUAL.lowering}
-        shown={(v) => `${(v / 1000).toFixed(2)} s`}
-        onmove={(lowering) => tune({ lowering })}
-    />
-    <Slider
-        name="Time to come back up"
-        value={tuning.lifting}
-        least={50}
-        most={1000}
-        usual={USUAL.lifting}
-        shown={(v) => `${(v / 1000).toFixed(2)} s`}
-        onmove={(lifting) => tune({ lifting })}
-    />
-</details>
+    </div>
+    <div class="panel said" role="status">
+        {#if said.length === 0}
+            <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
+            <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
+        {:else}
+            <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
+            <p data-testid="came">{working ? "Working out the shot…" : failed !== "" ? failed : came.join(" ")}</p>
+        {/if}
+    </div>
+    <details class="panel inputs">
+        <summary>How forgiving it is</summary>
+        {#each ["Mouse", "Finger"] as const as each (each)}
+            {#if strays[each].length > 0}
+                <p>{each}, {sayStrays(strays[each], tuning.wander, scale)}</p>
+            {/if}
+        {/each}
+        <Slider
+            name="How much of your wander off line counts"
+            value={tuning.wander}
+            least={0.05}
+            most={1}
+            usual={USUAL.wander}
+            shown={(v) => `${Math.round(100 * v)}%`}
+            onmove={(wander) => tune({ wander })}
+        />
+        <Slider
+            name="Time to lower the mallet"
+            value={tuning.lowering}
+            least={50}
+            most={600}
+            usual={USUAL.lowering}
+            shown={(v) => `${(v / 1000).toFixed(2)} s`}
+            onmove={(lowering) => tune({ lowering })}
+        />
+        <Slider
+            name="Time to come back up"
+            value={tuning.lifting}
+            least={50}
+            most={1000}
+            usual={USUAL.lifting}
+            shown={(v) => `${(v / 1000).toFixed(2)} s`}
+            onmove={(lifting) => tune({ lifting })}
+        />
+    </details>
+{/if}
 
 <style>
     .cast {
+        position: relative;
         display: grid;
         grid-template-columns: 1fr minmax(120px, 24%);
         gap: 8px;
