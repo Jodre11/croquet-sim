@@ -199,6 +199,14 @@ What it does not have: the ball meeting a buffer, and so whether it would jump i
 one, which the user names as the reason for their pace; and any film this hard, so its ratios are unchecked. The height,
 the effort and their even rise are assumptions from the user's account.
 
+### 7.1 The finish
+
+The engine's follow-through is a free pendulum, so past about 2.5 it carried the mallet over the player's head and round. The
+user, on seeing it (2026-12-31): "the player would stop the mallet around vertical to avoid injury". So where a swing would
+pass 170° from hanging down, the arms slow it evenly from level and have it at rest there (`src/lab/finish.ts`). Both angles
+are assumptions. The balls have long gone, so no shot's result changes, and a swing that ends sooner of itself (106° for a
+single ball at strength 2, 88° for a drive at 3) is left as it was.
+
 ## 8. Open
 
 - **Hard balls at a hoop:** the leeway either side of dead centre (§3) has no measurement to check it, for no hoop test

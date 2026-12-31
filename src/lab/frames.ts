@@ -26,6 +26,7 @@ import {
     type CourtBall,
     type CourtPoint,
 } from "./court";
+import { stoppedShort } from "./finish";
 import {
     CROWN,
     GOAL_LEAST,
@@ -384,7 +385,7 @@ export function playFrames(
 
     const practised =
         run.lift === null ? contact : { ...contact, drive: { ...drive, arc: { ...drive.arc, lift: run.lift } } };
-    const whole = strokeTrajectory(practised, run.follow, WORLD.gravity);
+    const whole = stoppedShort(strokeTrajectory(practised, run.follow, WORLD.gravity), aim);
     const at = drive.arc.contactAt;
     const headState = (s: (typeof whole.samples)[number]): HeadState =>
         ({ position: s.head, orientation: s.orientation, velocity: s.velocity }) as HeadState;
