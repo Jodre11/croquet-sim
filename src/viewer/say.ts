@@ -1,5 +1,5 @@
 /** How the inputs' values are said, and what the set-up's steps are called. */
-import { UP_MOST, feetSwingArms, type OwnShot, type SetUpStep, type Stroke } from "../lab/setUp";
+import { UP_MOST, armsThrough, type OwnShot, type SetUpStep, type Stroke } from "../lab/setUp";
 
 const DEG = Math.PI / 180;
 
@@ -25,7 +25,7 @@ export function feetSay(own: OwnShot, stroke: Stroke): string {
     if (feet !== 0 && up < own.setUp.up && up <= THIN) {
         return "you will hit it thin";
     }
-    return feetSwingArms(own) && stroke.swing.carry > 0 ? "your arms swing up" : "";
+    return armsThrough(own, stroke) ? "your arms swing up" : "";
 }
 
 /** Each step of the set-up: its name, and its value as shown. */

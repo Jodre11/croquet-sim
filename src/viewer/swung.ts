@@ -7,7 +7,16 @@ import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
 import type { Deed } from "../lab/court";
-import { changeAim, ownShot, playOf, type OwnShot, type Played, type Stroke } from "../lab/setUp";
+import {
+    armsStill,
+    armsThrough,
+    changeAim,
+    ownShot,
+    playOf,
+    type OwnShot,
+    type Played,
+    type Stroke,
+} from "../lab/setUp";
 import { slowed, stoppedBy, strengthOf, styleOf, wentOn, type Hit, type Style } from "./cast";
 import { shotOf, startOn } from "./shots";
 
@@ -41,6 +50,10 @@ export interface CameThrough {
     readonly right: number;
     readonly on: number;
 }
+
+/** Whether `hit` left out the arms' swing through the ball that `stroke`'s feet are set back for. */
+export const missedOut = (own: OwnShot, stroke: Stroke, hit: Pick<Hit, "free" | "follow">): boolean =>
+    armsThrough(own, stroke) && (hit.free || !wentOn(hit));
 
 /** A stroke as a swing played it: what the lab plays, and the balls with the line the striker's is played along. */
 export interface Swung {
@@ -76,7 +89,8 @@ export function swungBy(
             return { play: playOf(stopping, stopping), met: stopping.setUp.up - hit.high };
         }
         const next = changeAim(own, stroke, aim);
-        const { swing } = next.stroke;
+        // The feet are set back for hands that go on through the ball: let go or stopped, they give it no top.
+        const { swing } = missedOut(own, stroke, hit) ? armsStill(next.own, next.stroke) : next.stroke;
         const drive = stop > 0 && aim.type === "single-ball" ? Math.min(swing.drive, -stop) : swing.drive;
         // Hands that stop at the ball push it no further: how hard they push else hardly tells (swing capture design §10).
         const handReach = style.pushed && !wentOn(hit) ? 0 : swing.handReach;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ownShot, type Aim } from "../../src/lab/setUp";
+import { ownShot, standing, type Aim } from "../../src/lab/setUp";
 import { BALLS, withBalls, type Balls } from "../../src/viewer/balls";
-import { POSITIONS, SHOTS, playable, shotOf, shotsOn, startOn, usualShot } from "../../src/viewer/shots";
+import { POSITIONS, SHOTS, laidOut, playable, shotOf, shotsOn, startOn, usualShot } from "../../src/viewer/shots";
 import { nextStage } from "../../src/viewer/stages";
 
 const DRIVE = shotOf("drive");
@@ -20,10 +20,11 @@ describe("the shots a lawn allows", () => {
         expect(offered(aimOf("bombard"))).toEqual(two);
     });
 
-    it("offers a rush only at another ball, and the glancing shot only at a near hoop", () => {
+    it("offers the same shots at another ball, and the glancing shot only at a near hoop", () => {
         const one = offered(aimOf("single-ball"));
-        expect(one).toEqual(["single-ball", "topspin", "jump", "hammer"]);
-        expect(offered(aimOf("rush"))).toEqual([...one, "rush", "roquet"]);
+        expect(one).toEqual(["single-ball", "jump", "hammer"]);
+        expect(offered(aimOf("rush"))).toEqual(one);
+        expect(offered(aimOf("roquet"))).toEqual(one);
         expect(offered(aimOf("hoop"))).toEqual(one);
         expect(offered(aimOf("glance"))).toEqual([...one, "glance"]);
     });
@@ -53,9 +54,14 @@ describe("the shots a lawn allows", () => {
 
     it("plays a lawn's shot as the shot itself is played", () => {
         for (const position of SHOTS.filter(({ plays }) => plays !== undefined)) {
-            const own = ownShot(position.type, position.start(10));
-            const shot = shotOf(position.plays as string);
-            expect(ownShot(shot.type, startOn(shot, own.aim, 10))).toEqual(own);
+            const start = ownShot(position.type, position.start(10));
+            const { shot, own, stroke } = laidOut(position, 10);
+            expect(shot.id).toBe(position.plays);
+            expect(own).toEqual(ownShot(shot.type, startOn(shot, start.aim, 10)));
+            expect(stroke.swing.power).toBe(start.swing.power);
+            expect(standing(own, stroke), position.id).toBeCloseTo(standing(start, start), 12);
+            expect(stroke.setUp.up, position.id).toBeCloseTo(start.setUp.up, 12);
+            expect(stroke.swing.carry, position.id).toBeCloseTo(start.swing.carry, 12);
         }
     });
 

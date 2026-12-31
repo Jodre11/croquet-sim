@@ -173,7 +173,11 @@ the player's own feet and legs, or a hoop they would be standing in.
 
 The user (2026-12-31) agreed to the rolls as below, and added the view from the side.
 
-- **There is no casting.** A roll is planted from the start, as a hammer is (§9), and practised short of the ball.
+- **The lean decides whether a stroke is cast**, and not its name, which is only where the set-up started from (the user,
+  the same day: "it should be the lean. And the name of the shot is just a set of defaults"). With the mallet more than
+  10° from upright, an assumption, or the hands going all the way through, it is planted from the start, as a hammer is
+  (§9), and practised short of the ball. A half roll set up flat is cast, and may be stopped, as a drive is; a drive
+  leant on as a half roll is planted. As usually set up the rolls, the jump and the glancing shot are planted.
 - **A half roll is swung as a drive is**, let go or pushed through, with strengths marked by how far back it is.
 - **A full or a pass roll is pushed.** The hands carry the mallet, its lean held, and hold on all the way. Its strength is
   the hand's pace at the ball, however short the backswing, so nothing is marked. Let go, it is no shot.
@@ -211,3 +215,26 @@ Assumptions, to be tuned by trying:
 | How far back the hands take it | 0.5 m |
 
 Left out: how hard a practice push was, which is not told; and a side player's own drives, which are still seen from over the ball.
+
+## 11. The feet set back
+
+The user (2026-12-31): moving the feet back "should imply that I'm intending to push the hands through. Otherwise, the
+shot just doesn't work, right?", and "it shouldn't be a drive or a drive with top".
+
+- **Feet back swing the arms in any stroke swung through**, a croquet stroke too, by the mallet topspin design's §6. "Single
+  ball with top" is no longer a shot to choose: it is the single ball with the feet back.
+- **The player's hands are to go on through the ball**, and the screen says so. Let go, or stopped at the ball, the arms
+  are taken to have kept still, and what comes of the shot says that standing back gave no top.
+- **A rush and a roquet are no shots to choose**, for "they're just things that happen in a shot": they are lawns to lay
+  out, played with the single ball.
+
+The arms do little to a croquet stroke's split. A drive on a 10 s lawn (striker's ball, and croqueted over striker's):
+
+| Feet back | Strength | Arms still | Arms swinging |
+| --- | --- | --- | --- |
+| 0 cm | 1 | 1.66 m, 3.38 | the same |
+| 20 cm | 1 | 1.62 m, 3.50 | 1.41 m, 3.47 |
+| 20 cm | 1.5 | 6.43 m, 3.57 | 7.30 m, 3.46 |
+
+**To try next:** a soft drive near a hoop with the hands pushed through to give the striker's ball "a bit extra" (the
+user). It needs a push that the hand can give in a drive, which only a full or a pass roll has now.

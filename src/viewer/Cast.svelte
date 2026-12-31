@@ -34,11 +34,14 @@
     import { createRunner, type WorkerLike } from "./runner";
     import Slider from "./Slider.svelte";
     import Struck from "./Struck.svelte";
-    import { sayPlay, swungBy, type Swung } from "./swung";
+    import { missedOut, sayPlay, swungBy, type Swung } from "./swung";
     import type { FramedPlay } from "../lab/frames";
     import { ballOf, liesOf, type Laid } from "../lab/index";
     import { AWAY_BODY } from "../lab/play";
-    import type { OwnShot, Stroke } from "../lab/setUp";
+    import { armsThrough, type OwnShot, type Stroke } from "../lab/setUp";
+
+    /** How to swing with the feet set back. */
+    const THROUGH = "swing through. Your feet are back, so keep your hand going well past the ball: do not let go.";
 
     interface Props {
         /** The hand that swings: the other's side of the screen has the button. */
@@ -72,7 +75,17 @@
         ),
     );
     const cast = new Cast(scaleOf(600));
-    const said = $derived(hit === null ? [] : sayHit(hit, style));
+    /** Whether the feet are set back for the hands to go on through the ball. */
+    const through = $derived(armsThrough(own, stroke));
+    const said = $derived.by(() => {
+        if (hit === null) {
+            return [];
+        }
+        const met = !["over", "wide"].includes(outcomeOf(hit));
+        return met && missedOut(own, stroke, hit)
+            ? [...sayHit(hit, style), "Your hands did not go on through the ball, so standing back gave it no top."]
+            : sayHit(hit, style);
+    });
     /** What is in the way of the backswing, if anything, and the most there is room for. */
     const blocked = $derived(inWay(laid, style));
     const most = $derived(blocked === null ? Infinity : mostFrom(blocked.back, style));
@@ -430,11 +443,15 @@
                 <li>To practise, stop short of the ball: the first swing to reach it is the shot.</li>
             </ul>
         {:else if said.length === 0 && style.planted}
-            <p>Press on the ring and hold, draw back, then swing through or let go.</p>
+            <p>
+                Press on the ring and hold, draw back, then {through ? THROUGH : "swing through or let go."}
+            </p>
             <p>To practise, stop short of the ball: the first swing to reach it is the shot.</p>
         {:else if said.length === 0}
             <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
-            <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
+            <p>
+                To hit the ball, hold “Lower” as well, draw back, and {through ? THROUGH : "swing through or let go."}
+            </p>
         {:else}
             <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
             <p data-testid="came">{working ? "Working out the shot…" : failed !== "" ? failed : came.join(" ")}</p>

@@ -1,7 +1,8 @@
 /**
- * The shots: every stroke type at its text book; the cannons and the bombard, croquet strokes with a third ball; the
- * topspin shot, jump, hammer, rush and roquet, single-ball strokes set up so; and shots at a hoop or the peg. Each lays
- * out the lawn, sets the stroke up, or both (three stages design §2).
+ * The shots: every stroke type at its text book; the cannons, croquet strokes with a third ball; and the jump, hammer
+ * and glancing shot, single-ball strokes set up so. The rest only lay out the lawn, for a rush or a roquet is what the
+ * balls do and no shot of its own (the user, 2026-12-31). A shot's name is only where the set-up starts from (three
+ * stages design §2).
  */
 import {
     AC_FIRST,
@@ -33,7 +34,7 @@ import {
 } from "../lab/index";
 import type { ShotStart } from "../lab/jump";
 import type { StrokeExtras } from "../lab/play";
-import type { Aim } from "../lab/setUp";
+import { changeStep, ownShot, type Aim, type OwnShot, type Stroke } from "../lab/setUp";
 import { HAMPERS_WITHIN } from "../lab/goal";
 import { ballsOf, type Balls } from "./balls";
 import { HOLD_NAMES } from "./defaults";
@@ -110,17 +111,26 @@ export const SHOTS: readonly Shot[] = [
         id: "topspin",
         name: "single ball with top",
         type: "single-ball",
+        // No choice of its own: it is the single ball with the feet set back (the user, 2026-12-31).
+        plays: "single-ball",
         start: (lawn) => topspinStart(openWorld(lawn)),
     },
     { id: "jump", name: "jump shot", type: "single-ball", start: () => jumpStart() },
     { id: "hammer", name: "hammer shot", type: "single-ball", start: () => hammerStart() },
-    { id: "rush", name: "rush", type: "single-ball", position: "rush", balls: "rush", start: () => rushStart() },
+    {
+        id: "rush",
+        name: "rush",
+        type: "single-ball",
+        position: "rush",
+        plays: "single-ball",
+        start: () => rushStart(),
+    },
     {
         id: "roquet",
         name: "roquet",
         type: "single-ball",
         position: "roquet",
-        balls: "rush",
+        plays: "single-ball",
         start: () => roquetStart(),
     },
     {
@@ -128,7 +138,7 @@ export const SHOTS: readonly Shot[] = [
         name: "hoop from 2 m, with top",
         type: "single-ball",
         position: "hoop from 2 m",
-        plays: "topspin",
+        plays: "single-ball",
         start: (lawn) => hoopStart(openWorld(lawn)),
     },
     {
@@ -191,8 +201,7 @@ export const shotsOn = (aim: Aim, chosen: Shot): readonly Shot[] =>
 
 /** The shot usually played with `aim`'s balls. */
 export function usualShot(aim: Aim): Shot {
-    const balls = ballsOf(aim);
-    return shotOf(balls === "single" ? "single-ball" : balls === "rush" ? "rush" : "drive");
+    return shotOf(aim.type === "single-ball" ? "single-ball" : "drive");
 }
 
 /** `shot`'s start on a lawn of speed `lawn` (s) laid out as `aim` has it: only the stroke is the shot's own. */
@@ -219,4 +228,22 @@ export function shotOf(id: string): Shot {
         throw new Error(`no shot ${id}`);
     }
     return shot;
+}
+
+/**
+ * What `layout` starts with on a lawn of speed `lawn` (s): the shot played there, at its usual set-up, and the stroke,
+ * which has the layout's own strength and feet.
+ */
+export function laidOut(
+    layout: Shot,
+    lawn: number,
+): { readonly shot: Shot; readonly own: OwnShot; readonly stroke: Stroke } {
+    const shot = shotOf(layout.plays ?? layout.id);
+    const start = ownShot(layout.type, layout.start(lawn));
+    if (shot === layout) {
+        return { shot, own: start, stroke: start };
+    }
+    const own = ownShot(shot.type, startOn(shot, start.aim, lawn));
+    const { setUp, swing } = start.feet === own.feet ? own : changeStep(own, own, "feet", start.feet - own.feet);
+    return { shot, own, stroke: { setUp, swing: { ...swing, power: start.swing.power } } };
 }

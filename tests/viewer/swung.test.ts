@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playFrames, type FramedPlay } from "../../src/lab/frames";
 import { AC_FIRST, aimedFrom, liesOf, type Laid } from "../../src/lab/index";
-import { ownShot, type OwnShot } from "../../src/lab/setUp";
+import { changeStep, ownShot, type OwnShot } from "../../src/lab/setUp";
 import { strengthOf, type Hit } from "../../src/viewer/cast";
 import { shotOf } from "../../src/viewer/shots";
 import { sayPlay, swungBy, type Swung } from "../../src/viewer/swung";
@@ -69,6 +69,18 @@ describe("a stroke as it was swung", () => {
         expect(right.play.power).toBeLessThan(on.play.power);
         expect(played(right).rejected).toBeNull();
         expect(played(swing("single-ball", { high: 0.05 })).rejected).toBeNull();
+    });
+
+    it("has the arms its feet are set back for only where the hands go on through the ball", () => {
+        for (const id of ["single-ball", "drive"]) {
+            const shot = own(id);
+            const back = changeStep(shot, shot, "feet", -0.2);
+            const carried = (hit: Partial<Hit>) =>
+                swungBy(shot, back, laidOf(shot), { ...CLEAN, ...hit }, 10).play.extras.make?.carry;
+            expect(carried({ free: false }), id).toBeCloseTo(0.3, 9);
+            expect(carried({ free: true }), id).toBeCloseTo(0, 12);
+            expect(carried({ free: false, follow: 0 }), id).toBeCloseTo(0, 12);
+        }
     });
 
     it("stopped at the ball, a drive is played as a stop shot, the croqueted ball going further for the striker's", () => {

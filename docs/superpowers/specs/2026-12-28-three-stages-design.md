@@ -38,8 +38,8 @@ it lies, and sets the set-up and swing to that shot's usual values. The choices 
 
 - two balls touching, or a third to bombard: the drive, the stop and the rolls;
 - three balls touching: those, and the two cannons;
-- a ball on its own: the single ball, with top or without, the jump and the hammer;
-- one ball at another: those, the rush and the roquet;
+- a ball on its own, or one at another: the single ball, the jump and the hammer. A rush, a roquet and top are no shots to
+  choose (the user, 2026-12-31): the first two are what the balls do, and top is the feet set back;
 - a hoop or the peg closer than 40 cm: the glancing shot too.
 
 Changing to balls the shot cannot be played with takes their usual shot.
