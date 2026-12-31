@@ -353,7 +353,7 @@
             </button>
         {/each}
     </div>
-    <p class="note">These are kept for every shot, and change only how the hands are drawn.</p>
+    <p class="note">These are kept for every shot, and change only how you are drawn.</p>
 </details>
 
 {@render part("aim", 1, aim)}
