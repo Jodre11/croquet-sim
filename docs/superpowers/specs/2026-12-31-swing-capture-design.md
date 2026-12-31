@@ -25,7 +25,7 @@ stays as the lab's.
   back.
 - It must be playable, not cruel, and reward accuracy, which only trying it can settle. Everyone is treated the same; an
   idea about handicaps comes later.
-- It is for drives and stops. Rolls need another mechanism, still to come, as do the user's ideas for what is seen once
+- It is for drives and stops, and hammers (§9). Rolls need another mechanism, still to come, as do the user's ideas for what is seen once
   the shot is worked out.
 
 ## 2. The rules
@@ -136,3 +136,34 @@ Left out: the same check on the lab's own shots, and on the follow-through, whic
 
 For the games, later: AC and GC differ on what the mallet hitting an obstacle means (the user, 2026-12-31). Nothing is
 judged here, for the mallet stops short of touching anything. The laws of each are to be read when the games are built.
+
+## 9. The hammer
+
+The user (2026-12-31): a hammer is what a blocked backswing is mainly for, and is like a half roll upside down. It has a
+half roll's lean and spread hands, and a drive's one swing with no push. `styleOf` in `cast.ts` says how each is swung.
+
+- **The screen is turned round.** The player stands past the ball, facing back over it. Pushing up the screen raises the
+  mallet, which is in sight all the way, and pulling down hits. The ball goes behind them. Left and right are told as they
+  see them.
+- **It is planted from the start** (the user, 2026-12-31): there is no casting over the ball, and so no button. A player
+  practises short of the ball, and the first swing to reach it is the shot.
+- **Strength 1** is the shaft drawn back to level and let go, as in the lab. Harder is a pull from further back.
+- **It is swung no harder than 1.6**, for the user thought a hammer's most should be less than a drive's. The six filmed
+  heads came at 3.9 to 7.7 m/s (`probes/compare/2026-12-26-hammers.md`), which is 1.2 to 1.65 here; none is known to have
+  been as hard as could be. The lab's own slider still goes to 3.
+- **The lawn stops it**, so no stop or follow-through is measured or told.
+- **Pulled too hard it digs in**, from a little over 1.2 at the usual 31° of lean. The words after the shot say how deep,
+  and that it is a fault if the mark could affect a later shot, as in any hampered stroke, jump or croquet stroke (Laws
+  29.1.14 and 29.2.3). The user found this a reasonable limit (2026-12-31).
+- **That a gentle one stays off the lawn is an assumption:** the set-up has the player check the mallet after the hit
+  (`drive` −0.5). Without that, every one from strength 0.6 marks it, by 3 mm or more. The user has never damaged a lawn
+  with one, but worries about it.
+- **The steepness is the set-up's.** The steeper it is the nearer a hoop it clears: 35° at 0.4 m from the ball's middle,
+  39° at 0.35 m, 49° at 0.3 m, 62° at 0.2 m. The filmed ones, 150 and 300 mm from the hoop, clear it by this if that is
+  from the ball's edge, but for the shallowest, at 31°. A steep one is likely to hit the ball twice, which is a fault.
+- **The strengths are marked where the head comes to**, not the hand, for here the mallet is seen.
+- **Drawn back crooked and let go**, it comes back only part of the way to the ball's middle, for a leant mallet falls
+  towards under the hands. A drive's comes back all the way.
+
+Left out: how far it goes at each strength, which depends on the lean; the hands rising through the hit, as filmed; and
+the player's own feet and legs, or a hoop they would be standing in.

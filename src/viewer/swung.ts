@@ -8,7 +8,7 @@ import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
 import type { Deed } from "../lab/court";
 import { changeAim, ownShot, playOf, type OwnShot, type Played, type Stroke } from "../lab/setUp";
-import { slowed, stoppedBy, strengthOf, type Hit } from "./cast";
+import { slowed, stoppedBy, strengthOf, styleOf, type Hit } from "./cast";
 import { shotOf, startOn } from "./shots";
 
 const RADIUS = COURT.ball.radius;
@@ -27,9 +27,6 @@ const STOPS = 0.5;
 
 /** Why `own` is not played by a swing of the player's own; null where it is. */
 export function unswung({ aim }: OwnShot): string | null {
-    if (aim.away === true) {
-        return "A hammer shot cannot be swung like this yet.";
-    }
     return aim.type === "drive" || aim.type === "stop-ac" || aim.type === "single-ball"
         ? null
         : "A roll cannot be swung like this yet.";
@@ -71,7 +68,8 @@ export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn
     // A mallet to the right of the ball's middle sends it to the left.
     const turned = aimedAt(laid, laid.place.bearing + hit.line - aside);
     const aim = aimedFrom(turned.aim, turned.place);
-    const stop = stoppedBy(hit);
+    const style = styleOf(own, stroke);
+    const stop = stoppedBy(hit, style);
     const { play, met } = ((): { play: Played; met: number } => {
         if (aim.type === "drive" && stop >= STOPS) {
             const stopping = ownShot("stop-ac", startOn(shotOf("stop-ac"), aim, lawn));
@@ -85,7 +83,7 @@ export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn
     return {
         play: {
             ...play,
-            power: Math.max(LEAST, slowed(strengthOf(hit), Math.cos(aside) * Math.cos(down))),
+            power: Math.max(LEAST, slowed(strengthOf(hit, style), Math.cos(aside) * Math.cos(down), style)),
             extras: { ...play.extras, up: within(met, FLAT_UP), side: within(hit.across, FLAT_ACROSS) },
         },
         laid: { ...turned, aim: { ...aim, type: play.type } },
@@ -119,8 +117,12 @@ function sayDeeds(deeds: readonly Deed[]): string {
     return said.length === 0 ? "" : `, ${said.join(" and ")}`;
 }
 
-/** What came of `framed` in plain words, its balls named as a frame lists them. */
-export function sayPlay(framed: FramedPlay, names: readonly string[]): string[] {
+/** Whether damage to the lawn is a fault in `play`: hampered, meant to jump, or a croquet stroke (Laws 29.1.14, 29.2.3). */
+const careful = ({ type, extras }: Played): boolean =>
+    type !== "single-ball" || extras.away === true || extras.jump === true;
+
+/** What came of `play` as `framed` in plain words, its balls named as a frame lists them. */
+export function sayPlay(play: Played, framed: FramedPlay, names: readonly string[]): string[] {
     if (framed.rejected !== null) {
         return [`The shot cannot be played like that: ${framed.rejected}.`];
     }
@@ -137,9 +139,11 @@ export function sayPlay(framed: FramedPlay, names: readonly string[]): string[] 
         return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${deeds}${left}.`];
     });
     const { klass } = framed.sample;
+    const deep = Math.max(1, Math.round(-1000 * Math.min(...framed.frames.map(({ low }) => low))));
+    const fault = careful(play) ? ": a fault, if the mark could affect a later shot" : "";
     return [
         ...said,
         ...(klass === "unlawful" ? ["A fault: the mallet hit the ball twice, or stayed on it."] : []),
-        ...(klass === "turf" ? ["The mallet dug into the lawn."] : []),
+        ...(klass === "turf" ? [`The mallet dug ${deep} mm into the lawn${fault}.`] : []),
     ];
 }

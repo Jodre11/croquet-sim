@@ -336,8 +336,8 @@ canvas.court.corner {
 
 /*
  * The set-up's: the mallet and the feet over the face and the lawn (the user, 2026-12-31). The mallet is as wide as it is
- * tall, and any more height is a void over it. It keeps its place with the feet shown or not, for they come and go as a
- * hand is dragged; without them the lawn has theirs too.
+ * tall, and any more height is a void over it. It keeps its place with the feet shown or not, for they come and go once
+ * a hand has been dragged; without them the lawn has theirs too.
  */
 @media (min-width: 801px) {
     .views.set-up {
