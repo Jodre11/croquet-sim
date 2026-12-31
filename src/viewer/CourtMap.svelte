@@ -26,6 +26,7 @@
         type Press,
     } from "./courtMap";
     import { coloursOf, fitCanvas, frameAt } from "./draw";
+    import type { Marker } from "./markers";
     import { redraws } from "./redraws.svelte";
     import { TAP, Taps } from "./taps";
 
@@ -35,6 +36,8 @@
         framed: FramedPlay | null;
         t: number;
         large: boolean;
+        /** The flags and pegs round the lawn. */
+        markers: readonly Marker[];
         /** Whether it is close up on the balls, and not the whole lawn. */
         close?: boolean;
         /** Whether it is only to be looked at: a drag moves nothing. */
@@ -56,6 +59,7 @@
         framed,
         t,
         large,
+        markers,
         close = false,
         still = false,
         arcs = [],
@@ -114,7 +118,7 @@
             ctx,
             width,
             height,
-            { laid, framed, t, large, chosen: still ? undefined : chosen, fit, arcs, guides },
+            { laid, framed, t, large, chosen: still ? undefined : chosen, fit, arcs, guides, markers },
             coloursOf(canvas),
         );
     });
