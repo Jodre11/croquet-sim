@@ -485,6 +485,30 @@ export class Cast {
     }
 }
 
+/** What the edge of the view says of a mallet drawn back: how brightly (0 to 1), and how far past strength 2 (0 to 1). */
+export interface Glow {
+    readonly bright: number;
+    readonly past: number;
+}
+
+/** The strength, let go, from which it starts to glow, and at which it is at its brightest: nearly 1, to be met early. */
+const [GLOWS, BRIGHTEST] = [0.6, 0.95];
+/** How far (rad) past where the hardest shots start it is wholly of their colour. */
+const TURNED = 0.1;
+
+/**
+ * How the view glows with the mallet `along` (rad) forward, for a player who cannot see it behind them. Up to strength 1
+ * a backswing is as high as it is strong; strength 2 is the same backswing pushed harder; only past 2 is it higher.
+ */
+export function glowOf(along: number): Glow {
+    const back = Math.max(0, -along);
+    const strength = (1 - Math.cos(back)) / (1 - Math.cos(KNEE));
+    return {
+        bright: smooth(within((strength - GLOWS) / (BRIGHTEST - GLOWS), 0, 1)),
+        past: smooth(within((back - KNEE) / TURNED, 0, 1)),
+    };
+}
+
 /** The head speeds (m/s) of a single ball's strengths, from the least. */
 const SPEEDS: { readonly strength: number; readonly speed: number }[] = [];
 function speeds(): typeof SPEEDS {

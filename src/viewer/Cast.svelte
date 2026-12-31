@@ -4,7 +4,18 @@
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
-    import { Cast, USUAL, sayHit, sayStrays, strengthOf, type Hit, type Stray, type Touch } from "./cast";
+    import {
+        Cast,
+        USUAL,
+        glowOf,
+        sayHit,
+        sayStrays,
+        strengthOf,
+        type Glow,
+        type Hit,
+        type Stray,
+        type Touch,
+    } from "./cast";
     import { arcsOf } from "./arcs";
     import { LAWN, drawCast, scaleOf } from "./castScene";
     import CourtMap from "./CourtMap.svelte";
@@ -35,6 +46,9 @@
     let ahead = 0;
     let drawnAt = 0;
     const RAISE = 300;
+
+    /** The edge of the view, while a hand has the mallet back. */
+    let glow = $state.raw<Glow>({ bright: 0, past: 0 });
 
     /** How the hand itself came through of late, a mouse and a finger apart: what the tuning is set by. */
     let strays = $state.raw<Readonly<Record<"Mouse" | "Finger", readonly Stray[]>>>({ Mouse: [], Finger: [] });
@@ -113,6 +127,11 @@
         ahead = looking ? Math.min(1, ahead + by) : Math.max(0, ahead - by);
         drawnAt = now;
         hit = cast.hit;
+        const back = glowOf(cast.turn.along);
+        const next = cast.held ? back : { ...glow, bright: 0 };
+        if (next.bright !== glow.bright || next.past !== glow.past) {
+            glow = next;
+        }
         if (cast.stray !== null && cast.stray !== told) {
             told = cast.stray;
             strays = { ...strays, [kind]: [...strays[kind].slice(-19), told] };
@@ -145,6 +164,7 @@
             onpointercancel={release}
             oncontextmenu={(e) => e.preventDefault()}
         ></canvas>
+        <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
         <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
             Look ahead
         </button>
@@ -244,6 +264,19 @@
     .lawn {
         position: relative;
         min-width: 0;
+    }
+
+    /* Seen without looking at it: strength 1's colour up to it, and strength 2's for the hardest shots. */
+    .glow {
+        --glow: color-mix(in oklab, var(--strength-1), var(--strength-2) var(--past));
+        position: absolute;
+        inset: 0;
+        border-radius: 8px;
+        box-shadow:
+            0 0 18px 6px var(--glow),
+            inset 0 0 60px 14px var(--glow);
+        transition: opacity 80ms linear;
+        pointer-events: none;
     }
 
     .look {

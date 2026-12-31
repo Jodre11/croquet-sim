@@ -56,6 +56,8 @@ export interface Colours {
     readonly rough: string;
     readonly grass: string;
     readonly mown: string;
+    /** The arcs', from strength 1 up (arcs.ts's SHOWN). */
+    readonly strengths: readonly string[];
 }
 
 /** The colours from `element`'s CSS variables. */
@@ -84,6 +86,7 @@ export function coloursOf(element: Element): Colours {
         rough: v("rough"),
         grass: v("grass"),
         mown: v("mown"),
+        strengths: ["strength-1", "strength-1h", "strength-2"].map(v),
     };
 }
 

@@ -7,6 +7,7 @@ import {
     LEVER,
     SHOWN_LATE,
     USUAL,
+    glowOf,
     outcomeOf,
     sayHit,
     stopOf,
@@ -374,5 +375,24 @@ describe("casting and the button", () => {
 describe("stopOf", () => {
     it("is whole near the ball and fades to none", () => {
         expect([0, 50, -50, 75, 100, -200].map(stopOf)).toEqual([1, 1, 1, 0.5, 0, 0]);
+    });
+});
+
+describe("the glow round the view", () => {
+    it("builds up to strength 1 as the mallet goes back, and is not there at the ball or past it", () => {
+        for (const along of [0, 0.5, -0.3]) {
+            expect(glowOf(along)).toEqual({ bright: 0, past: 0 });
+        }
+        const part = glowOf(-0.85 * KNEE);
+        expect(part.bright).toBeGreaterThan(0);
+        expect(part.bright).toBeLessThan(1);
+        expect(glowOf(-KNEE)).toEqual({ bright: 1, past: 0 });
+    });
+
+    it("changes colour only where the hardest shots start", () => {
+        const just = glowOf(-KNEE - 0.05);
+        expect(just.bright).toBe(1);
+        expect(just.past).toBeCloseTo(0.5, 6);
+        expect(glowOf(-HIGHEST)).toEqual({ bright: 1, past: 1 });
     });
 });

@@ -27,6 +27,8 @@ export const REACH: Readonly<Record<number, readonly [number, number, number]>> 
 export interface Arc {
     readonly says: string;
     readonly short: string;
+    /** Which of the strengths' colours it has (Colours.strengths). */
+    readonly tint: number;
     /** What of it is on the lawn, each a line of points. */
     readonly runs: readonly (readonly CourtPoint[])[];
     /** Where it may be named, clear of the aim: to its right, then to its left; only where that is on the lawn. */
@@ -74,7 +76,7 @@ export function arcsOf({ place, aim }: Laid, lawn: number): Arc[] {
         });
         const runs = partsOnLawn(Array.from({ length: POINTS }, (_, k) => at((2 * Math.PI * k) / POINTS)));
         const labels = [ASIDE, -ASIDE].map((by) => at(place.bearing + by)).filter(onLawn);
-        return runs.length === 0 ? [] : [{ says: `Strength ${short}`, short, runs, labels }];
+        return runs.length === 0 ? [] : [{ says: `Strength ${short}`, short, tint: i, runs, labels }];
     });
 }
 

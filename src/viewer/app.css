@@ -30,6 +30,10 @@
     --edgy: #b7791f;
     --non-viable: #b3261e;
     --unknown: #6b766f;
+    /* Strengths 1, 1½ and 2, alike in the arcs on the lawn and the glow round the swing (the user, 2026-12-31). */
+    --strength-1: #35f07a;
+    --strength-1h: #b4d84a;
+    --strength-2: #ff9d0a;
     color-scheme: light;
     font-family: system-ui, sans-serif;
     color: var(--ink);

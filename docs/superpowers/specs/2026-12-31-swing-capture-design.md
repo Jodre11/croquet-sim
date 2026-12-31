@@ -90,3 +90,15 @@ goes is the shot's, and that is not chosen while aiming. `src/viewer/arcs.ts` ha
   lawn is long. Only what is on the lawn is drawn.
 - The distances are the engine's for a single ball hit in the usual way, kept as figures and held to the engine by a test.
   Another shot needs its own; a croquet stroke's two balls go different distances.
+
+## 7. How far back the mallet is
+
+The user's idea (2026-12-31): the backswing is out of sight, so the edge of the view glows, one colour at strength 1 and
+another at strength 2, and the colours are the arcs' own.
+
+- Green builds up from 0.6 of strength 1's backswing and is full just short of it: the most a mallet let go gives.
+- Amber takes over where the area for the hardest shots starts, and the area is amber too. In the engine strength 2 is the
+  same backswing as strength 1, pushed harder, and only a stronger shot goes higher, so there is no height of its own for
+  strength 2 to show.
+- It is there only while a hand is on the mallet, lowered or not. `--strength-1`, `--strength-1h` and `--strength-2` in
+  `src/viewer/app.css` are the colours, for the arcs as well.

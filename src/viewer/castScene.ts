@@ -139,7 +139,7 @@ export function drawCast(
     // The area for the hardest shots: the hand's, for the mallet is out of sight by then. Stronger once the hand is in it.
     if (area !== null && area < height) {
         ctx.globalAlpha = turn.along < -KNEE ? 0.4 : 0.16;
-        ctx.fillStyle = c.flag;
+        ctx.fillStyle = c.strengths[2] ?? c.flag;
         ctx.fillRect(0, area, width, height - area);
         ctx.globalAlpha = 1;
         ctx.fillStyle = c.ink;
