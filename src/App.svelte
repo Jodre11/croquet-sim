@@ -45,6 +45,7 @@
     import { faceHalfHeight } from "./engine/impact/shape";
     import { headShapeOf } from "./engine/swing/buildContact";
     import Badges from "./viewer/Badges.svelte";
+    import Cast from "./viewer/Cast.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import CourtMap from "./viewer/CourtMap.svelte";
     import FineTurn from "./viewer/FineTurn.svelte";
@@ -91,8 +92,11 @@
     let loadError = $state("");
 
     let lawn = $state(10);
-    /** The screen shown: the viewer, or the comparison mode beside a filmed clip (comparison mode design). */
-    let mode = $state<"viewer" | "compare">("viewer");
+    /**
+     * The screen shown: the viewer, the comparison mode beside a filmed clip (comparison mode design), or the player's own
+     * swing (swing capture design).
+     */
+    let mode = $state<"viewer" | "compare" | "cast">("viewer");
 
     let shot = $state.raw<Shot>(FIRST);
     /** The lawn laid out, by its shot's id; null once the player has changed it. */
@@ -538,12 +542,22 @@
             />
             Compare with a filmed clip
         </label>
+        <label class="mode">
+            <input
+                type="checkbox"
+                checked={mode === "cast"}
+                onchange={(e) => (mode = e.currentTarget.checked ? "cast" : "viewer")}
+            />
+            Try swinging the mallet yourself
+        </label>
     </header>
     {#if loadError !== ""}
         <p class="error">{loadError}</p>
     {/if}
     {#if mode === "compare"}
         <Compare {lawn} />
+    {:else if mode === "cast"}
+        <Cast topHand={holding.topHand} />
     {:else}
         <div class="layout">
             <aside>
