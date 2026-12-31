@@ -30,9 +30,11 @@
     import {
         changeAim,
         changeStep,
+        looksDown,
         ownShot,
         playOf,
         stanceOf,
+        standardFeet,
         standing,
         stepSpan,
         type Aim,
@@ -75,7 +77,7 @@
     } from "./viewer/scene";
     import { STEPS, feetSay } from "./viewer/say";
     import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
-    import type { StanceView } from "./viewer/stance";
+    import type { Seen, StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
 
@@ -144,7 +146,7 @@
     const goal = $derived(own.aim.goal ?? null);
     /** The balls where they lie on the court, and the aim. */
     const laid = $derived<Laid>({ place, aim: own.aim, others, order });
-    const startBalls = $derived(ballsAt(own.aim).map(({ along }) => ({ x: along, z: RADIUS })));
+    const startBalls = $derived(ballsAt(own.aim).map(({ along, across }) => ({ x: along, z: RADIUS, across })));
     const notch = $derived(arrowheadCamera(laid));
     /** The aim's views, and the one shown large, which only the player changes (user ruling 2026-12-28). */
     const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
@@ -253,6 +255,7 @@
     const stanceView: StanceView = $derived({
         stance: stanceOf(own, stroke),
         usual: stroke.setUp === own.setUp ? null : stanceOf(own, own),
+        standardFeet: standardFeet(own, stroke),
         balls: startBalls,
         radius: RADIUS,
         head: HEAD,
@@ -612,9 +615,13 @@
                         {@render peek(mainView === "lawn")}
                     </div>
                 {:else if stage === "setUp"}
-                    <div class="views pair">
-                        {@render setUpView("up", "Face and ball")}
-                        {@render setUpView("whole", "Mallet")}
+                    {@const below = looksDown(own, stroke)}
+                    <div class={["views", "pair", { below }]}>
+                        {@render setUpView("close", "Face and ball")}
+                        {@render setUpView("side", "Mallet")}
+                        {#if below}
+                            {@render setUpView("above", "Your feet")}
+                        {/if}
                         <figure>
                             <CourtMap
                                 {laid}
@@ -704,25 +711,25 @@
     {/if}
 </main>
 
-{#snippet setUpView(key: "whole" | "up", name: string)}
-    {@const main = key === "whole"}
-    {@const said = main ? (step === "up" ? null : step) : "up"}
-    <figure class={{ main }}>
+{#snippet setUpView(seen: Seen, name: string)}
+    {@const main = seen === "side"}
+    {@const said = main ? (step === "up" ? null : step) : seen === "close" ? "up" : "feet"}
+    <figure class={{ main, above: seen === "above" }}>
         <StanceCanvas
             {name}
             view={stanceView}
-            close={!main}
+            {seen}
             values={stroke.setUp}
             usual={(of) => stepSpan(own, stroke, of).usual}
             onhold={(of) => (step = of)}
             onstep={moveStep}
         />
         <div class="tools">
-            <span class="said" data-testid={`said-${key}`}>
+            <span class="said" data-testid={`said-${seen}`}>
                 {said === null
                     ? "Drag a round handle"
                     : `${STEPS[said].name}: ${STEPS[said].shown(stroke.setUp[said])}`}
-                {#if said === "feet" && feetSay(own, stroke) !== ""}
+                {#if said === "feet" && !(main && looksDown(own, stroke)) && feetSay(own, stroke) !== ""}
                     ({feetSay(own, stroke)})
                 {/if}
             </span>

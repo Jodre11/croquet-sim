@@ -1,6 +1,6 @@
 /**
  * The set-up's views (docs/superpowers/specs/2026-12-29-set-up-stage-design.md): the mallet at the ball, side on, whose
- * parts are dragged, and the face and the ball close up. Each keeps one scale and place whatever the set-up, so that
+ * parts are dragged, the face and the ball close up, and the feet as the player sees them. Each keeps one scale and place whatever the set-up, so that
  * nothing but what is dragged moves.
  */
 import type { SidePoint } from "../lab/frames";
@@ -16,8 +16,10 @@ export interface StanceView {
     readonly stance: Stance;
     /** The shot's usual one, drawn faintly behind; null where this is it. */
     readonly usual: Stance | null;
-    /** The balls, the striker's first, and their radius (m). */
-    readonly balls: readonly SidePoint[];
+    /** Where the feet are as a standard with these hands (m ahead of the ball). */
+    readonly standardFeet: number;
+    /** The balls, the striker's first, each with how far left of the aim it lies, and their radius (m). */
+    readonly balls: readonly (SidePoint & { readonly across: number })[];
     readonly radius: number;
     readonly head: HeadShape;
     readonly goal: Goal | null;
@@ -26,9 +28,15 @@ export interface StanceView {
     readonly away: boolean;
 }
 
-/** How a view lies on its canvas: `scale` pixels a metre, the ball's centre above (`left`, `base`) on the lawn. */
+/** How the mallet is seen: from the side, whole; close up at the ball; or from above, as the player does. */
+export type Seen = "side" | "close" | "above";
+
+/**
+ * How a view lies on its canvas: `scale` pixels a metre, the ball's centre above (`left`, `base`) on the lawn, or from
+ * above there itself, the aim running up the canvas.
+ */
 export interface StanceFit {
-    readonly close: boolean;
+    readonly seen: Seen;
     readonly width: number;
     readonly scale: number;
     readonly left: number;
@@ -48,13 +56,21 @@ const [SIDE, OVER, UNDER] = [28, 60, 24];
 /** The same over and under the close-up. */
 const CLEAR = 56;
 
-/** `view` fitted to a canvas of `width` by `height`: the whole mallet, or, `close`, the face and the ball. */
-export function fitStance(width: number, height: number, view: StanceView, close: boolean): StanceFit {
-    if (close) {
+/** What the view from above has in view (m): ahead of the ball, behind it and to a side; and what is kept clear (px) over it. */
+const BELOW = { ahead: 0.75, behind: 0.42, side: 0.28, over: 26 };
+
+/** `view` fitted to a canvas of `width` by `height`, as `seen`. */
+export function fitStance(width: number, height: number, view: StanceView, seen: Seen): StanceFit {
+    if (seen === "above") {
+        const { ahead, behind, side, over } = BELOW;
+        const scale = Math.max(1, Math.min(width / (2 * side), (height - over - CLEAR) / (ahead + behind)));
+        return { seen, width, scale, left: width / 2, base: over + ahead * scale };
+    }
+    if (seen === "close") {
         const scale = Math.min(width / NEAR.across, Math.max(1, height - 2 * CLEAR) / (NEAR.up + NEAR.under));
         const spare = height - (NEAR.up + NEAR.under) * scale;
         return {
-            close,
+            seen,
             width,
             scale,
             left: width / 2 + view.radius * scale,
@@ -64,7 +80,7 @@ export function fitStance(width: number, height: number, view: StanceView, close
     const ahead = view.away ? AHEAD.away : AHEAD.facing;
     const scale = Math.max(1, Math.min((width - 2 * SIDE) / (BEHIND + ahead), (height - OVER - UNDER) / (HIGH + SHOE)));
     const spare = width - 2 * SIDE - (BEHIND + ahead) * scale;
-    return { close, width, scale, left: SIDE + spare / 2 + BEHIND * scale, base: height - UNDER - SHOE * scale };
+    return { seen, width, scale, left: SIDE + spare / 2 + BEHIND * scale, base: height - UNDER - SHOE * scale };
 }
 
 const toPixel = (fit: StanceFit, { x, z }: SidePoint): Pixel => [fit.left + x * fit.scale, fit.base - z * fit.scale];
@@ -75,8 +91,23 @@ const GRASP = 30;
 /** How far (px) to a side of the shaft the hands' handles stand, and past its end the lean's. */
 const ASIDE = 52;
 const PAST = 30;
-/** How long (m) a shoe is drawn. */
+/** How long (m) a shoe is drawn, the toes half of it ahead of where the player stands. */
 const FOOT = 0.27;
+/** How wide (m) the mallet's head is drawn from above. */
+const HEAD_WIDE = 0.06;
+
+/** A place on the lawn (m ahead of the ball, and left of the aim) seen from above. */
+const fromAbove = (fit: StanceFit, along: number, across: number): Pixel => [
+    fit.left - across * fit.scale,
+    fit.base - along * fit.scale,
+];
+
+/** Where the feet's handle is, seen from above: at the right-hand end of the toes' line, kept in view. */
+export function toesHandle(fit: StanceFit, { stance }: StanceView): Pixel {
+    const [, y] = fromAbove(fit, stance.feet + FOOT / 2, 0);
+    const [least, most] = [fit.base - BELOW.ahead * fit.scale, fit.base + BELOW.behind * fit.scale];
+    return [fit.width - HANDLE - 8, Math.max(least, Math.min(most, y))];
+}
 
 /** The shaft's end, `stance` as it is. */
 function endOf({ head, lean }: Stance, { halfHeight, shaft }: HeadShape): SidePoint {
@@ -118,8 +149,8 @@ function offLine([px, py]: Pixel, [ax, ay]: Pixel, [bx, by]: Pixel): number {
 
 /** The step a press at `at` takes hold of: a handle, or else a hand, a shoe or the shaft itself; null for none. */
 export function stepAt(fit: StanceFit, view: StanceView, at: Pixel): SetUpStep | null {
-    if (fit.close) {
-        return "up";
+    if (fit.seen !== "side") {
+        return fit.seen === "close" ? "up" : "feet";
     }
     const { stance, head } = view;
     const off = ([x, y]: Pixel): number => Math.hypot(at[0] - x, at[1] - y);
@@ -172,7 +203,13 @@ export function draggedStep(
     }
     const next =
         value +
-        (step === "feet" ? dx : step === "up" ? -dz / Math.cos(lean) : dx * Math.sin(lean) + dz * Math.cos(lean));
+        (step === "feet"
+            ? fit.seen === "above"
+                ? dz
+                : dx
+            : step === "up"
+              ? -dz / Math.cos(lean)
+              : dx * Math.sin(lean) + dz * Math.cos(lean));
     return Math.abs(next - usual) * fit.scale <= SNAP ? usual : next;
 }
 
@@ -301,7 +338,59 @@ function drawHandle(
     ctx.restore();
 }
 
-/** The mallet at the ball, or, close up, its face at it, `held` the step a drag has hold of. */
+/**
+ * The ball, the mallet's head behind it, and lines across where the toes are and where they are as a standard, as the
+ * player looks down on them. No shoes, for a player may stand astride the mallet or beside it (the user, 2026-12-31).
+ */
+function drawAbove(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    fit: StanceFit,
+    view: StanceView,
+    held: boolean,
+    c: Colours,
+): void {
+    const { stance, balls, radius, head } = view;
+    const m = fit.scale;
+    const line = (from: Pixel, to: Pixel, colour: string, dash: number[], thick: number): void => {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = thick;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(...from);
+        ctx.lineTo(...to);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    };
+    line(fromAbove(fit, 0, 0), [fit.left, 0], c.striker, [6, 5], 1.5);
+    const long = head.length * Math.cos(stance.lean) * m;
+    const [hx, hy] = fromAbove(fit, stance.head.x, 0);
+    ctx.fillStyle = c.ink;
+    ctx.fillRect(hx - (HEAD_WIDE / 2) * m, hy - long / 2, HEAD_WIDE * m, long);
+    balls.forEach((ball, i) => {
+        const colour = [c.striker, c.croqueted, c.third, c.fourth][i] ?? c.ink;
+        drawBall(ctx, fromAbove(fit, ball.x, ball.across), radius * m, 0, colour, c.background);
+    });
+    const handle = toesHandle(fit, view);
+    const toes = handle[1];
+    const [, standard] = fromAbove(fit, view.standardFeet + FOOT / 2, 0);
+    line([0, standard], [width, standard], c.muted, [10, 6], 2);
+    line([0, toes], [handle[0], toes], c.ink, [], 4);
+    // Each name on the far side of its line from the other, the standard above where they are at one.
+    const ahead = toes < standard - 0.5;
+    ctx.font = "600 15px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    const name = (text: string, y: number, over: boolean, colour: string): void => {
+        ctx.fillStyle = colour;
+        ctx.textBaseline = over ? "bottom" : "top";
+        ctx.fillText(text, 8, y + (over ? -4 : 5));
+    };
+    name("Standard", standard, !ahead, c.muted);
+    name("Your toes", toes, ahead, c.ink);
+    drawHandle(ctx, handle, Math.PI / 2, { text: "", left: false }, held, width, c);
+}
+
+/** The mallet at the ball as it is seen, `held` the step a drag has hold of. */
 export function drawStance(
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -316,6 +405,10 @@ export function drawStance(
     const px = (p: SidePoint): [number, number] => [...toPixel(fit, p)];
     ctx.fillStyle = c.background;
     ctx.fillRect(0, 0, width, height);
+    if (fit.seen === "above") {
+        drawAbove(ctx, width, fit, view, held === "feet", c);
+        return;
+    }
     const mallet = (at: Stance): void => {
         ctx.strokeStyle = c.ink;
         ctx.lineCap = "butt";
@@ -346,7 +439,7 @@ export function drawStance(
     mallet(stance);
 
     const [s, k] = [Math.sin(stance.lean), Math.cos(stance.lean)];
-    if (fit.close) {
+    if (fit.seen === "close") {
         // Across the face's middle, and where the ball meets it.
         const line = (from: SidePoint, to: SidePoint, colour: string, dash: number[]): void => {
             ctx.strokeStyle = colour;

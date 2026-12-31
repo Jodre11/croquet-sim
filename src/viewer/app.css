@@ -330,6 +330,11 @@ canvas.court.corner {
     visibility: hidden;
 }
 
+/* The player's feet between the face and the lawn, and the tallest of the three, for they are dragged there. */
+.views.below {
+    grid-template-rows: minmax(0, 9fr) minmax(0, 17fr) minmax(0, 8fr);
+}
+
 /* With no arrowhead the one view beside it has the whole height. */
 .views:not(.pair) figure:not(.main) {
     grid-row: 1 / -1;
@@ -444,12 +449,24 @@ canvas.court.still:not(.peeks) {
     pointer-events: none;
 }
 
-/* What a drag has hold of, and its value. */
+/* What a drag has hold of, and its value, on two lines where the view is narrow. */
 .views .said {
-    padding: 2px 12px;
-    border-radius: 999px;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 11px 12px;
+    border-radius: 22px;
     background: var(--panel);
-    line-height: 40px;
+    line-height: 22px;
+    text-align: center;
+}
+
+/* Clear of the view's name. */
+.views .main .tools:has(.said) {
+    max-width: calc(100% - 84px);
+}
+
+.views .main .tools:has(.said) button {
+    flex: none;
 }
 
 /* Under the close-up, where there is no room for it beside the name. */
@@ -458,7 +475,13 @@ canvas.court.still:not(.peeks) {
     right: 50%;
     bottom: 8px;
     width: max-content;
+    max-width: calc(100% - 8px);
     transform: translateX(50%);
+}
+
+.views figure:not(.main) .said {
+    padding-block: 4px;
+    align-content: center;
 }
 
 .views .problem {
@@ -831,6 +854,10 @@ canvas.top-down {
         height: 260px;
     }
 
+    .views figure.above {
+        height: 360px;
+    }
+
     .views figure.main {
         order: -1;
         height: var(--main);
@@ -867,6 +894,10 @@ canvas.top-down {
         flex-wrap: wrap;
         justify-content: center;
         left: 8px;
+    }
+
+    .views .main .tools:has(.said) {
+        max-width: none;
     }
 
     /* The map is no use smaller. */
