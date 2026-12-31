@@ -64,6 +64,7 @@
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
     import { savedHolding, saveHolding, type Holding } from "./viewer/grips";
+    import { markersFor, saveSetFor, savedSetFor } from "./viewer/markers";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { createRunner, type WorkerLike } from "./viewer/runner";
     import {
@@ -122,6 +123,9 @@
         holding = next;
         saveHolding(next);
     }
+    /** The games the lawn is marked for, whatever the shot, and so what stands round it. */
+    let setFor = $state(savedSetFor());
+    const markers = $derived(markersFor(setFor));
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -558,7 +562,7 @@
     {#if mode === "compare"}
         <Compare {lawn} />
     {:else if mode === "cast"}
-        <Cast {lawn} topHand={holding.topHand} {own} {stroke} {laid} />
+        <Cast {lawn} {markers} topHand={holding.topHand} {own} {stroke} {laid} />
     {:else}
         <div class="layout">
             <aside>
@@ -569,6 +573,7 @@
                     {own}
                     {stroke}
                     {lawn}
+                    {setFor}
                     {holding}
                     {laid}
                     {still}
@@ -585,6 +590,10 @@
                     onlawn={(next) => {
                         lawn = next;
                         replay();
+                    }}
+                    onsetfor={(next) => {
+                        setFor = next;
+                        saveSetFor(next);
                     }}
                     onhold={(next) => {
                         hold(next);
@@ -645,6 +654,7 @@
                                 framed={null}
                                 t={0}
                                 large={false}
+                                {markers}
                                 onlay={(next) => lay(next)}
                                 onenlarge={() => undefined}
                                 onpeek={(at) => (spot = at)}
@@ -670,6 +680,7 @@
                             {framed}
                             {t}
                             large={large === "court"}
+                            {markers}
                             onlay={(next) => lay(next)}
                             onenlarge={() => (large = "court")}
                         />
@@ -779,6 +790,7 @@
         name={AIM_VIEWS.line}
         {laid}
         camera={seenIn("line", aimCamera(laid))}
+        {markers}
         down
         {still}
         {chosen}
@@ -793,6 +805,7 @@
             name={AIM_VIEWS.arrowhead}
             {laid}
             camera={seenIn("arrowhead", notch)}
+            {markers}
             {still}
             {chosen}
             onchoose={choose}
@@ -807,6 +820,7 @@
         framed={null}
         t={0}
         large
+        {markers}
         {close}
         {still}
         {chosen}
@@ -820,7 +834,7 @@
 {#snippet peek(aside: boolean)}
     {#if spot !== null}
         <figure class={["peek", { aside, low: high }]} data-testid="peek">
-            <Peek name="From where you are pressing" {laid} camera={lookingFrom(laid, spot)} />
+            <Peek name="From where you are pressing" {laid} camera={lookingFrom(laid, spot)} {markers} />
         </figure>
     {/if}
 {/snippet}

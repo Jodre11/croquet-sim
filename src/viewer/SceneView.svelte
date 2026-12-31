@@ -10,6 +10,7 @@
     import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
     import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
+    import type { Marker } from "./markers";
     import {
         aimedRound,
         ballAt,
@@ -30,6 +31,8 @@
         name: string;
         laid: Laid;
         camera: Camera;
+        /** The flags and pegs round the lawn. */
+        markers: readonly Marker[];
         /** Whether the view is down the aim. */
         down?: boolean;
         /** Whether it is only to be looked at: a drag moves nothing. */
@@ -39,7 +42,7 @@
         onchoose: (chosen: Held) => void;
         onlay: (laid: Laid) => void;
     }
-    let { name, laid, camera, down = false, still = false, chosen, onchoose, onlay }: Props = $props();
+    let { name, laid, camera, markers, down = false, still = false, chosen, onchoose, onlay }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
@@ -123,7 +126,7 @@
         }
         void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
-        drawScene(ctx, width, height, view, laid, coloursOf(canvas), still ? null : chosen);
+        drawScene(ctx, width, height, view, laid, coloursOf(canvas), still ? null : chosen, true, [], markers);
     });
 
     function press(e: PointerEvent): void {

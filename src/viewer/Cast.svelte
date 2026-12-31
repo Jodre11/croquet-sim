@@ -29,6 +29,7 @@
     import { coloursOf, fitCanvas } from "./draw";
     import { saveBeside, savedBeside, type TopHand } from "./grips";
     import { inWay } from "./inWay";
+    import type { Marker } from "./markers";
     import { NAMES } from "./balls";
     import { createRunner, type WorkerLike } from "./runner";
     import Slider from "./Slider.svelte";
@@ -44,12 +45,14 @@
         topHand: TopHand;
         /** The lawn's speed (s). */
         lawn: number;
+        /** The flags and pegs round the lawn. */
+        markers: readonly Marker[];
         /** The shot picked, the stroke as the player has set it up, and the balls as they lie. */
         own: OwnShot;
         stroke: Stroke;
         laid: Laid;
     }
-    let { topHand, lawn, own, stroke, laid }: Props = $props();
+    let { topHand, lawn, markers, own, stroke, laid }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
@@ -297,7 +300,7 @@
             });
             const eased = ahead * ahead * (3 - 2 * ahead);
             const { lowered: down, high } = { lowered: cast.lowered(), high: cast.high() };
-            const view = { laid, style, turn, passes, marks, stop, arcs, ahead: eased, lowered: down, high };
+            const view = { laid, style, turn, passes, marks, stop, arcs, markers, ahead: eased, lowered: down, high };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -361,6 +364,7 @@
                 large={false}
                 still
                 {arcs}
+                {markers}
                 guides="aim"
                 onlay={() => undefined}
                 onenlarge={() => undefined}
@@ -387,6 +391,7 @@
                 framed={struck.framed}
                 laid={struck.laid}
                 came={struck.came}
+                {markers}
                 onseen={() => (came = struck === null ? [] : sayPlay(struck.play, struck.framed, names))}
                 onagain={again}
             />

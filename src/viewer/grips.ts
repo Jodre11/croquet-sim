@@ -5,6 +5,7 @@
  * Oxford Croquet's coaching notes have them
  * (https://oxfordcroquet.org/coach/beginners/bcn1/, read 2026-12-29, SHA-256 3c578764…35bb25).
  */
+import { keep, saved } from "./kept";
 
 /** How a hand holds the shaft: whether its knuckles point forward, the way the player faces, and its thumb up. */
 export interface Hold {
@@ -51,16 +52,6 @@ const WATCHED_KEY = "croquet-sim.rolls-watched";
 
 const KEYS = { grip: "croquet-sim.grip", topHand: "croquet-sim.top-hand", style: "croquet-sim.style" } as const;
 
-/** What is kept on this device under `key`; `usual` where that is none of `choices`, or none can be read. */
-function saved<T extends string>(key: string, choices: Readonly<Record<T, unknown>>, usual: T): T {
-    try {
-        const value = localStorage.getItem(key);
-        return value !== null && Object.hasOwn(choices, value) ? (value as T) : usual;
-    } catch {
-        return usual;
-    }
-}
-
 /** How the player last chose to hold it on this device; the standard grip, the left hand on top, astride it, where none was. */
 export const savedHolding = (): Holding => ({
     grip: saved(KEYS.grip, GRIPS, "standard"),
@@ -69,13 +60,9 @@ export const savedHolding = (): Holding => ({
 });
 
 export function saveHolding({ grip, topHand, style }: Holding): void {
-    try {
-        localStorage.setItem(KEYS.grip, grip);
-        localStorage.setItem(KEYS.topHand, topHand);
-        localStorage.setItem(KEYS.style, style);
-    } catch {
-        // The browser keeps nothing: it holds until the page is left.
-    }
+    keep(KEYS.grip, grip);
+    keep(KEYS.topHand, topHand);
+    keep(KEYS.style, style);
 }
 
 /** Whether the player last chose on this device to play rolls from beside the balls. */

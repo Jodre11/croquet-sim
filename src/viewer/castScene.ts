@@ -7,6 +7,7 @@ import { DRIVE, LEVER, type Pass, type Style, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
 import { CORNERS, HALF_HEIGHT, HALF_LENGTH, hull, type Local as Point } from "./headScene";
+import type { Marker } from "./markers";
 import { drawScene, project, type Camera } from "./scene";
 
 const DEG = Math.PI / 180;
@@ -116,18 +117,20 @@ export interface CastView {
     readonly stop: (Pick<Mark, "back" | "down"> & { readonly name: string }) | null;
     /** How far the ball goes at each strength. */
     readonly arcs: readonly Arc[];
+    /** The flags and pegs round the lawn. */
+    readonly markers: readonly Marker[];
 }
 
 export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { laid, style, turn, lowered, high, passes, marks, stop, ahead, arcs }: CastView,
+    { laid, style, turn, lowered, high, passes, marks, stop, ahead, arcs, markers }: CastView,
     c: Colours,
 ): void {
     const camera = castCamera(laid.place, lowered, ahead, style);
     // The aim to swing along: in a split it is not through both balls (the user, 2026-12-31).
-    drawScene(ctx, width, height, camera, laid, c, null, { aim: laid.place.bearing, solid: 1 }, arcs);
+    drawScene(ctx, width, height, camera, laid, c, null, { aim: laid.place.bearing, solid: 1 }, arcs, markers);
     const { x: east, y: north, bearing } = laid.place;
     const [sin, cos] = [Math.sin(bearing), Math.cos(bearing)];
     const at = ([along, across, up]: Point): [number, number] | null =>

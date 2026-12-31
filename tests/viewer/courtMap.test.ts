@@ -15,6 +15,7 @@ import {
 } from "../../src/lab/index";
 import type { FramedPlay } from "../../src/lab/frames";
 import type { Colours } from "../../src/viewer/draw";
+import { markersFor } from "../../src/viewer/markers";
 import {
     bearingText,
     dragged,
@@ -49,16 +50,17 @@ const COLOURS = {
     firstHoop: "first hoop",
     rover: "rover",
     background: "white",
-} as Colours;
+    bands: ["blue flag", "red flag", "black flag", "yellow flag"],
+} as unknown as Colours;
 
 interface Drawn {
-    readonly how: "ball" | "ring" | "line" | "text";
+    readonly how: "ball" | "ring" | "line" | "text" | "square";
     readonly colour: string;
     readonly x: number;
     readonly y: number;
 }
 
-/** What is drawn for `view`: circles by their centre, lines by their middle, and text. */
+/** What is drawn for `view`: circles and squares by their centre, lines by their middle, and text. */
 function drawnFor(view: CourtView): Drawn[] {
     const drawn: Drawn[] = [];
     let ends: [number, number][] = [];
@@ -68,7 +70,8 @@ function drawnFor(view: CourtView): Drawn[] {
     const ctx = {
         fillStyle: "",
         strokeStyle: "",
-        fillRect: nothing,
+        fillRect: (x: number, y: number, w: number, h: number) =>
+            drawn.push({ how: "square", colour: ctx.fillStyle, x: x + w / 2, y: y + h / 2 }),
         fillText: (_: string, x: number, y: number) => drawn.push({ how: "text", colour: ctx.fillStyle, x, y }),
         setLineDash: nothing,
         moveTo: (x: number, y: number) => (ends = [[x, y]]),
@@ -109,6 +112,27 @@ describe("the court map", () => {
                 expect(ne.y).toBeGreaterThan(COURT.lawn.length + 1);
             }
         }
+    });
+
+    it("shows the flags and pegs round the lawn, all of them off the court", () => {
+        const view: CourtView = { laid: SINGLE, framed: null, t: 0, large: true };
+        const off = ({ x, y }: Drawn): boolean => {
+            const at = fromCanvas(FIT, x, y);
+            return at.x < 0 || at.y < 0 || at.x > COURT.lawn.width || at.y > COURT.lawn.length;
+        };
+        const round = (markers: CourtView["markers"]): Drawn[] =>
+            drawnFor({ ...view, markers }).filter((d) => d.colour.endsWith(" flag") || (d.colour === "ink" && off(d)));
+        expect(round(undefined)).toEqual([]);
+        const both = round(markersFor("both"));
+        expect(both.every(off)).toBe(true);
+        expect(both.filter(({ how }) => how === "line")).toHaveLength(16);
+        const flags = both.filter(({ how }) => how === "square");
+        expect(flags.map(({ colour }) => colour)).toEqual(["blue flag", "red flag", "black flag", "yellow flag"]);
+        // Blue to the south-west, and yellow to the south-east.
+        const [blue, , , yellow] = flags as [Drawn, Drawn, Drawn, Drawn];
+        expect(blue.x).toBeLessThan(yellow.x);
+        expect(blue.y).toBeCloseTo(yellow.y, 6);
+        expect(blue.y).toBeGreaterThan(FIT.base);
     });
 
     it("moves the ball where it is dragged, and never off the court", () => {

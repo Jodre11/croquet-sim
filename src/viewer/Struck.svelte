@@ -12,6 +12,7 @@
     import { frameBetween } from "./compare/between";
     import { EASE, ballsNow, following, headSolid, onLawn } from "./follow";
     import { drawHeadOver } from "./headScene";
+    import type { Marker } from "./markers";
     import { drawScene } from "./scene";
     import { drawStrike } from "./strikeScene";
     import type { CameThrough } from "./swung";
@@ -23,12 +24,14 @@
         laid: Laid;
         /** How the mallet came through. */
         came: CameThrough;
+        /** The flags and pegs round the lawn. */
+        markers: readonly Marker[];
         /** The shot is over. */
         onseen: () => void;
         /** The player is to swing again. */
         onagain: () => void;
     }
-    let { framed, laid, came, onseen, onagain }: Props = $props();
+    let { framed, laid, came, markers, onseen, onagain }: Props = $props();
     let side: HTMLCanvasElement | undefined = $state();
     let behind: HTMLCanvasElement | undefined = $state();
     const follow = $derived(following(framed, laid.place, came.aimed));
@@ -76,7 +79,7 @@
             // The aim as it was set up, to see the head come through against it, and gone with the head.
             const aim = { aim: came.aimed, solid };
             // Beneath the balls, never to hide one.
-            drawScene(ctx, width, height, camera, laid, colours, null, aim, [], balls, () => {
+            drawScene(ctx, width, height, camera, laid, colours, null, aim, [], markers, balls, () => {
                 if (head !== undefined) {
                     drawHeadOver(ctx, width, height, camera, { head, place: laid.place, came, solid }, colours);
                 }
@@ -99,6 +102,7 @@
         {t}
         large={false}
         still
+        {markers}
         guides={false}
         onlay={() => undefined}
         onenlarge={() => undefined}

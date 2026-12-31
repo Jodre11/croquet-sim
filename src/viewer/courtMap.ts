@@ -21,6 +21,7 @@ import {
 } from "../lab/index";
 import { FAINT, SOFT, type Arc } from "./arcs";
 import { frameAt, type Colours } from "./draw";
+import type { Marker } from "./markers";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
@@ -263,6 +264,8 @@ export interface CourtView {
     readonly arcs?: readonly Arc[] | undefined;
     /** Whether the aim and the stroke's other lines are drawn; absent, they are. */
     readonly guides?: boolean | "aim" | undefined;
+    /** The flags and pegs round the edge; absent, none. */
+    readonly markers?: readonly Marker[] | undefined;
 }
 
 /** What a guide is drawn in: its ball's colour, or the notch's own. */
@@ -284,6 +287,10 @@ export function toBoundary(place: Place): number {
         way > 1e-12 ? (most - from) / way : way < -1e-12 ? -from / way : Infinity;
     return Math.max(0, Math.min(along(place.x, EAST, east), along(place.y, NORTH, north)));
 }
+
+/** How long a white peg is drawn and how wide a flag (px): outside the court, and no shape a ball has. */
+const PEG_DRAWN = 5;
+const FLAG_DRAWN = 7;
 
 /** The least (px) the map is wide for its arcs to be named in full. */
 const NAMED = 300;
@@ -319,6 +326,21 @@ export function drawCourt(
     ctx.lineWidth = 0.75;
     ctx.setLineDash([2, 4]);
     box(YARD);
+    ctx.setLineDash([]);
+    for (const { at: foot, out, flag } of view.markers ?? []) {
+        const [x, y] = at(foot);
+        if (flag === undefined) {
+            ctx.strokeStyle = c.ink;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + PEG_DRAWN * out.x, y - PEG_DRAWN * out.y);
+            ctx.stroke();
+        } else {
+            ctx.fillStyle = c.bands[flag] ?? c.ink;
+            ctx.fillRect(x - (out.x < 0 ? FLAG_DRAWN : 0), y - (out.y > 0 ? FLAG_DRAWN : 0), FLAG_DRAWN, FLAG_DRAWN);
+        }
+    }
 
     // The guides, each to the boundary.
     ctx.lineWidth = 1;

@@ -19,6 +19,7 @@ import {
 import { FAINT, SOFT, type Arc } from "./arcs";
 import { FIRST_HOOP, GRASP, ROVER, SLACK, clusterOf, guideColour, toBoundary, type Held } from "./courtMap";
 import { CARROT, pegParts, type Colours } from "./draw";
+import { PLATE, POST, WHITE_PEG, type Marker } from "./markers";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
@@ -310,10 +311,24 @@ const NAMED = 400;
 /** The grass a view shows beyond the boundary (m): as far as the horizon, to the eye. */
 const BEYOND = 200;
 
+/** How near (m) the line from the eye to the balls a flag or a peg is taken up from: the room a swing and the feet need. */
+const LANE = 0.4;
+
 /**
- * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, the aim alone, or as it is on the lawn, and `arcs`. The
- * balls are where they are laid, or, once they are played, `now`, z being how high their middles are. `under` draws what
- * is to be beneath them.
+ * Whether what stands at `p` is between `camera`'s eye and the balls it looks at. Down the aim that is where the mallet
+ * swings and the player stands, and either may take it up for the stroke (AC Law 6.1, GC Rule 4.2.1(b)).
+ */
+export function inTheWay({ at, bearing, back }: Camera, p: CourtPoint): boolean {
+    const way = wayOf(bearing);
+    const [dx, dy] = [p.x - at.x, p.y - at.y];
+    const behind = -(dx * way.x + dy * way.y);
+    return behind > 0 && behind <= back && Math.abs(dx * way.y - dy * way.x) < LANE;
+}
+
+/**
+ * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, the aim alone, or as it is on the lawn,
+ * `arcs`, and the `markers` round its edge. The balls are where they are laid, or, once they are played, `now`, z being
+ * how high their middles are. `under` draws what is to be beneath them.
  */
 export function drawScene(
     ctx: CanvasRenderingContext2D,
@@ -325,6 +340,7 @@ export function drawScene(
     chosen: Held | null = null,
     guides: boolean | AimLine = true,
     arcs: readonly Arc[] = [],
+    markers: readonly Marker[] = [],
     now: readonly Point[] = liesOf(laid).map((lie) => ({ ...lie, z: RADIUS })),
     under: () => void = () => undefined,
 ): void {
@@ -481,10 +497,40 @@ export function drawScene(
             }
         },
     };
+    const edging = markers
+        .filter(({ at }) => !inTheWay(camera, at))
+        .map(({ at, out, flag }) => ({
+            at,
+            draw: () => {
+                const { height: top, radius } = flag === undefined ? WHITE_PEG : POST;
+                // A flag is of metal, all of it the one colour (the user, 2026-12-31).
+                const colour = flag === undefined ? c.white : (c.bands[flag] ?? c.ink);
+                ctx.strokeStyle = colour;
+                ctx.lineWidth = wideAt({ ...at, z: top }, 2 * radius, 1.5);
+                line({ ...at, z: 0 }, { ...at, z: top });
+                if (flag === undefined) {
+                    return;
+                }
+                // Square to the way off the court, it faces the lawn and hangs over none of it.
+                const end = { x: at.x + PLATE.width * out.y, y: at.y - PLATE.width * out.x };
+                ctx.fillStyle = colour;
+                const low = top - PLATE.height;
+                trace(
+                    [
+                        { ...at, z: low },
+                        { ...end, z: low },
+                        { ...end, z: top },
+                        { ...at, z: top },
+                    ],
+                    false,
+                );
+                ctx.fill();
+            },
+        }));
     const colours = [c.striker, c.croqueted, c.third, c.fourth];
     const balls = now.map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
     // The furthest first: from above, the balls, under the hoops' crowns.
     const far = ({ at }: { readonly at: CourtPoint }): number => (above ? 0 : seen(camera, { ...at, z: 0 }).z);
     under();
-    [...balls, ...hoops, pegged].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
+    [...edging, ...balls, ...hoops, pegged].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
 }

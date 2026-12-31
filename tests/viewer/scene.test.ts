@@ -12,6 +12,7 @@ import {
     type Laid,
 } from "../../src/lab/index";
 import { PEG_HEIGHT, type Colours } from "../../src/viewer/draw";
+import { markersFor } from "../../src/viewer/markers";
 import {
     aimCamera,
     aimedRound,
@@ -319,6 +320,9 @@ describe("the views of the balls", () => {
                         laid,
                         { bands: [""], secondBands: [""] } as unknown as Colours,
                         chosen,
+                        true,
+                        [],
+                        markersFor("both"),
                     );
                     // Looking out of a corner there is little but the balls.
                     expect(points.length).toBeGreaterThan(20);
@@ -326,6 +330,50 @@ describe("the views of the balls", () => {
                 }
             }
         }
+    });
+
+    it("draws a flag all in its colour, post and plate, and a peg white", () => {
+        const nothing = (): void => undefined;
+        const [posts, plates] = [new Set<string>(), new Set<string>()];
+        const ctx = {
+            strokeStyle: "",
+            fillStyle: "",
+            fillRect: nothing,
+            setLineDash: nothing,
+            beginPath: nothing,
+            fill: () => plates.add(ctx.fillStyle),
+            stroke: () => posts.add(ctx.strokeStyle),
+            moveTo: nothing,
+            lineTo: nothing,
+            ellipse: nothing,
+        };
+        const bands = ["blue flag", "red flag", "black flag", "yellow flag"];
+        const colours = { bands, secondBands: [], white: "white peg" } as unknown as Colours;
+        const drawn = (markers: ReturnType<typeof markersFor>): void => {
+            posts.clear();
+            plates.clear();
+            drawScene(
+                ctx as unknown as CanvasRenderingContext2D,
+                W,
+                H,
+                aimCamera(SINGLE),
+                SINGLE,
+                colours,
+                null,
+                false,
+                [],
+                markers,
+            );
+        };
+        drawn([]);
+        expect(plates).not.toContain("blue flag");
+        drawn(markersFor("both"));
+        for (const colour of bands) {
+            expect(posts).toContain(colour);
+            expect(plates).toContain(colour);
+        }
+        expect(posts).toContain("white peg");
+        expect(plates).not.toContain("white peg");
     });
 
     it("draws a quick look with none of the guides", () => {
