@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { playFrames, type FramedPlay } from "../../src/lab/frames";
-import { aimedFrom, liesOf, type Laid } from "../../src/lab/index";
+import { AC_FIRST, aimedFrom, liesOf, type Laid } from "../../src/lab/index";
 import { ownShot, type OwnShot } from "../../src/lab/setUp";
 import { strengthOf, type Hit } from "../../src/viewer/cast";
 import { shotOf } from "../../src/viewer/shots";
@@ -89,5 +89,17 @@ describe("a stroke as it was swung", () => {
         expect(both[0]).toMatch(/^Blue went \d+\.\d m/);
         expect(both[1]).toMatch(/^Red went \d+\.\d m/);
         expect(sayPlay(played(swing("single-ball", {})), NAMES).filter((s) => s.includes("went"))).toHaveLength(1);
+    });
+
+    it("tells what a hoop did: run clean, or off the wire, or not for the wire", () => {
+        const own = ownShot("single-ball", shotOf("single-ball").start(10));
+        const laid: Laid = { place: AC_FIRST, aim: aimedFrom(own.aim, AC_FIRST) };
+        const said = (degrees: number): string | undefined => {
+            const hit = { ...CLEAN, speed: 3.35, reach: 1.3, line: degrees * DEG };
+            return sayPlay(played(swungBy(own, own, laid, hit, 10)), NAMES)[0];
+        };
+        expect(said(0)).toMatch(/^Blue went \d\.\d m, running hoop 1\.$/);
+        expect(said(0.05)).toMatch(/running hoop 1 off the wire\.$/);
+        expect(said(0.24)).toMatch(/hitting a wire of hoop 1\.$/);
     });
 });

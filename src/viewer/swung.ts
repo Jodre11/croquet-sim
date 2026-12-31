@@ -6,6 +6,7 @@ import type { FramedPlay } from "../lab/frames";
 import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
+import type { Deed } from "../lab/court";
 import { changeAim, ownShot, playOf, type OwnShot, type Played, type Stroke } from "../lab/setUp";
 import { slowed, stoppedBy, strengthOf, type Hit } from "./cast";
 import { shotOf, startOn } from "./shots";
@@ -100,6 +101,24 @@ export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn
 /** The least (m) a ball goes that is told of. */
 const TOLD = 0.05;
 
+/** What a ball did at each hoop and the peg, in order: only the last of it at each, and whether off the wire. */
+function sayDeeds(deeds: readonly Deed[]): string {
+    const said = [...new Set(deeds.map(({ id }) => id))].map((id) => {
+        const did = new Set(deeds.filter((d) => d.id === id).map((d) => d.did));
+        const name = nameOf(id);
+        if (did.has("ran")) {
+            return `running ${name}${did.has("hit") ? " off the wire" : ""}`;
+        }
+        if (did.has("jaws")) {
+            return `stopping in the jaws of ${name}`;
+        }
+        return did.has("crown")
+            ? `into the top of ${name}, which is not played`
+            : `hitting ${id === "peg" ? name : `a wire of ${name}`}`;
+    });
+    return said.length === 0 ? "" : `, ${said.join(" and ")}`;
+}
+
 /** What came of `framed` in plain words, its balls named as a frame lists them. */
 export function sayPlay(framed: FramedPlay, names: readonly string[]): string[] {
     if (framed.rejected !== null) {
@@ -112,12 +131,10 @@ export function sayPlay(framed: FramedPlay, names: readonly string[]): string[] 
         const was = from[i] ?? to;
         const far = Math.hypot(to.along - was.along, to.across - was.across);
         const [name, did] = [names[i] ?? "A ball", framed.court?.[i]];
-        const ran = (did?.deeds ?? []).filter((d) => d.did === "ran").map((d) => nameOf(d.id));
         const left = did?.left == null ? "" : ", and off the court";
-        const through = ran.length === 0 ? "" : `, running ${ran.join(" and ")}`;
-        return far < TOLD
-            ? []
-            : [`${name.charAt(0).toUpperCase()}${name.slice(1)} went ${far.toFixed(1)} m${through}${left}.`];
+        const named = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+        const deeds = sayDeeds(did?.deeds ?? []);
+        return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${deeds}${left}.`];
     });
     const { klass } = framed.sample;
     return [

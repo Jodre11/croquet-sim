@@ -701,13 +701,15 @@ export function sayHit(hit: Hit): string[] {
     if (hit.free && hit.reach > 1.02 * KNEE && strengthOf(hit) < 1) {
         said.push("Let go from too far back, which loses a little: push it through from there.");
     }
-    said.push(line < 0.25 ? "Dead straight." : `Came through ${line.toFixed(1)}° to the ${side(hit.line)}.`);
-    const off = Math.abs(hit.across * 1000);
+    // Only what is so is called straight: 0.1° is a wire hit rather than a hoop run from 5 m.
     said.push(
-        off < 2
-            ? "In the middle of the mallet."
-            : `${off.toFixed(0)} mm to the ${side(hit.across)} of the ball's middle.`,
+        line < 0.05
+            ? "Dead straight."
+            : `${line < 0.25 ? "Nearly straight," : "Came through"} ${line.toFixed(1)}° to the ${side(hit.line)}.`,
     );
+    const off = Math.abs(hit.across * 1000);
+    const aside = `${off.toFixed(0)} mm to the ${side(hit.across)} of the ball's middle.`;
+    said.push(off < 0.5 ? "In the middle of the mallet." : off < 2 ? `Nearly in the middle, ${aside}` : aside);
     if (hit.tapped !== null) {
         const when = `${Math.abs(hit.tapped).toFixed(0)} ms ${hit.tapped < 0 ? "early" : "late"}`;
         said.push(
