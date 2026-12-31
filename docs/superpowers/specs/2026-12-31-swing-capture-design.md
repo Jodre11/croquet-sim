@@ -118,3 +118,18 @@ in, and a planted mallet did not line up with the area. This section replaces wh
 - **The paths swung through on** are the last two only. Each fades away over 10 s, and a hit clears them.
 
 The room, the four fifths and the half are assumptions, to be set by trying.
+
+## 8. What is in the way of the backswing
+
+The user (2026-12-31): a mallet is not to be swung back through a hoop, the peg or another ball. `src/viewer/inWay.ts`
+finds how far back it goes along the aim before its head or its shaft comes to one.
+
+- **The mallet stops there**, held or let go, and the screen names what is in the way and the most strength there is room
+  for. The strengths there is no room for are not marked, nor are their arcs drawn.
+- **With no room to draw it back at all** (0.05 rad, the least that hits), the shot cannot be played, and the screen says
+  so in place of the swing.
+
+Assumptions: a short backswing in what room there is may be played; the mallet is kept 5 mm clear of things; its shaft is
+25 mm thick; and it goes back along the aim, lowered, so a cast in the air is stopped where a hit would be.
+
+Left out: the same check on the lab's own shots, and on the follow-through, which still goes through what is ahead.

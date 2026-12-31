@@ -7,10 +7,12 @@
     import { onDestroy } from "svelte";
     import {
         Cast,
+        DRAWN,
         ROOM,
         USUAL,
         backFor,
         glowOf,
+        mostFrom,
         outcomeOf,
         sayHit,
         sayStrays,
@@ -25,6 +27,7 @@
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
     import type { TopHand } from "./grips";
+    import { inWay } from "./inWay";
     import { NAMES } from "./balls";
     import { createRunner, type WorkerLike } from "./runner";
     import Slider from "./Slider.svelte";
@@ -53,8 +56,23 @@
     const places = SHOWN.map(({ strength, short }, tint) => ({ short, tint, back: backFor(strength) }));
     const cast = new Cast(scaleOf(600));
     const said = $derived(hit === null ? [] : sayHit(hit));
+    /** What is in the way of the backswing, if anything, and the most there is room for. */
+    const blocked = $derived(inWay(laid));
+    const most = $derived(blocked === null ? Infinity : mostFrom(blocked.back));
+    $effect(() => {
+        cast.room = blocked?.back ?? Infinity;
+    });
+    const named = $derived(blocked === null ? "" : `${blocked.name.charAt(0).toUpperCase()}${blocked.name.slice(1)}`);
     /** Why the shot set up cannot be swung; null where it can. */
-    const barred = $derived(unswung(own));
+    const barred = $derived.by(() => {
+        const why = unswung(own);
+        if (why !== null) {
+            return `${why} Pick a drive, a stop shot or a single ball.`;
+        }
+        return blocked !== null && blocked.back <= DRAWN
+            ? `This shot cannot be played: ${blocked.name} is in the way, with no room to swing the mallet back.`
+            : null;
+    });
     /** The balls by name, as the stroke has them. */
     const names = $derived(liesOf(laid).map((_, i) => NAMES[ballOf(laid, i)] ?? "ball"));
 
@@ -100,7 +118,7 @@
     }
 
     /** How far the ball goes at each strength, to judge by. */
-    const arcs = $derived(arcsOf(laid, lawn));
+    const arcs = $derived(arcsOf(laid, lawn).filter(({ tint }) => (SHOWN[tint]?.strength ?? 0) <= most));
     /** Whether the player has their eyes up to look ahead, how far up they are (0 to 1), and how long (ms) that takes. */
     let looking = $state(false);
     let ahead = 0;
@@ -218,13 +236,16 @@
             cast.scale = scale;
             const { turn, passes } = cast;
             const { top } = canvas.getBoundingClientRect();
+            const room = blocked?.back ?? Infinity;
+            const end = blocked === null ? null : cast.downAt(blocked.back);
+            const stop = blocked === null || end === null ? null : { name: blocked.name, down: end - top };
             const marks = places.flatMap(({ back, ...mark }) => {
-                const down = cast.downAt(back);
+                const down = back > room ? null : cast.downAt(back);
                 return down === null ? [] : [{ ...mark, down: down - top }];
             });
             const eased = ahead * ahead * (3 - 2 * ahead);
             const { lowered: down, high } = { lowered: cast.lowered(), high: cast.high() };
-            const view = { laid, turn, passes, marks, arcs, ahead: eased, lowered: down, high };
+            const view = { laid, turn, passes, marks, stop, arcs, ahead: eased, lowered: down, high };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -234,7 +255,7 @@
 <svelte:window onkeydown={key} onkeyup={key} onblur={(e) => lower(false, e.timeStamp)} />
 
 {#if barred !== null}
-    <p class="panel said" role="status">{barred} Pick a drive, a stop shot or a single ball.</p>
+    <p class="panel said" role="status">{barred}</p>
 {:else}
     <div
         class={["cast", { mirrored: topHand === "right" }]}
@@ -298,6 +319,12 @@
         {/if}
     </div>
     <div class="panel said" role="status">
+        {#if blocked !== null}
+            <p data-testid="blocked">
+                <strong>{named} is in the way of your backswing.</strong> There is room for strength {most.toFixed(1)} at
+                the most.
+            </p>
+        {/if}
         {#if said.length === 0}
             <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
             <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>

@@ -1,0 +1,97 @@
+/**
+ * What stands in the way of a backswing: a hoop, the peg or another ball (the user, 2026-12-31: a mallet is not to be
+ * swung through one). The mallet goes back along the aim until its head or its shaft comes to it, and no further.
+ */
+import { COURT, CROWN, ballOf, fromAim, liesOf, nameOf, type CourtPoint, type Laid } from "../lab/index";
+import { NAMES } from "./balls";
+import { HIGHEST, LEVER } from "./cast";
+import { EXTENSION, PEG_HEIGHT } from "./draw";
+import { HALF_HEIGHT, HALF_LENGTH, HALF_WIDTH } from "./headScene";
+
+const RADIUS = COURT.ball.radius;
+/** Half the shaft's thickness (m), and how clear of a thing a player keeps the mallet: assumptions. */
+const SHAFT = 0.0125;
+const CLEARANCE = 0.005;
+/** How finely it is looked for: along a wire (m), and as the mallet goes back (rad). */
+const ALONG = 0.01;
+const TURN = 0.005;
+
+/** A round piece of something, from the ball's middle on the lawn: along the aim, to its left and up (m). */
+interface Piece {
+    readonly along: number;
+    readonly across: number;
+    readonly up: number;
+    readonly radius: number;
+}
+
+interface Thing {
+    readonly name: string;
+    readonly pieces: readonly Piece[];
+}
+
+/** The pieces of a round bar from `a` to `b`. */
+function bar(a: Omit<Piece, "radius">, b: Omit<Piece, "radius">, radius: number): Piece[] {
+    const count = Math.ceil(Math.hypot(b.along - a.along, b.across - a.across, b.up - a.up) / ALONG);
+    return Array.from({ length: count + 1 }, (_, i) => {
+        const part = (from: number, to: number): number => from + (i / count) * (to - from);
+        return { along: part(a.along, b.along), across: part(a.across, b.across), up: part(a.up, b.up), radius };
+    });
+}
+
+/** Everything on the court but the striker's ball, as the aim of `laid` has it. */
+function thingsAbout(laid: Laid): Thing[] {
+    const at = (p: CourtPoint, up: number): Omit<Piece, "radius"> => ({ ...fromAim(laid.place, p), up });
+    const { peg } = COURT;
+    return [
+        ...COURT.hoops.map(({ id, centre, normal, innerWidth, uprightRadius: r }) => {
+            const half = innerWidth / 2 + r;
+            const [a, b] = [-half, half].map((out) => ({
+                x: centre.x - out * normal.y,
+                y: centre.y + out * normal.x,
+            })) as [CourtPoint, CourtPoint];
+            const top = CROWN + r;
+            const pieces = [bar(at(a, 0), at(a, top), r), bar(at(b, 0), at(b, top), r), bar(at(a, top), at(b, top), r)];
+            return { name: nameOf(id), pieces: pieces.flat() };
+        }),
+        { name: nameOf("peg"), pieces: bar(at(peg.centre, 0), at(peg.centre, PEG_HEIGHT + EXTENSION), peg.radius) },
+        ...liesOf(laid)
+            .map((lie, i) => ({
+                name: `the ${NAMES[ballOf(laid, i)] ?? "other"} ball`,
+                pieces: [{ ...at(lie, RADIUS), radius: RADIUS }],
+            }))
+            .slice(1),
+    ];
+}
+
+/** Whether a lowered mallet drawn `back` (rad) along the aim would be in `piece`. */
+function meets(back: number, { along, across, up, radius }: Piece): boolean {
+    // From the hands, along the head and up the shaft from its middle.
+    const [on, over] = [along + RADIUS + HALF_LENGTH, up - RADIUS - LEVER];
+    const [sin, cos] = [Math.sin(back), Math.cos(back)];
+    const [x, z] = [on * cos - over * sin, on * sin + over * cos + LEVER];
+    const past = (value: number, half: number): number => Math.max(0, Math.abs(value) - half);
+    const near = radius + CLEARANCE;
+    const toHead = Math.hypot(past(x, HALF_LENGTH), past(across, HALF_WIDTH), past(z, HALF_HEIGHT));
+    const toShaft = Math.hypot(x, across, past(z - LEVER / 2, LEVER / 2));
+    return toHead < near || toShaft < near + SHAFT;
+}
+
+/** What stops a backswing, and how far back (rad) the mallet goes before it does. */
+export interface InWay {
+    readonly name: string;
+    readonly back: number;
+}
+
+/** What is in the way of a backswing at `laid`; null where the mallet goes as far back as arms take it. */
+export function inWay(laid: Laid): InWay | null {
+    // Nothing further off than the mallet is long is ever met.
+    const far = LEVER + 2 * HALF_LENGTH + 2 * RADIUS;
+    const things = thingsAbout(laid).filter(({ pieces }) => pieces.some((p) => Math.hypot(p.along, p.across) < far));
+    for (let back = 0; back <= HIGHEST; back += TURN) {
+        const met = things.find(({ pieces }) => pieces.some((piece) => meets(back, piece)));
+        if (met !== undefined) {
+            return { name: met.name, back: Math.max(0, back - TURN) };
+        }
+    }
+    return null;
+}

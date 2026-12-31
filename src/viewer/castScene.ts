@@ -70,6 +70,8 @@ export interface Mark {
 
 /** How solid the area for the hardest shots is: stood up, with the hand in it, and bent over the ball. */
 const [SEEN, WITHIN, SOLID] = [0.16, 0.4, 0.92];
+/** The strength the area starts at, by its colour. */
+const HARDEST_TINT = 2;
 /** Over how much of the canvas's height, before the mallet is out of sight, the strengths' marks come. */
 const COMES = 0.08;
 
@@ -83,6 +85,8 @@ export interface CastView {
     readonly marks: readonly Mark[];
     /** How far the eyes are up from the ball (0 to 1), to look at the lawn ahead. */
     readonly ahead: number;
+    /** How far down the canvas (px) the hand is with the mallet at what is in its way, and what that is, if anything. */
+    readonly stop: { readonly name: string; readonly down: number } | null;
     /** How far the ball goes at each strength. */
     readonly arcs: readonly Arc[];
 }
@@ -91,7 +95,7 @@ export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { laid, turn, lowered, high, passes, marks, ahead, arcs }: CastView,
+    { laid, turn, lowered, high, passes, marks, stop, ahead, arcs }: CastView,
     c: Colours,
 ): void {
     const camera = castCamera(laid.place, lowered, ahead);
@@ -156,7 +160,7 @@ export function drawCast(
     ctx.stroke();
 
     // The area for the hardest shots, over the mallet, which goes out of sight beneath it (the user, 2026-12-31).
-    const area = marks.at(-1)?.down ?? height;
+    const area = marks.find(({ tint }) => tint === HARDEST_TINT)?.down ?? height;
     ctx.textAlign = "left";
     ctx.font = "16px system-ui, sans-serif";
     if (area < height) {
@@ -168,6 +172,16 @@ export function drawCast(
         ctx.fillStyle = c.ink;
         ctx.textBaseline = "top";
         ctx.fillText("Hardest shots", 12, area + 8);
+    }
+    // And where the mallet has come to something, over all of it: the hand goes on, but not the mallet.
+    if (stop !== null && stop.down < height) {
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = c.ink;
+        ctx.fillRect(0, stop.down, width, height - stop.down);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = c.panel;
+        ctx.textBaseline = "top";
+        ctx.fillText(`No further back: ${stop.name} is in the way`, 12, stop.down + 8);
     }
     // The marks are the hand's: beside a mallet still in sight, which is not where the hand is, they would mislead.
     const front = turn.along < 0 ? Math.min(...corners.map((p) => at(p)?.[1] ?? Infinity)) : 0;

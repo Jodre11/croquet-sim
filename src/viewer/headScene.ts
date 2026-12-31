@@ -13,7 +13,7 @@ import type { CameThrough } from "./swung";
 
 const { headLength, head: shape } = defaultProfile.mallet;
 export const HALF_LENGTH = headLength / 2;
-const HALF_WIDTH = (shape.kind === "box" ? shape.faceWidth : shape.diameter) / 2;
+export const HALF_WIDTH = (shape.kind === "box" ? shape.faceWidth : shape.diameter) / 2;
 export const HALF_HEIGHT = faceHalfHeight(headShapeOf(shape));
 
 /** A point (m) from the head's middle or the ball's: along the aim, to its right, and up. */

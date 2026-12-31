@@ -21,7 +21,7 @@ const RADIUS = openWorld(10).ball.radius;
 /** The peg's height (m) above the lawn, 18 inches (Law 5.1.1): only drawn. */
 export const PEG_HEIGHT = 0.4572;
 /** The extension that stands on it to hold the clips (Law 5.1.3): 6 inches high, and half an inch thick (m). */
-const EXTENSION = 0.1524;
+export const EXTENSION = 0.1524;
 const EXTENSION_RADIUS = 0.00635;
 /** The least of the peg (m) that is white, from the lawn up (Law 5.1.2): the bands share the rest. */
 const WHITE = 0.1524;
