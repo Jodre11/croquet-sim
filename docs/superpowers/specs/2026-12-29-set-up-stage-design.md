@@ -72,9 +72,9 @@ like stitches" (the user).
 - Astride, the feet are level, the mallet midway.
 - Beside it, the mallet is outside the leg on the bottom hand's side: the right leg's with the left hand on top, as Oxford
   Croquet's notes have it for a right-handed player ([Beginners' Coaching Notes 1][notes], read again 2026-12-31).
-- There the feet are split, and "we're worried about the front foot" (the user): its toe is the one dragged. The foot on the
-  bottom hand's side is the one behind, the same notes' rule for any stance with one foot back; of the side style itself
-  they say either may lead. That, and the 22 cm between the toes, are assumptions.
+- There the feet are split, and "we're worried about the front foot" (the user): its toe is the one dragged. The front foot
+  is the one beside the mallet, the right with the left hand on top (the user, 2026-12-31, asked which). The notes let
+  either lead in the side style. How far apart the feet are, 22 cm from toe to toe along the aim, is an assumption.
 
 The standard line is the shot's usual place for the hands
 and lean as they are; a shot whose feet are set back to swing the arms is measured from where they would be otherwise, so

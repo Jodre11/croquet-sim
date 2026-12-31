@@ -376,18 +376,18 @@ describe("the feet from above (set-up stage design §2)", () => {
         const [left, right] = feetOf(view);
         expect([left?.along, right?.along]).toEqual([toe, toe]);
         expect(left?.across).toBeCloseTo(-(right?.across ?? 0), 12);
-        // The left hand on top: the mallet outside the right leg, and the right foot behind.
+        // The left hand on top: the mallet outside the right leg, and the right foot in front.
         for (const [topHand, front, way] of [
-            ["left", "left", 1],
-            ["right", "right", -1],
+            ["left", "right", 1],
+            ["right", "left", -1],
         ] as const) {
             const feet = feetOf({ ...view, holding: { grip: "standard", topHand, style: "side" } });
             const ahead = feet.find(({ foot }) => foot === front);
             const behind = feet.find(({ foot }) => foot !== front);
             expect(ahead?.along).toBe(toe);
             expect(behind?.along).toBeLessThan(toe - 0.1);
-            expect(way * (behind?.across ?? 0)).toBeGreaterThan(0.08);
-            expect(way * (ahead?.across ?? 0)).toBeGreaterThan(way * (behind?.across ?? 0));
+            expect(way * (ahead?.across ?? 0)).toBeGreaterThan(0.08);
+            expect(way * (behind?.across ?? 0)).toBeGreaterThan(way * (ahead?.across ?? 0));
         }
     });
 

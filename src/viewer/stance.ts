@@ -118,8 +118,8 @@ export interface Foot {
 
 /**
  * The player's feet, facing the aim, the front one's toe at the stance's. Astride the mallet they are level. Beside it
- * they are split, the mallet outside the leg on the bottom hand's side and that foot the one behind (set-up stage
- * design §2).
+ * they are split, the mallet outside the leg on the bottom hand's side and that foot the one in front (the user,
+ * 2026-12-31).
  */
 export function feetOf({ stance, holding }: Pick<StanceView, "stance" | "holding">): readonly Foot[] {
     const side = feetSide(holding);
@@ -129,10 +129,10 @@ export function feetOf({ stance, holding }: Pick<StanceView, "stance" | "holding
             { foot: "right", along: stance.feet, across: -ASTRIDE },
         ];
     }
-    const [front, back] = side === 1 ? (["left", "right"] as const) : (["right", "left"] as const);
+    const [front, back] = side === 1 ? (["right", "left"] as const) : (["left", "right"] as const);
     return [
-        { foot: front, along: stance.feet, across: side * FAR_FOOT },
-        { foot: back, along: stance.feet - SPLIT, across: side * NEAR_FOOT },
+        { foot: front, along: stance.feet, across: side * NEAR_FOOT },
+        { foot: back, along: stance.feet - SPLIT, across: side * FAR_FOOT },
     ];
 }
 
@@ -316,20 +316,54 @@ function drawHand(
     ctx.restore();
 }
 
-/** A shoe below the lawn's line, as the one nearer the eye is, its toe at `feet`, the way the player faces. */
-function drawShoe(ctx: CanvasRenderingContext2D, fit: StanceFit, feet: number, away: boolean): void {
+/**
+ * The front shoe below the lawn's line, its toe at `feet`, the way the player faces: the same white laced one as from above
+ * (drawSole).
+ */
+function drawShoe(ctx: CanvasRenderingContext2D, fit: StanceFit, feet: number, away: boolean, c: Colours): void {
     const m = fit.scale;
     ctx.save();
     ctx.translate(fit.left + feet * m, fit.base + SHOE * m);
+    // From here in metres, the toe at the right, the ground at 0 and up negative.
     ctx.scale(away ? -m : m, m);
-    ctx.translate(-FOOT / 2, 0);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = c.ink;
+    ctx.lineWidth = 1.5 / m;
+    // The upper: the heel, the opening at the ankle, down the laces to the toe.
     ctx.beginPath();
-    ctx.moveTo(-FOOT / 2, 0);
-    ctx.lineTo(-FOOT / 2, -0.1);
-    ctx.lineTo(-0.03, -0.1);
-    ctx.quadraticCurveTo(0, -0.055, 0.07, -0.05);
-    ctx.quadraticCurveTo(FOOT / 2, -0.045, FOOT / 2, 0);
+    ctx.moveTo(-FOOT + 0.006, -0.016);
+    ctx.quadraticCurveTo(-FOOT - 0.002, -0.06, -FOOT + 0.01, -0.1);
+    ctx.quadraticCurveTo(-0.215, -0.082, -0.162, -0.094);
+    ctx.quadraticCurveTo(-0.12, -0.062, -0.075, -0.054);
+    ctx.quadraticCurveTo(-0.008, -0.05, -0.004, -0.016);
     ctx.closePath();
+    ctx.fillStyle = c.panel;
+    ctx.fill();
+    ctx.stroke();
+    // The sole, flat.
+    ctx.beginPath();
+    ctx.roundRect(-FOOT, -0.018, FOOT, 0.018, 0.007);
+    ctx.fill();
+    ctx.stroke();
+    // The opening's lining, and the laces.
+    ctx.fillStyle = c.muted;
+    ctx.beginPath();
+    ctx.moveTo(-FOOT + 0.01, -0.1);
+    ctx.quadraticCurveTo(-0.215, -0.082, -0.162, -0.094);
+    ctx.quadraticCurveTo(-0.215, -0.108, -FOOT + 0.01, -0.1);
+    ctx.fill();
+    ctx.strokeStyle = c.muted;
+    ctx.beginPath();
+    for (const [x, z] of [
+        [-0.142, -0.08],
+        [-0.122, -0.069],
+        [-0.1, -0.06],
+    ] as const) {
+        ctx.moveTo(x, z);
+        ctx.lineTo(x - 0.012, z + 0.022);
+    }
+    ctx.stroke();
     ctx.restore();
 }
 
@@ -576,9 +610,7 @@ export function drawStance(
         ctx.globalAlpha = alpha;
         drawHand(ctx, fit, at.bottom, at.lean, hold.bottom, away, !topNear, c);
         drawHand(ctx, fit, at.top, at.lean, hold.top, away, topNear, c);
-        drawShoe(ctx, fit, at.feet, away);
-        ctx.fillStyle = c.muted;
-        ctx.fill();
+        drawShoe(ctx, fit, at.feet, away, c);
     }
     const handles = handlesOf(fit, view);
     const turns: Record<Dragged, number> = {
