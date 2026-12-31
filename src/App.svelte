@@ -205,6 +205,14 @@
             forPair = joined > 1;
         }
     });
+    /** Whether the set-up's views have the feet from above among them: likewise only once a drag is over. */
+    let below = $state(false);
+    $effect.pre(() => {
+        const next = looksDown(own, stroke);
+        if (before === null) {
+            below = next;
+        }
+    });
     const pairShown = $derived(forPair && notch !== null);
     /** The joined balls, the striker's first, and those on their own, as the buttons have them. */
     const group = $derived(pairShown ? order.slice(0, joined) : []);
@@ -621,7 +629,6 @@
                         {@render peek(mainView === "lawn")}
                     </div>
                 {:else if stage === "setUp"}
-                    {@const below = looksDown(own, stroke)}
                     <div class={["views", "pair", { below }]}>
                         {@render setUpView("close", "Face and ball")}
                         {@render setUpView("side", "Mallet")}
