@@ -259,6 +259,9 @@ account, the knee-height check (§8.5) is no longer independent of it; it is rec
 The default θ_max sets each swing preset's body-limited top, from which the ceiling is fitted (§4.3). At the same
 θ_max a longer shaft gives a higher head, a shorter one a lower.
 
+**Amended 2026-12-31:** the user puts the hardest swing's top "slightly over waist". Strengths past 2 go up to it, the shaft
+a little past level, so θ_max may now be given up to 120°; the default is unchanged (`2026-12-27-mallet-topspin-design.md` §7).
+
 ### 5.3 Leaning forward
 
 Some players lean forward in the swing when power is needed, to allow a longer backswing (user, 2026-10-18). That

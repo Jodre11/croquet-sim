@@ -102,11 +102,14 @@ describe("the backswing's limit (design §5, §8.1.4)", () => {
         expect(riseAtLimit(TOP)).toBeCloseTo((LEVER * (Math.cos(THETA_C) - Math.cos(LIMIT))) / SHARE, 8);
     });
 
-    it("rejects a backswing limit outside (0, π/2]", () => {
-        for (const bad of [0, -0.1, Math.PI / 2 + 1e-9, Number.NaN]) {
+    it("rejects a backswing limit outside (0, 2π/3], the shaft level or a little past it allowed", () => {
+        const most = (2 * Math.PI) / 3;
+        for (const bad of [0, -0.1, most + 1e-9, Number.NaN]) {
             expect(() => planStroke(shot(withLimit(bad)), WORLD)).toThrow(/profile\.body\.backswingLimit/);
         }
-        expect(() => planStroke(shot(withLimit(Math.PI / 2)), WORLD)).not.toThrow();
+        for (const good of [Math.PI / 2, most]) {
+            expect(() => planStroke(shot(withLimit(good)), WORLD)).not.toThrow();
+        }
     });
 
     it("rejects a non-finite or non-positive head-rise limit (firmness design §3)", () => {

@@ -2,9 +2,9 @@
  * The player's set-up as a chain (set-up chain design, 2026-12-26; the user's order): the top hand, the bottom hand, the
  * lean, the feet, the height the ball is met at, then the swing. Each step's usual value and span follow from the steps
  * before it, and changing one sets all after it back to their usual values, but for the feet, which leave the hands and the
- * lean alone (the user, 2026-12-29) and in a single ball set how far the arms swing (2026-12-31). The usual lean and swing are the filmed strokes', by where the hands are, so a stroke's name is
- * a preset and nothing more; a named shot starts the chain with its own habits: how far its values stand off those its
- * hands usually give.
+ * lean alone (the user, 2026-12-29) and in a single ball set how far the arms swing (2026-12-31). The usual lean and
+ * swing are the filmed strokes', by where the hands are, so a stroke's name is a preset and nothing more; a named shot
+ * starts the chain with its own habits: how far its values stand off those its hands usually give.
  */
 import { faceHalfHeight } from "../engine/impact/shape";
 import { handsAheadFor, handsOf, headShapeOf, START_GAP, type StanceGeometry } from "../engine/swing/buildContact";
@@ -15,6 +15,7 @@ import { openWorld } from "./lawn";
 import type { ShotStart } from "./jump";
 import {
     AWAY_BODY,
+    HARDEST,
     bodyBackswing,
     canonicalPower,
     mapSetup,
@@ -53,8 +54,8 @@ export interface SetUp {
 
 /** The swing's settings (s, m, 1 or 1/s), each with the span the player may move it over. */
 export const SWING_SPANS = {
-    /** MapSample's power: the backswing, then past 1 the effort. */
-    power: { least: 0.2, most: 2 },
+    /** MapSample's power: the backswing, then past 1 the effort, and past 2 both. */
+    power: { least: 0.2, most: HARDEST },
     /** MapPlan's: the push or the brake after contact, its length, its time and its start, and the arc's share of it. */
     drive: { least: -1, most: 1 },
     handReach: { least: 0, most: 0.4 },

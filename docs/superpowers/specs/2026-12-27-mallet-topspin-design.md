@@ -157,22 +157,47 @@ that grows in step with the feet takes the roll from 8.7% to 7.9% at 6 cm back; 
 ## 7. How hard the hardest stroke is
 
 The user, 2026-12-31: "I'm also concerned that our hardest available drive is not hard enough but I don't want to corrupt
-the envelope."
+the envelope." Then: "If I don't cast, and swing from planted I can hit the ball full length into the buffers and jump over
+to the next lawn", and "I saw top players hit the ball hard enough to injure someone in the crowd sitting 6m or so behind
+the buffer". Many new older players cannot hit that hard.
 
-At full effort the mallet meets the ball at 8.87 m/s. That cap is a placeholder: the body's torque was fitted to reach
-9 m/s, 1.1 times the 8.18 m/s then read for the film's A4D (`reference/swing.json`, `effortTorque`). Gugan's tables have
-A4D at 8.54 m/s and the single-ball roll A4R at 9.12 m/s, and say of neither that it was as hard as the player could hit.
-No measured top speed has been found.
+**The old top.** At strength 2 the mallet meets the ball at 8.87 m/s. That cap is a placeholder: the body's torque was
+fitted to reach 9 m/s, 1.1 times the 8.18 m/s then read for the film's A4D (`reference/swing.json`, `effortTorque`).
+Gugan's tables have A4D at 8.54 m/s and the single-ball roll A4R at 9.12 m/s, and say of neither that it was as hard as
+the player could hit. No measured top speed has been found. A usual single ball crossed the 32 m of a 10 s lawn with
+2.2 m/s left. The lawn is not to blame: that it slows a fast ball more is fitted to 36 filmed travels
+(`2026-11-15-speed-dependent-lawn-design.md`).
 
-| Full effort, 10 s lawn | Mallet | Balls leave at | Striker's ball runs |
-|---|---|---|---|
-| Drive | 8.87 m/s | 4.67 and 10.06 m/s | 9.1 m, ratio 3.48 |
-| Single ball | 8.87 m/s | 11.34 m/s | 36.4 m |
-| Single ball, feet 20 cm back | 10.02 m/s | 12.91 m/s | 46.2 m |
+**Past it.** Strength now goes on to 3 (`HARDEST`, `src/lab/play.ts`). From 2 to 3 two things rise evenly:
 
-Nothing is changed. Two ways would leave every stroke now in the envelope as it is: the arms' swing, which already adds
-13% within the body's limits, and strengths offered past 2, more effort from the same fitted body. Refitting the torque
-would change every stroke past a full backswing.
+- **The backswing**, to a head 1 m up on the single ball, the shaft a little past level: "slightly over waist is possible
+  behind" (the user, 2026-12-31). Up to 2 it stays at 0.48 m, about knee height. Lower hands take the head less high, by
+  the length from the head to the top hand. Facing away is raised too where its own limits, 0.9 m and level, are lower.
+- **The effort**, to 1.5 times the fitted torque and arms' force. The user's 30 yd from the knee at "about 40% effort"
+  took 0.58 of the fitted (gap register, 2026-12-06), so all of theirs would be 1.45.
+
+Every strength up to 2 plays exactly as it did, and the push map, whose efforts are shares of strength 2, is unchanged.
+
+| 10 s lawn | Strength | Striker's ball runs | Ratio | Furthest ball at 32 m |
+|---|---|---|---|---|
+| Single ball | 2 | 36.4 m | | 2.2 m/s |
+| | 3 | 50.5 m | | 5.6 m/s |
+| Single ball with top | 2 | 46.2 m | | 4.7 m/s |
+| | 2.5 | 61.6 m | | 7.8 m/s |
+| Drive | 2 | 9.1 m | 3.48 | stops short |
+| | 3 | 13.2 m | 3.39 | 4.3 m/s |
+
+Past about 2.5 the shot with top puts the head in the turf, and by 2.5 a half roll asks more of the grip than it has, as a
+stop does already at 2. The picture says so.
+
+Checked 2026-12-31 against the code before it: every named shot at its own strength and at 0.5, 1, 1.5 and 2, and every
+text-book stroke at four strengths up to 2, 120 plays in all, gave the same results to the last digit.
+
+In the side picture the court's map covers the head at the very top of the highest swings. It is left so for now.
+
+What it does not have: the ball meeting a buffer, and so whether it would jump it; how a planted swing differs from a cast
+one, which the user names as the reason for their pace; and any film this hard, so its ratios are unchecked. The height,
+the effort and their even rise are assumptions from the user's account.
 
 ## 8. Open
 

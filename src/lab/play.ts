@@ -296,8 +296,43 @@ function ballBy(place: ReturnType<typeof thirdPlace>, aim: number, radius: numbe
     return { position: vec3(x, y, radius), velocity: vec3(0, 0, 0), angularVelocity: vec3(0, 0, 0) };
 }
 
-/** The most power (decision 1): the backswing at the body's limit and intensity 1. */
+/** The push map's most power (decision 1), its efforts' 100%: the backswing at the body's limit and intensity 1. */
 const POWER_LIMIT = 2;
+
+/**
+ * The most power a shot is played at (mallet topspin design §7): past POWER_LIMIT the player swings higher and puts in
+ * more effort, both rising evenly to HIGHEST and MOST_EFFORT here.
+ */
+export const HARDEST = 3;
+
+/**
+ * The shaft's angle at the top of the hardest swing (rad): "slightly over waist is possible behind" (the user,
+ * 2026-12-31), taken as a head 1 m up on the single ball's hands, 0.834 m above it. Lower hands take it less high.
+ */
+const HIGHEST = Math.acos(1 - 1 / 0.833575);
+
+/**
+ * The hardest swing's effort, times the body's fitted torque and arms' force, which still fall to nothing at the same
+ * speeds. The user's "about 40% effort" from the knee took 0.58 of the fitted (gap register, 2026-12-06): 1.45 in all.
+ */
+const MOST_EFFORT = 1.5;
+
+/** `body` as used at `power` with the top hand `lever` (m) above the head: as it is up to POWER_LIMIT, more past it. */
+function bodyAt(body: ShotSetup["profile"]["body"], power: number, lever: number): ShotSetup["profile"]["body"] {
+    if (power <= POWER_LIMIT) {
+        return body;
+    }
+    const on = (power - POWER_LIMIT) / (HARDEST - POWER_LIMIT);
+    const up = (from: number, to: number): number => from + on * Math.max(0, to - from);
+    const more = up(1, MOST_EFFORT);
+    return {
+        ...body,
+        backswingLimit: up(body.backswingLimit, HIGHEST),
+        headRiseLimit: up(body.headRiseLimit, lever * (1 - Math.cos(HIGHEST))),
+        effort: { ...body.effort, torque: more * body.effort.torque },
+        assist: { ...body.assist, force: more * body.assist.force },
+    };
+}
 
 /**
  * Numerical, not physical: the relative margin h_body keeps inside θ_max, as backswingBracket's reachOf keeps it, so
@@ -424,12 +459,17 @@ export function mapSetup(
             ...extrasStroke(extras, extras.away === true ? { ...base.stroke.grip, ...AWAY_HOLD } : base.stroke.grip),
         },
     };
-    const body = bodyBackswing(placed, IMPACT_WORLD);
+    const lever = faceHalfHeight(headShapeOf(placed.profile.mallet.head)) + handsOf(placed).top;
+    const able: ShotSetup = {
+        ...placed,
+        profile: { ...placed.profile, body: bodyAt(placed.profile.body, power, lever) },
+    };
+    const body = bodyBackswing(able, IMPACT_WORLD);
     const stroke =
         power <= 1
-            ? { ...placed.stroke, backswing: power * body }
-            : { ...placed.stroke, backswing: body, intensity: power - 1 };
-    return opened({ ...placed, stroke });
+            ? { ...able.stroke, backswing: power * body }
+            : { ...able.stroke, backswing: body, intensity: Math.min(power, POWER_LIMIT) - 1 };
+    return opened({ ...able, stroke });
 }
 
 /**
@@ -893,8 +933,8 @@ export function playJudged(
     viewer?: PlayWatch,
     extras: StrokeExtras = {},
 ): { readonly sample: MapSample; readonly strike: StrikeTaps | null } {
-    if (power > POWER_LIMIT) {
-        return { sample: unplayed(power, lawns, "superhuman", `intensity ${power - 1} above 1`), strike: null };
+    if (power > HARDEST) {
+        return { sample: unplayed(power, lawns, "superhuman", `power ${power} above ${HARDEST}`), strike: null };
     }
     const setup = mapSetup(type, plan, power, {}, early, extras);
     let stroke: StrokePlan;
