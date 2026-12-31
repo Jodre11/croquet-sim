@@ -6,7 +6,7 @@ import { faceHalfHeight } from "../engine/impact/shape";
 import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { AC_FIRST, COURT, MATCH_START, type Laid } from "../lab/index";
-import { KNEE, LEVER, type Turn } from "./cast";
+import { LEVER, TWO, type Pass, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
 import { drawScene, project, type Camera } from "./scene";
@@ -97,13 +97,26 @@ const CORNERS: readonly Point[] = [-1, 1].flatMap((x) =>
     [-1, 1].flatMap((y) => [-1, 1].map((z): Point => [x * HALF_LENGTH, y * HALF_WIDTH, z * HALF_HEIGHT])),
 );
 
+/** A strength's place in the backswing. */
+export interface Mark {
+    readonly short: string;
+    /** Which of the strengths' colours it has (Colours.strengths). */
+    readonly tint: number;
+    readonly down: number;
+}
+
+/** How solid the area for the hardest shots is: stood up, with the hand in it, and bent over the ball. */
+const [SEEN, WITHIN, SOLID] = [0.16, 0.4, 0.92];
+/** Over how much of the canvas's height, before the mallet is out of sight, the strengths' marks come. */
+const COMES = 0.08;
+
 export interface CastView {
     readonly turn: Turn;
     readonly lowered: number;
     readonly high: number;
-    readonly passes: readonly (readonly Turn[])[];
-    /** How far down the canvas (px) the area for the hardest shots starts; null while the mallet is let go. */
-    readonly area: number | null;
+    readonly passes: readonly Pass[];
+    /** How far down the canvas (px) the hand is for each of the strengths shown; none while the mallet is let go. */
+    readonly marks: readonly Mark[];
     /** How far the eyes are up from the ball (0 to 1), to look at the lawn ahead. */
     readonly ahead: number;
     /** How far the ball goes at each strength. */
@@ -114,7 +127,7 @@ export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { turn, lowered, high, passes, area, ahead, arcs }: CastView,
+    { turn, lowered, high, passes, marks, ahead, arcs }: CastView,
     c: Colours,
 ): void {
     const camera = castCamera(lowered, ahead);
@@ -136,27 +149,14 @@ export function drawCast(
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // The area for the hardest shots: the hand's, for the mallet is out of sight by then. Stronger once the hand is in it.
-    if (area !== null && area < height) {
-        ctx.globalAlpha = turn.along < -KNEE ? 0.4 : 0.16;
-        ctx.fillStyle = c.strengths[2] ?? c.flag;
-        ctx.fillRect(0, area, width, height - area);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = c.ink;
-        ctx.font = "16px system-ui, sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "top";
-        ctx.fillText("Hardest shots", 12, area + 10);
-    }
-
-    // Where the head's middle came over the lawn, the latest darkest.
-    passes.forEach((pass, i) => {
-        ctx.globalAlpha = 0.25 + (0.6 * (i + 1)) / passes.length;
+    // Where the head's middle came over the lawn, the latest darkest, each fading.
+    passes.forEach(({ turns, left }, i) => {
+        ctx.globalAlpha = left * (i === passes.length - 1 ? 0.85 : 0.5);
         ctx.strokeStyle = c.planned;
         ctx.lineWidth = i === passes.length - 1 ? 4 : 2;
         trace(
             seen(
-                pass.map((t) => {
+                turns.map((t) => {
                     const [along, across] = onMallet([HALF_LENGTH, 0, 0], t, 0);
                     return [along, across, 0];
                 }),
@@ -190,5 +190,36 @@ export function drawCast(
     ctx.lineWidth = Math.max(4, 0.012 * height);
     trace(seen([HALF_HEIGHT, 0.45 * LEVER].map((z) => onMallet([0, 0, z], turn, high))));
     ctx.stroke();
+
+    // The area for the hardest shots, over the mallet, which goes out of sight beneath it (the user, 2026-12-31).
+    const area = marks.at(-1)?.down ?? height;
+    ctx.textAlign = "left";
+    ctx.font = "16px system-ui, sans-serif";
+    if (area < height) {
+        const stood = turn.along < -TWO ? WITHIN : SEEN;
+        ctx.globalAlpha = stood + lowered * (SOLID - stood);
+        ctx.fillStyle = c.strengths[2] ?? c.flag;
+        ctx.fillRect(0, area, width, height - area);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = c.ink;
+        ctx.textBaseline = "top";
+        ctx.fillText("Hardest shots", 12, area + 8);
+    }
+    // The marks are the hand's: beside a mallet still in sight, which is not where the hand is, they would mislead.
+    const front = turn.along < 0 ? Math.min(...corners.map((p) => at(p)?.[1] ?? Infinity)) : 0;
+    const gone = Math.min(1, Math.max(0, 1 - (Math.min(area, height) - front) / (COMES * height)));
+    ctx.textBaseline = "bottom";
+    for (const { short, tint, down } of gone > 0 ? marks : []) {
+        ctx.globalAlpha = gone;
+        ctx.strokeStyle = c.strengths[tint] ?? c.panel;
+        ctx.lineWidth = 4;
+        trace([
+            [0, down],
+            [width, down],
+        ]);
+        ctx.stroke();
+        ctx.fillStyle = c.panel;
+        ctx.fillText(`Strength ${short}`, 12, down - 5);
+    }
     ctx.restore();
 }

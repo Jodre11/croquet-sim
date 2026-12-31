@@ -91,14 +91,26 @@ goes is the shot's, and that is not chosen while aiming. `src/viewer/arcs.ts` ha
 - The distances are the engine's for a single ball hit in the usual way, kept as figures and held to the engine by a test.
   Another shot needs its own; a croquet stroke's two balls go different distances.
 
-## 7. How far back the mallet is
+## 7. How far back the mallet is, and finding a strength
 
-The user's idea (2026-12-31): the backswing is out of sight, so the edge of the view glows, one colour at strength 1 and
-another at strength 2, and the colours are the arcs' own.
+The user's ideas (2026-12-31): the backswing is out of sight, so the edge of the view glows, one colour at strength 1 and
+another at strength 2, and the colours are the arcs' own. The first of it left no room between 1 and 2 to find a strength
+in, and a planted mallet did not line up with the area. This section replaces what is said above of the area.
 
-- Green builds up from 0.6 of strength 1's backswing and is full just short of it: the most a mallet let go gives.
-- Amber takes over where the area for the hardest shots starts, and the area is amber too. In the engine strength 2 is the
-  same backswing as strength 1, pushed harder, and only a stronger shot goes higher, so there is no height of its own for
-  strength 2 to show.
-- It is there only while a hand is on the mallet, lowered or not. `--strength-1`, `--strength-1h` and `--strength-2` in
-  `src/viewer/app.css` are the colours, for the arcs as well.
+- **The hand's way is not the mallet's past strength 1.** To there the mallet keeps up with the hand. In the engine
+  strength 2 is the same backswing pushed harder, with no height of its own, so past 1 the hand has room of its own: about
+  a quarter of the view's height to strength 2, and a fifth more to the hardest.
+- **That room is shared out by how far the ball goes**, about evenly, for the distance grows much faster past 1.
+- **A backswing sets the most a swing gives**, whatever the push. Let go, it gives up to 1; from past 1 it must be pushed
+  through, and four fifths of the strength's own speed is enough. Pushed slower it gives less, and the words say so.
+- **A mouse and a finger have the same**, for the interface is to be common to tablet and PC. It is all fitted to the
+  screen below where the hand takes hold, down to two fifths of the room, so the higher up that is, the finer.
+- **The strengths are marked where the hand is, once the mallet is out of sight**, for a mallet in sight is not there. Bent
+  over the ball the area for the hardest shots is solid, and the mallet goes out of sight beneath it.
+- **The glow** builds from 0.6 of strength 1, is full just short of it, and goes from its colour to strength 2's as the
+  strength does. It is there only while a hand is on the mallet. `--strength-1`, `--strength-1h` and `--strength-2` in
+  `src/viewer/app.css` are the colours, for the arcs and the marks as well.
+- More of a wander counts from past strength 2, as before.
+- **The paths swung through on** are the last two only. Each fades away over 10 s, and a hit clears them.
+
+The room, the four fifths and the two fifths are assumptions, to be set by trying.

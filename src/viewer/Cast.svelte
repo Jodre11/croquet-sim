@@ -7,16 +7,17 @@
     import {
         Cast,
         USUAL,
+        backFor,
         glowOf,
         sayHit,
         sayStrays,
-        strengthOf,
+        travelIn,
         type Glow,
         type Hit,
         type Stray,
         type Touch,
     } from "./cast";
-    import { arcsOf } from "./arcs";
+    import { SHOWN, arcsOf } from "./arcs";
     import { LAWN, drawCast, scaleOf } from "./castScene";
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
@@ -35,7 +36,7 @@
     let lowered = $state(false);
     let tuning = $state.raw(USUAL);
     // Worked out before there is a swing: the first hit would otherwise wait for it, and lose the hand meanwhile.
-    strengthOf({ speed: 0, reach: 0 });
+    const places = SHOWN.map(({ strength, short }, tint) => ({ short, tint, back: backFor(strength) }));
     const cast = new Cast(scaleOf(600));
     const said = $derived(hit === null ? [] : sayHit(hit));
 
@@ -69,7 +70,8 @@
         looking = false;
         kind = e.pointerType === "mouse" ? "Mouse" : "Finger";
         canvas?.setPointerCapture(e.pointerId);
-        cast.press(touchOf(e));
+        const room = ((canvas?.getBoundingClientRect().bottom ?? 0) - e.clientY) / scale;
+        cast.press(touchOf(e), travelIn(room));
     }
     function swing(e: PointerEvent): void {
         if (e.pointerId !== swinging) {
@@ -141,9 +143,13 @@
             scale = scaleOf(height);
             cast.scale = scale;
             const { turn, passes } = cast;
-            const area = cast.area === null ? null : cast.area - canvas.getBoundingClientRect().top;
+            const { top } = canvas.getBoundingClientRect();
+            const marks = places.flatMap(({ back, ...mark }) => {
+                const down = cast.downAt(back);
+                return down === null ? [] : [{ ...mark, down: down - top }];
+            });
             const eased = ahead * ahead * (3 - 2 * ahead);
-            const view = { turn, passes, area, arcs, ahead: eased, lowered: cast.lowered(), high: cast.high() };
+            const view = { turn, passes, marks, arcs, ahead: eased, lowered: cast.lowered(), high: cast.high() };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -196,7 +202,7 @@
 </div>
 <div class="panel said" role="status">
     {#if said.length === 0}
-        <p>Press on the lawn and hold, then swing the mallet back and forth. It passes over the ball.</p>
+        <p>Press on the lawn, well up it, and hold, then swing the mallet back and forth. It passes over the ball.</p>
         <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
     {:else}
         <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
@@ -266,7 +272,7 @@
         min-width: 0;
     }
 
-    /* Seen without looking at it: strength 1's colour up to it, and strength 2's for the hardest shots. */
+    /* Seen without looking at it: strength 1's colour up to it, and on to strength 2's. */
     .glow {
         --glow: color-mix(in oklab, var(--strength-1), var(--strength-2) var(--past));
         position: absolute;

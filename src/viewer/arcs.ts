@@ -8,7 +8,7 @@ import { COURT, type CourtPoint, type Laid } from "../lab/index";
 const { width: EAST, length: NORTH } = COURT.lawn;
 
 /** The strengths shown. At 2 the ball leaves most of the lawn, so there is one between. */
-const SHOWN = [
+export const SHOWN = [
     { strength: 1, short: "1" },
     { strength: 1.5, short: "1½" },
     { strength: 2, short: "2" },
