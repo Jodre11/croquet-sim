@@ -7,6 +7,7 @@
     import { Spring } from "svelte/motion";
     import { turnOf, type Laid } from "../lab/index";
     import { coloursOf, fitCanvas } from "./draw";
+    import type { Marker } from "./markers";
     import { redraws } from "./redraws.svelte";
     import { drawScene, type Camera } from "./scene";
 
@@ -14,8 +15,10 @@
         name: string;
         laid: Laid;
         camera: Camera;
+        /** The flags and pegs round the lawn. */
+        markers: readonly Marker[];
     }
-    let { name, laid, camera }: Props = $props();
+    let { name, laid, camera, markers }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
 
@@ -48,7 +51,7 @@
         }
         void redraws();
         const { ctx, width, height } = fitCanvas(canvas);
-        drawScene(ctx, width, height, shown.current, laid, coloursOf(canvas), null, false);
+        drawScene(ctx, width, height, shown.current, laid, coloursOf(canvas), null, false, [], markers);
     });
 </script>
 

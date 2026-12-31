@@ -7,6 +7,7 @@ import { LEVER, TWO, type Pass, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
 import { CORNERS, HALF_HEIGHT, HALF_LENGTH, hull, type Local as Point } from "./headScene";
+import type { Marker } from "./markers";
 import { drawScene, project, type Camera } from "./scene";
 
 const RADIUS = COURT.ball.radius;
@@ -89,17 +90,19 @@ export interface CastView {
     readonly stop: { readonly name: string; readonly down: number } | null;
     /** How far the ball goes at each strength. */
     readonly arcs: readonly Arc[];
+    /** The flags and pegs round the lawn. */
+    readonly markers: readonly Marker[];
 }
 
 export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { laid, turn, lowered, high, passes, marks, stop, ahead, arcs }: CastView,
+    { laid, turn, lowered, high, passes, marks, stop, ahead, arcs, markers }: CastView,
     c: Colours,
 ): void {
     const camera = castCamera(laid.place, lowered, ahead);
-    drawScene(ctx, width, height, camera, laid, c, null, false, arcs);
+    drawScene(ctx, width, height, camera, laid, c, null, false, arcs, markers);
     const { x: east, y: north, bearing } = laid.place;
     const [sin, cos] = [Math.sin(bearing), Math.cos(bearing)];
     const at = ([along, across, up]: Point): [number, number] | null =>

@@ -53,6 +53,7 @@
     import { BALLS, NAMES, ballsOf, withBalls, type Balls } from "./balls";
     import { bearingText } from "./courtMap";
     import { GRIPS, TOP_HANDS, type Grip, type Holding, type TopHand } from "./grips";
+    import { SET_FOR, type SetFor } from "./markers";
     import { STEPS, degrees, mm, sided } from "./say";
     import { POSITIONS, shotOf, shotsOn, type Shot } from "./shots";
     import { STAGES, nextStage, type Stage } from "./stages";
@@ -67,6 +68,8 @@
         own: OwnShot;
         stroke: Stroke;
         lawn: number;
+        /** The games the lawn is marked for. */
+        setFor: SetFor;
         /** How the player holds the mallet, whatever the shot. */
         holding: Holding;
         laid: Laid;
@@ -81,6 +84,7 @@
         onstep: (step: SetUpStep, value: number) => void;
         onswing: (setting: SwingSetting, value: number) => void;
         onlawn: (lawn: number) => void;
+        onsetfor: (setFor: SetFor) => void;
         onhold: (holding: Holding) => void;
         onstage: (stage: Stage) => void;
         /** Plays the shot from its start; null where there is none to play. */
@@ -93,6 +97,7 @@
         own,
         stroke,
         lawn,
+        setFor,
         holding,
         laid,
         still,
@@ -104,6 +109,7 @@
         onstep,
         onswing,
         onlawn,
+        onsetfor,
         onhold,
         onstage,
         onplay,
@@ -318,6 +324,14 @@
         <select value={String(lawn)} onchange={(e) => onlawn(Number(e.currentTarget.value))}>
             {#each LAWNS as l (l)}
                 <option value={String(l)}>{l} s</option>
+            {/each}
+        </select>
+    </label>
+    <label class="input">
+        <span>Lawn set for</span>
+        <select value={setFor} data-testid="set-for" onchange={(e) => onsetfor(e.currentTarget.value as SetFor)}>
+            {#each Object.entries(SET_FOR) as [key, { name }] (key)}
+                <option value={key}>{name}</option>
             {/each}
         </select>
     </label>
