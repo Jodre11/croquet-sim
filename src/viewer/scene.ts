@@ -19,7 +19,7 @@ import {
 import { FAINT, SOFT, type Arc } from "./arcs";
 import { FIRST_HOOP, GRASP, ROVER, SLACK, clusterOf, guideColour, toBoundary, type Held } from "./courtMap";
 import { CARROT, pegParts, type Colours } from "./draw";
-import { CLOTH, POST, WHITE_PEG, type Marker } from "./markers";
+import { PLATE, POST, WHITE_PEG, type Marker } from "./markers";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
@@ -486,16 +486,18 @@ export function drawScene(
             at,
             draw: () => {
                 const { height: top, radius } = flag === undefined ? WHITE_PEG : POST;
-                ctx.strokeStyle = c.white;
+                // A flag is of metal, all of it the one colour (the user, 2026-12-31).
+                const colour = flag === undefined ? c.white : (c.bands[flag] ?? c.ink);
+                ctx.strokeStyle = colour;
                 ctx.lineWidth = wideAt({ ...at, z: top }, 2 * radius, 1.5);
                 line({ ...at, z: 0 }, { ...at, z: top });
                 if (flag === undefined) {
                     return;
                 }
                 // Square to the way off the court, it faces the lawn and hangs over none of it.
-                const end = { x: at.x + CLOTH.width * out.y, y: at.y - CLOTH.width * out.x };
-                ctx.fillStyle = c.bands[flag] ?? c.ink;
-                const low = top - CLOTH.height;
+                const end = { x: at.x + PLATE.width * out.y, y: at.y - PLATE.width * out.x };
+                ctx.fillStyle = colour;
+                const low = top - PLATE.height;
                 trace(
                     [
                         { ...at, z: low },

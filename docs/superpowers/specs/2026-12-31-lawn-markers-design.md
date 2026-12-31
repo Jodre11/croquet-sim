@@ -26,7 +26,8 @@ its diagram.
   is kept on the device. A lawn set for both has 4 flags and 16 pegs. It does not follow the shot: a lawn does not
   change between strokes.
 - **In the three-dimensional views** the flags and pegs stand to scale. The rules give no size for the halfway pegs, so
-  they are drawn as the corner pegs; the cloth's size, the post's thickness and which way a flag faces are by eye.
+  they are drawn as the corner pegs; a flag's size, the post's thickness and which way a flag faces are by eye.
+- **A flag is of metal,** its post and all in its one colour (the user, 2026-12-31).
 - **On the map** a peg is a short line off the boundary and a flag a small square, so that neither looks like a ball.
 - **In the way:** one that stands within 0.4 m of the line from the eye to the balls is not drawn, for the player may take
   it up for the stroke (Law 6.1, Rule 4.2.1(b)).

@@ -30,8 +30,8 @@ export interface Marker {
 
 /** A flag's post (m), 12 inches high (AC Glossary, "Corner flags"; GC Rule 4.2.4): how thick is by eye. */
 export const POST = { height: 0.3048, radius: 0.005 } as const;
-/** The flag on it (m), by eye. */
-export const CLOTH = { width: 0.18, height: 0.12 } as const;
+/** The metal flag on it (m), by eye. */
+export const PLATE = { width: 0.18, height: 0.12 } as const;
 /**
  * A white peg (m), 3 inches high and ¾ inch thick (AC Glossary, "Corner pegs"). The halfway lines' are to be seen across
  * the court, with no size given (GC Rule 4.2.5): they are drawn the same.

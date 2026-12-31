@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COURT, GC_FIRST, YARD, type Laid } from "../../src/lab/index";
-import { CLOTH, WHITE_PEG, markersFor, saveSetFor, savedSetFor, type Marker } from "../../src/viewer/markers";
+import { PLATE, WHITE_PEG, markersFor, saveSetFor, savedSetFor, type Marker } from "../../src/viewer/markers";
 import { aimCamera, inTheWay, lookingDown, standingBack } from "../../src/viewer/scene";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
@@ -59,7 +59,7 @@ describe("what stands round the lawn (lawn markers design)", () => {
         for (const { at, out, flag } of markersFor("both")) {
             expect(off(at.x, at.y)).toBe(true);
             if (flag !== undefined) {
-                expect(off(at.x + CLOTH.width * out.y, at.y - CLOTH.width * out.x)).toBe(true);
+                expect(off(at.x + PLATE.width * out.y, at.y - PLATE.width * out.x)).toBe(true);
             }
         }
     });
