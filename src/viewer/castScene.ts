@@ -7,6 +7,7 @@ import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { AC_FIRST, COURT, MATCH_START, type Laid } from "../lab/index";
 import { KNEE, LEVER, type Turn } from "./cast";
+import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
 import { drawScene, project, type Camera } from "./scene";
 
@@ -31,10 +32,15 @@ const DEG = Math.PI / 180;
 const VIEW = { at: AC_FIRST, bearing: AC_FIRST.bearing } as const;
 const STANDING = { back: 0.35, up: 1.6, pitch: 50 * DEG, zoom: 0.55 } as const;
 const BENT = { back: 0.2, up: 1.4, pitch: 92 * DEG, zoom: 0.8 } as const;
+/** Stood up with the eyes on the lawn ahead, to judge how hard to hit it. */
+const AHEAD = { back: 0.35, up: 1.6, pitch: 15 * DEG, zoom: 1 } as const;
 
-/** The view with the mallet `lowered` (0 to 1). */
-export function castCamera(lowered: number): Camera {
-    const part = (key: keyof typeof STANDING): number => STANDING[key] + lowered * (BENT[key] - STANDING[key]);
+/** The view with the mallet `lowered` (0 to 1), or with the eyes that far up from it to look `ahead` (0 to 1). */
+export function castCamera(lowered: number, ahead = 0): Camera {
+    const part = (key: keyof typeof STANDING): number => {
+        const down = STANDING[key] + lowered * (BENT[key] - STANDING[key]);
+        return down + ahead * (AHEAD[key] - down);
+    };
     return { ...VIEW, back: part("back"), up: part("up"), pitch: part("pitch"), zoom: part("zoom") };
 }
 
@@ -98,17 +104,21 @@ export interface CastView {
     readonly passes: readonly (readonly Turn[])[];
     /** How far down the canvas (px) the area for the hardest shots starts; null while the mallet is let go. */
     readonly area: number | null;
+    /** How far the eyes are up from the ball (0 to 1), to look at the lawn ahead. */
+    readonly ahead: number;
+    /** How far the ball goes at each strength. */
+    readonly arcs: readonly Arc[];
 }
 
 export function drawCast(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    { turn, lowered, high, passes, area }: CastView,
+    { turn, lowered, high, passes, area, ahead, arcs }: CastView,
     c: Colours,
 ): void {
-    const camera = castCamera(lowered);
-    drawScene(ctx, width, height, camera, LAWN, c, null, false);
+    const camera = castCamera(lowered, ahead);
+    drawScene(ctx, width, height, camera, LAWN, c, null, false, arcs);
     const { x: east, y: north } = AC_FIRST;
     const [sin, cos] = [Math.sin(AC_FIRST.bearing), Math.cos(AC_FIRST.bearing)];
     const at = ([along, across, up]: Point): [number, number] | null =>

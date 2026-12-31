@@ -72,11 +72,21 @@ view, and `Cast.svelte` is the screen.
 
 ## 5. Left out
 
-- To come, in planning a shot and not here (the user, 2026-12-31): faint arcs about the ball, the same in every direction,
-  for how far strength 1 and strength 2 send it, so that a player can judge how hard to hit.
-
 - Any shot played: how it was hit is only told. The push and the stop are measured, not
   used.
 - The face twisted: a finger gives no angle, and the engine's planned swing keeps it square to the line.
 - Contact more than 25 mm above or below the face's centre, which the engine refuses: it is said to be thin.
 - Croquet strokes: there is one ball, at the start of a match.
+
+## 6. How hard to hit it
+
+The user's idea (2026-12-31): faint, diffuse arcs about the ball, the same in every direction, show how far each strength
+sends it, so that a player can judge how hard to hit. They are here and not in the aim's views, for how far a strength
+goes is the shot's, and that is not chosen while aiming. `src/viewer/arcs.ts` has them.
+
+- They are drawn on the lawn, and on a small map in the corner, which a swing goes on through. "Look ahead" lifts the eyes
+  to them; taking hold of the mallet, or lowering it, brings the eyes back to the ball. Neither shows the aim.
+- Strengths 1 and 2, and 1½ between: on a 10 s lawn they are 7.5 m, 36.4 m and 26.9 m, and 36.4 m is further than the
+  lawn is long. Only what is on the lawn is drawn.
+- The distances are the engine's for a single ball hit in the usual way, kept as figures and held to the engine by a test.
+  Another shot needs its own; a croquet stroke's two balls go different distances.

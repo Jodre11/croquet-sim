@@ -9,6 +9,7 @@
     import { onDestroy, untrack } from "svelte";
     import type { FramedPlay } from "../lab/frames";
     import { liesOf, type CourtPoint, type Laid } from "../lab/index";
+    import type { Arc } from "./arcs";
     import {
         dragged,
         drawCourt,
@@ -38,6 +39,10 @@
         close?: boolean;
         /** Whether it is only to be looked at: a drag moves nothing. */
         still?: boolean;
+        /** How far the ball goes at each strength. */
+        arcs?: readonly Arc[];
+        /** Whether the aim is drawn. */
+        guides?: boolean;
         /** What a drag moves, where there is a choice: else the aim, or the ball pressed. */
         chosen?: Held;
         onchoose?: (chosen: Held) => void;
@@ -53,6 +58,8 @@
         large,
         close = false,
         still = false,
+        arcs = [],
+        guides = true,
         chosen,
         onchoose,
         onlay,
@@ -107,7 +114,7 @@
             ctx,
             width,
             height,
-            { laid, framed, t, large, chosen: still ? undefined : chosen, fit },
+            { laid, framed, t, large, chosen: still ? undefined : chosen, fit, arcs, guides },
             coloursOf(canvas),
         );
     });
