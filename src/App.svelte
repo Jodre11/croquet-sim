@@ -10,6 +10,7 @@
     import {
         MATCH_START,
         START,
+        aimedFrom,
         ballOf,
         ballsAt,
         broughtOn,
@@ -20,7 +21,6 @@
         placeFor,
         relaid,
         roomMade,
-        targetAt,
         turnedBySome,
         turns,
         type CourtPoint,
@@ -381,13 +381,6 @@
         replay();
     }
 
-    /** `aim` with the hoop or peg that `at` has ahead of it. */
-    function aimedFrom(aim: Aim, at: Place): Aim {
-        const { goal: _, ...rest } = aim;
-        const target = targetAt(at);
-        return target === null ? rest : { ...rest, goal: target.goal };
-    }
-
     function endLookingAhead(fine = false): void {
         if (look === "ahead" && !fine) {
             look = null;
@@ -561,7 +554,7 @@
     {#if mode === "compare"}
         <Compare {lawn} />
     {:else if mode === "cast"}
-        <Cast {lawn} {markers} topHand={holding.topHand} />
+        <Cast {lawn} {markers} topHand={holding.topHand} {own} {stroke} {laid} />
     {:else}
         <div class="layout">
             <aside>

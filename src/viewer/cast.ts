@@ -80,7 +80,7 @@ const WIDE = RADIUS + (mallet.head.kind === "box" ? mallet.head.faceWidth : mall
 const FLAT = 0.025;
 
 /** How far back (rad) it must be drawn for a swing forward to hit. */
-const DRAWN = 0.05;
+export const DRAWN = 0.05;
 /** By how far back (rad) the mallet has taken the hand's new way back as its line. */
 const LINED = 0.3;
 /** How many times as much of a wander counts at the hardest as up to strength 2. */
@@ -205,6 +205,8 @@ export class Cast {
     /** Where the hand took hold, and how far forward the mallet was there; null while it is let go. */
     #hold: { readonly x: number; readonly y: number; readonly along: number } | null = null;
     #travel: Travel = ROOMY;
+    /** How far back (rad) it goes before something is in its way, or the arms go no further. */
+    #room = HIGHEST;
     /** The hand's own turn since then, and what of it across is on line: it goes from one to the other in a backswing. */
     #hand: Turn = { across: 0, along: 0 };
     #line = { from: 0, to: 0 };
@@ -264,6 +266,10 @@ export class Cast {
     }
     set scale(scale: number) {
         this.#scale = scale;
+    }
+    /** How far back (rad) there is room for it: whatever the hand does, it goes no further. */
+    set room(room: number) {
+        this.#room = within(room, 0, HIGHEST);
     }
 
     /** How far lowered it is (0 to 1) at `at`: the head's height and the view's tilt both. */
@@ -334,7 +340,7 @@ export class Cast {
         this.#now = Math.max(this.#now, at);
         let along = within(
             malletAt(handAt(hold.along, this.#travel) + (hold.y - y) / this.#scale, this.#travel),
-            -HIGHEST,
+            -this.#room,
             FURTHEST,
         );
         // Not yet drawn back, a lowered mallet has the ball in its way.
@@ -404,8 +410,8 @@ export class Cast {
             this.#speed = speed;
             this.#now += STEP;
             const to = { across: across + s * speed.across, along: along + s * speed.along };
-            // The arms go no further, however fast it was let go.
-            const far = Math.hypot(to.across, to.along) / (to.along < 0 ? HIGHEST : FURTHEST);
+            // The arms go no further, however fast it was let go, nor does it go through what is in its way.
+            const far = Math.hypot(to.across, to.along) / (to.along < 0 ? Math.max(DRAWN, this.#room) : FURTHEST);
             if (far > 1) {
                 this.#speed = { across: 0, along: 0 };
             }
@@ -640,6 +646,9 @@ export function strengthOf({ speed, reach, free }: Pick<Hit, "speed" | "reach" |
     return Math.min(strengthAt(free ? speed : speed / enough), mostFrom(reach));
 }
 
+/** The strength whose head speed is `share` of `strength`'s. */
+export const slowed = (strength: number, share: number): number => strengthAt(share * speedAt(strength));
+
 /** What came of a hit. */
 export type Outcome = "over" | "wide" | "thin" | "edge" | "clean";
 
@@ -670,6 +679,10 @@ export function sayStrays(strays: readonly Stray[], wander: number, scale: numbe
     );
 }
 
+/** How much of a stop (0 to 1) `hit` was: by a tap, or by the hand going no further than the ball. */
+export const stoppedBy = ({ stop, free, follow }: Pick<Hit, "stop" | "free" | "follow">): number =>
+    !free && follow !== null && follow < STOPPED ? 1 : stop;
+
 /** `hit` in plain words, a sentence for each thing about it. */
 export function sayHit(hit: Hit): string[] {
     const advice = hit.down ? "Lower the mallet a little sooner." : "Stay down until the ball has gone.";
@@ -694,13 +707,15 @@ export function sayHit(hit: Hit): string[] {
     if (hit.free && hit.reach > 1.02 * KNEE && strengthOf(hit) < 1) {
         said.push("Let go from too far back, which loses a little: push it through from there.");
     }
-    said.push(line < 0.25 ? "Dead straight." : `Came through ${line.toFixed(1)}° to the ${side(hit.line)}.`);
-    const off = Math.abs(hit.across * 1000);
+    // Only what is so is called straight: 0.1° is a wire hit rather than a hoop run from 5 m.
     said.push(
-        off < 2
-            ? "In the middle of the mallet."
-            : `${off.toFixed(0)} mm to the ${side(hit.across)} of the ball's middle.`,
+        line < 0.05
+            ? "Dead straight."
+            : `${line < 0.25 ? "Nearly straight," : "Came through"} ${line.toFixed(1)}° to the ${side(hit.line)}.`,
     );
+    const off = Math.abs(hit.across * 1000);
+    const aside = `${off.toFixed(0)} mm to the ${side(hit.across)} of the ball's middle.`;
+    said.push(off < 0.5 ? "In the middle of the mallet." : off < 2 ? `Nearly in the middle, ${aside}` : aside);
     if (hit.tapped !== null) {
         const when = `${Math.abs(hit.tapped).toFixed(0)} ms ${hit.tapped < 0 ? "early" : "late"}`;
         said.push(

@@ -409,6 +409,15 @@ describe("casting and the button", () => {
         expect(sayHit(hitOf(timed(130, true)))[0]).toMatch(/sooner/);
     });
 
+    it("calls only what is so dead straight, or in the middle", () => {
+        const clean = { ...hitOf(timed(150, true)), high: 0, down: true };
+        const said = (degrees: number, mm: number): string =>
+            sayHit({ ...clean, line: (degrees * Math.PI) / 180, across: mm / 1000 }).join(" ");
+        expect(said(0.04, 0.4)).toMatch(/Dead straight\. In the middle/);
+        expect(said(0.2, -1)).toMatch(/Nearly straight, 0\.2° to the right\. Nearly in the middle, 1 mm to the left/);
+        expect(said(-0.8, 15)).toMatch(/Came through 0\.8° to the left\. 15 mm to the right/);
+    });
+
     it("shows the last two paths only, and none of them once the ball is hit", () => {
         const cast = new Cast(SCALE);
         cast.press({ x: 0, y: 0, at: START });
