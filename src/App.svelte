@@ -35,7 +35,6 @@
         playOf,
         stanceOf,
         standardFeet,
-        standing,
         stepSpan,
         type Aim,
         type OwnShot,
@@ -280,7 +279,7 @@
         balls: startBalls,
         radius: RADIUS,
         head: HEAD,
-        feet: standing(own, stroke),
+        feet: stanceView.stance.feet,
         goal,
         ...(rush === null && goal === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
     });

@@ -45,10 +45,10 @@ export interface StanceFit {
 
 type Pixel = readonly [number, number];
 
-/** How far (m) the mallet and the feet go behind the ball, up, and the shoes' depth, in any set-up. */
-const [BEHIND, HIGH, SHOE] = [0.66, 1.1, 0.12];
-/** How far (m) they go ahead of it, the player facing the aim, and facing away. */
-const AHEAD = { facing: 0.76, away: 0.92 };
+/** How high (m) the mallet goes in any set-up, and the shoes' depth. */
+const [HIGH, SHOE] = [1.1, 0.12];
+/** How far (m) the mallet and the shoes go behind the ball and ahead of it, the player facing the aim, and facing away. */
+const REACH = { facing: { behind: 0.78, ahead: 0.64 }, away: { behind: 0.48, ahead: 1.1 } };
 /** What the close-up has in view (m) about the face, and the lawn under it. */
 const NEAR = { across: 0.24, up: 0.15, under: 0.02 };
 /** What is kept clear (px) at the sides, over the view for its buttons, and under it. */
@@ -57,7 +57,7 @@ const [SIDE, OVER, UNDER] = [28, 60, 24];
 const CLEAR = 56;
 
 /** What the view from above has in view (m): ahead of the ball, behind it and to a side; and what is kept clear (px) over it. */
-const BELOW = { ahead: 0.75, behind: 0.42, side: 0.28, over: 26 };
+const BELOW = { ahead: 0.64, behind: 0.55, side: 0.28, over: 26 };
 
 /** `view` fitted to a canvas of `width` by `height`, as `seen`. */
 export function fitStance(width: number, height: number, view: StanceView, seen: Seen): StanceFit {
@@ -77,10 +77,10 @@ export function fitStance(width: number, height: number, view: StanceView, seen:
             base: height - spare / 2 - NEAR.under * scale,
         };
     }
-    const ahead = view.away ? AHEAD.away : AHEAD.facing;
-    const scale = Math.max(1, Math.min((width - 2 * SIDE) / (BEHIND + ahead), (height - OVER - UNDER) / (HIGH + SHOE)));
-    const spare = width - 2 * SIDE - (BEHIND + ahead) * scale;
-    return { seen, width, scale, left: SIDE + spare / 2 + BEHIND * scale, base: height - UNDER - SHOE * scale };
+    const { behind, ahead } = view.away ? REACH.away : REACH.facing;
+    const scale = Math.max(1, Math.min((width - 2 * SIDE) / (behind + ahead), (height - OVER - UNDER) / (HIGH + SHOE)));
+    const spare = width - 2 * SIDE - (behind + ahead) * scale;
+    return { seen, width, scale, left: SIDE + spare / 2 + behind * scale, base: height - UNDER - SHOE * scale };
 }
 
 const toPixel = (fit: StanceFit, { x, z }: SidePoint): Pixel => [fit.left + x * fit.scale, fit.base - z * fit.scale];
@@ -91,7 +91,7 @@ const GRASP = 30;
 /** How far (px) to a side of the shaft the hands' handles stand, and past its end the lean's. */
 const ASIDE = 52;
 const PAST = 30;
-/** How long (m) a shoe is drawn, the toes half of it ahead of where the player stands. */
+/** How long (m) a shoe is drawn, behind the toes. */
 const FOOT = 0.27;
 /** How wide (m) the mallet's head is drawn from above. */
 const HEAD_WIDE = 0.06;
@@ -104,7 +104,7 @@ const fromAbove = (fit: StanceFit, along: number, across: number): Pixel => [
 
 /** Where the feet's handle is, seen from above: at the right-hand end of the toes' line, kept in view. */
 export function toesHandle(fit: StanceFit, { stance }: StanceView): Pixel {
-    const [, y] = fromAbove(fit, stance.feet + FOOT / 2, 0);
+    const [, y] = fromAbove(fit, stance.feet, 0);
     const [least, most] = [fit.base - BELOW.ahead * fit.scale, fit.base + BELOW.behind * fit.scale];
     return [fit.width - HANDLE - 8, Math.max(least, Math.min(most, y))];
 }
@@ -130,7 +130,7 @@ export function handlesOf(fit: StanceFit, { stance, head, away }: StanceView): R
     };
     const [ex, ey] = toPixel(fit, endOf(stance, head));
     const [fx] = toPixel(fit, { x: stance.feet, z: 0 });
-    const heel = (FOOT / 2) * fit.scale + HANDLE + 4;
+    const heel = FOOT * fit.scale + HANDLE + 4;
     const inView = ([x, y]: Pixel): Pixel => [Math.max(HANDLE + 2, Math.min(fit.width - HANDLE - 2, x)), y];
     return {
         top: inView(beside(stance.top, -ASIDE)),
@@ -152,13 +152,13 @@ export function stepAt(fit: StanceFit, view: StanceView, at: Pixel): SetUpStep |
     if (fit.seen !== "side") {
         return fit.seen === "close" ? "up" : "feet";
     }
-    const { stance, head } = view;
+    const { stance, head, away } = view;
     const off = ([x, y]: Pixel): number => Math.hypot(at[0] - x, at[1] - y);
     const nearest = (places: readonly (readonly [Dragged, number])[], within: number): Dragged | null =>
         [...places].sort((a, b) => a[1] - b[1]).find(([, d]) => d <= within)?.[0] ?? null;
     const handles = Object.entries(handlesOf(fit, view)) as [Dragged, Pixel][];
     const [fx, fy] = toPixel(fit, { x: stance.feet, z: -SHOE / 2 });
-    const shoe = (FOOT / 2) * fit.scale;
+    const heel = fx + (away ? FOOT : -FOOT) * fit.scale;
     return (
         nearest(
             handles.map(([step, place]) => [step, off(place)]),
@@ -171,7 +171,7 @@ export function stepAt(fit: StanceFit, view: StanceView, at: Pixel): SetUpStep |
             ],
             Math.max(HANDLE, (HAND_BREADTH / 2) * fit.scale),
         ) ??
-        nearest([["feet", offLine(at, [fx - shoe, fy], [fx + shoe, fy])]], HANDLE) ??
+        nearest([["feet", offLine(at, [heel, fy], [fx, fy])]], HANDLE) ??
         nearest([["lean", offLine(at, toPixel(fit, stance.bottom), toPixel(fit, endOf(stance, head)))]], HANDLE)
     );
 }
@@ -275,12 +275,13 @@ function drawHand(
     ctx.restore();
 }
 
-/** A shoe below the lawn's line, as the one nearer the eye is, its toe the way the player faces. */
+/** A shoe below the lawn's line, as the one nearer the eye is, its toe at `feet`, the way the player faces. */
 function drawShoe(ctx: CanvasRenderingContext2D, fit: StanceFit, feet: number, away: boolean): void {
     const m = fit.scale;
     ctx.save();
     ctx.translate(fit.left + feet * m, fit.base + SHOE * m);
     ctx.scale(away ? -m : m, m);
+    ctx.translate(-FOOT / 2, 0);
     ctx.beginPath();
     ctx.moveTo(-FOOT / 2, 0);
     ctx.lineTo(-FOOT / 2, -0.1);
@@ -373,7 +374,7 @@ function drawAbove(
     });
     const handle = toesHandle(fit, view);
     const toes = handle[1];
-    const [, standard] = fromAbove(fit, view.standardFeet + FOOT / 2, 0);
+    const [, standard] = fromAbove(fit, view.standardFeet, 0);
     line([0, standard], [width, standard], c.muted, [10, 6], 2);
     line([0, toes], [handle[0], toes], c.ink, [], 4);
     // Each name on the far side of its line from the other, the standard above where they are at one.
