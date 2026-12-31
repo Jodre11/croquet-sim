@@ -84,11 +84,20 @@ export interface LawnPoint {
     readonly across: number;
 }
 
+/**
+ * The head's centre and its pitch (rad, the head's axis above horizontal); and seen from above, how far across the aim it
+ * is (m) and points (rad), left positive.
+ */
+export interface HeadPose extends SidePoint {
+    readonly pitch: number;
+    readonly across: number;
+    readonly yaw: number;
+}
+
 /** One frame (spec §3.4): times in s from the planned contact, positions in the aim's vertical plane. */
 export interface Frame {
     readonly t: number;
-    /** The head's centre and its pitch (rad, the head's axis above horizontal). */
-    readonly head: SidePoint & { readonly pitch: number };
+    readonly head: HeadPose;
     /** The top and bottom hands on the shaft. */
     readonly top: SidePoint;
     readonly bottom: SidePoint;
@@ -368,7 +377,13 @@ export function playFrames(
         const top = add(socket, scale(shaft, drive.arc.radius));
         const bottom = add(socket, scale(shaft, drive.hands.bottom));
         return {
-            head: { x: along(state.position), z: fine(state.position.z), pitch: Math.atan2(axis.z, dot(axis, aim)) },
+            head: {
+                x: along(state.position),
+                z: fine(state.position.z),
+                pitch: Math.atan2(axis.z, dot(axis, aim)),
+                across: fine(dot(sub(state.position, start), left)),
+                yaw: Math.atan2(dot(axis, left), dot(axis, aim)),
+            },
             top: { x: along(top), z: fine(top.z) },
             bottom: { x: along(bottom), z: fine(bottom.z) },
             low: headLowestPoint(state, head),

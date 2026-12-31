@@ -38,10 +38,24 @@ export function unswung({ aim }: OwnShot): string | null {
 const glance = (beyond: number): number => Math.asin(Math.min(1, Math.max(0, beyond) / (RADIUS + EDGE)));
 const within = (value: number, most: number): number => Math.min(most, Math.max(-most, value));
 
-/** A stroke as a swing played it: what the lab plays, and the balls with the line the mallet came through on. */
+/**
+ * How the mallet came through, to draw it: as the lab has it, but for a ball caught with the face's edge, which the lab
+ * plays met on the flat, along the line it goes off on.
+ */
+export interface CameThrough {
+    /** The aim as it was set up, and the line the mallet came through on (rad). */
+    readonly aimed: number;
+    readonly line: number;
+    /** How much further to the right of the ball, and on, the mallet was than the lab has it (m). */
+    readonly right: number;
+    readonly on: number;
+}
+
+/** A stroke as a swing played it: what the lab plays, and the balls with the line the striker's is played along. */
 export interface Swung {
     readonly play: Played;
     readonly laid: Laid;
+    readonly came: CameThrough;
 }
 
 /**
@@ -74,6 +88,12 @@ export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn
             extras: { ...play.extras, up: within(met, FLAT_UP), side: within(hit.across, FLAT_ACROSS) },
         },
         laid: { ...turned, aim: { ...aim, type: play.type } },
+        came: {
+            aimed: laid.place.bearing,
+            line: laid.place.bearing + hit.line,
+            right: hit.across - within(hit.across, FLAT_ACROSS),
+            on: (RADIUS + EDGE) * (1 - Math.cos(aside)),
+        },
     };
 }
 

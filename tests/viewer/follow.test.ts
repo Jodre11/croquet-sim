@@ -26,7 +26,7 @@ const framesOf = (balls: readonly Goes[], finish: number): Frame[] =>
         const point = { x: 0, z: 0 };
         return {
             t,
-            head: { ...point, pitch: 0 },
+            head: { ...point, pitch: 0, across: 0, yaw: 0 },
             top: point,
             bottom: point,
             low: 0,
@@ -40,7 +40,7 @@ const framesOf = (balls: readonly Goes[], finish: number): Frame[] =>
 
 describe("the view that follows a shot", () => {
     it("goes along behind a ball on its own, which stays put in it", () => {
-        const framed = { frames: framesOf([{ at: [0, 0], far: [20, 0], until: 6 }], 6) };
+        const framed = { frames: framesOf([{ at: [0, 0], far: [20, 0], until: 6 }], 6), impactStart: -1 };
         const follow = following(framed, PLACE);
         const seen = [0.5, 2, 4, 6].map((t) =>
             onLawn(ballsNow(framed, t), PLACE).map((ball) => project(follow(t, ASPECT), W, H, ball)),
@@ -60,7 +60,7 @@ describe("the view that follows a shot", () => {
         { at: [0, 0], far: [8, -6], until: 7 },
         { at: [0.09, 0.02], far: [9, 7], until: 4 },
     ];
-    const split = { frames: framesOf(goes, 7) };
+    const split = { frames: framesOf(goes, 7), impactStart: 0 };
 
     it("draws back to keep every ball still moving in sight, then closes in on the one left", () => {
         const follow = following(split, PLACE);
@@ -74,8 +74,18 @@ describe("the view that follows a shot", () => {
             }
         }
         const far = (t: number): number => Math.hypot(follow(t, ASPECT).back, follow(t, ASPECT).up);
-        expect(far(3.7)).toBeGreaterThan(2 * far(0));
+        expect(far(3.7)).toBeGreaterThan(4 * far(0));
         expect(far(6.5)).toBeLessThan(far(3.7) / 2);
+    });
+
+    it("is straight down on the ball until it is hit, along the aim as it was set up", () => {
+        const framed = { ...split, impactStart: 1 };
+        const { bearing, back, up, pitch } = following(framed, PLACE, PLACE.bearing - 0.3)(0, ASPECT);
+        expect(bearing).toBeCloseTo(PLACE.bearing - 0.3, 9);
+        expect(back).toBeCloseTo(0, 9);
+        expect(up).toBeLessThan(1);
+        expect(pitch).toBeCloseTo(Math.PI / 2, 9);
+        expect(following(framed, PLACE, PLACE.bearing - 0.3)(3, ASPECT).bearing).toBe(PLACE.bearing);
     });
 
     it("never jumps", () => {

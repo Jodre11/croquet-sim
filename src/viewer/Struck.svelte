@@ -1,6 +1,7 @@
 <!--
     A shot the player's own swing has played (shot played design §3), at full speed: side on in the top half until the
-    striker's ball is rolling as it should, and from behind the balls in the rest. Then it may be seen again, slowly.
+    striker's ball is rolling as it should, and in the rest from over the ball, with the mallet's head, until it is hit,
+    then from behind the balls. Then it may be seen again, slowly.
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
@@ -8,24 +9,29 @@
     import type { Laid } from "../lab/index";
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
-    import { EASE, ballsNow, following, onLawn } from "./follow";
+    import { frameBetween } from "./compare/between";
+    import { EASE, ballsNow, following, headSolid, onLawn } from "./follow";
+    import { drawHeadOver } from "./headScene";
     import { drawScene } from "./scene";
     import { drawStrike } from "./strikeScene";
+    import type { CameThrough } from "./swung";
     import { slowly } from "./time";
 
     interface Props {
         framed: FramedPlay;
         /** The balls as they lay, and the line the mallet came through on. */
         laid: Laid;
+        /** How the mallet came through. */
+        came: CameThrough;
         /** The shot is over. */
         onseen: () => void;
         /** The player is to swing again. */
         onagain: () => void;
     }
-    let { framed, laid, onseen, onagain }: Props = $props();
+    let { framed, laid, came, onseen, onagain }: Props = $props();
     let side: HTMLCanvasElement | undefined = $state();
     let behind: HTMLCanvasElement | undefined = $state();
-    const follow = $derived(following(framed, laid.place));
+    const follow = $derived(following(framed, laid.place, came.aimed));
 
     /** How long (s) the mallet waits drawn back, for the player to find it. */
     const WAITS = 0.4;
@@ -64,7 +70,15 @@
             const { ctx, width, height } = fitCanvas(behind);
             const balls = onLawn(ballsNow(framed, t), laid.place);
             const camera = follow(t, width / Math.max(1, height));
-            drawScene(ctx, width, height, camera, laid, coloursOf(behind), null, false, [], balls);
+            const colours = coloursOf(behind);
+            const head = frameBetween(framed.frames, t)?.head;
+            const solid = headSolid(t, framed.impactEnd);
+            // Beneath the balls, never to hide one.
+            drawScene(ctx, width, height, camera, laid, colours, null, false, [], balls, () => {
+                if (head !== undefined) {
+                    drawHeadOver(ctx, width, height, camera, { head, place: laid.place, came, solid }, colours);
+                }
+            });
         }
         if (side !== undefined) {
             const { ctx, width, height } = fitCanvas(side);

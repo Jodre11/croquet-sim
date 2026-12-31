@@ -2,20 +2,14 @@
  * The player's own swing as the player sees it (swing capture design): the lawn from standing height, tilting down to the
  * ball as the mallet is lowered, with the mallet, its shadow and the paths it has come through on.
  */
-import { faceHalfHeight } from "../engine/impact/shape";
-import { headShapeOf } from "../engine/swing/buildContact";
-import { defaultProfile } from "../engine/swing/profile";
 import { COURT, type Laid, type Place } from "../lab/index";
 import { LEVER, TWO, type Pass, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
+import { CORNERS, HALF_HEIGHT, HALF_LENGTH, hull, type Local as Point } from "./headScene";
 import { drawScene, project, type Camera } from "./scene";
 
-const { headLength, head } = defaultProfile.mallet;
 const RADIUS = COURT.ball.radius;
-const HALF_LENGTH = headLength / 2;
-const HALF_WIDTH = (head.kind === "box" ? head.faceWidth : head.diameter) / 2;
-const HALF_HEIGHT = faceHalfHeight(headShapeOf(head));
 
 const DEG = Math.PI / 180;
 /**
@@ -46,9 +40,6 @@ export function castCamera(place: Place, lowered: number, ahead = 0): Camera {
 /** How far (px) the hand moves on a canvas of `height` for each radian: the hardest swing takes half of it. */
 export const scaleOf = (height: number): number => 0.3 * height;
 
-/** A point (m) from the ball's middle on the lawn: along the aim, to its right, and up. */
-type Point = readonly [along: number, across: number, up: number];
-
 /** `v` turned as the shaft is by `turn` from hanging down. */
 function turned([x, y, z]: Point, { along, across }: Turn): Point {
     const size = Math.hypot(along, across);
@@ -68,33 +59,6 @@ function onMallet([x, y, z]: Point, turn: Turn, high: number): Point {
     const [along, across, up] = turned([x, y, z - LEVER], turn);
     return [along - RADIUS - HALF_LENGTH, across, up + LEVER + RADIUS + high];
 }
-
-/** The corners of what `points` cover, in order round it. */
-function hull(points: readonly (readonly [number, number])[]): (readonly [number, number])[] {
-    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const half = (from: typeof sorted): typeof sorted => {
-        const kept: typeof sorted = [];
-        for (const p of from) {
-            for (;;) {
-                const [a, b] = kept.slice(-2);
-                if (a === undefined || b === undefined) {
-                    break;
-                }
-                if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) {
-                    break;
-                }
-                kept.pop();
-            }
-            kept.push(p);
-        }
-        return kept.slice(0, -1);
-    };
-    return [...half(sorted), ...half(sorted.reverse())];
-}
-
-const CORNERS: readonly Point[] = [-1, 1].flatMap((x) =>
-    [-1, 1].flatMap((y) => [-1, 1].map((z): Point => [x * HALF_LENGTH, y * HALF_WIDTH, z * HALF_HEIGHT])),
-);
 
 /** A strength's place in the backswing. */
 export interface Mark {

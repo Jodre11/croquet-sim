@@ -107,7 +107,7 @@ describe("frameBetween (task 8)", () => {
     const frame = (t: number, x: number): Frame =>
         ({
             t,
-            head: { x, z: 2 * x, pitch: x / 10 },
+            head: { x, z: 2 * x, pitch: x / 10, across: 3 * x, yaw: x / 5 },
             top: { x, z: x },
             bottom: { x, z: x },
             low: x,
@@ -170,7 +170,7 @@ describe("the figures at stated times (decision 9, amended 2026-12-23)", () => {
                 { x: 1.5 * s, z: 0 },
                 { x: 4 * s - 50 * s * s, z: 0 },
             ].slice(0, balls),
-            head: { x: 0, z: 0, pitch: 0 },
+            head: { x: 0, z: 0, pitch: 0, across: 0, yaw: 0 },
             top: { x: 0, z: 0 },
             bottom: { x: 0, z: 0 },
             low: 0,

@@ -1,10 +1,11 @@
 /**
- * Watching a shot once it is played (shot played design §3): from behind a ball on its own, as it goes; and back from
- * them all while more than one is moving, until only those still moving are left to close in on. The view looks along the
- * aim throughout, and it depends only on the time shown, so that a replay is the same.
+ * Watching a shot once it is played (shot played design §3): close over the ball until it is hit, to see where on the
+ * mallet's face it is met; then from behind a ball on its own, as it goes; and back from them all while more than one is
+ * moving, until only those still moving are left to close in on. The view depends only on the time shown, so that a
+ * replay is the same.
  */
 import type { Frame, FramedPlay, LawnPoint } from "../lab/frames";
-import { COURT, onCourt, type CourtPoint, type Place } from "../lab/index";
+import { COURT, onCourt, turnOf, type CourtPoint, type Place } from "../lab/index";
 import { frameBetween } from "./compare/between";
 import { FOCAL, type Camera } from "./scene";
 
@@ -72,6 +73,18 @@ const smooth = (u: number): number => {
 /** A view as it is eased: where it looks (m, along the aim and across it), from how far (m), and how far down (rad). */
 type View = readonly [along: number, across: number, far: number, pitch: number];
 
+/** The least far (m) that the eye has all of `balls` in sight from, looking `pitch` down at (`along`, `across`). */
+function fitting(balls: readonly Seen[], along: number, across: number, pitch: number, aspect: number): number {
+    const [wide, high] = [(FILLS * aspect) / 2 / FOCAL, FILLS / 2 / FOCAL];
+    return Math.max(
+        0,
+        ...balls.map((b) => {
+            const [on, aside] = [b.along - along, Math.abs(b.across - across)];
+            return Math.max(aside / wide, (Math.abs(on) * Math.sin(pitch)) / high) - on * Math.cos(pitch);
+        }),
+    );
+}
+
 /** The view of `balls` alone, on a canvas `aspect` times as wide as high. */
 function viewOf(balls: readonly Seen[], aspect: number): View {
     const [only] = balls;
@@ -80,19 +93,21 @@ function viewOf(balls: readonly Seen[], aspect: number): View {
     }
     const middle = (of: readonly number[]): number => (Math.min(...of) + Math.max(...of)) / 2;
     const [along, across] = [middle(balls.map((b) => b.along)), middle(balls.map((b) => b.across))];
-    const out = balls.map((b) => ({ on: b.along - along, aside: Math.abs(b.across - across) }));
-    const spread = 2 * Math.max(...out.map(({ on, aside }) => Math.hypot(on, aside)));
+    const spread = 2 * Math.max(...balls.map((b) => Math.hypot(b.along - along, b.across - across)));
     const pitch = part(LOW, HIGH, smooth(spread / SPREAD));
-    const [wide, high] = [(FILLS * aspect) / 2 / FOCAL, FILLS / 2 / FOCAL];
-    const far = Math.max(
-        NEAREST,
-        ...out.map(({ on, aside }) => {
-            const nearer = on * Math.cos(pitch);
-            return Math.max(aside / wide, (Math.abs(on) * Math.sin(pitch)) / high) - nearer;
-        }),
-    );
+    const far = Math.max(NEAREST, fitting(balls, along, across, pitch, aspect));
     return [along, across, far, pitch];
 }
+
+/** Over the ball until it is hit: a little behind it, for the head to be seen come up to it. */
+const OVER: View = [-0.06, 0, 0.6, Math.PI / 2];
+/** How long (s) the view then takes to go behind the ball. */
+const LEAVES = 0.7;
+/** From when after the ball has gone (s) the mallet's head fades, and how long that takes: it is not to be in the way. */
+const [STAYS, FADES] = [0.1, 0.4];
+
+/** How solid the mallet's head is at `t` (s), the ball having left it at `impactEnd`. */
+export const headSolid = (t: number, impactEnd: number): number => 1 - smooth((t - impactEnd - STAYS) / FADES);
 
 /** What is watched of a play, the balls by their place in a frame, from `at` (s) on. */
 interface Watched {
@@ -115,19 +130,22 @@ function watchedOf(frames: readonly Frame[]): Watched[] {
     return watched;
 }
 
-/** The view at `t` (s) of `framed`, played at `place`, on a canvas `aspect` times as wide as high. */
+/** The view at `t` (s) on a canvas `aspect` times as wide as high. */
 export type Follow = (t: number, aspect: number) => Camera;
 
-export function following(framed: Pick<FramedPlay, "frames">, place: Place): Follow {
+/** The views of `framed`, played at `place`: along `aimed` (rad), the aim as it was set up, until the ball is hit. */
+export function following(
+    framed: Pick<FramedPlay, "frames" | "impactStart">,
+    place: Place,
+    aimed = place.bearing,
+): Follow {
     const watched = watchedOf(framed.frames);
     return (t, aspect) => {
-        const at = (when: number, { balls }: Watched): View => {
+        const ballsAt = (when: number, { balls }: Watched): Seen[] => {
             const now = ballsNow(framed, when);
-            return viewOf(
-                balls.flatMap((i) => now[i] ?? []),
-                aspect,
-            );
+            return balls.flatMap((i) => now[i] ?? []);
         };
+        const at = (when: number, watch: Watched): View => viewOf(ballsAt(when, watch), aspect);
         // How far the view still is from its balls' own at each change, for it to go on smoothly from there.
         let off: View = [0, 0, 0, 0];
         let since = -Infinity;
@@ -146,10 +164,16 @@ export function following(framed: Pick<FramedPlay, "frames">, place: Place): Fol
             now = next;
         }
         const [view, still] = [at(t, now), left(t)];
-        const [along, across, far, pitch] = view.map((v, k) => v + (still[k] as number)) as unknown as View;
+        const behind = view.map((v, k) => v + (still[k] as number)) as unknown as View;
+        const over = 1 - smooth((t - framed.impactStart) / LEAVES);
+        const ball = ballsNow(framed, t)[0] ?? { along: 0, across: 0 };
+        const close: View = [ball.along + OVER[0], ball.across + OVER[1], OVER[2], OVER[3]];
+        const [along, across, near, pitch] = behind.map((v, k) => part(v, close[k] as number, over)) as unknown as View;
+        // Balls hit hard part faster than the view leaves them.
+        const far = over > 0 ? Math.max(near, fitting(ballsAt(t, now), along, across, pitch, aspect)) : near;
         return {
             at: onCourt(place, { along, across }),
-            bearing: place.bearing,
+            bearing: place.bearing + over * turnOf(aimed - place.bearing),
             back: far * Math.cos(pitch),
             up: far * Math.sin(pitch),
             pitch,

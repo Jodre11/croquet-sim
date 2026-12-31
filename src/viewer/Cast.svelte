@@ -291,6 +291,7 @@
             <Struck
                 framed={struck.framed}
                 laid={struck.laid}
+                came={struck.came}
                 onseen={() => (came = struck === null ? [] : sayPlay(struck.framed, names))}
                 onagain={() => (struck = null)}
             />

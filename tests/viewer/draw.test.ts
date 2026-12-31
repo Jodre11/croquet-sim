@@ -54,7 +54,7 @@ const R = 0.046;
 function viewOf(spin: number, transform?: SideView["transform"]): SideView {
     const frame = {
         t: 0,
-        head: { x: -0.2, z: 0.05, pitch: 0 },
+        head: { x: -0.2, z: 0.05, pitch: 0, across: 0, yaw: 0 },
         top: { x: -0.1, z: 0.9 },
         bottom: { x: -0.15, z: 0.5 },
         low: 0.01,

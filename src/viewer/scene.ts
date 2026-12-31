@@ -302,7 +302,8 @@ const BEYOND = 200;
 
 /**
  * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn, and `arcs`. The
- * balls are where they are laid, or, once they are played, `now`, z being how high their middles are.
+ * balls are where they are laid, or, once they are played, `now`, z being how high their middles are. `under` draws what
+ * is to be beneath them.
  */
 export function drawScene(
     ctx: CanvasRenderingContext2D,
@@ -315,6 +316,7 @@ export function drawScene(
     guides = true,
     arcs: readonly Arc[] = [],
     now: readonly Point[] = liesOf(laid).map((lie) => ({ ...lie, z: RADIUS })),
+    under: () => void = () => undefined,
 ): void {
     // At a ball at the feet, which has no guides, what stands behind it is still further off.
     const above = guides && pitchOf(camera) > STEEP;
@@ -469,5 +471,6 @@ export function drawScene(
     const balls = now.map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
     // The furthest first: from above, the balls, under the hoops' crowns.
     const far = ({ at }: { readonly at: CourtPoint }): number => (above ? 0 : seen(camera, { ...at, z: 0 }).z);
+    under();
     [...balls, ...hoops, pegged].sort((a, b) => far(b) - far(a)).forEach(({ draw }) => draw());
 }

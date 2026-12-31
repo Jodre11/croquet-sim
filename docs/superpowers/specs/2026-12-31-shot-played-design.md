@@ -12,6 +12,8 @@
   those still moving.
 - **A close rush keeps the side-on view** while there is still spin and height, for a fast striker's ball hit slightly on
   the up can bounce off the rushed ball.
+- **The mallet's head is seen from above** in the bottom view, so that a player sees how a ball was hit off centre. Its
+  shaft is left out, for it would hide the ball.
 - **Neither view is in slow motion.** The shot is played at full speed, and may then be watched again slowly.
 
 ## 2. From the hit to the stroke
@@ -41,8 +43,13 @@
   comes after the side-on view has gone, and does not bring it back.
 - `src/viewer/strikeScene.ts` draws the side-on view, going along with the striker's ball. The lawn's stripes and the
   balls' shadows show the speed and the height. It widens to have a ball up to 2.5 m ahead as well.
-- `src/viewer/follow.ts` is the view that follows. It looks along the aim throughout. It watches whichever balls are
+- `src/viewer/follow.ts` is the bottom view. Until the ball is hit it is straight down on it from 0.6 m, along the aim as
+  it was set up, so that a mallet off that line is seen to be; from behind the ball, a hit 10 mm off centre would be a
+  pixel or two. Over the 0.7 s after the hit it goes behind the balls to follow them. It watches whichever balls are
   moving, and takes 1.2 s to go from some to others. It depends only on the time shown, so a replay is the same.
+- `src/viewer/headScene.ts` draws the head there, beneath the balls, with the line along its top over the middle of its
+  face. It fades from 0.1 s after the ball has gone, over 0.4 s. A ball caught with the edge is played by its stand-in
+  (§2), but the head is drawn where it was swung.
 - `src/viewer/Struck.svelte` is the screen: both views, the map in its corner, and at the end "Watch in slow motion",
   "Watch again" and "Swing again". The last is there throughout. The slow replay has the swing at a quarter of its speed
   and the strike at a tenth, until the ball rolls, and then goes on at full speed.
@@ -51,4 +58,5 @@
 
 ## 4. Assumptions, to be tuned by trying
 
-The half second, the 2.5 m, the 1.2 s, the replay's speeds, half a stop for a stop shot, and the edge's stand-in.
+The half second, the 2.5 m, the 1.2 s, the view from above and how soon it is left, the replay's speeds, half a stop for a
+stop shot, and the edge's stand-in.
