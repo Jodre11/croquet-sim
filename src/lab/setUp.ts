@@ -25,7 +25,7 @@ import {
     type MapType,
     type StrokeExtras,
 } from "./play";
-import { ARM, armsAt, type Arms } from "./topspin";
+import { ARM, armsAt, liftAt, offFor } from "./topspin";
 
 const DEG = Math.PI / 180;
 const WORLD = openWorld(10);
@@ -130,9 +130,14 @@ const LEAN_LEAST = -10 * DEG;
 const LEAN_MOST = 45 * DEG;
 /** How far off the face's centre (m) the ball may be met: just inside the flat of the face. */
 export const UP_MOST = 0.025;
-/** The furthest (m) the feet are offered off their usual place, and behind and ahead of the ball: assumptions. */
+/** The furthest (m) the feet are offered off their usual place, and the toes behind and ahead of the ball: assumptions. */
 const FEET_MOST = 0.45;
 const [STAND_BEHIND, STAND_AHEAD] = [0.5, 0.6];
+/**
+ * How far (m) the toes may be ahead of the top hand before the body is in its way, and behind it with the player reaching
+ * out: assumptions (set-up stage design §2).
+ */
+const [TOES_PAST, TOES_SHORT] = [0.1, 0.4];
 /** How near (m) the hands' arc's lowest point comes to where the engine no longer has an arc (buildContact's lowPointOf). */
 const ARC_MARGIN = 0.05;
 
@@ -284,9 +289,6 @@ function usualLow(own: OwnShot, setUp: SetUp): number {
     return handsAheadFor(lean, top, own.setUp.up, GEOMETRY) + ARC_LOW * handsSwing(own, top, bottom).handReach;
 }
 
-/** Whether where the feet are changes how `swing` plays: only where the hands travel, on an arc lowest at the feet. */
-export const feetTell = ({ carry, handReach }: Swing): boolean => carry > 0 || handReach > 0;
-
 /**
  * Whether setting the feet back swings `own`'s arms: a single ball swung through, not one braked, jabbed or played facing
  * away. "Putting the feet back kind of implies that you're going to swing through the ball" (the user, 2026-12-31).
@@ -294,9 +296,14 @@ export const feetTell = ({ carry, handReach }: Swing): boolean => carry > 0 || h
 export const feetSwingArms = ({ aim, swing }: OwnShot): boolean =>
     aim.type === "single-ball" && aim.away !== true && swing.drive >= 0 && swing.jab === 0;
 
-/** The arms' part in `own` with `setUp`'s hands and feet, by how far behind the hands' usual place the player stands. */
-const armsOf = (own: OwnShot, setUp: SetUp): Arms =>
-    armsAt(feetSwingArms(own) ? -(standsOff(own, setUp) + setUp.feet) : 0);
+/** How far (m) ahead of where the swing is lowest at the ball `own`'s player stands with `setUp`'s hands and feet. */
+const feetOff = (own: OwnShot, setUp: SetUp): number => (feetSwingArms(own) ? standsOff(own, setUp) : 0) + setUp.feet;
+
+/** The arms' share of the backswing in `own` with `setUp`'s hands and feet. */
+const armsOf = (own: OwnShot, setUp: SetUp): number => armsAt(feetSwingArms(own) ? -feetOff(own, setUp) : 0);
+
+/** How much higher (m) the mallet meets the ball for where `setUp`'s feet are. */
+const liftOf = (own: OwnShot, setUp: SetUp): number => liftAt(feetOff(own, setUp));
 
 /** Numerical: a share of the backswing no more than round-off, for hands that are still. */
 const ROUND_OFF = 1e-9;
@@ -312,22 +319,24 @@ export function usualSwing(own: OwnShot, setUp: SetUp): Swing {
         return hands;
     }
     // The shot's own arms are its stance's, which `share` already has.
-    const { share } = armsOf(own, setUp);
-    const rest = hands.carry - armsOf(own, start).share;
+    const share = armsOf(own, setUp);
+    const rest = hands.carry - armsOf(own, start);
     const others = rest > ROUND_OFF ? rest : 0;
     const handArc = share > 0 ? between(hands.handArc, ARM, share / (others + share)) : hands.handArc;
     return { ...hands, carry: Math.min(SWING_SPANS.carry.most, others + share), handArc };
 }
 
 /**
- * How far ahead of the usual place `own`'s player stands (m) with `setUp`'s hands: the shot's own habit. It goes with the
- * shot's hold, and is gone once the bottom hand is as much lower as the half roll's, for lower hands travel.
+ * How much of `own`'s habit of where to stand is left with `setUp`'s hands, from 1. It goes with the shot's hold, and is
+ * gone once the bottom hand is as much lower as the half roll's, for lower hands travel.
  */
-function standsOff(own: OwnShot, setUp: SetUp): number {
-    const off = own.feet - usualLow(own, own.setUp);
+function habitLeft(own: OwnShot, setUp: SetUp): number {
     const moved = Math.abs(shareOf(setUp.top, setUp.bottom) - shareOf(own.setUp.top, own.setUp.bottom));
-    return off * Math.max(0, 1 - moved / HALF_ROLL_SHARE);
+    return Math.max(0, 1 - moved / HALF_ROLL_SHARE);
 }
+
+/** How far ahead of the usual place `own`'s player stands (m) with `setUp`'s hands: the shot's own habit. */
+const standsOff = (own: OwnShot, setUp: SetUp): number => (own.feet - usualLow(own, own.setUp)) * habitLeft(own, setUp);
 
 /** From the shaft to the ball's centre along the head (m), the ball against the face. */
 const FACE_TO_BALL = GEOMETRY.ballRadius + START_GAP + GEOMETRY.headLength / 2;
@@ -338,12 +347,17 @@ const TOES_SHARE = 1 / 3;
 /**
  * How far (m) the hands' arc's lowest point lies ahead of the toes: nothing in an upright stroke, whose toes are level
  * with the shaft, and more the further forward a leant mallet has the player reach (set-up stage design §2). A jump's
- * and a hammer's feet were read as the toes themselves, so theirs is by how far the set-up has left the shot's own.
+ * feet were read as the toes themselves, so theirs starts from none, while that habit lasts. A player facing away
+ * has a mallet leant forward come to them, and goes with it.
  */
 function lowAheadOfToes(own: OwnShot, setUp: SetUp): number {
+    if (own.aim.away === true) {
+        return 0;
+    }
     const low = usualLow(own, own.setUp);
     const read = !feetSwingArms(own) && Math.abs(own.feet - low) > 0.001;
-    return (1 - TOES_SHARE) * (usualLow(own, setUp) - (read ? low : -FACE_TO_BALL));
+    const ahead = usualLow(own, setUp) + FACE_TO_BALL;
+    return (1 - TOES_SHARE) * (ahead - (read ? (low + FACE_TO_BALL) * habitLeft(own, setUp) : 0));
 }
 
 /** The usual value of `step`, given `stroke`'s steps before it; the set-up's steps from it on are not read. */
@@ -371,7 +385,7 @@ function usualStep(own: OwnShot, stroke: Stroke, step: SetUpStep): number {
         case "feet":
             return 0;
         case "up":
-            return start.up + armsOf(own, start).higher - armsOf(own, setUp).higher;
+            return start.up + liftOf(own, start) - liftOf(own, setUp);
     }
 }
 
@@ -388,21 +402,35 @@ function leanSpan(own: OwnShot, setUp: SetUp): { readonly least: number; readonl
 }
 
 /**
- * The feet's places (m forward of usual) from which the player still reaches the ball, the toes no more than STAND_BEHIND
- * behind it, and at which the hands' arc spans it and the push after it.
+ * The feet's places (m forward of usual) from which the mallet still meets the ball, rising until at the furthest the ball
+ * is on the face's lower edge; the hands not behind the body; and the hands' arc spanning the ball and the push after it.
  */
 function feetSpan(own: OwnShot, stroke: Stroke): { readonly least: number; readonly most: number } {
     const { setUp, swing } = stroke;
     const { handArc, handReach } = swing;
     const usual = standing(own, stroke) - setUp.feet;
-    const toes = usual - Math.max(0, lowAheadOfToes(own, setUp));
+    const toes = usual - lowAheadOfToes(own, setUp);
     const hands = handsAheadFor(setUp.lean, setUp.top, setUp.up, GEOMETRY);
+    // The height as the player has set it is kept as the feet move, but for the lift.
+    const thin = offFor(UP_MOST + setUp.up + liftOf(own, setUp));
+    const off = feetOff(own, { ...setUp, feet: 0 });
+    const held = handsAheadFor(setUp.lean, setUp.top, own.setUp.up, GEOMETRY);
+    const [behind, ahead] =
+        own.aim.away === true ? [held - TOES_PAST, held + TOES_SHORT] : [held - TOES_SHORT, held + TOES_PAST];
     return {
         least: Math.min(
             0,
-            Math.max(-FEET_MOST, -STAND_BEHIND - toes, hands + handReach - handArc + ARC_MARGIN - usual),
+            Math.max(
+                -FEET_MOST,
+                -thin - off,
+                Math.max(-STAND_BEHIND, behind) - toes,
+                hands + handReach - handArc + ARC_MARGIN - usual,
+            ),
         ),
-        most: Math.max(0, Math.min(FEET_MOST, STAND_AHEAD - usual, hands + handArc - ARC_MARGIN - usual)),
+        most: Math.max(
+            0,
+            Math.min(FEET_MOST, thin - off, Math.min(STAND_AHEAD, ahead) - toes, hands + handArc - ARC_MARGIN - usual),
+        ),
     };
 }
 
@@ -421,21 +449,19 @@ export function stepSpan(own: OwnShot, stroke: Stroke, step: SetUpStep): StepSpa
 
 /**
  * `stroke` with `step` at `value`, kept within its span, and all after it, the swing included, at its usual value. The
- * feet move nothing else but, where they swing the arms, the arms' part and how high the mallet is held for it.
+ * feet move nothing else but how high the mallet meets the ball and, where they swing the arms, the arms' part.
  */
 export function changeStep(own: OwnShot, stroke: Stroke, step: SetUpStep, value: number): Stroke {
     const { least, most } = stepSpan(own, stroke, step);
     let next: Stroke = { ...stroke, setUp: { ...stroke.setUp, [step]: within(value, least, most) } };
     if (step === "feet") {
+        const higher = liftOf(own, next.setUp) - liftOf(own, stroke.setUp);
+        const setUp = { ...next.setUp, up: within(next.setUp.up - higher, -UP_MOST, UP_MOST) };
         if (!feetSwingArms(own)) {
-            return next;
+            return { ...next, setUp };
         }
-        const higher = armsOf(own, next.setUp).higher - armsOf(own, stroke.setUp).higher;
-        const { carry, handArc } = usualSwing(own, next.setUp);
-        return {
-            setUp: { ...next.setUp, up: within(next.setUp.up - higher, -UP_MOST, UP_MOST) },
-            swing: { ...next.swing, carry, handArc },
-        };
+        const { carry, handArc } = usualSwing(own, setUp);
+        return { setUp, swing: { ...next.swing, carry, handArc } };
     }
     next = { ...next, swing: usualSwing(own, next.setUp) };
     for (const after of SET_UP_STEPS.slice(SET_UP_STEPS.indexOf(step) + 1)) {

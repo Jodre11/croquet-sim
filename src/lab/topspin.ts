@@ -25,22 +25,21 @@ const FEET_BACK = 0.2;
  */
 const HELD_HIGHER = 0.01;
 
-/** What the arms do in a stroke. */
-export interface Arms {
-    /** The share of the backswing they make, SwingMake's `carry`. */
-    readonly share: number;
-    /** How much higher the mallet is held for it (m). */
-    readonly higher: number;
-}
+/**
+ * The share of the backswing the arms make, SwingMake's `carry`, with the feet `back` (m) behind their usual place: none
+ * there or ahead of it. It grows as the square, an assumption, for arms that swing more over the first 10 cm take off more
+ * top than the stance puts on.
+ */
+export const armsAt = (back: number): number => ARMS_SHARE * Math.min(1, Math.max(0, back) / FEET_BACK) ** 2;
 
 /**
- * The arms' part with the feet `back` (m) behind their usual place: none there or ahead of it. It grows as the square,
- * an assumption, for arms that swing more over the first 10 cm take off more top than the stance puts on.
+ * How much higher (m) the mallet meets the ball with the feet `off` (m) their usual place, either way: the swing is lowest
+ * over the feet, and rises from there as a circle about the shoulder does, by the square.
  */
-export function armsAt(back: number): Arms {
-    const part = Math.min(1, Math.max(0, back) / FEET_BACK) ** 2;
-    return { share: ARMS_SHARE * part, higher: HELD_HIGHER * part };
-}
+export const liftAt = (off: number): number => HELD_HIGHER * (off / FEET_BACK) ** 2;
+
+/** How far (m) off their usual place the feet are where the mallet meets the ball `lift` (m) higher: liftAt's inverse. */
+export const offFor = (lift: number): number => FEET_BACK * Math.sqrt(Math.max(0, lift) / HELD_HIGHER);
 
 /**
  * The topspin shot's start values, from the user's account: "like a drive but I continue the stroke by letting my arms
@@ -48,10 +47,12 @@ export function armsAt(back: number): Arms {
  */
 export function topspinStart(world: World): ShotStart {
     const plan = textBook("single-ball");
-    const { share, higher } = armsAt(FEET_BACK);
     return {
         plan: { ...plan, feet: plan.feet - FEET_BACK },
-        extras: { up: -higher, make: { ...swingMakeOf("single-ball"), carry: share, handArc: ARM } },
+        extras: {
+            up: -liftAt(FEET_BACK),
+            make: { ...swingMakeOf("single-ball"), carry: armsAt(FEET_BACK), handArc: ARM },
+        },
         power: canonicalPower("single-ball", world),
     };
 }

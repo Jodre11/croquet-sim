@@ -57,7 +57,7 @@ const [SIDE, OVER, UNDER] = [28, 60, 24];
 const CLEAR = 56;
 
 /** What the view from above has in view (m): ahead of the ball, behind it and to a side; and what is kept clear (px) over it. */
-const BELOW = { ahead: 0.64, behind: 0.55, side: 0.28, over: 26 };
+const BELOW = { ahead: 0.46, behind: 0.64, side: 0.28, over: 26 };
 
 /** `view` fitted to a canvas of `width` by `height`, as `seen`. */
 export function fitStance(width: number, height: number, view: StanceView, seen: Seen): StanceFit {
