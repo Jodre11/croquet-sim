@@ -40,6 +40,20 @@ is there where both hands are on the top half and the player faces the aim. That
 is at 57% of the shaft: "the player is normally standing in a half roll so can look down". The feet may still be dragged
 side on.
 
+The toes are not where the stroke has its feet: that is the lowest point of the hands' arc, which the user (2026-10-27)
+has "a little bit in front of where the tip of the feet" is, varying by player. They are drawn from it (`setUp.ts`):
+
+- In an upright stroke they are level with the shaft, half the head's length back from the ball's near side: "about half a
+  mallet width, mallets differ" (the user, 2026-12-31), and Riches' 6 in for the roquet, "so that the toe is level with
+  (or just behind) the handle of the mallet at the moment of impact".
+- As the mallet leans they go a third as far as the arc's lowest point does, an assumption, the one share that meets each
+  source: the rolls' within 3 cm of the back of the ball, where Riches has the front toe; the stop shot's 3 cm behind the
+  drive's, Bowdon club's "an inch/3cms or so".
+- The jump's (level with the ball) and the hammer's (as filmed) were read as the toes themselves, and are drawn there.
+
+Feet dragged move the arc and the toes alike. They go no further back than 0.5 m behind the ball, as before for an upright
+stroke; for a leant one that was measured from the arc, and let the toes be 0.8 m behind it.
+
 No shoes are drawn from above, "as the player may elect to play by the side" of the mallet and not astride it: only how
 far forward the toes are, which is all the stroke depends on. The standard line is the shot's usual place for the hands
 and lean as they are; a shot whose feet are set back to swing the arms is measured from where they would be otherwise, so

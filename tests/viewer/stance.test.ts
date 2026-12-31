@@ -123,14 +123,33 @@ describe("the mallet's picture (set-up stage design §2)", () => {
     });
 
     it.each(CANVASES)("keeps the shoe in view wherever the feet go, on a $name", ({ width, height }) => {
-        for (const { id, own: shot } of owns) {
-            const { least, most } = stepSpan(shot, shot, "feet");
-            for (const feet of [least, most]) {
-                const view = viewOf(shot, changeStep(shot, shot, "feet", feet));
-                const { left, scale } = fitStance(width, height, view, "side");
-                expect(left + (view.stance.feet - 0.135) * scale, id).toBeGreaterThanOrEqual(0);
-                expect(left + (view.stance.feet + 0.135) * scale, id).toBeLessThanOrEqual(width);
+        for (const { id, own: facing } of owns) {
+            for (const away of [false, true]) {
+                const shot = changeAim(facing, facing, { ...facing.aim, away }).own;
+                const { least, most } = stepSpan(shot, shot, "feet");
+                for (const feet of [least, most]) {
+                    const view = viewOf(shot, changeStep(shot, shot, "feet", feet));
+                    const { left, scale } = fitStance(width, height, view, "side");
+                    const [toe, heel] = [view.stance.feet, view.stance.feet + (away ? 0.27 : -0.27)];
+                    expect(left + Math.min(toe, heel) * scale, id).toBeGreaterThanOrEqual(0);
+                    expect(left + Math.max(toe, heel) * scale, id).toBeLessThanOrEqual(width);
+                }
             }
+        }
+    });
+
+    it("takes hold of the shoe from its toe to its heel, whichever way the player faces", () => {
+        const drive = own("drive");
+        for (const away of [false, true]) {
+            const shot = changeAim(drive, drive, { ...drive.aim, away }).own;
+            const view = viewOf(shot, shot);
+            const fit = fitStance(629, 776, view, "side");
+            const at = (along: number) => [fit.left + along * fit.scale, fit.base + 0.06 * fit.scale] as const;
+            const back = away ? 1 : -1;
+            for (const behind of [0, 0.1, 0.27]) {
+                expect(stepAt(fit, view, at(view.stance.feet + back * behind)), `${behind}`).toBe("feet");
+            }
+            expect(stepAt(fit, view, at(view.stance.feet - back * 0.1))).toBeNull();
         }
     });
 
@@ -247,6 +266,41 @@ describe("the feet from above (set-up stage design §2)", () => {
         expect(0.2 * fit.scale).toBeGreaterThan(40);
     });
 
+    it("have the toes level with the shaft in an upright stroke, half the head's length behind the ball", () => {
+        for (const id of ["drive", "single-ball", "roquet", "rush"]) {
+            const { feet, head } = stanceOf(own(id), own(id));
+            expect(feet, id).toBeCloseTo(head.x, 3);
+            // Half the head, and the ball, behind the ball's centre.
+            expect(-feet, id).toBeCloseTo(mallet.headLength / 2 + RADIUS, 2);
+        }
+    });
+
+    it("have the toes where the coaches put them in the other strokes", () => {
+        const toes = (id: string): number => stanceOf(own(id), own(id)).feet;
+        // Riches: the front toe level with the back of the ball in the rolls, a pass roll's further forward if anything.
+        for (const id of ["half-roll", "full-roll", "pass-roll"]) {
+            expect(Math.abs(toes(id) + RADIUS), id).toBeLessThan(0.03);
+        }
+        expect(toes("pass-roll")).toBeGreaterThan(toes("half-roll"));
+        // Bowdon: a stop shot's "an inch/3cms or so" back from the normal stance.
+        expect(toes("drive") - toes("stop-ac")).toBeCloseTo(0.03, 2);
+        // Level with the ball for a jump, and as filmed for a hammer.
+        expect(toes("jump")).toBeCloseTo(0, 9);
+        expect(toes("hammer")).toBeCloseTo(0.45, 9);
+    });
+
+    it("go a third as far as the hands' low point as the mallet is leant, and with the feet all the way", () => {
+        const drive = own("drive");
+        const leant = changeStep(drive, drive, "lean", 0.1);
+        const gone = (stroke: Stroke): number => stanceOf(drive, stroke).feet - stanceOf(drive, drive).feet;
+        const low = (stroke: Stroke): number => playOf(drive, stroke).plan.feet - playOf(drive, drive).plan.feet;
+        expect(low(leant)).toBeGreaterThan(0.05);
+        expect(gone(leant)).toBeCloseTo(low(leant) / 3, 9);
+        const forward = changeStep(drive, drive, "feet", 0.05);
+        expect(gone(forward)).toBeCloseTo(0.05, 9);
+        expect(low(forward)).toBeCloseTo(0.05, 9);
+    });
+
     it.each(PANES)("keep the ball and both lines in view, on a $name", ({ width, height }) => {
         for (const { id, own: shot } of owns.filter((o) => looksDown(o.own, o.own))) {
             const { least, most } = stepSpan(shot, shot, "feet");
@@ -254,12 +308,12 @@ describe("the feet from above (set-up stage design §2)", () => {
                 const view = viewOf(shot, changeStep(shot, shot, "feet", feet));
                 const fit = fitStance(width, height, view, "above");
                 const [x, y] = toesHandle(fit, view);
-                expect(y, id).toBeCloseTo(fit.base - (view.stance.feet + 0.135) * fit.scale, 9);
+                expect(y, id).toBeCloseTo(fit.base - view.stance.feet * fit.scale, 9);
                 expect(x, id).toBeLessThanOrEqual(width - HANDLE);
                 expect(y, id).toBeGreaterThanOrEqual(HANDLE);
                 expect(y, id).toBeLessThanOrEqual(height - HANDLE);
                 expect(fit.base - RADIUS * fit.scale, id).toBeGreaterThan(0);
-                const line = fit.base - (view.standardFeet + 0.135) * fit.scale;
+                const line = fit.base - view.standardFeet * fit.scale;
                 expect(line, id).toBeGreaterThan(0);
                 expect(line, id).toBeLessThan(height);
             }

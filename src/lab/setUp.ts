@@ -332,6 +332,20 @@ function standsOff(own: OwnShot, setUp: SetUp): number {
 /** From the shaft to the ball's centre along the head (m), the ball against the face. */
 const FACE_TO_BALL = GEOMETRY.ballRadius + START_GAP + GEOMETRY.headLength / 2;
 
+/** How far the toes go for each metre the hands' arc's lowest point goes from over an upright shaft. */
+const TOES_SHARE = 1 / 3;
+
+/**
+ * How far (m) the hands' arc's lowest point lies ahead of the toes: nothing in an upright stroke, whose toes are level
+ * with the shaft, and more the further forward a leant mallet has the player reach (set-up stage design §2). A jump's
+ * and a hammer's feet were read as the toes themselves, so theirs is by how far the set-up has left the shot's own.
+ */
+function lowAheadOfToes(own: OwnShot, setUp: SetUp): number {
+    const low = usualLow(own, own.setUp);
+    const read = !feetSwingArms(own) && Math.abs(own.feet - low) > 0.001;
+    return (1 - TOES_SHARE) * (usualLow(own, setUp) - (read ? low : -FACE_TO_BALL));
+}
+
 /** The usual value of `step`, given `stroke`'s steps before it; the set-up's steps from it on are not read. */
 function usualStep(own: OwnShot, stroke: Stroke, step: SetUpStep): number {
     const { setUp } = stroke;
@@ -374,18 +388,19 @@ function leanSpan(own: OwnShot, setUp: SetUp): { readonly least: number; readonl
 }
 
 /**
- * The feet's places (m forward of usual) from which the player still reaches the ball, and at which the hands' arc spans
- * it and the push after it.
+ * The feet's places (m forward of usual) from which the player still reaches the ball, the toes no more than STAND_BEHIND
+ * behind it, and at which the hands' arc spans it and the push after it.
  */
 function feetSpan(own: OwnShot, stroke: Stroke): { readonly least: number; readonly most: number } {
     const { setUp, swing } = stroke;
     const { handArc, handReach } = swing;
     const usual = standing(own, stroke) - setUp.feet;
+    const toes = usual - Math.max(0, lowAheadOfToes(own, setUp));
     const hands = handsAheadFor(setUp.lean, setUp.top, setUp.up, GEOMETRY);
     return {
         least: Math.min(
             0,
-            Math.max(-FEET_MOST, -STAND_BEHIND - usual, hands + handReach - handArc + ARC_MARGIN - usual),
+            Math.max(-FEET_MOST, -STAND_BEHIND - toes, hands + handReach - handArc + ARC_MARGIN - usual),
         ),
         most: Math.max(0, Math.min(FEET_MOST, STAND_AHEAD - usual, hands + handArc - ARC_MARGIN - usual)),
     };
@@ -447,17 +462,20 @@ export function changeAim(own: OwnShot, stroke: Stroke, aim: Aim): { readonly ow
     return { own: next, stroke: kept };
 }
 
-/** Where the player stands (m ahead of the ball), and there the hands' arc is lowest where they travel. */
+/** Where the hands' arc is lowest (m ahead of the ball) where they travel: what the stroke takes for the feet. */
 export function standing(own: OwnShot, stroke: Stroke): number {
     return usualLow(own, stroke.setUp) + stroke.setUp.feet + standsOff(own, stroke.setUp);
 }
 
+/** Where the player's toes are (m ahead of the ball). */
+const toesOf = (own: OwnShot, stroke: Stroke): number => standing(own, stroke) - lowAheadOfToes(own, stroke.setUp);
+
 /**
- * Where the feet are as a standard for `own` with `stroke`'s hands and lean (m ahead of the ball): their usual place, but
+ * Where the toes are as a standard for `own` with `stroke`'s hands and lean (m ahead of the ball): their usual place, but
  * that a shot whose feet are set back to swing the arms is measured from where they would be otherwise.
  */
 export const standardFeet = (own: OwnShot, { setUp }: Stroke): number =>
-    usualLow(own, setUp) + (feetSwingArms(own) ? 0 : standsOff(own, setUp));
+    usualLow(own, setUp) + (feetSwingArms(own) ? 0 : standsOff(own, setUp)) - lowAheadOfToes(own, setUp);
 
 /**
  * Whether the player stands tall enough to look down on the ball and the toes: both hands on the top half of the mallet,
@@ -486,7 +504,7 @@ export interface Stance {
     readonly head: StancePoint;
     readonly top: StancePoint;
     readonly bottom: StancePoint;
-    /** Where the player stands (m ahead of the ball). */
+    /** Where the player's toes are (m ahead of the ball). */
     readonly feet: number;
 }
 
@@ -499,5 +517,5 @@ export function stanceOf(own: OwnShot, stroke: Stroke): Stance {
         const off = GEOMETRY.faceHalfHeight + above;
         return { x: head.x + off * s, z: head.z + off * c };
     };
-    return { lean, head, top: onShaft(top), bottom: onShaft(bottom), feet: standing(own, stroke) };
+    return { lean, head, top: onShaft(top), bottom: onShaft(bottom), feet: toesOf(own, stroke) };
 }
