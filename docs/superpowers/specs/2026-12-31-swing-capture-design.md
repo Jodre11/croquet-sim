@@ -98,13 +98,14 @@ another at strength 2, and the colours are the arcs' own. The first of it left n
 in, and a planted mallet did not line up with the area. This section replaces what is said above of the area.
 
 - **The hand's way is not the mallet's past strength 1.** To there the mallet keeps up with the hand. In the engine
-  strength 2 is the same backswing pushed harder, with no height of its own, so past 1 the hand has room of its own: about
-  a quarter of the view's height to strength 2, and a fifth more to the hardest.
+  strength 2 is the same backswing pushed harder, with no height of its own, so past 1 the hand has room of its own: as
+  far to strength 2 as it was to 1, a third of the view's height each, and an eighth more, squashed up, to the hardest.
 - **That room is shared out by how far the ball goes**, about evenly, for the distance grows much faster past 1.
 - **A backswing sets the most a swing gives**, whatever the push. Let go, it gives up to 1; from past 1 it must be pushed
   through, and four fifths of the strength's own speed is enough. Pushed slower it gives less, and the words say so.
 - **A mouse and a finger have the same**, for the interface is to be common to tablet and PC. It is all fitted to the
-  screen below where the hand takes hold, down to two fifths of the room, so the higher up that is, the finer.
+  screen below where the hand takes hold, every part cut alike and down to a half, so the higher up that is, the finer.
+- **A ring in front of the ball shows where to take hold**, where all of it fits. Anywhere else will do as well.
 - **The strengths are marked where the hand is, once the mallet is out of sight**, for a mallet in sight is not there. Bent
   over the ball the area for the hardest shots is solid, and the mallet goes out of sight beneath it.
 - **The glow** builds from 0.6 of strength 1, is full just short of it, and goes from its colour to strength 2's as the
@@ -113,4 +114,4 @@ in, and a planted mallet did not line up with the area. This section replaces wh
 - More of a wander counts from past strength 2, as before.
 - **The paths swung through on** are the last two only. Each fades away over 10 s, and a hit clears them.
 
-The room, the four fifths and the two fifths are assumptions, to be set by trying.
+The room, the four fifths and the half are assumptions, to be set by trying.

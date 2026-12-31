@@ -6,6 +6,7 @@
     import { onDestroy } from "svelte";
     import {
         Cast,
+        ROOM,
         USUAL,
         backFor,
         glowOf,
@@ -47,6 +48,10 @@
     let ahead = 0;
     let drawnAt = 0;
     const RAISE = 300;
+
+    /** How far down the view (a share) a hand has all the room it needs below it, and whether it is shown where. */
+    const HOLD = 1 - scaleOf(1) * ROOM;
+    let inviting = $state(true);
 
     /** The edge of the view, while a hand has the mallet back. */
     let glow = $state.raw<Glow>({ bright: 0, past: 0 });
@@ -129,7 +134,9 @@
         ahead = looking ? Math.min(1, ahead + by) : Math.max(0, ahead - by);
         drawnAt = now;
         hit = cast.hit;
-        const back = glowOf(cast.turn.along);
+        const { across, along } = cast.turn;
+        inviting = !cast.held && !looking && Math.hypot(across, along) < 0.05;
+        const back = glowOf(along);
         const next = cast.held ? back : { ...glow, bright: 0 };
         if (next.bright !== glow.bright || next.past !== glow.past) {
             glow = next;
@@ -171,6 +178,10 @@
             oncontextmenu={(e) => e.preventDefault()}
         ></canvas>
         <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
+        <div class={["hold", { inviting }]} style:top="{100 * HOLD}%">
+            <span class="ring"></span>
+            <span>Hold here, draw back</span>
+        </div>
         <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
             Look ahead
         </button>
@@ -202,7 +213,7 @@
 </div>
 <div class="panel said" role="status">
     {#if said.length === 0}
-        <p>Press on the lawn, well up it, and hold, then swing the mallet back and forth. It passes over the ball.</p>
+        <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
         <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
     {:else}
         <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
@@ -283,6 +294,37 @@
             inset 0 0 60px 14px var(--glow);
         transition: opacity 80ms linear;
         pointer-events: none;
+    }
+
+    /* Its ring's middle is where to take hold, though anywhere will do: gone while there is a swing to watch. */
+    .hold {
+        position: absolute;
+        left: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: max-content;
+        transform: translate(-50%, -32px);
+        color: var(--panel);
+        font-size: 1rem;
+        text-shadow: 0 0 4px var(--ink);
+        opacity: 0;
+        transition: opacity 150ms linear;
+        pointer-events: none;
+    }
+
+    .hold.inviting {
+        opacity: 0.9;
+    }
+
+    .ring {
+        box-sizing: border-box;
+        width: 64px;
+        height: 64px;
+        border: 3px dashed var(--panel);
+        border-radius: 50%;
+        background: rgb(255 255 255 / 20%);
     }
 
     .look {

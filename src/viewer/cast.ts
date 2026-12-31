@@ -25,43 +25,45 @@ export const HIGHEST = angleAt(1);
 export const TWO = KNEE + 0.7 * (HIGHEST - KNEE);
 
 /**
- * The hand's travel past strength 1 (rad, as if the mallet still kept up with it): to strength 2, and on to the hardest.
- * The mallet is out of sight by then, so the room is what it takes to find a strength in (the user, 2026-12-31).
+ * The hand's travel (rad, as if the mallet kept up with it): to strength 1, on to 2, and on to the hardest. As far to 2 as
+ * to 1, for a strength to be found as easily in either; past 2 it can be squashed up (the user, 2026-12-31).
  */
 export interface Travel {
+    readonly one: number;
     readonly two: number;
     readonly hardest: number;
 }
-const ROOMY: Travel = { two: 0.83, hardest: 0.66 };
+const ROOMY: Travel = { one: KNEE, two: KNEE, hardest: 0.4 };
+/** All of it. */
+export const ROOM = ROOMY.one + ROOMY.two + ROOMY.hardest;
 /** The least of it the travel is cut to where there is not the room. */
-const TIGHTEST = 0.4;
+const TIGHTEST = 0.5;
 
 /**
- * The travel with `room` (rad) of screen below the hand, which it all fits on if it can. A mouse and a finger have the
- * same (the user, 2026-12-31), though only a finger runs out of glass.
+ * The travel with `room` (rad) of screen below the hand, which it all fits on if it can, every part cut alike. A mouse and
+ * a finger have the same (the user, 2026-12-31), though only a finger runs out of glass.
  */
 export function travelIn(room: number): Travel {
-    const { two, hardest } = ROOMY;
-    const fits = within((room - KNEE) / (two + hardest), TIGHTEST, 1);
-    return { two: fits * two, hardest: fits * hardest };
+    const fits = within(room / ROOM, TIGHTEST, 1);
+    return { one: fits * ROOMY.one, two: fits * ROOMY.two, hardest: fits * ROOMY.hardest };
 }
 
 /** Where the mallet is (rad forward) with the hand at `hand`, and the other way about. */
-function malletAt(hand: number, { two, hardest }: Travel): number {
-    const past = -hand - KNEE;
-    return past <= 0
-        ? hand
-        : past <= two
-          ? -KNEE - (past / two) * (TWO - KNEE)
-          : -TWO - ((past - two) / hardest) * (HIGHEST - TWO);
+function malletAt(hand: number, { one, two, hardest }: Travel): number {
+    const back = -hand;
+    return back <= one
+        ? (hand / one) * KNEE
+        : back <= one + two
+          ? -KNEE - ((back - one) / two) * (TWO - KNEE)
+          : -TWO - ((back - one - two) / hardest) * (HIGHEST - TWO);
 }
-function handAt(along: number, { two, hardest }: Travel): number {
+function handAt(along: number, { one, two, hardest }: Travel): number {
     const back = -along;
     return back <= KNEE
-        ? along
+        ? (along / KNEE) * one
         : back <= TWO
-          ? -KNEE - ((back - KNEE) / (TWO - KNEE)) * two
-          : -KNEE - two - ((back - TWO) / (HIGHEST - TWO)) * hardest;
+          ? -one - ((back - KNEE) / (TWO - KNEE)) * two
+          : -one - two - ((back - TWO) / (HIGHEST - TWO)) * hardest;
 }
 
 /** How far forward (rad) an arm lets it follow through. */
@@ -350,7 +352,7 @@ export class Cast {
             const { to } = this.#line;
             this.#stray = {
                 aside: this.#scale * (crossed - to),
-                back: this.#scale * this.#reach,
+                back: -this.#scale * handAt(-this.#reach, this.#travel),
                 lean: this.#scale * (this.#far - to),
             };
         }

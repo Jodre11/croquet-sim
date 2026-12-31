@@ -5,6 +5,7 @@ import {
     HIGHEST,
     KNEE,
     LEVER,
+    ROOM,
     SHOWN_LATE,
     TWO,
     USUAL,
@@ -309,11 +310,14 @@ describe("a mallet swung by the hand", () => {
         };
         const [one, half, two, most] = downs(5);
         expect(one).toBeCloseTo(KNEE, 9);
-        expect(half - one).toBeGreaterThan(0.4);
-        expect(two - half).toBeGreaterThan(0.25);
-        expect(most - two).toBeGreaterThan(0.6);
-        expect(downs(2)[0]).toBeCloseTo(KNEE, 9);
-        expect(downs(2)[3]).toBeCloseTo(2, 9);
+        expect(two - one).toBeCloseTo(one, 9);
+        expect(half - one).toBeGreaterThan(0.5);
+        expect(two - half).toBeGreaterThan(0.35);
+        expect(most).toBeCloseTo(ROOM, 9);
+        // With less room every part of it is cut alike.
+        const tight = downs(0.75 * ROOM);
+        [one, half, two, most].forEach((down, i) => expect(tight[i]).toBeCloseTo(0.75 * down, 9));
+        expect(downs(0.1)[3]).toBeCloseTo(0.5 * ROOM, 9);
     });
 
     it("keeps the mallet under the hand on the way back and through, past every strength", () => {
