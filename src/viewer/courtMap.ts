@@ -19,6 +19,7 @@ import {
     type Laid,
     type Place,
 } from "../lab/index";
+import { FAINT, SOFT, type Arc } from "./arcs";
 import { frameAt, type Colours } from "./draw";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
@@ -258,6 +259,10 @@ export interface CourtView {
     readonly chosen?: Held | undefined;
     /** How the court lies, where it is not whole. */
     readonly fit?: Fit | undefined;
+    /** How far the ball goes at each strength. */
+    readonly arcs?: readonly Arc[] | undefined;
+    /** Whether the aim and the stroke's other lines are drawn; absent, they are. */
+    readonly guides?: boolean | undefined;
 }
 
 /** What a guide is drawn in: its ball's colour, or the notch's own. */
@@ -279,6 +284,9 @@ export function toBoundary(place: Place): number {
         way > 1e-12 ? (most - from) / way : way < -1e-12 ? -from / way : Infinity;
     return Math.max(0, Math.min(along(place.x, EAST, east), along(place.y, NORTH, north)));
 }
+
+/** The least (px) the map is wide for its arcs to be named in full. */
+const NAMED = 300;
 
 /** The court from above, to scale but for the balls and hoops. */
 export function drawCourt(
@@ -315,15 +323,41 @@ export function drawCourt(
     // The guides, each to the boundary.
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
-    for (const guide of guidesOf(laid)) {
+    for (const guide of view.guides === false ? [] : guidesOf(laid)) {
         const from = { ...guide.from, bearing: guide.bearing };
         ctx.strokeStyle = guideColour(guide, c, c.muted);
         line(from, onCourt(from, { along: toBoundary(from), across: 0 }));
     }
     ctx.setLineDash([]);
 
-    ctx.fillStyle = c.ink;
     ctx.font = "11px system-ui, sans-serif";
+    for (const {
+        says,
+        short,
+        runs,
+        labels: [label],
+    } of view.arcs ?? []) {
+        // Kept to the lawn, which an arc as wide as this would spill over the edge of.
+        ctx.save();
+        const [left, top] = at({ x: 0, y: NORTH });
+        ctx.beginPath();
+        ctx.rect(left, top, EAST * fit.scale, NORTH * fit.scale);
+        ctx.clip();
+        ctx.strokeStyle = c.turf;
+        ctx.globalAlpha = FAINT;
+        for (const wide of SOFT) {
+            ctx.lineWidth = width >= NAMED ? wide : wide / 2;
+            runs.forEach((run) => line(...run));
+        }
+        ctx.restore();
+        if (label !== undefined) {
+            const [x, y] = at(label);
+            ctx.fillStyle = c.muted;
+            ctx.fillText(width >= NAMED ? says : short, x + 4, y - 6);
+        }
+    }
+
+    ctx.fillStyle = c.ink;
     for (const hoop of COURT.hoops) {
         const [x, y] = at(hoop.centre);
         const half = Math.max(HOOP_LEAST, (hoop.innerWidth + 4 * hoop.uprightRadius) * fit.scale) / 2;

@@ -5,7 +5,9 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import { Cast, USUAL, sayHit, sayStrays, strengthOf, type Hit, type Stray, type Touch } from "./cast";
-    import { drawCast, scaleOf } from "./castScene";
+    import { arcsOf } from "./arcs";
+    import { LAWN, drawCast, scaleOf } from "./castScene";
+    import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
     import type { TopHand } from "./grips";
     import Slider from "./Slider.svelte";
@@ -13,8 +15,10 @@
     interface Props {
         /** The hand that swings: the other's side of the screen has the button. */
         topHand: TopHand;
+        /** The lawn's speed (s). */
+        lawn: number;
     }
-    let { topHand }: Props = $props();
+    let { topHand, lawn }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
@@ -23,6 +27,14 @@
     strengthOf({ speed: 0, reach: 0 });
     const cast = new Cast(scaleOf(600));
     const said = $derived(hit === null ? [] : sayHit(hit));
+
+    /** How far the ball goes at each strength, to judge by. */
+    const arcs = $derived(arcsOf(LAWN, lawn));
+    /** Whether the player has their eyes up to look ahead, how far up they are (0 to 1), and how long (ms) that takes. */
+    let looking = $state(false);
+    let ahead = 0;
+    let drawnAt = 0;
+    const RAISE = 300;
 
     /** How the hand itself came through of late, a mouse and a finger apart: what the tuning is set by. */
     let strays = $state.raw<Readonly<Record<"Mouse" | "Finger", readonly Stray[]>>>({ Mouse: [], Finger: [] });
@@ -40,6 +52,7 @@
             return;
         }
         swinging = e.pointerId;
+        looking = false;
         kind = e.pointerType === "mouse" ? "Mouse" : "Finger";
         canvas?.setPointerCapture(e.pointerId);
         cast.press(touchOf(e));
@@ -62,6 +75,7 @@
     }
     function lower(on: boolean, at: number): void {
         lowered = on;
+        looking &&= !on;
         cast.lower(on, at);
     }
     function lean(e: PointerEvent): void {
@@ -95,6 +109,9 @@
     function tick(now: number): void {
         frame = requestAnimationFrame(tick);
         cast.advance(now);
+        const by = Math.max(0, now - drawnAt) / RAISE;
+        ahead = looking ? Math.min(1, ahead + by) : Math.max(0, ahead - by);
+        drawnAt = now;
         hit = cast.hit;
         if (cast.stray !== null && cast.stray !== told) {
             told = cast.stray;
@@ -106,7 +123,8 @@
             cast.scale = scale;
             const { turn, passes } = cast;
             const area = cast.area === null ? null : cast.area - canvas.getBoundingClientRect().top;
-            const view = { turn, passes, area, lowered: cast.lowered(), high: cast.high() };
+            const eased = ahead * ahead * (3 - 2 * ahead);
+            const view = { turn, passes, area, arcs, ahead: eased, lowered: cast.lowered(), high: cast.high() };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -116,18 +134,35 @@
 <svelte:window onkeydown={key} onkeyup={key} onblur={(e) => lower(false, e.timeStamp)} />
 
 <div class={["cast", { mirrored: topHand === "right" }]}>
-    <canvas
-        bind:this={canvas}
-        aria-label="The ball and your mallet"
-        onpointerdown={press}
-        onpointermove={swing}
-        onpointerup={release}
-        onpointercancel={release}
-        oncontextmenu={(e) => e.preventDefault()}
-    ></canvas>
+    <div class="lawn">
+        <canvas
+            class="swing"
+            bind:this={canvas}
+            aria-label="The ball and your mallet"
+            onpointerdown={press}
+            onpointermove={swing}
+            onpointerup={release}
+            onpointercancel={release}
+            oncontextmenu={(e) => e.preventDefault()}
+        ></canvas>
+        <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
+            Look ahead
+        </button>
+        <CourtMap
+            laid={LAWN}
+            framed={null}
+            t={0}
+            large={false}
+            still
+            {arcs}
+            guides={false}
+            onlay={() => undefined}
+            onenlarge={() => undefined}
+        />
+    </div>
     <button
         type="button"
-        class={{ on: lowered }}
+        class={["lower", { on: lowered }]}
         aria-pressed={lowered}
         onpointerdown={lean}
         onpointerup={straighten}
@@ -206,21 +241,46 @@
         touch-action: none;
     }
 
-    canvas {
+    .lawn {
+        position: relative;
+        min-width: 0;
+    }
+
+    .look {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        min-height: 44px;
+        padding: 2px 16px;
+        border-radius: 999px;
+        background: var(--panel);
+        font-size: 1rem;
+    }
+
+    /* Only to be looked at: a swing goes on through it. */
+    .lawn :global(canvas.court.corner) {
+        inset: auto 8px 8px auto;
+        width: min(150px, 38%);
+        height: auto;
+        aspect-ratio: 28.6 / 35;
+        pointer-events: none;
+    }
+
+    .swing {
+        display: block;
         width: 100%;
         height: 100%;
-        min-width: 0;
         border: 1px solid var(--line);
         border-radius: 8px;
         box-sizing: border-box;
         cursor: grab;
     }
 
-    canvas:active {
+    .swing:active {
         cursor: grabbing;
     }
 
-    button {
+    .lower {
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -229,16 +289,17 @@
         font-size: 1.1rem;
     }
 
-    button strong {
+    .lower strong {
         font-size: 1.8rem;
     }
 
-    button.on {
+    .look[aria-pressed="true"],
+    .lower.on {
         background: var(--ink);
         color: var(--panel);
     }
 
-    button.on .note {
+    .lower.on .note {
         color: inherit;
     }
 

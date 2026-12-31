@@ -552,7 +552,7 @@
     {#if mode === "compare"}
         <Compare {lawn} />
     {:else if mode === "cast"}
-        <Cast topHand={holding.topHand} />
+        <Cast {lawn} topHand={holding.topHand} />
     {:else}
         <div class="layout">
             <aside>

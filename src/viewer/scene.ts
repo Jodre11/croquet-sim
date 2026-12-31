@@ -16,6 +16,7 @@ import {
     type Guide,
     type Laid,
 } from "../lab/index";
+import { FAINT, SOFT, type Arc } from "./arcs";
 import { FIRST_HOOP, GRASP, ROVER, SLACK, clusterOf, guideColour, toBoundary, type Held } from "./courtMap";
 import { CARROT, pegParts, type Colours } from "./draw";
 
@@ -293,10 +294,13 @@ const STEEP = 1;
 /** How far (m) along a guide it is drawn from there: well out of view. */
 const OVERHEAD = 6;
 
+/** The least (px) a view is wide for its arcs to be named. */
+const NAMED = 400;
+
 /** The grass a view shows beyond the boundary (m): as far as the horizon, to the eye. */
 const BEYOND = 200;
 
-/** `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn. */
+/** `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, or as it is on the lawn, and `arcs`. */
 export function drawScene(
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -306,6 +310,7 @@ export function drawScene(
     c: Colours,
     chosen: Held | null = null,
     guides = true,
+    arcs: readonly Arc[] = [],
 ): void {
     // At a ball at the feet, which has no guides, what stands behind it is still further off.
     const above = guides && pitchOf(camera) > STEEP;
@@ -366,6 +371,31 @@ export function drawScene(
     if (guides) {
         guidesOf(laid).forEach(drawGuide);
     }
+    arcs.forEach(({ says, runs, labels }, i) => {
+        ctx.strokeStyle = c.panel;
+        ctx.globalAlpha = FAINT;
+        for (const run of runs) {
+            trace(
+                run.map((p) => ({ ...p, z: 0 })),
+                true,
+            );
+            for (const wide of SOFT) {
+                ctx.lineWidth = wide;
+                ctx.stroke();
+            }
+        }
+        ctx.globalAlpha = 1;
+        // To the right and to the left in turn: far off, one is seen all but over the next.
+        const label = labels[i % 2] ?? labels[0];
+        const at = label === undefined || width < NAMED ? null : project(camera, width, height, { ...label, z: 0 });
+        if (at !== null) {
+            ctx.fillStyle = c.panel;
+            ctx.font = "15px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(says, at[0], at[1] - 5);
+        }
+    });
 
     const ball = (lie: CourtPoint, colour: string, marked: boolean): void => {
         const at = ballSeen(camera, width, height, lie);
