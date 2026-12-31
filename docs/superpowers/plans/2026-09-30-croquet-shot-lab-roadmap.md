@@ -2872,3 +2872,9 @@ Design `specs/2026-11-11-side-on-viewer-design.md` (decisions 1–12, §7 and th
     and hampered-hoop material (Oxford Croquet, "Crush Shots"; Croquet England, "Close hampered hoop shots");
   - a further type the user has yet to recall (possibly the hammer shot);
   - other special shots likewise.
+- **The hammer's ball leaves too fast** (user, 2026-12-31: to be looked at later, "if we decide it's still an issue") —
+  at the filmed head speed it leaves 14 to 25% faster than after three of the filmed hammers, which is about a quarter to
+  a third further (`probes/compare/2026-12-26-hammers.md`, "Is it too strong?"). The cause is not known. To check first:
+  the films' ground, which was quite soft, and the ball's topspin, more than rolling here and not measured on the films.
+  A fix would be in the engine that every stroke uses, so the drives and rolls matched to film are to be checked again
+  with it.
