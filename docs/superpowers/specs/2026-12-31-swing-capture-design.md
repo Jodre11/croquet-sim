@@ -167,3 +167,20 @@ half roll's lean and spread hands, and a drive's one swing with no push. `styleO
 
 Left out: how far it goes at each strength, which depends on the lean; the hands rising through the hit, as filmed; and
 the player's own feet and legs, or a hoop they would be standing in.
+
+## 10. The rolls (proposed, not built)
+
+- **There is no casting** (the user, 2026-12-31). A roll is planted from the start, as a hammer is (§9).
+
+What a player's hand changes in the engine, each roll at its text book on a 10 s lawn:
+
+| Roll | Ratio as set up | With no push | With the mallet checked at the ball |
+| --- | --- | --- | --- |
+| Half | 1.94 | 2.01 | 1.96 |
+| Full | 1.01 | 1.50 | 1.30 |
+| Pass | 0.94 | 1.43 | 1.43 |
+
+- **Whether there is a push matters; how hard it is does not.** In a full roll a push of 0, 0.25, 0.5 or 1 gives a ratio of
+  1.00 to 1.01, and so does one over 0.1 m or 0.4 m. No push at all leaves the striker's ball at 1.3 m in place of 3.0 m.
+- **A half roll hardly has one.** Its lean, which is set up, matters more: 6° less gives 2.35, and 6° more 1.57.
+- **Strength alone keeps the ratio** up to 1: 1.92 to 1.95 in a half roll, 1.01 to 1.04 in a full one.
