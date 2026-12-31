@@ -619,13 +619,13 @@
                     </div>
                 {:else if stage === "setUp"}
                     {@const below = looksDown(own, stroke)}
-                    <div class={["views", "pair", { below }]}>
+                    <div class={["views", "pair", "set-up", { below }]}>
                         {@render setUpView("close", "Face and ball")}
                         {@render setUpView("side", "Mallet")}
                         {#if below}
                             {@render setUpView("above", "Your feet")}
                         {/if}
-                        <figure>
+                        <figure class="lawn">
                             <CourtMap
                                 {laid}
                                 framed={null}
@@ -717,7 +717,7 @@
 {#snippet setUpView(seen: Seen, name: string)}
     {@const main = seen === "side"}
     {@const said = main ? (step === "up" ? null : step) : seen === "close" ? "up" : "feet"}
-    <figure class={{ main, above: seen === "above" }}>
+    <figure class={{ main, above: seen === "above", close: seen === "close" }}>
         <StanceCanvas
             {name}
             view={stanceView}
