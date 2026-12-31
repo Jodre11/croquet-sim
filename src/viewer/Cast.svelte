@@ -4,8 +4,21 @@
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
-    import { Cast, USUAL, sayHit, sayStrays, strengthOf, type Hit, type Stray, type Touch } from "./cast";
-    import { arcsOf } from "./arcs";
+    import {
+        Cast,
+        ROOM,
+        USUAL,
+        backFor,
+        glowOf,
+        sayHit,
+        sayStrays,
+        travelIn,
+        type Glow,
+        type Hit,
+        type Stray,
+        type Touch,
+    } from "./cast";
+    import { SHOWN, arcsOf } from "./arcs";
     import { LAWN, drawCast, scaleOf } from "./castScene";
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
@@ -24,7 +37,7 @@
     let lowered = $state(false);
     let tuning = $state.raw(USUAL);
     // Worked out before there is a swing: the first hit would otherwise wait for it, and lose the hand meanwhile.
-    strengthOf({ speed: 0, reach: 0 });
+    const places = SHOWN.map(({ strength, short }, tint) => ({ short, tint, back: backFor(strength) }));
     const cast = new Cast(scaleOf(600));
     const said = $derived(hit === null ? [] : sayHit(hit));
 
@@ -35,6 +48,13 @@
     let ahead = 0;
     let drawnAt = 0;
     const RAISE = 300;
+
+    /** How far down the view (a share) a hand has all the room it needs below it, and whether it is shown where. */
+    const HOLD = 1 - scaleOf(1) * ROOM;
+    let inviting = $state(true);
+
+    /** The edge of the view, while a hand has the mallet back. */
+    let glow = $state.raw<Glow>({ bright: 0, past: 0 });
 
     /** How the hand itself came through of late, a mouse and a finger apart: what the tuning is set by. */
     let strays = $state.raw<Readonly<Record<"Mouse" | "Finger", readonly Stray[]>>>({ Mouse: [], Finger: [] });
@@ -55,7 +75,8 @@
         looking = false;
         kind = e.pointerType === "mouse" ? "Mouse" : "Finger";
         canvas?.setPointerCapture(e.pointerId);
-        cast.press(touchOf(e));
+        const room = ((canvas?.getBoundingClientRect().bottom ?? 0) - e.clientY) / scale;
+        cast.press(touchOf(e), travelIn(room));
     }
     function swing(e: PointerEvent): void {
         if (e.pointerId !== swinging) {
@@ -113,6 +134,13 @@
         ahead = looking ? Math.min(1, ahead + by) : Math.max(0, ahead - by);
         drawnAt = now;
         hit = cast.hit;
+        const { across, along } = cast.turn;
+        inviting = !cast.held && !looking && Math.hypot(across, along) < 0.05;
+        const back = glowOf(along);
+        const next = cast.held ? back : { ...glow, bright: 0 };
+        if (next.bright !== glow.bright || next.past !== glow.past) {
+            glow = next;
+        }
         if (cast.stray !== null && cast.stray !== told) {
             told = cast.stray;
             strays = { ...strays, [kind]: [...strays[kind].slice(-19), told] };
@@ -122,9 +150,13 @@
             scale = scaleOf(height);
             cast.scale = scale;
             const { turn, passes } = cast;
-            const area = cast.area === null ? null : cast.area - canvas.getBoundingClientRect().top;
+            const { top } = canvas.getBoundingClientRect();
+            const marks = places.flatMap(({ back, ...mark }) => {
+                const down = cast.downAt(back);
+                return down === null ? [] : [{ ...mark, down: down - top }];
+            });
             const eased = ahead * ahead * (3 - 2 * ahead);
-            const view = { turn, passes, area, arcs, ahead: eased, lowered: cast.lowered(), high: cast.high() };
+            const view = { turn, passes, marks, arcs, ahead: eased, lowered: cast.lowered(), high: cast.high() };
             drawCast(ctx, width, height, view, coloursOf(canvas));
         }
     }
@@ -145,6 +177,11 @@
             onpointercancel={release}
             oncontextmenu={(e) => e.preventDefault()}
         ></canvas>
+        <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
+        <div class={["hold", { inviting }]} style:top="{100 * HOLD}%">
+            <span class="ring"></span>
+            <span>Hold here, draw back</span>
+        </div>
         <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
             Look ahead
         </button>
@@ -176,7 +213,7 @@
 </div>
 <div class="panel said" role="status">
     {#if said.length === 0}
-        <p>Press on the lawn and hold, then swing the mallet back and forth. It passes over the ball.</p>
+        <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
         <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
     {:else}
         <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
@@ -244,6 +281,50 @@
     .lawn {
         position: relative;
         min-width: 0;
+    }
+
+    /* Seen without looking at it: strength 1's colour up to it, and on to strength 2's. */
+    .glow {
+        --glow: color-mix(in oklab, var(--strength-1), var(--strength-2) var(--past));
+        position: absolute;
+        inset: 0;
+        border-radius: 8px;
+        box-shadow:
+            0 0 18px 6px var(--glow),
+            inset 0 0 60px 14px var(--glow);
+        transition: opacity 80ms linear;
+        pointer-events: none;
+    }
+
+    /* Its ring's middle is where to take hold, though anywhere will do: gone while there is a swing to watch. */
+    .hold {
+        position: absolute;
+        left: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: max-content;
+        transform: translate(-50%, -32px);
+        color: var(--panel);
+        font-size: 1rem;
+        text-shadow: 0 0 4px var(--ink);
+        opacity: 0;
+        transition: opacity 150ms linear;
+        pointer-events: none;
+    }
+
+    .hold.inviting {
+        opacity: 0.9;
+    }
+
+    .ring {
+        box-sizing: border-box;
+        width: 64px;
+        height: 64px;
+        border: 3px dashed var(--panel);
+        border-radius: 50%;
+        background: rgb(255 255 255 / 20%);
     }
 
     .look {

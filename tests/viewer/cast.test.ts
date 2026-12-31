@@ -5,12 +5,18 @@ import {
     HIGHEST,
     KNEE,
     LEVER,
+    ROOM,
     SHOWN_LATE,
+    TWO,
     USUAL,
+    backFor,
+    glowOf,
+    mostFrom,
     outcomeOf,
     sayHit,
     stopOf,
     strengthOf,
+    travelIn,
     type Hit,
 } from "../../src/viewer/cast";
 
@@ -50,8 +56,8 @@ function on(cast: Cast, at: number, ms: number): void {
 function letGo(turn: number, x = 0): { cast: Cast; at: number } {
     const cast = planted();
     const { at } = hand(cast, START, [
-        [x, turn * SCALE, 600],
-        [x, turn * SCALE, 100],
+        [x, cast.downAt(turn) as number, 600],
+        [x, cast.downAt(turn) as number, 100],
     ]);
     cast.release({ at });
     return { cast, at };
@@ -215,7 +221,7 @@ describe("a mallet swung by the hand", () => {
             on(
                 cast,
                 hand(cast, START, [
-                    [0, back * SCALE, 500],
+                    [0, cast.downAt(back) as number, 500],
                     [12, 0, 150],
                     [12, -60, 40],
                 ]).at,
@@ -225,8 +231,8 @@ describe("a mallet swung by the hand", () => {
         };
         const whole = (LEVER * 12) / SCALE;
         expect(across(0.5 * KNEE)).toBeCloseTo(USUAL.wander * whole, 3);
-        expect(across(0.99 * KNEE)).toBeCloseTo(USUAL.wander * whole, 3);
-        expect(across(HIGHEST)).toBeCloseTo(2.5 * USUAL.wander * whole, 3);
+        expect(across(TWO)).toBeCloseTo(USUAL.wander * whole, 3);
+        expect(across(HIGHEST)).toBeCloseTo(1.5 * USUAL.wander * whole, 3);
     });
 
     it("takes each way back as the line, whatever the hand drifted before, and never jumps", () => {
@@ -278,13 +284,51 @@ describe("a mallet swung by the hand", () => {
         expect(hitOf(cast).line).toBeCloseTo(USUAL.wander * (20 / 190), 1);
     });
 
-    it("goes past strength 2 only from the area at the back", () => {
+    it("gives no more than its backswing does, however hard it is pushed, and that with some to spare", () => {
+        const pushed = (reach: number, speed: number): number => strengthOf({ speed, reach, free: false });
+        for (const strength of [1, 1.5, 2]) {
+            expect(pushed(backFor(strength), 20)).toBeCloseTo(strength, 6);
+        }
+        expect(pushed(HIGHEST, 20)).toBeCloseTo(3, 6);
+        expect(pushed(0.5 * KNEE, 20)).toBeLessThan(0.4);
+        // Strength 2 is 9.0 m/s: most of that is enough, and half is not.
+        expect(pushed(TWO, 7.4)).toBeCloseTo(2, 6);
+        expect(pushed(TWO, 4.5)).toBeLessThan(1.5);
+        // The hardest is 11.5 m/s, and takes little more of a push than that.
+        expect(pushed(HIGHEST, 7.6)).toBeCloseTo(3, 6);
+        expect(pushed(HIGHEST, 6)).toBeLessThan(2.6);
+        expect(strengthOf({ speed: 7.4, reach: TWO, free: true })).toBeLessThan(1.7);
+    });
+
+    it("has room to find a strength past 1 in, all of it on the screen", () => {
+        const downs = (room: number): [number, number, number, number] => {
+            const cast = new Cast(SCALE);
+            cast.press({ x: 0, y: 0, at: START }, travelIn(room));
+            return [KNEE, backFor(1.5), TWO, HIGHEST].map((back) => (cast.downAt(back) as number) / SCALE) as [
+                number,
+                number,
+                number,
+                number,
+            ];
+        };
+        const [one, half, two, most] = downs(5);
+        expect(one).toBeCloseTo(KNEE, 9);
+        expect(two - one).toBeCloseTo(one, 9);
+        expect(half - one).toBeGreaterThan(0.5);
+        expect(two - half).toBeGreaterThan(0.35);
+        expect(most).toBeCloseTo(ROOM, 9);
+        // With less room every part of it is cut alike.
+        const tight = downs(0.75 * ROOM);
+        [one, half, two, most].forEach((down, i) => expect(tight[i]).toBeCloseTo(0.75 * down, 9));
+        expect(downs(0.1)[3]).toBeCloseTo(0.5 * ROOM, 9);
+    });
+
+    it("keeps the mallet under the hand on the way back and through, past every strength", () => {
         const cast = planted();
-        cast.move({ x: 0, y: cast.area ?? 0, at: START + 400 });
-        expect(cast.turn.along).toBeCloseTo(-KNEE, 9);
-        const strength = (back: number): number => strengthOf({ speed: 11, reach: back });
-        expect(strength(0.9 * KNEE)).toBe(2);
-        expect(strength(HIGHEST)).toBeGreaterThan(2);
+        for (const back of [0.5, KNEE, 1.3, TWO, 1.7]) {
+            cast.move({ x: 0, y: cast.downAt(back) as number, at: START + 400 * back });
+            expect(cast.turn.along).toBeCloseTo(-back, 9);
+        }
     });
 
     it("starts the next swing from the ball, though the last has yet to settle", () => {
@@ -341,6 +385,12 @@ describe("casting and the button", () => {
         on(cast, at, 100);
         expect(cast.hit).toBeNull();
         expect(cast.passes).toHaveLength(2);
+        const left = cast.passes.map((pass) => pass.left);
+        expect(left[0]).toBeLessThan(left[1] as number);
+        cast.advance(at + 5000);
+        expect(cast.passes.at(-1)?.left).toBeCloseTo(0.5, 1);
+        cast.advance(at + 10_100);
+        expect(cast.passes).toHaveLength(0);
         expect(cast.high()).toBe(CLEAR);
     });
 
@@ -359,6 +409,28 @@ describe("casting and the button", () => {
         expect(sayHit(hitOf(timed(130, true)))[0]).toMatch(/sooner/);
     });
 
+    it("shows the last two paths only, and none of them once the ball is hit", () => {
+        const cast = new Cast(SCALE);
+        cast.press({ x: 0, y: 0, at: START });
+        const casts: [number, number, number][] = [1, 2, 3].flatMap((): [number, number, number][] => [
+            [0, 150, 400],
+            [0, -100, 300],
+        ]);
+        const { at } = hand(cast, START, casts);
+        expect(cast.passes).toHaveLength(2);
+        cast.lower(true, at);
+        for (const [y, after] of [
+            [150, 400],
+            [0, 700],
+            [-60, 720],
+        ] as const) {
+            cast.move({ x: 0, y, at: at + after });
+        }
+        on(cast, at + 720, 300);
+        expect(cast.hit).not.toBeNull();
+        expect(cast.passes).toHaveLength(0);
+    });
+
     it("does not move the mallet under the hand", () => {
         const cast = new Cast(SCALE);
         cast.press({ x: 0, y: 0, at: START });
@@ -374,5 +446,26 @@ describe("casting and the button", () => {
 describe("stopOf", () => {
     it("is whole near the ball and fades to none", () => {
         expect([0, 50, -50, 75, 100, -200].map(stopOf)).toEqual([1, 1, 1, 0.5, 0, 0]);
+    });
+});
+
+describe("the glow round the view", () => {
+    it("builds up to strength 1 as the mallet goes back, and is not there at the ball or past it", () => {
+        for (const along of [0, 0.5, -0.3]) {
+            expect(glowOf(along)).toEqual({ bright: 0, past: 0 });
+        }
+        const part = glowOf(-0.85 * KNEE);
+        expect(part.bright).toBeGreaterThan(0);
+        expect(part.bright).toBeLessThan(1);
+        expect(glowOf(-KNEE).bright).toBe(1);
+        expect(glowOf(-KNEE).past).toBeCloseTo(0, 6);
+    });
+
+    it("goes from strength 1's colour to 2's as the backswing does, and stays there", () => {
+        expect(glowOf(-backFor(1.5)).bright).toBe(1);
+        expect(glowOf(-backFor(1.5)).past).toBeCloseTo(0.5, 6);
+        expect(glowOf(-TWO).past).toBeCloseTo(1, 6);
+        expect(glowOf(-HIGHEST)).toEqual({ bright: 1, past: 1 });
+        expect(mostFrom(HIGHEST)).toBeCloseTo(3, 6);
     });
 });

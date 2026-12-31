@@ -18,9 +18,57 @@ export const LEVER = HALF_HEIGHT + stance["single-ball"].top;
 
 /** The shaft's angle (rad) with the head `rise` (m) up. */
 const angleAt = (rise: number): number => Math.acos(1 - rise / LEVER);
-/** How far back it goes (rad) up to strength 2, and at the hardest (play.ts's HIGHEST). */
+/** How far back it goes (rad) for strength 1, let go, and at the hardest (play.ts's HIGHEST). */
 export const KNEE = angleAt(body.headRiseLimit);
 export const HIGHEST = angleAt(1);
+/** How far back it is at strength 2: no higher in the engine, but the hand needs somewhere to find it. */
+export const TWO = KNEE + 0.7 * (HIGHEST - KNEE);
+
+/**
+ * The hand's travel (rad, as if the mallet kept up with it): to strength 1, on to 2, and on to the hardest. As far to 2 as
+ * to 1, for a strength to be found as easily in either; past 2 it can be squashed up (the user, 2026-12-31).
+ */
+export interface Travel {
+    readonly one: number;
+    readonly two: number;
+    readonly hardest: number;
+}
+const ROOMY: Travel = { one: KNEE, two: KNEE, hardest: 0.4 };
+/** All of it. */
+export const ROOM = ROOMY.one + ROOMY.two + ROOMY.hardest;
+/** The least of it the travel is cut to where there is not the room. */
+const TIGHTEST = 0.5;
+
+/**
+ * The travel with `room` (rad) of screen below the hand, which it all fits on if it can, every part cut alike. A mouse and
+ * a finger have the same (the user, 2026-12-31), though only a finger runs out of glass.
+ */
+export function travelIn(room: number): Travel {
+    const fits = within(room / ROOM, TIGHTEST, 1);
+    return { one: fits * ROOMY.one, two: fits * ROOMY.two, hardest: fits * ROOMY.hardest };
+}
+
+/** How far a swing from `reach` (rad) back is from strength 2 to the hardest (0 to 1). */
+const pastTwo = (reach: number): number => within((reach - TWO) / (HIGHEST - TWO), 0, 1);
+
+/** Where the mallet is (rad forward) with the hand at `hand`, and the other way about. */
+function malletAt(hand: number, { one, two, hardest }: Travel): number {
+    const back = -hand;
+    return back <= one
+        ? (hand / one) * KNEE
+        : back <= one + two
+          ? -KNEE - ((back - one) / two) * (TWO - KNEE)
+          : -TWO - ((back - one - two) / hardest) * (HIGHEST - TWO);
+}
+function handAt(along: number, { one, two, hardest }: Travel): number {
+    const back = -along;
+    return back <= KNEE
+        ? (along / KNEE) * one
+        : back <= TWO
+          ? -one - ((back - KNEE) / (TWO - KNEE)) * two
+          : -one - two - ((back - TWO) / (HIGHEST - TWO)) * hardest;
+}
+
 /** How far forward (rad) an arm lets it follow through. */
 const FURTHEST = (120 * Math.PI) / 180;
 
@@ -36,7 +84,7 @@ const DRAWN = 0.05;
 /** By how far back (rad) the mallet has taken the hand's new way back as its line. */
 const LINED = 0.3;
 /** How many times as much of a wander counts at the hardest as up to strength 2. */
-const HARDER = 2.5;
+const HARDER = 1.5;
 /** Over how long (ms) a hand's speed is read, and how much of the way to the ball (rad) its line is. */
 const PACE = 40;
 const APPROACH = 0.35;
@@ -53,6 +101,14 @@ const GRAVITY = 9.81 / LEVER;
 const STEP = 1;
 /** The longest (ms) it is moved on at once. */
 const LONGEST = 5000;
+/** How many of the last swings show the path they came through on, and how long (ms) one takes to fade away. */
+const SHOWS = 2;
+const FADES = 10_000;
+/**
+ * How much of a backswing's most speed a hand must bring it through at to get all of it: up to strength 2, and at the
+ * hardest, which so takes about the push that 2 does. Its price is the wander (the user, 2026-12-31).
+ */
+const [ENOUGH, HARDEST_ENOUGH] = [0.8, 0.65];
 /** How much of its speed at the ball a mallet let go loses from the very back: the arms give, where a hand would push. */
 const LOST = 0.1;
 /** How soon a mallet that hits nothing comes to hang still (1/s). */
@@ -112,6 +168,12 @@ export interface Stray {
     readonly lean: number;
 }
 
+/** The path a swing came through on, and how much of it is left to see (0 to 1). */
+export interface Pass {
+    readonly turns: readonly Turn[];
+    readonly left: number;
+}
+
 interface Sample extends Turn {
     readonly at: number;
 }
@@ -142,6 +204,7 @@ export class Cast {
     #now = 0;
     /** Where the hand took hold, and how far forward the mallet was there; null while it is let go. */
     #hold: { readonly x: number; readonly y: number; readonly along: number } | null = null;
+    #travel: Travel = ROOMY;
     /** The hand's own turn since then, and what of it across is on line: it goes from one to the other in a backswing. */
     #hand: Turn = { across: 0, along: 0 };
     #line = { from: 0, to: 0 };
@@ -161,7 +224,7 @@ export class Cast {
     #most = 0;
     #mostAt = 0;
     #over = false;
-    #passes: (readonly Turn[])[] = [];
+    #passes: { readonly turns: readonly Turn[]; readonly at: number }[] = [];
     #pass: Turn[] = [];
 
     constructor(scale: number, tuning: Tuning = USUAL) {
@@ -182,13 +245,18 @@ export class Cast {
     get held(): boolean {
         return this.#hold !== null;
     }
-    /** How far down the screen (px, as a touch's) the hand has the mallet back as far as strength 2 needs. */
-    get area(): number | null {
-        return this.#hold === null ? null : this.#hold.y + (this.#hold.along + KNEE) * this.#scale;
+    /** How far down the screen (px, as a touch's) the hand is with the mallet `back` (rad); null while it is let go. */
+    downAt(back: number): number | null {
+        const hold = this.#hold;
+        return hold === null
+            ? null
+            : hold.y + (handAt(hold.along, this.#travel) - handAt(-back, this.#travel)) * this.#scale;
     }
-    /** The last swings forward past the ball, the latest last. */
-    get passes(): readonly (readonly Turn[])[] {
-        return this.#passes;
+    /** The last swings forward past the ball that are still to be seen, the latest last: none once one has hit it. */
+    get passes(): readonly Pass[] {
+        return this.#passes
+            .map(({ turns, at }) => ({ turns, left: within(1 - (this.#now - at) / FADES, 0, 1) }))
+            .filter(({ left }) => left > 0);
     }
     /** How the hand came through on the last swing it held on to. */
     get stray(): Stray | null {
@@ -221,8 +289,8 @@ export class Cast {
         }
     }
 
-    /** A hand put on the mallet: takes hold, or taps it as it comes to the ball. */
-    press({ x, y, at }: Touch): void {
+    /** A hand put on the mallet, with `travel` to swing it in: takes hold, or taps it as it comes to the ball. */
+    press({ x, y, at }: Touch, travel = ROOMY): void {
         this.advance(at);
         if (this.#over) {
             // A new swing starts from the ball, whatever is left of the last.
@@ -250,6 +318,7 @@ export class Cast {
         this.#stopped = false;
         const { across, along } = this.#turn;
         this.#hold = { x, y, along };
+        this.#travel = travel;
         this.#hand = { across: 0, along };
         this.#far = 0;
         const line = -across / this.#share(this.#reach);
@@ -263,7 +332,11 @@ export class Cast {
             return;
         }
         this.#now = Math.max(this.#now, at);
-        let along = within(hold.along + (hold.y - y) / this.#scale, -HIGHEST, FURTHEST);
+        let along = within(
+            malletAt(handAt(hold.along, this.#travel) + (hold.y - y) / this.#scale, this.#travel),
+            -HIGHEST,
+            FURTHEST,
+        );
         // Not yet drawn back, a lowered mallet has the ball in its way.
         if (!this.#armed && this.#hit === null && this.#turn.along <= 0 && this.high() < OVER) {
             along = Math.min(0, along);
@@ -285,7 +358,7 @@ export class Cast {
             const { to } = this.#line;
             this.#stray = {
                 aside: this.#scale * (crossed - to),
-                back: this.#scale * this.#reach,
+                back: -this.#scale * handAt(-this.#reach, this.#travel),
                 lean: this.#scale * (this.#far - to),
             };
         }
@@ -344,7 +417,7 @@ export class Cast {
     }
 
     /**
-     * What gravity does to a mallet let go. Dropped from past where strength 2 needs it gains nothing by the height, and
+     * What gravity does to a mallet let go. Dropped from past strength 1's place it gains nothing by the height, and
      * loses a little: only a hand that brings it through makes use of that (the user, 2026-12-31).
      */
     #gravity(): number {
@@ -357,8 +430,7 @@ export class Cast {
 
     /** How much of the hand's wander the mallet takes on a swing from `reach` (rad) back: more past strength 2. */
     #share(reach: number): number {
-        const far = within((reach - KNEE) / (HIGHEST - KNEE), 0, 1);
-        return Math.min(1, this.tuning.wander * (1 + far * (HARDER - 1)));
+        return Math.min(1, this.tuning.wander * (1 + pastTwo(reach) * (HARDER - 1)));
     }
 
     /** The hand's speed (rad/s) over the last PACE before `at`. */
@@ -406,7 +478,7 @@ export class Cast {
         }
         this.#pass.push(to);
         if (from.along < 0 && to.along >= 0 && this.#armed) {
-            this.#passes = [...this.#passes.slice(-3), this.#pass];
+            this.#passes = [...this.#passes, { turns: this.#pass, at }].slice(-SHOWS);
             const u = -from.along / (to.along - from.along);
             const when = free ? at : this.#crossed(at);
             if (this.#hit === null && this.high(when) < CLEAR) {
@@ -447,6 +519,7 @@ export class Cast {
             follow: null,
             push: null,
         };
+        this.#passes = [];
         this.#most = 0;
         this.#mostAt = at;
         if (stop > 0) {
@@ -485,6 +558,24 @@ export class Cast {
     }
 }
 
+/** What the edge of the view says of a mallet drawn back: how brightly (0 to 1), and how far from strength 1 to 2. */
+export interface Glow {
+    readonly bright: number;
+    readonly past: number;
+}
+
+/** The strength, let go, from which it starts to glow, and at which it is at its brightest: nearly 1, to be met early. */
+const [GLOWS, BRIGHTEST] = [0.6, 0.95];
+
+/** How the view glows with the mallet `along` (rad) forward, for a player who cannot see it behind them. */
+export function glowOf(along: number): Glow {
+    const most = mostFrom(Math.max(0, -along));
+    return {
+        bright: smooth(within((most - GLOWS) / (BRIGHTEST - GLOWS), 0, 1)),
+        past: within(most - 1, 0, 1),
+    };
+}
+
 /** The head speeds (m/s) of a single ball's strengths, from the least. */
 const SPEEDS: { readonly strength: number; readonly speed: number }[] = [];
 function speeds(): typeof SPEEDS {
@@ -498,15 +589,55 @@ function speeds(): typeof SPEEDS {
     return SPEEDS;
 }
 
-/** The strength whose head speed `hit` has: past 2 only where it was drawn back past where strength 2 needs. */
-export function strengthOf({ speed, reach }: Pick<Hit, "speed" | "reach">): number {
+/** The strength whose head speed is `speed` (m/s), and the speed of `strength`. */
+function strengthAt(speed: number): number {
     const table = speeds();
     const next = table.findIndex((s) => s.speed >= speed);
-    const b = table[next < 0 ? table.length - 1 : next] as (typeof table)[number];
-    const a = next > 0 ? (table[next - 1] as typeof b) : { strength: 0, speed: 0 };
-    const strength =
-        next < 0 ? b.strength : a.strength + ((speed - a.speed) / (b.speed - a.speed)) * (b.strength - a.strength);
-    return Math.min(strength, reach > KNEE ? HARDEST : 2);
+    if (next < 0) {
+        return HARDEST;
+    }
+    const b = table[next] as (typeof table)[number];
+    const a = table[next - 1] ?? { strength: 0, speed: 0 };
+    return a.strength + ((speed - a.speed) / (b.speed - a.speed)) * (b.strength - a.strength);
+}
+function speedAt(strength: number): number {
+    const table = speeds();
+    const next = Math.max(
+        0,
+        table.findIndex((s) => s.strength >= strength - 1e-9),
+    );
+    const b = table[next] as (typeof table)[number];
+    const a = table[next - 1] ?? { strength: 0, speed: 0 };
+    return a.speed + ((strength - a.strength) / (b.strength - a.strength)) * (b.speed - a.speed);
+}
+
+/**
+ * The most a swing from `reach` (rad) back can give. To strength 1 it is the height the head falls from; past there it is
+ * even in the speed's square, which is about how far the ball goes, so that each part of the hand's way counts alike.
+ */
+export function mostFrom(reach: number): number {
+    const one = speedAt(1) ** 2;
+    if (reach <= KNEE) {
+        return strengthAt(Math.sqrt((one * (1 - Math.cos(reach))) / (1 - Math.cos(KNEE))));
+    }
+    const [two, hardest] = [speedAt(2) ** 2, speedAt(HARDEST) ** 2];
+    const square =
+        reach <= TWO
+            ? one + ((reach - KNEE) / (TWO - KNEE)) * (two - one)
+            : two + Math.min(1, (reach - TWO) / (HIGHEST - TWO)) * (hardest - two);
+    return strengthAt(Math.sqrt(square));
+}
+
+/** How far back (rad) `strength`, from 1 to 2, is. */
+export function backFor(strength: number): number {
+    const [one, two] = [speedAt(1) ** 2, speedAt(2) ** 2];
+    return KNEE + ((speedAt(strength) ** 2 - one) / (two - one)) * (TWO - KNEE);
+}
+
+/** The strength `hit` was: by the head's speed, and never more than its backswing gives. */
+export function strengthOf({ speed, reach, free }: Pick<Hit, "speed" | "reach" | "free">): number {
+    const enough = ENOUGH + pastTwo(reach) * (HARDEST_ENOUGH - ENOUGH);
+    return Math.min(strengthAt(free ? speed : speed / enough), mostFrom(reach));
 }
 
 /** What came of a hit. */
@@ -557,7 +688,9 @@ export function sayHit(hit: Hit): string[] {
         return said;
     }
     const line = Math.abs(hit.line * DEG);
-    said.push(`Strength ${strengthOf(hit).toFixed(1)}, ${hit.free ? "let go" : "pushed through"}.`);
+    const [strength, most] = [strengthOf(hit), mostFrom(hit.reach)];
+    const short = !hit.free && most - strength > 0.1 ? `, from a backswing for ${most.toFixed(1)}` : "";
+    said.push(`Strength ${strength.toFixed(1)}, ${hit.free ? "let go" : "pushed through"}${short}.`);
     if (hit.free && hit.reach > 1.02 * KNEE && strengthOf(hit) < 1) {
         said.push("Let go from too far back, which loses a little: push it through from there.");
     }

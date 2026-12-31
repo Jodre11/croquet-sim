@@ -371,8 +371,8 @@ export function drawScene(
     if (guides) {
         guidesOf(laid).forEach(drawGuide);
     }
-    arcs.forEach(({ says, runs, labels }, i) => {
-        ctx.strokeStyle = c.panel;
+    arcs.forEach(({ says, tint, runs, labels }, i) => {
+        ctx.strokeStyle = c.strengths[tint] ?? c.panel;
         ctx.globalAlpha = FAINT;
         for (const run of runs) {
             trace(

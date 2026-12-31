@@ -47,6 +47,7 @@ const COLOURS: Colours = {
     rough: "#474",
     grass: "#585",
     mown: "#696",
+    strengths: ["#3f7", "#bd4", "#f90"],
 };
 const R = 0.046;
 

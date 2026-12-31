@@ -334,6 +334,7 @@ export function drawCourt(
     for (const {
         says,
         short,
+        tint,
         runs,
         labels: [label],
     } of view.arcs ?? []) {
@@ -343,7 +344,7 @@ export function drawCourt(
         ctx.beginPath();
         ctx.rect(left, top, EAST * fit.scale, NORTH * fit.scale);
         ctx.clip();
-        ctx.strokeStyle = c.turf;
+        ctx.strokeStyle = c.strengths[tint] ?? c.turf;
         ctx.globalAlpha = FAINT;
         for (const wide of SOFT) {
             ctx.lineWidth = width >= NAMED ? wide : wide / 2;

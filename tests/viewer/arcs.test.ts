@@ -31,6 +31,7 @@ describe("the strength arcs", () => {
     it("stop at the boundary, and are left out where none of them is on the lawn", () => {
         const corner = arcsOf(single({ x: 1, y: 1, bearing: Math.PI / 4 }), 10);
         expect(corner.map(({ says }) => says)).toEqual(["Strength 1", "Strength 1½", "Strength 2"]);
+        expect(corner.map(({ tint }) => tint)).toEqual([0, 1, 2]);
         for (const { runs, labels } of corner) {
             expect(runs).toHaveLength(1);
             for (const { x, y } of [...runs.flat(), ...labels]) {
