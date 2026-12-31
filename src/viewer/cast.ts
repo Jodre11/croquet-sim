@@ -384,9 +384,12 @@ export class Cast {
         return this.#style.away ? -1 : 1;
     }
 
-    /** How far lowered it is (0 to 1) at `at`: the head's height and the view's tilt both. */
+    /**
+     * How far lowered it is (0 to 1) at `at`: the head's height and the view's tilt both. A hammer always is: it is
+     * practised short of the ball, not over it (the user, 2026-12-31).
+     */
     lowered(at = this.#now): number {
-        return smooth(this.#lowering(at));
+        return this.#style.away ? 1 : smooth(this.#lowering(at));
     }
     #lowering(at: number): number {
         const { on, from, at: since } = this.#down;
@@ -558,12 +561,12 @@ export class Cast {
         return { across: -(gravity * Math.cos(from) + on * on) * across, along: gravity * Math.sin(from) };
     }
 
-    /** How far forward (rad) it goes: a hammer to the lawn, and from however high over it a cast one is. */
+    /** How far forward (rad) it goes: a hammer to the lawn. */
     #furthest(): number {
         const { away, lean } = this.#style;
         // How high the bottom of the face is over the lawn at the ball, and how fast the head comes down there.
         const [sin, cos] = [Math.sin(lean), Math.cos(lean)];
-        const gap = RADIUS * (1 + sin) - HALF_HEIGHT * cos + this.high();
+        const gap = RADIUS * (1 + sin) - HALF_HEIGHT * cos;
         return away && sin > 0 ? Math.min(FURTHEST, gap / (LEVER * sin)) : FURTHEST;
     }
 

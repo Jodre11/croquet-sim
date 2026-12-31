@@ -145,6 +145,8 @@ half roll's lean and spread hands, and a drive's one swing with no push. `styleO
 - **The screen is turned round.** The player stands past the ball, facing back over it. Pushing up the screen raises the
   mallet, which is in sight all the way, and pulling down hits. The ball goes behind them. Left and right are told as they
   see them.
+- **It is planted from the start** (the user, 2026-12-31): there is no casting over the ball, and so no button. A player
+  practises short of the ball, and the first swing to reach it is the shot.
 - **Strength 1** is the shaft drawn back to level and let go, as in the lab. Harder is a pull from further back.
 - **It is swung no harder than 1.6**, for the user thought a hammer's most should be less than a drive's. The six filmed
   heads came at 3.9 to 7.7 m/s (`probes/compare/2026-12-26-hammers.md`), which is 1.2 to 1.65 here; none is known to have

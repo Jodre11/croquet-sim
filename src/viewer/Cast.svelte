@@ -166,6 +166,9 @@
 
     const touchOf = (e: PointerEvent): Touch => ({ x: e.clientX, y: e.clientY, at: e.timeStamp });
     function press(e: PointerEvent): void {
+        if (e.pointerId === swinging) {
+            letGo(e.timeStamp);
+        }
         if (swinging !== -1 || e.button !== 0 || working) {
             return;
         }
@@ -182,6 +185,11 @@
         if (e.pointerId !== swinging) {
             return;
         }
+        // Let go where the page was not told of it, as outside the window.
+        if ((e.buttons & 1) === 0) {
+            release(e);
+            return;
+        }
         // A fast swing is over in a few frames: the browser has the places between them.
         const between = e.getCoalescedEvents?.() ?? [];
         for (const each of between.length > 0 ? between : [e]) {
@@ -190,9 +198,19 @@
     }
     function release(e: PointerEvent): void {
         if (e.pointerId === swinging) {
-            swinging = -1;
-            cast.release({ at: e.timeStamp });
+            letGo(e.timeStamp);
         }
+    }
+    function letGo(at: number): void {
+        if (swinging !== -1) {
+            swinging = -1;
+            cast.release({ at });
+        }
+    }
+    /** Back to the swing screen, with nothing held from the last swing. */
+    function again(): void {
+        letGo(performance.now());
+        struck = null;
     }
     function lower(on: boolean, at: number): void {
         lowered = on;
@@ -214,7 +232,7 @@
     }
     function key(e: KeyboardEvent): void {
         // While a shot is shown, the space bar is for its buttons.
-        if (e.code === "Space" && struck === null) {
+        if (e.code === "Space" && struck === null && !style.away) {
             e.preventDefault();
             if (!e.repeat) {
                 lower(e.type === "keydown", e.timeStamp);
@@ -281,7 +299,7 @@
     <p class="panel said" role="status">{barred}</p>
 {:else}
     <div
-        class={["cast", { mirrored: topHand === "right" }]}
+        class={["cast", { mirrored: topHand === "right", alone: style.away }]}
         style:--striker="var(--{names[0]})"
         style:--croqueted="var(--{names[1]})"
         style:--third="var(--{names[2]})"
@@ -296,6 +314,7 @@
                 onpointermove={swing}
                 onpointerup={release}
                 onpointercancel={release}
+                onlostpointercapture={release}
                 oncontextmenu={(e) => e.preventDefault()}
             ></canvas>
             <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
@@ -320,26 +339,29 @@
                 onenlarge={() => undefined}
             />
         </div>
-        <button
-            type="button"
-            class={["lower", { on: lowered }]}
-            aria-pressed={lowered}
-            onpointerdown={lean}
-            onpointerup={straighten}
-            onpointercancel={straighten}
-            oncontextmenu={(e) => e.preventDefault()}
-        >
-            <strong>Lower</strong>
-            <span>Hold to reach the ball</span>
-            <span class="note">or hold the space bar</span>
-        </button>
+        {#if !style.away}
+            <button
+                type="button"
+                class={["lower", { on: lowered }]}
+                aria-pressed={lowered}
+                onpointerdown={lean}
+                onpointerup={straighten}
+                onpointercancel={straighten}
+                onlostpointercapture={straighten}
+                oncontextmenu={(e) => e.preventDefault()}
+            >
+                <strong>Lower</strong>
+                <span>Hold to reach the ball</span>
+                <span class="note">or hold the space bar</span>
+            </button>
+        {/if}
         {#if struck !== null}
             <Struck
                 framed={struck.framed}
                 laid={struck.laid}
                 came={struck.came}
                 onseen={() => (came = struck === null ? [] : sayPlay(struck.framed, names))}
-                onagain={() => (struck = null)}
+                onagain={again}
             />
         {/if}
     </div>
@@ -351,8 +373,11 @@
             </p>
         {/if}
         {#if said.length === 0 && style.away}
-            <p>You are facing back over the ball, which goes behind you. Press on the ring and hold, then push up.</p>
-            <p>To hit the ball, hold “Lower” as well, push the mallet up, and pull it down or let go.</p>
+            <p>You are facing back over the ball, which goes behind you. Press on the ring and hold, and push up.</p>
+            <p>
+                Pull down or let go to hit it. To practise, stop short of the ball: the first swing to reach it is the
+                shot.
+            </p>
         {:else if said.length === 0}
             <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
             <p>To hit the ball, hold “Lower” as well, draw back, and swing through or let go.</p>
@@ -377,24 +402,26 @@
             shown={(v) => `${Math.round(100 * v)}%`}
             onmove={(wander) => tune({ wander })}
         />
-        <Slider
-            name="Time to lower the mallet"
-            value={tuning.lowering}
-            least={50}
-            most={600}
-            usual={USUAL.lowering}
-            shown={(v) => `${(v / 1000).toFixed(2)} s`}
-            onmove={(lowering) => tune({ lowering })}
-        />
-        <Slider
-            name="Time to come back up"
-            value={tuning.lifting}
-            least={50}
-            most={1000}
-            usual={USUAL.lifting}
-            shown={(v) => `${(v / 1000).toFixed(2)} s`}
-            onmove={(lifting) => tune({ lifting })}
-        />
+        {#if !style.away}
+            <Slider
+                name="Time to lower the mallet"
+                value={tuning.lowering}
+                least={50}
+                most={600}
+                usual={USUAL.lowering}
+                shown={(v) => `${(v / 1000).toFixed(2)} s`}
+                onmove={(lowering) => tune({ lowering })}
+            />
+            <Slider
+                name="Time to come back up"
+                value={tuning.lifting}
+                least={50}
+                most={1000}
+                usual={USUAL.lifting}
+                shown={(v) => `${(v / 1000).toFixed(2)} s`}
+                onmove={(lifting) => tune({ lifting })}
+            />
+        {/if}
     </details>
 {/if}
 
@@ -415,6 +442,10 @@
     .cast.mirrored {
         direction: rtl;
         grid-template-columns: 1fr minmax(120px, 24%);
+    }
+
+    .cast.alone {
+        grid-template-columns: 1fr;
     }
 
     .cast > * {

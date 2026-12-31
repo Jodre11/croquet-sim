@@ -23,12 +23,11 @@ const AHEAD = { back: 0.35, up: 1.6, pitch: 15 * DEG, zoom: 1 } as const;
  * A hammer's: the player stands on the far side of the ball, facing back over it, so the mallet goes up before them and is
  * in sight all the way.
  */
-const TURNED = { back: 0.45, up: 1.6, pitch: 45 * DEG, zoom: 0.58 } as const;
-const TURNED_BENT = { back: 0.42, up: 1.5, pitch: 41 * DEG, zoom: 0.58 } as const;
+const TURNED = { back: 0.42, up: 1.5, pitch: 41 * DEG, zoom: 0.58 } as const;
 
 /** The view of the ball at `place` with the mallet `lowered` (0 to 1), or with the eyes that far up from it to look `ahead` (0 to 1). */
 export function castCamera(place: Place, lowered: number, ahead = 0, { away } = DRIVE): Camera {
-    const [stood, bent] = away ? [TURNED, TURNED_BENT] : [STANDING, BENT];
+    const [stood, bent] = away ? [TURNED, TURNED] : [STANDING, BENT];
     const part = (key: keyof typeof STANDING): number => {
         const down = stood[key] + lowered * (bent[key] - stood[key]);
         return down + ahead * (AHEAD[key] - down);

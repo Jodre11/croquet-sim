@@ -3,18 +3,7 @@ import { playFrames, type FramedPlay } from "../../src/lab/frames";
 import { COURT, aimedFrom, onCourt, type CourtPoint, type Laid } from "../../src/lab/index";
 import { ownShot, stanceOf } from "../../src/lab/setUp";
 import { arcsOf } from "../../src/viewer/arcs";
-import {
-    CLEAR,
-    Cast,
-    LEVER,
-    glowOf,
-    mostFrom,
-    outcomeOf,
-    sayHit,
-    strengthOf,
-    styleOf,
-    type Hit,
-} from "../../src/viewer/cast";
+import { Cast, LEVER, glowOf, mostFrom, outcomeOf, sayHit, strengthOf, styleOf, type Hit } from "../../src/viewer/cast";
 import { castCamera } from "../../src/viewer/castScene";
 import { inWay } from "../../src/viewer/inWay";
 import { project } from "../../src/viewer/scene";
@@ -104,12 +93,21 @@ describe("a hammer's mallet", () => {
         expect(hitOf(letGo(-60)).across).toBeCloseTo(-hit.across, 9);
     });
 
-    it("cast over the ball hits nothing, and comes back to it to be swung again", () => {
-        const cast = letGo(0, false);
+    it("is planted from the start, and practised short of the ball", () => {
+        const cast = raised(200, 0, false);
+        expect(cast.lowered()).toBe(1);
+        expect(cast.high()).toBe(0);
+        for (const [up, at] of [
+            [40, 1700],
+            [200, 1800],
+            [40, 1900],
+        ] as const) {
+            cast.move({ x: 0, y: -up, at });
+        }
         expect(cast.hit).toBeNull();
-        expect(cast.high()).toBe(CLEAR);
-        expect(cast.passes).toHaveLength(1);
-        expect(Math.abs(cast.turn.along)).toBeLessThan(0.01);
+        cast.move({ x: 0, y: 40, at: 2000 });
+        expect(outcomeOf(hitOf(cast))).toBe("clean");
+        expect(outcomeOf(hitOf(letGo(0, false)))).toBe("clean");
     });
 
     it("is swung no harder than about the hardest filmed, and only by pulling it down", () => {
@@ -136,21 +134,19 @@ describe("a hammer's view", () => {
         const [width, height] = [700, 700];
         for (const lean of [15, 31, 60]) {
             const { hands, highest } = styleAt(lean);
-            for (const lowered of [0, 1]) {
-                const camera = castCamera({ x: 0, y: 0, bearing: 0 }, lowered, 0, STYLE);
-                const ball = project(camera, width, height, { x: 0, y: 0, z: 0.046 }) as [number, number];
-                expect(ball[1]).toBeGreaterThan(0.6 * height);
-                expect(ball[1]).toBeLessThan(0.95 * height);
-                let last = Infinity;
-                for (let back = 0; back <= highest; back += 0.1) {
-                    const turn = lean * DEG + back;
-                    const y = hands.along - LEVER * Math.sin(turn);
-                    const at = project(camera, width, height, { x: 0, y, z: hands.up - LEVER * Math.cos(turn) });
-                    expect(at?.[1]).toBeLessThan(last);
-                    last = at?.[1] ?? NaN;
-                }
-                expect(last).toBeGreaterThan(0);
+            const camera = castCamera({ x: 0, y: 0, bearing: 0 }, 1, 0, STYLE);
+            const ball = project(camera, width, height, { x: 0, y: 0, z: 0.046 }) as [number, number];
+            expect(ball[1]).toBeGreaterThan(0.6 * height);
+            expect(ball[1]).toBeLessThan(0.95 * height);
+            let last = Infinity;
+            for (let back = 0; back <= highest; back += 0.1) {
+                const turn = lean * DEG + back;
+                const y = hands.along - LEVER * Math.sin(turn);
+                const at = project(camera, width, height, { x: 0, y, z: hands.up - LEVER * Math.cos(turn) });
+                expect(at?.[1]).toBeLessThan(last);
+                last = at?.[1] ?? NaN;
             }
+            expect(last).toBeGreaterThan(0);
         }
     });
 });
