@@ -14,6 +14,8 @@ stage this is, and the set-up chain (`2026-12-26-set-up-chain-design.md`), whose
 
 - **The mallet**, large: the mallet at the ball, side on, the hands on the shaft and the player's shoe under the lawn's line.
 - **The face and the ball**, close up, for the height at which the ball is met is too small a thing on the large view.
+- **Your feet**, from above, as the player looks down on them: the ball in front, the mallet's head behind it, a line across
+  where the toes are, and another where they are as a standard (below).
 - **The lawn**, small, only to be seen.
 
 A round handle, 44 px across, marks what may be dragged and which way:
@@ -25,11 +27,23 @@ A round handle, 44 px across, marks what may be dragged and which way:
 | Lean        | turns the shaft about the head                                      |
 | Feet        | moves them along the aim; back, a single ball's arms swing up       |
 | (close-up)  | moves the face up or down the ball, from anywhere in the view       |
+| (from above) | moves the feet up or down the view, from anywhere in it            |
 
 The hands, the shaft above them and the shoe may be dragged themselves. As in the chain, moving one sets all after it
 back to usual, so a press moves nothing until it has gone 4 px. The feet never move the hands or the lean, and where they
 do not change how the shot plays the picture says so (`2026-12-26-set-up-chain-design.md` §3). Within 5 px of its usual value a step
 takes it.
+
+The feet from above are the user's (2026-12-31): seen side on they are "fine but it's not how a player views it", and with
+the hands on the top half of the mallet a view from above is wanted, with "a guide line for the standard toe line". So it
+is there where both hands are on the top half and the player faces the aim. That takes in the half roll, whose bottom hand
+is at 57% of the shaft: "the player is normally standing in a half roll so can look down". The feet may still be dragged
+side on.
+
+No shoes are drawn from above, "as the player may elect to play by the side" of the mallet and not astride it: only how
+far forward the toes are, which is all the stroke depends on. The standard line is the shot's usual place for the hands
+and lean as they are; a shot whose feet are set back to swing the arms is measured from where they would be otherwise, so
+one with top is seen to stand 20 cm back from it.
 
 The views keep their scale and place whatever the set-up, so that only what is dragged, and what follows from it, moves.
 The shot's usual set-up is drawn faintly behind once the player has left it, and "Back to usual" returns there, facing as

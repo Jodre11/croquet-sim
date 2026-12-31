@@ -1,18 +1,18 @@
 <!--
-    The mallet at the ball (set-up stage design §2), whose hands, shaft and feet are dragged; or, close up, its face at
-    the ball, dragged up and down.
+    The mallet at the ball (set-up stage design §2), whose hands, shaft and feet are dragged; close up, its face at the
+    ball, dragged up and down; or from above, the player's feet, dragged likewise.
 -->
 <script lang="ts">
     import { untrack } from "svelte";
     import type { SetUpStep } from "../lab/setUp";
     import { coloursOf, fitCanvas } from "./draw";
     import { redraws } from "./redraws.svelte";
-    import { draggedStep, drawStance, fitStance, stepAt, type StanceView } from "./stance";
+    import { draggedStep, drawStance, fitStance, stepAt, type Seen, type StanceView } from "./stance";
 
     interface Props {
         name: string;
         view: StanceView;
-        close?: boolean;
+        seen?: Seen;
         /** Each step's value, and its usual one. */
         values: Readonly<Record<SetUpStep, number>>;
         usual: (step: SetUpStep) => number;
@@ -20,10 +20,10 @@
         onhold: (step: SetUpStep) => void;
         onstep: (step: SetUpStep, value: number) => void;
     }
-    let { name, view, close = false, values, usual, onhold, onstep }: Props = $props();
+    let { name, view, seen = "side", values, usual, onhold, onstep }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
-    const fit = $derived(fitStance(size.width, size.height, view, close));
+    const fit = $derived(fitStance(size.width, size.height, view, seen));
     let held: SetUpStep | null = $state(null);
     /** The pointer that holds it: another finger put down meanwhile is let be. */
     let pointer = -1;
@@ -95,7 +95,7 @@
 
 <canvas
     bind:this={canvas}
-    class={["stance", { close, held: held !== null }]}
+    class={["stance", { held: held !== null }]}
     aria-label={name}
     onpointerdown={press}
     onpointermove={drag}

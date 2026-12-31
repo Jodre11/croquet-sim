@@ -451,6 +451,20 @@ export function standing(own: OwnShot, stroke: Stroke): number {
     return usualLow(own, stroke.setUp) + stroke.setUp.feet + standsOff(own, stroke.setUp);
 }
 
+/**
+ * Where the feet are as a standard for `own` with `stroke`'s hands and lean (m ahead of the ball): their usual place, but
+ * that a shot whose feet are set back to swing the arms is measured from where they would be otherwise.
+ */
+export const standardFeet = (own: OwnShot, { setUp }: Stroke): number =>
+    usualLow(own, setUp) + (feetSwingArms(own) ? 0 : standsOff(own, setUp));
+
+/**
+ * Whether the player stands tall enough to look down on the ball and the toes: both hands on the top half of the mallet,
+ * facing the aim (the user, 2026-12-31).
+ */
+export const looksDown = ({ aim }: OwnShot, { setUp }: Stroke): boolean =>
+    aim.away !== true && setUp.bottom >= SHAFT / 2;
+
 /** `stroke` as the lab plays it. */
 export function playOf(own: OwnShot, stroke: Stroke): Played {
     const { setUp, swing } = stroke;
