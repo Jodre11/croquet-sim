@@ -37,7 +37,7 @@ const swing = (id: string, hit: Partial<Hit>, split = 0): Swung => {
 };
 const played = ({ play, laid }: Swung): FramedPlay =>
     playFrames(play.type, play.plan, play.power, play.firmness, 10, { ...play.extras, court: laid.place });
-const told = (swung: Swung): string[] => sayPlay(swung.play, played(swung), NAMES);
+const told = (swung: Swung): readonly string[] => sayPlay(swung.play, played(swung), NAMES);
 
 describe("a stroke as it was swung", () => {
     it("is the one set up, at the strength it was hit, where the hit was clean", () => {
@@ -158,14 +158,16 @@ describe("the faults of a stroke in plain words", () => {
 
     it("names the wire or the peg of a crush, and tells one hit into what it lay touching once", () => {
         expect(sayFaults(framed([]))).toEqual([]);
-        expect(sayFaults(framed([crush])).join()).toMatch(/^A fault: the ball was crushed against a wire of hoop 2/);
+        expect(sayFaults(framed([crush])).join()).toMatch(
+            /^A fault \(Law 29\.1\.8\): the ball was crushed against a wire of hoop 2/,
+        );
         expect(sayFaults(framed([{ ...crush, id: "peg" }])).join()).toMatch(/against the peg/);
         expect(sayFaults(framed([crush, { ...crush, law: "29.1.9" }]))).toHaveLength(1);
     });
 
     it("tells a push as a fault only if it is seen or heard", () => {
         const [push] = sayFaults(framed([{ law: "29.1.7", id: null, ifSeen: true }]));
-        expect(push).toMatch(/^A fault if it is seen or heard: .*another ball/);
+        expect(push).toMatch(/^A fault if it is seen or heard \(Law 29\.1\.7\): .*another ball/);
     });
 
     it("tells a ball that comes back on to the mallet, but not twice", () => {

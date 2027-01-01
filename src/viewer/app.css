@@ -614,23 +614,6 @@ canvas.court.still:not(.peeks) {
     align-content: center;
 }
 
-.views .problem {
-    position: absolute;
-    left: 50%;
-    top: 60px;
-    width: max-content;
-    max-width: calc(100% - 32px);
-    margin: 0;
-    padding: 8px 16px;
-    box-sizing: border-box;
-    border: 2px solid var(--non-viable);
-    border-radius: 8px;
-    background: var(--panel);
-    text-align: center;
-    transform: translateX(-50%);
-    pointer-events: none;
-}
-
 /* The large lawn's name would lie under the chooser, and is plain without. */
 .views .main:has(canvas.court) figcaption {
     display: none;
@@ -1061,11 +1044,6 @@ canvas.top-down {
     /* What a drag moves is said under the balls, in place of the view's name. */
     .views .main figcaption {
         display: none;
-    }
-
-    /* Clear of what is said and the button, which take a row each. */
-    .views .problem {
-        top: 108px;
     }
 
     .views .main .tools {

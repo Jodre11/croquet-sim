@@ -1,0 +1,104 @@
+/** The Laws and Rules a shot is told by (faults by playing design). */
+import { describe, expect, it } from "vitest";
+import type { FramedPlay } from "../../src/lab/frames";
+import { textBook } from "../../src/lab/index";
+import type { Played } from "../../src/lab/setUp";
+import { codeOf, ruleOn, type Breach } from "../../src/viewer/rules";
+import { inGround, tellMiss, tellPlay } from "../../src/viewer/swung";
+
+const FAULTS: readonly Breach[] = [
+    ...(["edge", "twice", "twiceJoined", "held", "pushed", "crushed", "pinned", "other", "unmoved", "turf"] as const),
+];
+const played = (type: Played["type"], extras: Played["extras"] = {}): Played => ({
+    ...{ type, plan: textBook(type), power: 0.5, firmness: 0.6, extras },
+});
+const framed = (over: Partial<FramedPlay> = {}, klass: string | null = null): FramedPlay =>
+    ({
+        ...{ faults: [], hits: [], ballReturns: false, hampered: false, rejected: null, court: null },
+        ...{ frames: [{ low: -0.004 }], sample: { reason: null, klass } },
+        ...over,
+    }) as unknown as FramedPlay;
+const twice = framed({ faults: [{ law: "29.1.6", id: null, ifSeen: false }] });
+
+describe("a Law or a Rule to read", () => {
+    it("has the wording of every fault in association croquet, and where to find it", () => {
+        for (const breach of FAULTS) {
+            const rule = ruleOn(breach, "association");
+            expect(rule?.quotes[0]?.of).toBe(rule?.name);
+            expect(rule?.quotes[0]?.words.length).toBeGreaterThan(40);
+            expect(rule?.href).toBe(
+                `https://worldcroquet.org/wp-content/uploads/2021/02/Laws-7th-Edition-master-new.pdf#page=${rule?.page}`,
+            );
+        }
+    });
+
+    it("has golf croquet's own for each, but for a croqueted ball, which it has none of", () => {
+        for (const breach of FAULTS) {
+            expect(ruleOn(breach, "golf")?.name ?? null).toEqual(
+                breach === "unmoved" ? null : expect.stringMatching(/^Rule 11\.2\.\d+$/),
+            );
+        }
+    });
+
+    it("goes by association croquet unless the lawn is set for golf croquet alone", () => {
+        expect([codeOf("both"), codeOf("association"), codeOf("golf")]).toEqual(["association", "association", "golf"]);
+    });
+});
+
+describe("a fault, as each code has it", () => {
+    it("is told with its number, and what it leads to once", () => {
+        const law = tellPlay(played("single-ball"), twice, [], "association");
+        expect(law.said).toEqual([
+            "A fault (Law 29.1.6.2): the mallet hit the ball twice.",
+            "In a game your turn ends, and your opponent chooses whether the balls go back (Law 29.3).",
+        ]);
+        expect(law.rules.map(({ name }) => name)).toEqual(["Law 29.1.6.2", "Law 29.3"]);
+        expect(tellPlay(played("drive"), twice, [], "association").said[0]).toMatch(/Law 29\.1\.6\.1/);
+        expect(tellPlay(played("single-ball"), twice, [], "golf").said).toEqual([
+            "A fault (Rule 11.2.4): the mallet hit the ball twice.",
+            "In a game the other side chooses whether the balls go back, and then plays (Rule 11.4).",
+        ]);
+    });
+
+    it("leads to nothing where there is none, or only one that may be seen", () => {
+        expect(tellPlay(played("single-ball"), framed(), [], "association")).toEqual({ said: [], rules: [] });
+        const push = framed({ faults: [{ law: "29.1.7", id: null, ifSeen: true }] });
+        expect(tellPlay(played("single-ball"), push, [], "association").said).toHaveLength(1);
+    });
+
+    it("is a mark on the lawn in golf croquet always, and in association croquet not with two balls touching", () => {
+        const dug = framed({}, "turf");
+        const said = (play: Played, code: "association" | "golf") => tellPlay(play, dug, [], code).said.join();
+        expect(said(played("single-ball"), "association")).toBe("The mallet dug 4 mm into the lawn.");
+        expect(said(played("drive"), "association")).toBe("The mallet dug 4 mm into the lawn.");
+        expect(said(played("single-ball", { jump: true }), "association")).toMatch(/a fault, if .*Law 29\.1\.14/);
+        expect(said(played("single-ball"), "golf")).toMatch(/a fault, if .*Rule 11\.2\.10/);
+    });
+});
+
+describe("a swing that did not get to the ball", () => {
+    it("is the player's shot in association croquet, and no stroke in golf croquet", () => {
+        expect(tellMiss(["Missed."], "association")).toMatchObject({
+            said: ["Missed.", "It counts as your shot (Law 8.3.3)."],
+            counts: true,
+        });
+        expect(tellMiss(["Missed."], "golf")).toMatchObject({
+            said: ["Missed.", "It is not a stroke (Rule 6.3.2): swing again."],
+            counts: false,
+        });
+    });
+
+    it("is the player's shot in both where the mallet touched another ball", () => {
+        for (const code of ["association", "golf"] as const) {
+            const told = tellMiss(["Blocked."], code, "the red ball");
+            expect(told.counts).toBe(true);
+            expect(told.said[1]).toMatch(/^A fault \(.*\): the mallet touched the red ball on its way back\.$/);
+            expect(told.said).toHaveLength(3);
+        }
+    });
+
+    it("is one that the ground stopped, but not one that the app cannot play", () => {
+        expect(inGround("the head is in the turf at contact: its lowest point is 0.01 m below it")).toBe(true);
+        expect(inGround("a ball lies off the court")).toBe(false);
+    });
+});

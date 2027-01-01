@@ -74,7 +74,8 @@ the open.
   The Law goes by the swing and the stance, which are not looked at.
 - **The wires stay rigid in the strike.** They give in the roll. (Until engine 0.76.0.)
 - The peg is never scored: a ball pegged out is excused a crush on it (29.1.8), which the app cannot tell.
-- The Laws are association croquet's. Golf croquet's own have not been checked.
+- The judge goes by association croquet's Laws. Golf croquet's own numbers and consequences are told where the lawn is
+  set for it ([faults found by playing](2027-01-01-faults-by-playing-design.md)).
 
 ## 6. Not done
 

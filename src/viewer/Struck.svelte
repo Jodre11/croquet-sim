@@ -15,7 +15,7 @@
     import type { Marker } from "./markers";
     import { drawScene } from "./scene";
     import { drawStrike } from "./strikeScene";
-    import type { CameThrough } from "./swung";
+    import type { CameThrough, Telling } from "./swung";
     import { slowly } from "./time";
     import WhatNext from "./WhatNext.svelte";
 
@@ -25,8 +25,8 @@
         laid: Laid;
         /** How the mallet came through. */
         came: CameThrough;
-        /** What came of it, a sentence for each thing. */
-        said: readonly string[];
+        /** What came of it. */
+        told: Telling;
         /** The flags and pegs round the lawn. */
         markers: readonly Marker[];
         /** The shot is over. */
@@ -37,7 +37,7 @@
         /** The next shot is to be aimed, from where the balls have come to lie. */
         onplayon: (laid: Laid) => void;
     }
-    let { framed, laid, came, said, markers, onseen, back, onback, onplayon }: Props = $props();
+    let { framed, laid, came, told, markers, onseen, back, onback, onplayon }: Props = $props();
     let side: HTMLCanvasElement | undefined = $state();
     let behind: HTMLCanvasElement | undefined = $state();
     const follow = $derived(following(framed, laid.place, came.aimed));
@@ -127,7 +127,7 @@
     </div>
     {#if asking}
         <WhatNext
-            {said}
+            {told}
             laid={playedOn(laid, framed, came.aimed)}
             met={framed.hits.filter(({ balls }) => balls.includes(0)).map(({ balls: [a, b] }) => (a === 0 ? b : a))}
             {onplayon}

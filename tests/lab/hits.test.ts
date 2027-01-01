@@ -20,7 +20,7 @@ const play = ({ place, aim, others = [] }: Laid, power: number): FramedPlay => {
     const type = aim.type as MapType;
     return playFrames(type, { ...textBook(type), split: aim.split }, power, 0.6, 10, { court: place, others });
 };
-const told = (laid: Laid, framed: FramedPlay): string[] => {
+const told = (laid: Laid, framed: FramedPlay): readonly string[] => {
     const type = laid.aim.type as MapType;
     return sayPlay({ type, plan: textBook(type), power: 0.4, firmness: 0.6, extras: {} }, framed, NAMES);
 };
@@ -77,6 +77,6 @@ describe("the fault of playing away from the croqueted ball (Law 29.1.13)", () =
     it("is told in plain words, once", () => {
         const fault = { law: "29.1.13", id: null, ifSeen: false } as const;
         const framed = { faults: [fault], ballReturns: false, sample: { reason: null } } as unknown as FramedPlay;
-        expect(sayFaults(framed)).toEqual(["A fault: the croqueted ball did not move."]);
+        expect(sayFaults(framed)).toEqual(["A fault (Law 29.1.13): the croqueted ball did not move."]);
     });
 });

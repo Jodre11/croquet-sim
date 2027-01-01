@@ -1,14 +1,17 @@
 <!--
     What the player does after a shot (rehearsal design §3): croquet from a ball that was hit, the same ball again, another
-    ball, or the balls put back. It offers them all, whatever the Laws would have: the player decides.
+    ball, or the balls put back. It offers them all, whatever the Laws would have: the player decides. A swing that did not
+    get to the ball, but counts as the shot, comes to the same (faults by playing design §3).
 -->
 <script lang="ts">
     import { ballOf, croquetFrom, liesOf, struckBy, type Laid } from "../lab/index";
     import { NAMES } from "./balls";
+    import Rules from "./Rules.svelte";
+    import type { Telling } from "./swung";
 
     interface Props {
-        /** What came of the shot, a sentence for each thing. */
-        said: readonly string[];
+        /** What came of the shot. */
+        told: Telling;
         /** The balls as they now lie, the striker's first. */
         laid: Laid;
         /** The balls the striker's hit, by their places in `laid`, in order. */
@@ -17,10 +20,10 @@
         onplayon: (laid: Laid) => void;
         /** The balls are to go back to where the shot was played from. */
         onback: () => void;
-        /** The shot is to be seen again. */
-        onclose: () => void;
+        /** The shot is to be seen again; null where there is none to see. */
+        onclose: (() => void) | null;
     }
-    let { said, laid, met, onplayon, onback, onclose }: Props = $props();
+    let { told, laid, met, onplayon, onback, onclose }: Props = $props();
 
     const nameAt = (i: number): string => NAMES[ballOf(laid, i)] ?? "ball";
     const croquets = $derived(
@@ -43,7 +46,7 @@
 <svelte:window
     onkeydown={(e) => {
         if (e.key === "Escape") {
-            onclose();
+            (onclose ?? onback)();
         }
     }}
 />
@@ -60,9 +63,10 @@
         {@attach (panel) => panel.focus({ preventScroll: true })}
     >
         <h2 id="what-next">What next?</h2>
-        {#if said.length > 0}
-            <p data-testid="next-said">{said.join(" ")}</p>
+        {#if told.said.length > 0}
+            <p data-testid="next-said">{told.said.join(" ")}</p>
         {/if}
+        <Rules rules={told.rules} />
         {#each croquets as { name, next } (name)}
             {@render choice(name, `Take croquet from ${name}`, () => onplayon(next))}
         {/each}
@@ -73,8 +77,12 @@
             {/each}
         </div>
         <div class="row">
-            <button type="button" onclick={onback}>Put the balls back</button>
-            <button type="button" onclick={onclose}>Back to the shot</button>
+            {#if onclose === null}
+                <button type="button" onclick={onback}>Swing again</button>
+            {:else}
+                <button type="button" onclick={onback}>Put the balls back</button>
+                <button type="button" onclick={onclose}>Back to the shot</button>
+            {/if}
         </div>
     </div>
 </div>
