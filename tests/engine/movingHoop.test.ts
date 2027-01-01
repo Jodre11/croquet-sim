@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { judgeHoopRun } from "../../src/engine/hoopRun";
 import { length, sub, vec3 } from "../../src/engine/math/vec3";
-import { MODES, playPassage, startPassage, uprightModes } from "../../src/engine/movingHoop";
+import { MODES, giveAt, hoopModes, playPassage, startPassage } from "../../src/engine/movingHoop";
 import { segmentState } from "../../src/engine/sample";
 import { simulateFreeMotion } from "../../src/engine/simulate";
 import type { BallState, Hoop, HoopMake, Segment, ShotResult, World } from "../../src/engine/types";
@@ -34,14 +34,35 @@ function ran(result: ShotResult, world: World): boolean {
 
 const energyOf = (s: BallState): number => mechanicalEnergy(s, COURT.ball, COURT.gravity);
 
-describe("uprightModes", () => {
+describe("hoopModes", () => {
     it("gives modes whose static give has settled, and more give in softer ground", () => {
-        const modes = uprightModes(HOOP, MAKE, R);
-        expect(modes.shape).toHaveLength(MODES);
-        const finer = uprightModes(HOOP, MAKE, R, 2 * MODES);
-        expect(modes.compliance / finer.compliance).toBeGreaterThan(0.98);
-        const soft = uprightModes(HOOP, { ...MAKE, groundModulus: MAKE.groundModulus / 3 }, R);
-        expect(soft.compliance).toBeGreaterThan(1.3 * modes.compliance);
+        const modes = hoopModes(HOOP, MAKE);
+        expect(giveAt(modes, R).shapes.map((shape) => shape.length)).toEqual([MODES, MODES, MODES, MODES]);
+        const finer = hoopModes(HOOP, MAKE, 2 * MODES);
+        const give = giveAt(modes, R).compliance;
+        expect(give / giveAt(finer, R).compliance).toBeGreaterThan(0.98);
+        const soft = hoopModes(HOOP, { ...MAKE, groundModulus: MAKE.groundModulus / 3 });
+        expect(giveAt(soft, R).compliance).toBeGreaterThan(1.3 * give);
+    });
+
+    it("gives the more the higher it is struck, and above the crown as at its top", () => {
+        const modes = hoopModes(HOOP, MAKE);
+        const gives = [R, 2 * R, 3 * R, 4 * R, 6 * R].map((height) => giveAt(modes, height).compliance);
+        gives.slice(1).forEach((give, i) => expect(give).toBeGreaterThan(1.3 * (gives[i] as number)));
+        expect(giveAt(modes, 1).compliance).toBe(giveAt(modes, HOOP.crownClearance + 0.05).compliance);
+    });
+});
+
+describe("crownHolds", () => {
+    it("keeps an upright from giving along the crown, the more so the higher it is struck", () => {
+        const [together, apart, free] = hoopModes(HOOP, MAKE);
+        // The third way has only the crown's mass on top, which a steady force does not feel: an upright alone.
+        const share = (height: number): number =>
+            giveAt([together, apart, together, apart], height).compliance /
+            giveAt([free, free, free, free], height).compliance;
+        expect(share(R)).toBeGreaterThan(0.45);
+        expect(share(R)).toBeLessThan(0.65);
+        expect(share(4 * R)).toBeLessThan(0.7 * share(R));
     });
 });
 
@@ -128,6 +149,31 @@ describe("a ball against a hoop that moves", () => {
         expect(passages).toBeGreaterThan(30);
     });
 
+    it("gives a ball in the air no energy, however high it meets the uprights, and lets it clear", () => {
+        const random = rng(20270101);
+        const world = courtWith();
+        const between = (lo: number, hi: number): number => lo + (hi - lo) * random();
+        let passages = 0;
+        for (let n = 0; n < 40; n++) {
+            const shot = shotAt(between(-0.06, 0.06), 0.12, between(1, 6), between(-1, 1.5));
+            const up = {
+                ...shot,
+                position: vec3(shot.position.x, shot.position.y, R + between(0.02, 0.15)),
+                velocity: vec3(between(-1, 1), shot.velocity.y, between(-1, 0.5)),
+            };
+            const result = simulateFreeMotion({ blue: up }, world);
+            expect(result.aborted, `shot ${n}`).toBe(false);
+            const free = (result.segments.blue as readonly Segment[]).filter((s) => s.hoopId === undefined);
+            passages += free.length < (result.segments.blue as readonly Segment[]).length ? 1 : 0;
+            let before = energyOf((free[0] as Segment).start);
+            for (const { start } of free) {
+                expect(energyOf(start), `shot ${n}`).toBeLessThanOrEqual(before + 1e-9);
+                before = energyOf(start);
+            }
+        }
+        expect(passages).toBeGreaterThan(20);
+    });
+
     it("plays on when another ball is met in the jaws", () => {
         const world = courtWith();
         for (const aside of [-0.003, 0.002, 0.012]) {
@@ -186,7 +232,7 @@ describe("the moving hoop against Croquet England's 2014 hoop tests", () => {
         [1.6, 4.7, 7.6],
         [3.4, 3.3, 6.6],
         [6, 1.3, 3.6],
-        [9, 0, 1.9],
+        [9, 0.29, 1.9],
         [12.4, 0, 0.4],
     ])("%d mm off centre runs within the spread of the hoops' means", (mm, low, high) => {
         const run = meanRun(mm / 1000, 3.75, 0.25, world);

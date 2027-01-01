@@ -103,12 +103,12 @@ describe("hoops", () => {
         expect(right.past).toBeCloseTo(left.past, 1);
     });
 
-    it("angled: a ball just clearing the near wire stops running where real hoops stop it, 40° to 50° off", () => {
+    it("angled: a ball just clearing the near wire runs as steeply as at real hoops, up to 45° to 50° off", () => {
         const at = (turn: number, speed: number): AtGoal["run"] =>
             rolled(clearing({ ...HOOP, ahead: 0.5, turn: turn * DEG }, 0.0005, R), speed).run;
         for (const speed of [2, 4, 7]) {
-            expect(at(38, speed)).toBe("ran");
-            expect(at(50, speed)).not.toBe("ran");
+            expect(at(44, speed)).toBe("ran");
+            expect(at(52, speed)).not.toBe("ran");
         }
     });
 

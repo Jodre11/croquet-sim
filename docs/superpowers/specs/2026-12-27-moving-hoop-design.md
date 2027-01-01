@@ -4,8 +4,8 @@
 The user's account is the outcome to meet: from about 2 m a hard hit without top stuns in the hoop and stops dead unless
 it is dead centre; with top the ball may bounce back and still run the hoop as the spin takes over.
 
-**Status.** Built in engine 0.73.0 (`src/engine/movingHoop.ts`). §1 and §2 are the evidence on 0.72.1; §5 is what was
-built and how it compares.
+**Status.** Built in engine 0.73.0 (`src/engine/movingHoop.ts`), and changed in 0.74.0 (§7), which has the figures that
+hold now. §1 and §2 are the evidence on 0.72.1; §5 is what was first built and how it compared.
 
 ## 1. What is wrong now
 
@@ -115,6 +115,49 @@ describes there needs top beyond full roll, off the mallet. That is the next pie
 - Two balls in the jaws each meet their own copy of the uprights' swing; a ball pushed slowly against one in a passage
   is played as small blows, 0.5 ms apart.
 - The peg, and a hoop met while the mallet is still on the ball, stay rigid.
-- An upright is met at the height of a ball on the turf, however high the ball is, and the two uprights swing apart from
-  one another.
+- An upright is met at the height of the ball's centre, and above the crown as at its top (§7). Until 0.74.0 it was met
+  at the height of a ball on the turf, and the two uprights swung without regard to one another.
 - A landing inside a passage takes no time, as everywhere in free motion.
+
+## 7. Struck higher up, and joined by the crown (engine 0.74.0)
+
+A jumped ball meets a wire well above the lawn, where it gives more. The engine now meets it there. Since what holds a
+wire high up is the crown, the crown is played too: a bar of the upright's section joining the two tops. Before, it was
+only half its mass on each. No figure was fitted for either, and the ground stays at 10 MPa.
+
+How far a steady push moves one upright, µm/N, by the height of the push:
+
+| Height | 46 mm, a ball on the lawn | 92 mm | 138 mm | 184 mm |
+|---|---|---|---|---|
+| Along the run | 3.3 | 5.3 | 8.2 | 12.0 |
+| Towards or away from the other upright | 1.9 | 2.7 | 3.5 | 4.3 |
+| Either way, without the crown | 3.6 | 6.1 | 9.8 | 15.0 |
+
+**The crown changes balls on the lawn too.** Against the 2014 hoop tests of §5, cm past the hoop:
+
+| Offset | Real, means of the hoops | 0.73.0 | 0.74.0 |
+|---|---|---|---|
+| 1.6 mm | 473 to 758 | 665 | 664 |
+| 3.4 mm | 338 to 655 | 522 | 512 |
+| 6 mm | 135 to 353 | 229 | 257 |
+| 9 mm | 29 to 188 | 8 | 51 |
+| 12.4 mm | 0 to 36 | 0 | 0 |
+
+So 9 mm, which fell short, is now within the hoops' spread. The 2013 ramp runs were not played again.
+
+**With and without top,** as in §5, how far off centre a ball still runs, 0.73.0 and then 0.74.0:
+
+| Shot | Without top | Fully rolling |
+|---|---|---|
+| From 0.3 m at 4 m/s | 10 mm, 10 mm | 13 mm, 13 mm |
+| From 0.3 m at 7 m/s | 11.5 mm, 13 mm | 14.5 mm, 16 mm |
+| From 2 m at 4 m/s | 11.5 mm, 14.5 mm | 11.5 mm, 13 mm |
+| From 2 m at 7 m/s | 13 mm, 14.5 mm | 13 mm, 16 mm |
+
+A hard shot from 2 m without top therefore gets through from further off than it did, which goes against the user's
+account of it stunning unless dead centre.
+
+**Numerical settings.** Twice the modes, or half the node spacing, move no mean in the 2014 table by more than 2 cm. A
+passage takes about 40% longer on the lawn and 30% longer in the air.
+
+**Jumps at angled hoops** are in the hoop and peg design, §3.
