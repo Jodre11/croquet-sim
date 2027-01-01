@@ -133,7 +133,7 @@ export interface Hoop {
      * setting stiffness can vary hoop by hoop or by lawn.
      */
     readonly contactTime: number;
-    /** What makes it give in free motion (movingHoop.ts); absent, it is rigid. The impact plays every hoop rigid. */
+    /** What makes it give, in the strike and in free motion (hoopSwing.ts); absent, it is rigid. */
     readonly make?: HoopMake;
 }
 

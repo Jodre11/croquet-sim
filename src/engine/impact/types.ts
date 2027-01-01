@@ -486,6 +486,12 @@ export interface ContactInterval {
     readonly velocities?: { readonly before: Vec3; readonly after: Vec3 };
 }
 
+/** A hoop the impact set swinging, as it then swings: its modes' displacements and speeds (hoopSwing.ts). */
+export interface HoopLeft {
+    readonly id: string;
+    readonly swing: Float64Array;
+}
+
 /** What the integrator returns: the bodies at the end of the impact and what happened on the way. */
 export interface ImpactRun {
     readonly balls: BallStates;
@@ -506,6 +512,8 @@ export interface ImpactRun {
     readonly timeline: Readonly<Record<string, readonly ContactInterval[]>>;
     /** Keys of the ball–ball and ball–obstacle pairs touching (within CONTACT_TOLERANCE) at t = 0, in pair order. */
     readonly touchingAtStart: readonly string[];
+    /** The hoops a ball touched that give, as they swing at the end; absent where there are none. */
+    readonly hoops?: readonly HoopLeft[];
     /**
      * A tracked drive's bottom hand opening (P2b.2b.1 design §3.3): at the forward reach (P2b.2b.2c.3a A2 item 6): when
      * (s), and the shaft's turn since relaxAt (contact) then (rad). Absent if it never opened, as on every push

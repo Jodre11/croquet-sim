@@ -548,7 +548,7 @@ export function playFrames(
     // The aim, and across it to the left, in the world the balls roll in.
     const on = frame?.aim ?? aim;
     const across = vec3(-on.y, on.x, 0);
-    const rolled = simulateFreeMotion(rolling, world);
+    const rolled = simulateFreeMotion(rolling, world, undefined, { hoops: run.result.hoops ?? [] });
     // What the balls did, in the strike too: a ball in the jaws may go through there without meeting a wire.
     const passable = frame === null ? near : { ...near, things: world.hoops.map(({ id }) => id) };
     const motion =

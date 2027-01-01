@@ -168,7 +168,7 @@ export function simulateShot(setup: ShotSetup, world?: World, options: ShotOptio
     }
     const context = strokeContext(setup, impact);
     const faults = judgeFaults(context, impact);
-    const motion = simulateFreeMotion(impact.handover, w);
+    const motion = simulateFreeMotion(impact.handover, w, undefined, { hoops: impact.hoops ?? [] });
     return {
         contact,
         approach,
