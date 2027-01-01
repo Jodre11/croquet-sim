@@ -289,12 +289,16 @@ function usualLow(own: OwnShot, setUp: SetUp): number {
     return handsAheadFor(lean, top, own.setUp.up, GEOMETRY) + ARC_LOW * handsSwing(own, top, bottom).handReach;
 }
 
+/** The share of the backswing from which the hands already go through with the mallet, as a full roll's do. */
+const CARRIED = 0.5;
+
 /**
- * Whether setting the feet back swings `own`'s arms: a single ball swung through, not one braked, jabbed or played facing
- * away. "Putting the feet back kind of implies that you're going to swing through the ball" (the user, 2026-12-31).
+ * Whether setting the feet back swings `own`'s arms: any stroke swung through, whatever it is called, but one braked,
+ * jabbed or played facing away, or whose hands already go all the way through. "Putting the feet back kind of implies that
+ * you're going to swing through the ball" (the user, 2026-12-31).
  */
 export const feetSwingArms = ({ aim, swing }: OwnShot): boolean =>
-    aim.type === "single-ball" && aim.away !== true && swing.drive >= 0 && swing.jab === 0;
+    aim.away !== true && swing.drive >= 0 && swing.jab === 0 && swing.carry < CARRIED;
 
 /** How far (m) ahead of where the swing is lowest at the ball `own`'s player stands with `setUp`'s hands and feet. */
 const feetOff = (own: OwnShot, setUp: SetUp): number => (feetSwingArms(own) ? standsOff(own, setUp) : 0) + setUp.feet;
@@ -324,6 +328,18 @@ export function usualSwing(own: OwnShot, setUp: SetUp): Swing {
     const others = rest > ROUND_OFF ? rest : 0;
     const handArc = share > 0 ? between(hands.handArc, ARM, share / (others + share)) : hands.handArc;
     return { ...hands, carry: Math.min(SWING_SPANS.carry.most, others + share), handArc };
+}
+
+/** Whether `stroke`'s feet are set back for the arms to swing up through the ball. */
+export const armsThrough = (own: OwnShot, { setUp, swing }: Stroke): boolean =>
+    swing.carry > ROUND_OFF && armsOf(own, setUp) > ROUND_OFF;
+
+/** `stroke` with the arms its feet were set back to swing kept still, the feet where they are. */
+export function armsStill(own: OwnShot, stroke: Stroke): Stroke {
+    const { top, bottom } = stroke.setUp;
+    const { handArc } = handsSwing(own, top, bottom);
+    const left = stroke.swing.carry - armsOf(own, stroke.setUp);
+    return { ...stroke, swing: { ...stroke.swing, carry: left > ROUND_OFF ? left : 0, handArc } };
 }
 
 /**

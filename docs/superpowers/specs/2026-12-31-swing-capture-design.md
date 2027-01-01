@@ -17,7 +17,9 @@ stays as the lab's.
 - **Drawn back into an area near the bottom of the screen**, the swing may go above strength 2, with less tolerance.
 - **Only a hand that brings it through gains from that area.** Let go, the most a mallet gives is strength 1, from the
   area's edge; let go from within the area it gives a little less, so there is a reward for drawing back just so far.
-- **No aim line while swinging:** the aim is set by then, and is only a guide.
+- **The aim is a dotted line in every view from above** that a player aims or swings in, for in a split it does not go
+  through both balls, and it is something to follow. (There was to be none while swinging; the user changed that the same
+  day, once croquet strokes could be swung.)
 - **A region in front of the ball** measures the follow-through, or push, of a hand that holds on.
 - **A tap as a falling mallet meets the ball** is a jab or a stop.
 - **Lifting too soon** is the beginner's looking up: a thin hit, or a miss.
@@ -25,8 +27,7 @@ stays as the lab's.
   back.
 - It must be playable, not cruel, and reward accuracy, which only trying it can settle. Everyone is treated the same; an
   idea about handicaps comes later.
-- It is for drives and stops, and hammers (§9). Rolls need another mechanism, still to come, as do the user's ideas for what is seen once
-  the shot is worked out.
+- It is for drives and stops, hammers (§9) and rolls (§10).
 
 ## 2. The rules
 
@@ -167,3 +168,141 @@ half roll's lean and spread hands, and a drive's one swing with no push. `styleO
 
 Left out: how far it goes at each strength, which depends on the lean; the hands rising through the hit, as filmed; and
 the player's own feet and legs, or a hoop they would be standing in.
+
+## 10. The rolls
+
+The user (2026-12-31) agreed to the rolls as below, and added the view from the side.
+
+- **The lean decides whether a stroke is cast**, and not its name, which is only where the set-up started from (the user,
+  the same day: "it should be the lean. And the name of the shot is just a set of defaults"). With the mallet more than
+  10° from upright, an assumption, or the hands going all the way through, it is planted from the start, as a hammer is
+  (§9), and practised short of the ball. A half roll set up flat is cast, and may be stopped, as a drive is; a drive
+  leant on as a half roll is planted. As usually set up the rolls, the jump and the glancing shot are planted.
+- **A half roll is swung as a drive is**, let go or pushed through, with strengths marked by how far back it is.
+- **A full or a pass roll is pushed.** The hands carry the mallet, its lean held, and hold on all the way. Its strength is
+  the hand's pace at the ball, however short the backswing, so nothing is marked. Let go, it is no shot.
+- **The hands are to go on past the ball.** Stopped within 0.15 m of it, as a drive's stop is, there is no push and the
+  striker's ball falls short.
+- **It may be played from beside the balls**, watching them and not the aim, as many players do; a button on the screen
+  changes between the two, and the last chosen is kept on the device. With the left hand on top the player stands to the
+  left of the mallet, so the aim goes to the left of the screen; with the right, to the right.
+- **What matters in the stroke is told on the screen** for these two. A half roll's should be obvious, and has two lines.
+
+A stroke is pushed where the hands carry more than half of its backswing, whatever its name.
+
+What a player's hand changes in the engine, each roll at its text book on a 10 s lawn (croqueted ball's distance over the
+striker's):
+
+| Roll | Ratio as set up | With the hands not going on | With the mallet checked at the ball |
+| --- | --- | --- | --- |
+| Half | 1.94 | 2.01 | 1.96 |
+| Full | 1.01 | 1.50 | 1.30 |
+| Pass | 0.94 | 1.43 | 1.43 |
+
+- **Whether the hands go on matters; how hard they push, or how far, does not.** In a full roll a push of 0 to 1 gives 1.00
+  to 1.01, and so does going on by 10 mm or by 0.4 m. Not going on leaves the striker's ball at 1.3 m in place of 3.0 m.
+- **In a half roll the lean, which is set up, matters more:** 6° less gives 2.35, and 6° more 1.57.
+- **Strength alone keeps the ratio** up to 1: 1.92 to 1.95 in a half roll, 1.01 to 1.04 in a full one. At 1.5 a full roll's
+  is 1.28 and at 2 it is 1.35.
+
+Assumptions, to be tuned by trying:
+
+| What | Value |
+| --- | --- |
+| Which way gives what: looking along the aim is for accuracy, and from beside for power | the user named the two, not which is which |
+| The hardest a roll is pushed, along the aim and from beside | 1.5, 2 |
+| How much more of a wander counts from beside | half as much again |
+| How far back the hands take it | 0.5 m |
+
+Left out: how hard a practice push was, which is not told; and a side player's own drives, which are still seen from over the ball.
+
+## 11. The feet set back
+
+The user (2026-12-31): moving the feet back "should imply that I'm intending to push the hands through. Otherwise, the
+shot just doesn't work, right?", and "it shouldn't be a drive or a drive with top".
+
+- **Feet back swing the arms in any stroke swung through**, a croquet stroke too, by the mallet topspin design's §6. "Single
+  ball with top" is no longer a shot to choose: it is the single ball with the feet back.
+- **The player's hands are to go on through the ball**, and the screen says so. Let go, or stopped at the ball, the arms
+  are taken to have kept still, and what comes of the shot says that standing back gave no top.
+- **A rush and a roquet are no shots to choose**, for "they're just things that happen in a shot": they are lawns to lay
+  out, played with the single ball.
+
+The arms do little to a croquet stroke's split. A drive on a 10 s lawn (striker's ball, and croqueted over striker's):
+
+| Feet back | Strength | Arms still | Arms swinging |
+| --- | --- | --- | --- |
+| 0 cm | 1 | 1.66 m, 3.38 | the same |
+| 20 cm | 1 | 1.62 m, 3.50 | 1.41 m, 3.47 |
+| 20 cm | 1.5 | 6.43 m, 3.57 | 7.30 m, 3.46 |
+
+## 12. Following through, pushing and stopping
+
+The user: it can be good "to push the hands through on a soft drive near the hoop in order to give the strokers ball a bit
+extra"; and, as it must work on a tablet, which has no button, how is a push told from a follow-through? They agreed
+(2027-01-01) that it goes by what the hand does at the ball, which a mouse and a finger tell alike:
+
+| The hand, holding on | Played as |
+| --- | --- |
+| Stops within 0.15 m of the ball | A stop, in a stroke that is cast |
+| Goes on, steady or slowing | The stroke as set up: a follow-through |
+| Goes on, still speeding up at the ball | A push |
+
+- **Only a push that has begun before the hit tells.** Following through by 0 or 0.3 m gives the same balls to the
+  centimetre, for they part in milliseconds.
+- **How soon it began is what tells**, and not how hard or how far it goes. So the faster the hand is speeding up, the
+  sooner it is taken to have begun: from the hit at 10% of its speed in 0.1 s, to 10 ms before it at 30% or more.
+- **It is read over the 60 ms each side of the ball**, by the even speeding up that fits best. A hand that speeds up
+  evenly all the way from 200 pixels back gains only some 8% in 40 ms, which comparing the two sides did not tell from
+  a steady one. One that is fastest at the ball, as an arm going as far past as it went back, is no push.
+- **It is a light one** (`drive` 0.1, `handReach` 0.02 m, or the set-up's own where that is more). A full one does the same
+  for the balls, but is more than a player could do in some drives.
+- **Every stroke swung through has it**, a single ball too, but a full or a pass roll has its own, and a stop, a jump, a
+  hammer and the glancing shot have none. Nor has a stroke at another ball, as in a rush: a push set up on one goes wrong in the
+  lab, the balls overlapping or the striker's going through the other.
+
+On a 10 s lawn, straight, the striker's ball and the croqueted one (m), and the ratio:
+
+| Stroke | Strength | As set up | Half a push | A whole push |
+| --- | --- | --- | --- | --- |
+| Drive | 0.1 | 0.19, 0.70; 3.68 | 0.28, 0.71; 2.53 | 0.39, 0.71; 1.81 |
+| Drive | 0.3 | 0.55, 1.93; 3.55 | 0.66, 1.94; 2.94 | 0.79, 1.95; 2.47 |
+| Drive | 0.6 | 1.05, 3.59; 3.43 | 1.18, 3.61; 3.06 | 1.28, 3.62; 2.83 |
+| Drive | 1 | 1.66, 5.62; 3.38 | 1.80, 5.64; 3.13 | 1.89, 5.66; 2.99 |
+| Drive | 1.5 | 6.59, 22.90; 3.47 | 6.70, 22.92; 3.42 | 6.69, 22.94; 3.43 |
+| Half roll | 0.3 | 0.61, 1.18; 1.94 | 0.67, 1.19; 1.79 | 0.76, 1.21; 1.58 |
+| Half roll | 1 | 1.85, 3.60; 1.94 | 1.95, 3.62; 1.86 | 2.03, 3.65; 1.79 |
+
+Split by 45° a drive hardly changes: 1.20 to 1.24 m at strength 0.3.
+
+**A short backswing with a push at a hoop** (the user's question). How far off line a single ball may be sent and still run
+a straight hoop, tried in steps of 0.1° from 1 m and 0.06° from 2 m:
+
+| From | Strength | Swung through | Pushed | Feet 20 cm back |
+| --- | --- | --- | --- | --- |
+| 1 m | 0.15 | 0.5° | 0.6° | 0.4° |
+| 1 m | 0.3 | 0.6° | 0.6° | 0.6° |
+| 1 m | 0.6 | 0.7° | 0.7° | 0.6° |
+| 2 m | 0.3 | 0.30° | 0.30° | 0.24° |
+| 2 m | 0.6 | 0.30° | 0.30° | 0.30° |
+| 2 m | 1 | 0.30° | 0.30° | 0.36° |
+
+The line is what runs it. A swing gives no more than its backswing would, however hard it is pushed: 0.15 from 0.3 m back,
+0.3 from 0.5 m and 0.74 from 0.8 m.
+
+**A push does promote roll**, as the user says, and they find that roll "helps to iron out inaccuracy at the hoop". Where a
+single ball comes to roll without skidding (m), and its roll on the way, a share of full:
+
+| Strength | Swung through | Pushed | Feet 20 cm back and pushed | At 0.3 m, swung through | Pushed |
+| --- | --- | --- | --- | --- | --- |
+| 0.3 | 0.25 | 0.23 | 0.15 | 99% | 100% |
+| 0.6 | 0.47 | 0.41 | 0.29 | 58% | 71% |
+| 1 | 0.69 | 0.63 | 0.50 | 43% | 51% |
+| 1.5 | 3.12 | 3.02 | 4.90 | 8% | 9% |
+
+The lawn has a soft ball fully rolling within half a metre or so whatever the hands do, so it comes to the hoop the same.
+From 0.5 m, in steps of 0.25°, and at a hoop 30° off straight from a yard, in steps of 2 mm, a pushed ball ran from just
+as far out as one that was not. A hard ball still skids for 3 m, and a push hardly changes that.
+
+Roll may be worth more than this at a real hoop: balls with heavy topspin ran the tested ones from further off centre, and
+went much further, than the engine's do (moving hoop design §5).

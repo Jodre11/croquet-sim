@@ -31,6 +31,7 @@ import {
     swept,
     turnBy,
     zoomFor,
+    type AimLine,
     type Camera,
 } from "../../src/viewer/scene";
 
@@ -386,7 +387,7 @@ describe("the views of the balls", () => {
             bands: ["band"],
             secondBands: ["band"],
         } as unknown as Colours;
-        const linesOf = (camera: Camera, guides: boolean): Set<string> => {
+        const linesOf = (camera: Camera, guides: boolean | AimLine): Set<string> => {
             const drawn = new Set<string>();
             const ctx = {
                 strokeStyle: "",
@@ -412,6 +413,11 @@ describe("the views of the balls", () => {
                 expect(linesOf(camera, true)).toContain(colour);
                 expect(linesOf(camera, false)).not.toContain(colour);
             }
+            // And over the ball the aim alone, until it has faded.
+            const aim = PAIR.place.bearing;
+            expect(linesOf(camera, { aim, solid: 1 })).toContain("blue");
+            expect(linesOf(camera, { aim, solid: 1 })).not.toContain("red");
+            expect(linesOf(camera, { aim, solid: 0 })).not.toContain("blue");
         }
     });
 });

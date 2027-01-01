@@ -114,7 +114,8 @@ weight. If I want spin I know 'soft' won't do much."
 
 So a player chooses the feet and the weight, and the arms follow (`armsAt`). A single ball swung through takes §4's arms
 from how far back the feet are: none at the usual place or ahead of it, all of §4's 30% and 10 mm at 20 cm, no more
-beyond. A braked or jabbed stroke, one facing away and every croquet stroke are left as they were. "Single ball with top"
+beyond. A braked or jabbed stroke, one facing away and every croquet stroke are left as they were (later the same day
+croquet strokes swung through took them too, but the rolls whose hands go through already: swing capture design §11). "Single ball with top"
 is now the single ball with its feet 20 cm back, to the bit but for round-off.
 
 **The hands' travel needs no rule of its own.** At one share of the backswing it grows with the strength:

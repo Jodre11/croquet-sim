@@ -34,7 +34,7 @@
 - **A miss plays nothing**: over the ball, or wide of it.
 - **The follow-through is not used**, beyond a stop: how far the hand goes on, and whether it speeds up, are told but
   change nothing yet.
-- **Rolls** cannot be swung, and the screen says so. A hammer can (swing capture design §9).
+- **Rolls and hammers** have rules of their own (swing capture design §9 and §10).
 
 ## 3. What is seen
 
@@ -49,7 +49,7 @@
   moving, and takes 1.2 s to go from some to others. It depends only on the time shown, so a replay is the same.
 - `src/viewer/headScene.ts` draws the head there, beneath the balls, with the line along its top over the middle of its
   face. It fades from 0.1 s after the ball has gone, over 0.4 s. A ball caught with the edge is played by its stand-in
-  (§2), but the head is drawn where it was swung.
+  (§2), but the head is drawn where it was swung. The aim as it was set up is a dotted line beside it, and fades with it.
 - `src/viewer/Struck.svelte` is the screen: both views, the map in its corner, and at the end "Watch in slow motion",
   "Watch again" and "Swing again". The last is there throughout. The slow replay has the swing at a quarter of its speed
   and the strike at a tenth, until the ball rolls, and then goes on at full speed.

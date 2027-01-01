@@ -45,7 +45,7 @@
         /** How far the ball goes at each strength. */
         arcs?: readonly Arc[];
         /** Whether the aim is drawn. */
-        guides?: boolean;
+        guides?: boolean | "aim";
         /** What a drag moves, where there is a choice: else the aim, or the ball pressed. */
         chosen?: Held;
         onchoose?: (chosen: Held) => void;

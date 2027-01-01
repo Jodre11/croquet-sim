@@ -77,7 +77,7 @@
         type Camera,
     } from "./viewer/scene";
     import { STEPS, feetSay } from "./viewer/say";
-    import { FIRST, playable, shotOf, startOn, usualShot, type Shot } from "./viewer/shots";
+    import { FIRST, laidOut, playable, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { Seen, StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
     import { advance } from "./viewer/time";
@@ -346,21 +346,22 @@
      */
     function layOut(next: Shot): void {
         look = null;
-        shot = shotOf(next.plays ?? next.id);
+        const start = laidOut(next, lawn);
+        shot = start.shot;
         position = next.id;
-        const start = ownShot(next.type, next.start(lawn));
-        const { goal: ahead } = start.aim;
-        const somewhere = ahead === undefined ? next.place?.(start.aim.split) : placeFor(ahead, START);
+        const { aim } = start.own;
+        const { goal: ahead } = aim;
+        const somewhere = ahead === undefined ? next.place?.(aim.split) : placeFor(ahead, START);
         if (somewhere !== undefined) {
             place = somewhere;
             placed = false;
         } else if (!placed) {
             place = START;
         } else {
-            place = broughtOn({ place, aim: start.aim }).place;
+            place = broughtOn({ place, aim }).place;
         }
-        own = ahead === undefined ? { ...start, aim: aimedFrom(start.aim, place) } : start;
-        stroke = start;
+        own = ahead === undefined ? { ...start.own, aim: aimedFrom(aim, place) } : start.own;
+        stroke = start.stroke;
         order = IN_TURN;
         others =
             roomMade({ place, aim: own.aim, others: (next.lies ?? MATCH_START).slice(ballsAt(own.aim).length) })

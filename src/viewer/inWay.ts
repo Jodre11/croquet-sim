@@ -64,10 +64,11 @@ function thingsAbout(laid: Laid): Thing[] {
 }
 
 /** Whether a lowered mallet drawn `back` (rad) along the aim, swung in `style`, would be in `piece`. */
-function meets(back: number, { along, across, up, radius }: Piece, { hands, lean }: Style): boolean {
-    // From the hands, along the head and up the shaft from its middle.
-    const [on, over] = [along - hands.along, up - hands.up];
-    const [sin, cos] = [Math.sin(lean + back), Math.cos(lean + back)];
+function meets(back: number, { along, across, up, radius }: Piece, { hands, lean, carry }: Style): boolean {
+    // From the hands, which go back with it as far as they carry it, along the head and up the shaft from its middle.
+    const [on, over] = [along - hands.along + carry * LEVER * back, up - hands.up];
+    const turn = lean + (1 - carry) * back;
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
     const [x, z] = [on * cos - over * sin, on * sin + over * cos + LEVER];
     const past = (value: number, half: number): number => Math.max(0, Math.abs(value) - half);
     const near = radius + CLEARANCE;

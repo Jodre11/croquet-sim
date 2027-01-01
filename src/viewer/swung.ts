@@ -7,8 +7,17 @@ import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
 import type { Deed } from "../lab/court";
-import { changeAim, ownShot, playOf, type OwnShot, type Played, type Stroke } from "../lab/setUp";
-import { slowed, stoppedBy, strengthOf, styleOf, type Hit } from "./cast";
+import {
+    armsStill,
+    armsThrough,
+    changeAim,
+    ownShot,
+    playOf,
+    type OwnShot,
+    type Played,
+    type Stroke,
+} from "../lab/setUp";
+import { pushedBy, slowed, stoppedBy, strengthOf, styleOf, wentOn, type Hit, type Style } from "./cast";
 import { shotOf, startOn } from "./shots";
 
 const RADIUS = COURT.ball.radius;
@@ -22,15 +31,8 @@ const FLAT_UP = (head.kind === "box" ? head.halfHeight : head.radius) - EDGE - I
 
 /** The least strength played: less would not move the ball to be seen. */
 const LEAST = 0.03;
-/** From how much of a stop a drive is played as a stop shot. */
+/** From how much of a stop a croquet stroke is played as a stop shot. */
 const STOPS = 0.5;
-
-/** Why `own` is not played by a swing of the player's own; null where it is. */
-export function unswung({ aim }: OwnShot): string | null {
-    return aim.type === "drive" || aim.type === "stop-ac" || aim.type === "single-ball"
-        ? null
-        : "A roll cannot be swung like this yet.";
-}
 
 /** How far (rad) from square the mallet's rounded edge meets a ball whose middle is `beyond` (m) past the flat. */
 const glance = (beyond: number): number => Math.asin(Math.min(1, Math.max(0, beyond) / (RADIUS + EDGE)));
@@ -49,6 +51,34 @@ export interface CameThrough {
     readonly on: number;
 }
 
+/** Whether `hit` left out the arms' swing through the ball that `stroke`'s feet are set back for. */
+export const missedOut = (own: OwnShot, stroke: Stroke, hit: Pick<Hit, "free" | "follow">): boolean =>
+    armsThrough(own, stroke) && (hit.free || !wentOn(hit));
+
+/**
+ * The push of a hand that speeds up through the balls: how soon (s) before the hit it has begun at its most, which is all
+ * that tells, and the least hold and travel (m) that give it. Measured: swing capture design §12.
+ */
+const PUSH = { early: 0.01, drive: 0.1, handReach: 0.02 } as const;
+
+/**
+ * How much of a push (0 to 1) `hit` gives `stroke`: in any swung through, for a full or a pass roll has its own. One at
+ * another ball has none, for the lab does not play that rightly (swing capture design §12).
+ */
+export const pushOf = ({ aim }: OwnShot, { swing }: Stroke, hit: Pick<Hit, "push" | "follow">, style: Style): number =>
+    aim.rush !== undefined || style.away || style.pushed || swing.drive < 0 || swing.jab !== 0 ? 0 : pushedBy(hit);
+
+/** `swing` with `share` (0 to 1) of a push, which takes nothing from any that it was set up with. */
+const withPush = (swing: Stroke["swing"], share: number): Stroke["swing"] =>
+    share <= 0
+        ? swing
+        : {
+              ...swing,
+              drive: Math.max(swing.drive, PUSH.drive),
+              handReach: Math.max(swing.handReach, PUSH.handReach),
+              onset: Math.min(swing.onset, -share * PUSH.early),
+          };
+
 /** A stroke as a swing played it: what the lab plays, and the balls with the line the striker's is played along. */
 export interface Swung {
     readonly play: Played;
@@ -61,24 +91,35 @@ export interface Swung {
  * only the mallet's line turns, so a croquet stroke's split changes with it. Off the flat of the face the ball leaves
  * square to the mallet's edge, with only as much of its speed as goes that way: an assumption, for the engine refuses it.
  */
-export function swungBy(own: OwnShot, stroke: Stroke, laid: Laid, hit: Hit, lawn: number): Swung {
+export function swungBy(
+    own: OwnShot,
+    stroke: Stroke,
+    laid: Laid,
+    hit: Hit,
+    lawn: number,
+    style: Style = styleOf(own, stroke),
+): Swung {
     const aside = Math.sign(hit.across) * glance(Math.abs(hit.across) - FLAT_ACROSS);
     const up = stroke.setUp.up - hit.high;
     const down = glance(-up - FLAT_UP);
     // A mallet to the right of the ball's middle sends it to the left.
     const turned = aimedAt(laid, laid.place.bearing + hit.line - aside);
     const aim = aimedFrom(turned.aim, turned.place);
-    const style = styleOf(own, stroke);
     const stop = stoppedBy(hit, style);
     const { play, met } = ((): { play: Played; met: number } => {
-        if (aim.type === "drive" && stop >= STOPS) {
-            const stopping = ownShot("stop-ac", startOn(shotOf("stop-ac"), aim, lawn));
+        const stopping = ownShot("stop-ac", startOn(shotOf("stop-ac"), aim, lawn));
+        // One set up as a stop, or more of one, is left as it is.
+        if (aim.type !== "single-ball" && stop >= STOPS && stroke.swing.drive > stopping.swing.drive) {
             return { play: playOf(stopping, stopping), met: stopping.setUp.up - hit.high };
         }
         const next = changeAim(own, stroke, aim);
-        const { swing } = next.stroke;
+        // The feet are set back for hands that go on through the ball: let go or stopped, they give it no top.
+        const still = missedOut(own, stroke, hit) ? armsStill(next.own, next.stroke) : next.stroke;
+        const swing = withPush(still.swing, pushOf(own, stroke, hit, style));
         const drive = stop > 0 && aim.type === "single-ball" ? Math.min(swing.drive, -stop) : swing.drive;
-        return { play: playOf(next.own, { ...next.stroke, swing: { ...swing, drive } }), met: up };
+        // Hands that stop at the ball push it no further: how hard they push else hardly tells (swing capture design §10).
+        const handReach = style.pushed && !wentOn(hit) ? 0 : swing.handReach;
+        return { play: playOf(next.own, { ...next.stroke, swing: { ...swing, drive, handReach } }), met: up };
     })();
     return {
         play: {

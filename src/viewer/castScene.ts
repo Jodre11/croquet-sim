@@ -3,7 +3,7 @@
  * ball as the mallet is lowered, with the mallet, its shadow and the paths it has come through on.
  */
 import type { Laid, Place } from "../lab/index";
-import { DRIVE, LEVER, TWO, type Pass, type Style, type Turn } from "./cast";
+import { DRIVE, LEVER, type Pass, type Style, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
 import { CORNERS, HALF_HEIGHT, HALF_LENGTH, hull, type Local as Point } from "./headScene";
@@ -26,16 +26,19 @@ const AHEAD = { back: 0.35, up: 1.6, pitch: 15 * DEG, zoom: 1 } as const;
  */
 const TURNED = { back: 0.42, up: 1.5, pitch: 41 * DEG, zoom: 0.58 } as const;
 
+/** From beside the balls, looking down at them: the aim goes across the view, and the hands' lean with it. */
+const ACROSS = { back: 0.55, up: 1.45, pitch: 65 * DEG, zoom: 0.9 } as const;
+
 /** The view of the ball at `place` with the mallet `lowered` (0 to 1), or with the eyes that far up from it to look `ahead` (0 to 1). */
-export function castCamera(place: Place, lowered: number, ahead = 0, { away } = DRIVE): Camera {
-    const [stood, bent] = away ? [TURNED, TURNED] : [STANDING, BENT];
+export function castCamera(place: Place, lowered: number, ahead = 0, { away, beside } = DRIVE): Camera {
+    const [stood, bent] = away ? [TURNED, TURNED] : beside !== 0 ? [ACROSS, ACROSS] : [STANDING, BENT];
     const part = (key: keyof typeof STANDING): number => {
         const down = stood[key] + lowered * (bent[key] - stood[key]);
         return down + ahead * (AHEAD[key] - down);
     };
     return {
         at: { x: place.x, y: place.y },
-        bearing: place.bearing + (away ? Math.PI : 0),
+        bearing: place.bearing + (away ? Math.PI : (beside * Math.PI) / 2),
         back: part("back"),
         up: part("up"),
         pitch: part("pitch"),
@@ -61,13 +64,25 @@ function turned([x, y, z]: Point, { along, across }: Turn): Point {
 }
 
 /** Where a point of the mallet is, `from` the head's middle as it hangs at the ball, `high` (m) over a lowered one. */
-function onMallet([x, y, z]: Point, turn: Turn, high: number, { away, lean, hands }: Style): Point {
+function onMallet([x, y, z]: Point, turn: Turn, high: number, style: Style): Point {
+    const { away, planted, lean, hands, carry } = style;
     const hung: Point = [x, y, z - LEVER];
+    if (!planted) {
+        const [along, across, up] = turned(hung, turn);
+        return [along + hands.along, across, up + hands.up + high];
+    }
+    // The hands take it with them as far as they carry it, and past the ball in a roll they hold its lean.
+    const carried = turn.along > 0 && !away ? 1 : carry;
     // A leant shaft goes to one side about itself, and then round with the swing.
-    const [along, across, up] = away
-        ? turned(turned(hung, { along: 0, across: turn.across }), { along: turn.along - lean, across: 0 })
-        : turned(hung, turn);
-    return [along + hands.along, across, up + hands.up + high];
+    const [along, across, up] = turned(turned(hung, { along: 0, across: (1 - carry) * turn.across }), {
+        along: (1 - carried) * turn.along - lean,
+        across: 0,
+    });
+    return [
+        along + hands.along + carried * LEVER * turn.along,
+        across + carry * LEVER * turn.across,
+        up + hands.up + high,
+    ];
 }
 
 /** A strength's place in the backswing. */
@@ -114,7 +129,8 @@ export function drawCast(
     c: Colours,
 ): void {
     const camera = castCamera(laid.place, lowered, ahead, style);
-    drawScene(ctx, width, height, camera, laid, c, null, false, arcs, markers);
+    // The aim to swing along: in a split it is not through both balls (the user, 2026-12-31).
+    drawScene(ctx, width, height, camera, laid, c, null, { aim: laid.place.bearing, solid: 1 }, arcs, markers);
     const { x: east, y: north, bearing } = laid.place;
     const [sin, cos] = [Math.sin(bearing), Math.cos(bearing)];
     const at = ([along, across, up]: Point): [number, number] | null =>
@@ -167,11 +183,12 @@ export function drawCast(
     ctx.lineWidth = 2;
     trace(seen([-HALF_LENGTH, HALF_LENGTH].map((x) => onMallet([x, 0, HALF_HEIGHT], turn, high, style))));
     ctx.stroke();
-    // As much of the shaft as leaves the head in sight.
+    // As much of the shaft as leaves the head in sight, and of one leant over the ball, the ball.
+    const shaft = style.planted && !style.away && style.beside === 0 ? 0.2 : 0.45;
     ctx.strokeStyle = c.planned;
     ctx.globalAlpha = 0.75;
     ctx.lineWidth = Math.max(4, 0.012 * height);
-    trace(seen([HALF_HEIGHT, 0.45 * LEVER].map((z) => onMallet([0, 0, z], turn, high, style))));
+    trace(seen([HALF_HEIGHT, shaft * LEVER].map((z) => onMallet([0, 0, z], turn, high, style))));
     ctx.stroke();
 
     /** A line across the view, `short` of a strength beside it. */
@@ -209,12 +226,36 @@ export function drawCast(
         return;
     }
 
+    if (style.pushed) {
+        // It is in sight all the way back, and how far back it is says nothing of how hard it will be.
+        const tail =
+            stop === null ? null : at(onMallet([-HALF_LENGTH, 0, 0], { across: 0, along: -stop.back }, 0, style));
+        if (stop !== null && tail !== null) {
+            const [x, y] = tail;
+            ctx.globalAlpha = 0.5;
+            ctx.fillStyle = c.ink;
+            if (style.beside === 0) {
+                ctx.fillRect(0, y, width, height - y);
+            } else {
+                ctx.fillRect(style.beside > 0 ? x : 0, 0, style.beside > 0 ? width - x : x, height);
+            }
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = c.panel;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            ctx.font = "16px system-ui, sans-serif";
+            ctx.fillText(`No further back: ${stop.name} is in the way`, 12, style.beside === 0 ? y + 8 : 60);
+        }
+        ctx.restore();
+        return;
+    }
+
     // The area for the hardest shots, over the mallet, which goes out of sight beneath it (the user, 2026-12-31).
     const area = marks.find(({ tint }) => tint === HARDEST_TINT)?.down ?? height;
     ctx.textAlign = "left";
     ctx.font = "16px system-ui, sans-serif";
-    if (area < height) {
-        const stood = turn.along < -TWO ? WITHIN : SEEN;
+    if (area < height && style.highest > style.two) {
+        const stood = turn.along < -style.two ? WITHIN : SEEN;
         ctx.globalAlpha = stood + lowered * (SOLID - stood);
         ctx.fillStyle = c.strengths[2] ?? c.flag;
         ctx.fillRect(0, area, width, height - area);

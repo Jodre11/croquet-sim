@@ -8,7 +8,7 @@ import { castCamera } from "../../src/viewer/castScene";
 import { inWay } from "../../src/viewer/inWay";
 import { project } from "../../src/viewer/scene";
 import { shotOf } from "../../src/viewer/shots";
-import { sayPlay, swungBy, unswung } from "../../src/viewer/swung";
+import { sayPlay, swungBy } from "../../src/viewer/swung";
 
 const DEG = Math.PI / 180;
 const SCALE = 240;
@@ -174,7 +174,6 @@ describe("what is in the way of a hammer", () => {
 
 describe("a hammer as it was swung", () => {
     it("is played by the lab, facing away, as set up but for its strength and line", () => {
-        expect(unswung(own)).toBeNull();
         expect(arcsOf(laidWith(), 10)).toEqual([]);
         const laid = laidWith();
         const hit = hitOf(letGo());

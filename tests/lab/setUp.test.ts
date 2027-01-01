@@ -11,6 +11,8 @@ import {
     TOP_LEAST,
     TOP_MOST,
     UP_MOST,
+    armsStill,
+    armsThrough,
     changeAim,
     changeStep,
     feetSwingArms,
@@ -269,7 +271,7 @@ describe("the feet (set-up chain design §3)", () => {
         const { least, most } = stepSpan(shot, shot, "feet");
         const up = (feet: number): number => changeStep(shot, shot, "feet", feet).setUp.up;
         // By the square of how far they are from where the swing is lowest: 1 cm for 20 cm, as the shot with top has it.
-        const off = feetSwingArms(shot) ? shot.feet - own("single-ball").feet : 0;
+        const off = feetSwingArms(shot) && shot.aim.type === "single-ball" ? shot.feet - own("single-ball").feet : 0;
         for (const feet of [least, least / 2, most / 2, most]) {
             expect(up(feet) - shot.setUp.up).toBeCloseTo(0.25 * (off ** 2 - (off + feet) ** 2), 9);
             expect(up(feet)).toBeGreaterThanOrEqual(-UP_MOST - 1e-12);
@@ -287,11 +289,27 @@ describe("the feet (set-up chain design §3)", () => {
         }
     });
 
-    it("swing no arms in a croquet stroke, a braked or jabbed stroke, or one facing away", () => {
+    it("swing no arms in a braked or jabbed stroke, one facing away, or a roll whose hands go through already", () => {
         const through = owns.filter((o) => feetSwingArms(o.own)).map((o) => o.id);
-        expect(through).toEqual(expect.arrayContaining(["single-ball", "topspin", "rush", "roquet", "hoop", "peg"]));
-        for (const id of ["drive", "ac-stop", "full-roll", "jump", "hammer", "glance"]) {
+        const swung = ["single-ball", "topspin", "rush", "roquet", "hoop", "peg", "drive", "half-roll", "peel"];
+        expect(through).toEqual(expect.arrayContaining(swung));
+        for (const id of ["stop-ac", "full-roll", "pass-roll", "jump", "hammer", "glance"]) {
             expect(through, id).not.toContain(id);
+        }
+    });
+
+    it("send the arms through the ball in a croquet stroke set back, whatever it is called", () => {
+        for (const id of ["drive", "half-roll"]) {
+            const shot = own(id);
+            expect(armsThrough(shot, shot), id).toBe(false);
+            const back = changeStep(shot, shot, "feet", -0.15);
+            expect(armsThrough(shot, back), id).toBe(true);
+            expect(back.swing.carry - shot.swing.carry, id).toBeCloseTo(0.3 * (0.15 / 0.2) ** 2, 9);
+            // Kept still, they swing as the shot's own do, from where the feet now are.
+            const still = armsStill(shot, back);
+            expect(still.setUp, id).toEqual(back.setUp);
+            expect(still.swing.carry, id).toBeCloseTo(shot.swing.carry, 12);
+            expect(still.swing.handArc, id).toBe(shot.swing.handArc);
         }
     });
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { playFrames, type FramedPlay } from "../../src/lab/frames";
 import { AC_FIRST, aimedFrom, liesOf, type Laid } from "../../src/lab/index";
-import { ownShot, type OwnShot } from "../../src/lab/setUp";
-import { strengthOf, type Hit } from "../../src/viewer/cast";
+import { changeStep, ownShot, type OwnShot } from "../../src/lab/setUp";
+import { strengthOf, styleOf, type Hit } from "../../src/viewer/cast";
 import { shotOf } from "../../src/viewer/shots";
-import { sayPlay, swungBy, unswung, type Swung } from "../../src/viewer/swung";
+import { pushOf, sayPlay, swungBy, type Swung } from "../../src/viewer/swung";
 
 const DEG = Math.PI / 180;
 const PLACE = { x: 14, y: 6, bearing: 0 };
@@ -71,6 +71,18 @@ describe("a stroke as it was swung", () => {
         expect(played(swing("single-ball", { high: 0.05 })).rejected).toBeNull();
     });
 
+    it("has the arms its feet are set back for only where the hands go on through the ball", () => {
+        for (const id of ["single-ball", "drive"]) {
+            const shot = own(id);
+            const back = changeStep(shot, shot, "feet", -0.2);
+            const carried = (hit: Partial<Hit>) =>
+                swungBy(shot, back, laidOf(shot), { ...CLEAN, ...hit }, 10).play.extras.make?.carry;
+            expect(carried({ free: false }), id).toBeCloseTo(0.3, 9);
+            expect(carried({ free: true }), id).toBeCloseTo(0, 12);
+            expect(carried({ free: false, follow: 0 }), id).toBeCloseTo(0, 12);
+        }
+    });
+
     it("stopped at the ball, a drive is played as a stop shot, the croqueted ball going further for the striker's", () => {
         expect(swing("drive", { stop: 1 }).play.type).toBe("stop-ac");
         expect(swing("drive", { stop: 0.2 }).play.type).toBe("drive");
@@ -78,10 +90,45 @@ describe("a stroke as it was swung", () => {
         expect(ratio(played(swing("drive", { stop: 1 })))).toBeGreaterThan(1.2 * ratio(played(swing("drive", {}))));
     });
 
-    it("is not for a roll", () => {
-        expect(unswung(own("single-ball"))).toBeNull();
-        expect(unswung(own("drive"))).toBeNull();
-        expect(unswung(own("full-roll"))).toMatch(/roll/);
+    it("speeding up through the balls, a soft drive sends the striker's further, and the croqueted no less far", () => {
+        const went = (push: number): readonly number[] => {
+            const { frames, sample } = played(swing("drive", { speed: 1.4, free: false, push }));
+            expect(sample.klass).toBeNull();
+            const [from, to] = [frames[0]?.lawn ?? [], frames.at(-1)?.lawn ?? []];
+            return to.map((ball, i) => ball.along - (from[i]?.along ?? 0));
+        };
+        const [plain, some, whole] = [went(0), went(0.2), went(1)] as [number[], number[], number[]];
+        expect(some[0]).toBeGreaterThan(1.05 * (plain[0] as number));
+        expect(whole[0]).toBeGreaterThan(1.05 * (some[0] as number));
+        expect((whole[1] as number) / (plain[1] as number)).toBeCloseTo(1, 1);
+    });
+
+    it("speeding up through a single ball gets it rolling sooner", () => {
+        const rollingFrom = (push: number): number => {
+            const { frames, settled } = played(swing("single-ball", { speed: 2.4, free: false, push }));
+            return frames.find(({ t }) => t >= settled)?.lawn[0]?.along ?? NaN;
+        };
+        expect(rollingFrom(1)).toBeLessThan(0.95 * rollingFrom(0));
+    });
+
+    it("is pushed only where the hand speeds up and goes on, in a stroke swung through but at no other ball", () => {
+        const push = (id: string, hit: Partial<Hit>): number => {
+            const shot = own(id);
+            return pushOf(shot, shot, { ...CLEAN, free: false, ...hit }, styleOf(shot, shot));
+        };
+        for (const id of ["drive", "half-roll", "single-ball"]) {
+            expect(push(id, { push: 1 }), id).toBe(1);
+            expect(push(id, { push: 0.1 }), id).toBe(0);
+            expect(push(id, { push: -0.5 }), id).toBe(0);
+            expect(push(id, { push: 1, follow: 0.1 }), id).toBe(0);
+        }
+        for (const id of ["rush", "stop-ac", "full-roll", "jump", "hammer", "glance"]) {
+            expect(push(id, { push: 1 }), id).toBe(0);
+        }
+        // One let go or only followed through is the stroke as set up.
+        const { plan } = swing("half-roll", { free: false, push: 0 }).play;
+        const { swing: usual } = own("half-roll");
+        expect([plan.drive, plan.handReach, plan.onset]).toEqual([usual.drive, usual.handReach, usual.onset]);
     });
 
     it("tells how far each ball went, and only those that did", () => {

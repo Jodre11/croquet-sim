@@ -76,8 +76,10 @@
             const colours = coloursOf(behind);
             const head = frameBetween(framed.frames, t)?.head;
             const solid = headSolid(t, framed.impactEnd);
+            // The aim as it was set up, to see the head come through against it, and gone with the head.
+            const aim = { aim: came.aimed, solid };
             // Beneath the balls, never to hide one.
-            drawScene(ctx, width, height, camera, laid, colours, null, false, [], markers, balls, () => {
+            drawScene(ctx, width, height, camera, laid, colours, null, aim, [], markers, balls, () => {
                 if (head !== undefined) {
                     drawHeadOver(ctx, width, height, camera, { head, place: laid.place, came, solid }, colours);
                 }
