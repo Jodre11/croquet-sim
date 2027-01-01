@@ -7,7 +7,7 @@ import type { FramedPlay } from "../lab/frames";
 import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
-import type { Deed } from "../lab/court";
+import type { CourtBall } from "../lab/court";
 import {
     armsStill,
     armsThrough,
@@ -145,19 +145,32 @@ const TOLD = 0.05;
 const postOf = (id: string | null): string =>
     id === null ? "a wire" : id === "peg" ? nameOf(id) : `a wire of ${nameOf(id)}`;
 
-/** What a ball did at each hoop and the peg, in order: only the last of it at each, and whether off the wire. */
-function sayDeeds(deeds: readonly Deed[]): string {
+/**
+ * What a ball did at each hoop and the peg, in order: only the last of it at each, and whether off the wire. `inHand`: it
+ * was put where it lay for a croquet stroke, which starts no hoop (Law 20.4.2).
+ */
+function sayDeeds({ deeds, partway }: Pick<CourtBall, "deeds" | "partway">, inHand: boolean): string {
     const said = [...new Set(deeds.map(({ id }) => id))].map((id) => {
         const did = new Set(deeds.filter((d) => d.id === id).map((d) => d.did));
         const name = nameOf(id);
+        const off = did.has("hit") ? " off the wire" : "";
         if (did.has("ran")) {
-            return `running ${name}${did.has("hit") ? " off the wire" : ""}`;
+            return `running ${name}${off}`;
+        }
+        if (did.has("finished")) {
+            return `finishing its run of ${name}${off}`;
         }
         if (did.has("jaws")) {
-            return `stopping in the jaws of ${name}`;
+            return `stopping in the jaws of ${name}${partway?.id === id ? ", partway through running it" : ""}`;
+        }
+        if (did.has("back")) {
+            return `coming back out of ${name}${off}, which it has to run from the start again`;
         }
         if (did.has("through")) {
-            return `going on through ${name}${did.has("hit") ? " off the wire" : ""}, where it already lay partway`;
+            const why = inHand
+                ? "which it has not run, for it was placed there"
+                : "which it has run only if it went in from the other side";
+            return `coming out of ${name}${off}, ${why}`;
         }
         return did.has("crown") ? `into the top of ${name}, which is not played` : `hitting ${postOf(id)}`;
     });
@@ -209,7 +222,7 @@ export function sayPlay(play: Played, framed: FramedPlay, names: readonly string
         const [name, did] = [names[i] ?? "A ball", framed.court?.[i]];
         const left = did?.left == null ? "" : ", and off the court";
         const named = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-        const deeds = sayDeeds(did?.deeds ?? []);
+        const deeds = did === undefined ? "" : sayDeeds(did, i === 0 && play.type !== "single-ball");
         return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${deeds}${left}.`];
     });
     const { klass } = framed.sample;

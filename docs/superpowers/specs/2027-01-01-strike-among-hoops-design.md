@@ -75,8 +75,7 @@ the open.
 
 ## 6. Not done
 
-1. **A ball that has begun to run its hoop.** Whether going on through counts depends on the stroke that put it there
-   (Laws 20.2.2 and 20.4.1), which is not remembered. It is told as going on through "where it already lay partway".
+1. **A ball that has begun to run its hoop.** Done since: [a hoop run over more than one stroke](2027-01-01-partway-hoops-design.md).
 2. **Wires that give** in the strike.
 3. **The mallet hitting the hoop**, and the fault of moving a ball by it (29.1.10).
 

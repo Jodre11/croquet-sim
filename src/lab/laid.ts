@@ -18,6 +18,7 @@ import {
     targetAt,
     type CourtPoint,
     type Place,
+    type Running,
 } from "./court";
 import type { FramedPlay, LawnPoint } from "./frames";
 import { CUT_MOST, RUSH_LEAST } from "./rush";
@@ -48,6 +49,9 @@ const RADIUS = COURT.ball.radius;
 /** The widest split (rad): a take-off that barely moves the croqueted ball. Wider, the stroke would leave it. */
 export const SPLIT_MOST = (89 * Math.PI) / 180;
 
+/** A hoop that the ball lying here has started to run in an earlier stroke. */
+export interface Partway extends Running, CourtPoint {}
+
 /**
  * The balls of `aim`, with the striker's lying, and aimed, at `place`; and where the balls not in the stroke lie. A ball
  * is told by its place among them all, the stroke's first; `order` has which of the four each is, else they are in turn.
@@ -57,6 +61,8 @@ export interface Laid {
     readonly aim: Aim;
     readonly others?: readonly CourtPoint[];
     readonly order?: readonly number[];
+    /** The balls left partway through a hoop. One moved by hand since lies there no more, and has its run to start again. */
+    readonly partway?: readonly Partway[];
 }
 
 /** Which of the four balls lies `i`th in `laid`. */
@@ -111,6 +117,7 @@ const amongOthers = (laid: Laid, next: Laid): Laid =>
               ...next,
               ...(laid.others === undefined ? {} : { others: laid.others }),
               ...(laid.order === undefined ? {} : { order: laid.order }),
+              ...(laid.partway === undefined ? {} : { partway: laid.partway }),
           };
 
 /** The nearest (m) the middles of a ball in the stroke and one not in it are laid: clear of touching. */
@@ -423,6 +430,18 @@ export function relaid(laid: Laid, aim: Aim): Laid {
 }
 
 /**
+ * The hoop each of `laid`'s balls lies partway through and has started to run, in the order of liesOf. The striker's ball
+ * has to start again once it has been taken up for a croquet stroke, even if it was not moved (Law 20.2.2.1).
+ */
+export const runningOf = (laid: Laid): (Running | null)[] =>
+    liesOf(laid).map((lie, i) => {
+        const found = (laid.partway ?? []).find((p) => apartBy(p, lie) < STILL);
+        return found === undefined || (i === 0 && laid.aim.type !== "single-ball")
+            ? null
+            : { id: found.id, way: found.way };
+    });
+
+/**
  * `laid` once its stroke has been played as `framed`: each ball where it came to rest, or on the yard-line where it was
  * brought in, and the striker's on its own, aimed at `bearing` (rad).
  */
@@ -435,12 +454,17 @@ export function playedOn(laid: Laid, { frames, court }: Pick<FramedPlay, "frames
         // A frame's places are rounded: a ball never touched lies just where it did.
         return apartBy(at, lie) < STILL ? lie : offPosts(at);
     });
-    return roomMade({
+    const next = roomMade({
         place: keptOn({ ...(striker ?? laid.place), bearing }),
         aim: { type: "single-ball", split: 0 },
         others,
         ...(laid.order === undefined ? {} : { order: laid.order }),
     });
+    const partway = liesOf(next).flatMap((lie, i) => {
+        const running = court?.[i]?.partway ?? null;
+        return running === null ? [] : [{ ...running, ...lie }];
+    });
+    return { ...next, partway };
 }
 
 /** How near (m) their middles a ball is brought to another to be joined to it. */

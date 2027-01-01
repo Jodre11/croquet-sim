@@ -149,7 +149,10 @@ export interface AtGoal {
     readonly past: number;
 }
 
-/** What `ball` did at `goal`, standing in `world` as its peg or `hoop`, over `motion`. */
+/**
+ * What `ball` did at `goal`, standing in `world` as its peg or `hoop`, over `motion`; `started`: which way along the
+ * hoop's normal it has started to run it in an earlier stroke.
+ */
 export function atGoal(
     motion: ShotResult,
     ball: BallId,
@@ -157,6 +160,7 @@ export function atGoal(
     world: World,
     aim: Vec3,
     hoop = world.hoops[0] as Hoop,
+    started: 1 | -1 | null = null,
 ): AtGoal {
     const posts = goal.kind === "peg" ? [world.peg.id] : uprightsOf(hoop, world.ballUpright).map((p) => p.id);
     const struck =
@@ -167,7 +171,7 @@ export function atGoal(
         return { struck, crown: null, run: null, past: dot(sub(rest, world.peg.centre), aim) };
     }
     const direction = dot(hoop.normal, aim) >= 0 ? 1 : -1;
-    const verdict = judgeHoopRun(motion, ball, { hoopId: hoop.id, direction }, world);
+    const verdict = judgeHoopRun(motion, ball, { hoopId: hoop.id, direction, started: started === direction }, world);
     const runs = { ran: "ran", incomplete: "jaws", "no-passage": "not run", "not-eligible": "began past" } as const;
     return {
         struck,

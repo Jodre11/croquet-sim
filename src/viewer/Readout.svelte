@@ -58,7 +58,7 @@
             return `${struck === null ? "misses" : "hits"} the peg; ${end}`;
         }
         if (run === "began past") {
-            return `starts past the hoop; ${end}`;
+            return `starts partly through the hoop or past it; ${end}`;
         }
         return run === "ran"
             ? `runs the hoop ${wire}; ${end}`
@@ -69,7 +69,9 @@
     const DEEDS = {
         hit: (id: string) => (id === "peg" ? "hits the peg" : `hits a wire of ${nameOf(id)}`),
         ran: (id: string) => `runs ${nameOf(id)}`,
-        through: (id: string) => `goes on through ${nameOf(id)}, having lain partly through it`,
+        finished: (id: string) => `finishes running ${nameOf(id)}`,
+        back: (id: string) => `comes back out of ${nameOf(id)}, its run to be started again`,
+        through: (id: string) => `comes out of ${nameOf(id)}, having lain partly through it`,
         jaws: (id: string) => `stays in the jaws of ${nameOf(id)}`,
         crown: (id: string) => `flies into the top of ${nameOf(id)} (not played)`,
     } as const;

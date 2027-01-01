@@ -40,9 +40,37 @@ describe("judgeHoopRun", () => {
         expect(judgeHoopRun(result, "blue", NORTH, world)).toBe("incomplete");
     });
 
+    it("reports a ball come back round the outside of the hoop as having run it", () => {
+        const result = simulateFreeMotion({ blue: rollingBallAt(15, 9.5, 0, 1.5) }, world);
+        const round = { ...result, rest: { blue: { x: 15.5, y: 10, z: world.ball.radius } } };
+        expect(judgeHoopRun(round, "blue", NORTH, world)).toBe("ran");
+    });
+
     it("rejects an unknown hoop or ball", () => {
         const result = simulateFreeMotion({ blue: rollingBallAt(15, 9.5, 0, 1.5) }, world);
         expect(() => judgeHoopRun(result, "blue", { hoopId: "9", direction: 1 }, world)).toThrow(RangeError);
         expect(() => judgeHoopRun(result, "red", NORTH, world)).toThrow(RangeError);
+    });
+});
+
+describe("judgeHoopRun over more than one stroke (Law 20.2.2)", () => {
+    const started = { ...NORTH, started: true };
+    const roll = (y: number, far: number) =>
+        simulateFreeMotion(
+            { blue: rollingBallAt(15, y, 0, Math.sign(far) * Math.sqrt(2 * ROLL * Math.abs(far))) },
+            world,
+        );
+
+    it("lets a ball that had started finish, though its middle was through already", () => {
+        for (const y of [10.48, 10.52]) {
+            expect(judgeHoopRun(roll(y, 1), "blue", started, world)).toBe("ran");
+            expect(judgeHoopRun(roll(y, 1), "blue", NORTH, world)).toBe("not-eligible");
+        }
+    });
+
+    it("does not for one that comes back out, or has still not gone through", () => {
+        expect(judgeHoopRun(roll(10.52, -1), "blue", started, world)).toBe("no-passage");
+        expect(judgeHoopRun(roll(10.48, -1), "blue", started, world)).toBe("no-passage");
+        expect(judgeHoopRun(roll(10.48, 0.03), "blue", started, world)).toBe("incomplete");
     });
 });

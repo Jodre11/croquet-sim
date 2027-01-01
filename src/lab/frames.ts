@@ -28,7 +28,17 @@ import {
     type Near,
     type ToldFault,
 } from "./among";
-import { allOn, courtFrame, courtRead, nameOf, postsAhead, targetAt, type CourtBall, type CourtPoint } from "./court";
+import {
+    allOn,
+    courtFrame,
+    courtRead,
+    nameOf,
+    postsAhead,
+    targetAt,
+    type CourtBall,
+    type CourtPoint,
+    type Running,
+} from "./court";
 import { stoppedShort } from "./finish";
 import {
     CROWN,
@@ -528,11 +538,12 @@ export function playFrames(
     const on = frame?.aim ?? aim;
     const across = vec3(-on.y, on.x, 0);
     const rolled = simulateFreeMotion(rolling, world);
-    // What the balls did, in the strike too where anything was met in it.
+    // What the balls did, in the strike too: a ball in the jaws may go through there without meeting a wire.
+    const passable = frame === null ? near : { ...near, things: world.hoops.map(({ id }) => id) };
     const motion =
-        near === NOTHING
+        near === NOTHING && frame === null
             ? rolled
-            : withStrike(rolled, world, from, { result: run.result, steps, hoops: amongOf(near).hoops });
+            : withStrike(rolled, world, from, { result: run.result, steps, hoops: amongOf(passable).hoops });
     const rolledIds = ids.filter((id) => handover[id] !== undefined);
     const rolledAt = (id: BallId, dt: number): BallState => unplaced(stateAtTime(rolled, id, dt));
     const rollAt = (dt: number): Pick<Frame, "balls" | "lawn" | "spin"> =>
@@ -566,7 +577,11 @@ export function playFrames(
         (id) => id !== undefined,
     );
     const hoop = aimedAt === null ? undefined : world.hoops.find((h) => h.id === aimedAt.id);
-    const played = listed.map((id) => (goal === undefined ? null : atGoal(motion, id, goal, world, on, hoop)));
+    const running = (i: number): Running | null => extras.running?.[i] ?? null;
+    const played = listed.map((id, i) => {
+        const started = running(i)?.id === hoop?.id ? running(i)?.way : undefined;
+        return goal === undefined ? null : atGoal(motion, id, goal, world, on, hoop, started);
+    });
     const others = otherIds.map((id) => {
         const [a, b] = [(lying[id] as BallState).position, rolled.rest[id] as Vec3];
         return { id, travel: Math.hypot(b.x - a.x, b.y - a.y) };
@@ -575,11 +590,14 @@ export function playFrames(
         frame === null
             ? null
             : [
-                  ...listed.map((id) => courtRead(motion, id, world, id === setup.striker)),
+                  ...listed.map((id, i) => courtRead(motion, id, world, id === setup.striker, running(i))),
                   // One never touched is not brought in.
-                  ...others.map(({ id, travel }) =>
-                      travel > STILL ? courtRead(motion, id, world, false) : { deeds: [], left: null, placed: null },
-                  ),
+                  ...others.map(({ id, travel }, i) => {
+                      const partway = running(listed.length + i);
+                      return travel > STILL
+                          ? courtRead(motion, id, world, false, partway)
+                          : { deeds: [], left: null, placed: null, partway };
+                  }),
               ];
     const deeds = (onCourt ?? []).flatMap((ball) => ball.deeds.map((deed) => end + deed.at));
     const meetings = [metAt, ...played.map((p) => end + Math.min(p?.struck ?? Infinity, p?.crown ?? Infinity))];
