@@ -76,10 +76,10 @@ describe("a ball hit at a wire", () => {
         expect(laws(atWire(0.01))).toEqual(["29.1.6"]);
     });
 
-    it("comes back on to the mallet once the strike is over from farther still", () => {
+    it("comes back on to the mallet following it from farther still, a second hit", () => {
         const framed = atWire(0.1);
-        expect(framed.faults).toEqual([]);
-        expect(framed.ballReturns).toBe(true);
+        expect(laws(framed)).toEqual(["29.1.6"]);
+        expect(framed.ballReturns).toBe(false);
     });
 
     it("is thrown back with the mallet, which comes to rest clear of it", () => {

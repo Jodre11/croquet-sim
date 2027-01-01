@@ -156,12 +156,15 @@ describe("a stroke on the court", () => {
 
     it("tells of the mallet swung into a hoop the stroke is not at", () => {
         const start = { plan: textBook("single-ball"), extras: {}, power: 1 };
-        const meets = (x: number, y: number, bearing: number): readonly string[] =>
-            played("single-ball", start, { x, y, bearing }).malletMeets;
-        // Edge-on to hoop 1, its near wire 0.24 m ahead; then 1 m off, and with the hoop behind.
-        expect(meets(6.4008 - 0.3, 6.4008, 90 * DEG)).toEqual(["1"]);
-        expect(meets(6.4008 - 1, 6.4008, 90 * DEG)).toEqual([]);
-        expect(meets(6.4008 - 0.3, 6.4008, 270 * DEG)).toEqual([]);
+        const meets = (x: number, y: number, bearing: number): Pick<FramedPlay, "malletMeets" | "malletEarly"> => {
+            const { malletMeets, malletEarly } = played("single-ball", start, { x, y, bearing });
+            return { malletMeets, malletEarly };
+        };
+        // Edge-on to hoop 1, its near wire 0.24 m ahead, which sends the ball aside; then 1 m off.
+        expect(meets(6.4008 - 0.3, 6.4008 + 0.03, 90 * DEG)).toEqual({ malletMeets: ["1"], malletEarly: [] });
+        expect(meets(6.4008 - 1, 6.4008, 90 * DEG)).toEqual({ malletMeets: [], malletEarly: [] });
+        // With it as near behind, the mallet comes down through it.
+        expect(meets(6.4008 - 0.3, 6.4008, 270 * DEG)).toEqual({ malletMeets: ["1"], malletEarly: ["1"] });
     });
 
     it("still tells of a jump that is over before the ball hits a hoop", () => {

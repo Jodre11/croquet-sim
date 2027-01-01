@@ -24,6 +24,7 @@ import {
 } from "../types";
 import { obstaclesOf, rollingLawOf, validateWorld } from "../world";
 import { lawFromContactTime } from "./contactLaw";
+import { barLaw, hoopBars, pegBar } from "./malletBars";
 import { headBottom, headLowestPoint, outsideObstacle } from "./contacts";
 import { handover, type HandoverHead } from "./handover";
 import { headTurfLawOf } from "./headTurf";
@@ -592,7 +593,19 @@ export function prepareImpact(
             };
         }),
         headTurf: headTurfLaw(contact, world),
+        ...(contact.drive.kind === "force" ? {} : { bars: barsOf(contact, world) }),
     };
+}
+
+/** What the mallet of `contact` may hit in `world`: every hoop's wires and crown, and the peg. */
+function barsOf({ head }: ContactState, { hoops, peg, ballUpright }: World): NonNullable<ImpactSetup["bars"]> {
+    return [
+        ...hoops.flatMap((hoop) => {
+            const law = barLaw(head, ballUpright.restitution, hoop.contactTime);
+            return hoopBars(hoop).map((bar) => ({ bar, law }));
+        }),
+        { bar: pegBar(peg), law: barLaw(head, peg.material.restitution, peg.contactTime) },
+    ];
 }
 
 /**

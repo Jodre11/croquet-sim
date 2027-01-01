@@ -166,10 +166,11 @@ describe("the glancing shot (docs/superpowers/specs/2026-12-27-glancing-shot-des
         expect(framed.goal?.marksLawn).toBe(true);
     });
 
-    it("does what the usual stroke, as soft, cannot: its mallet goes on into the hoop", () => {
+    it("does what the usual stroke, as soft, cannot: its mallet goes on in between the wires", () => {
         const goal = { ...HOOP, ahead: 0.1 };
         const usual = playFrames("single-ball", textBook("single-ball"), START.power, 1, 10, { goal });
-        expect(usual.goal?.malletMeets).toBe(true);
+        expect(nose(usual)).toBeGreaterThan(0.1);
+        expect(usual.goal?.malletMeets).toBe(false);
     });
 
     it("stops short up to a middling strength, and breaks on into the hoop past it", () => {
@@ -180,11 +181,12 @@ describe("the glancing shot (docs/superpowers/specs/2026-12-27-glancing-shot-des
         expect(single(START, {}, 1).goal?.malletMeets).toBe(true);
     });
 
-    it("says where the ball comes back off a wire onto the mallet", () => {
+    it("plays the ball that comes back off a wire on to the mallet, a second hit", () => {
         const goal = { ...HOOP, ahead: 0.12, across: 0.045 };
         const usual = playFrames("single-ball", textBook("single-ball"), 0.5, 1, 10, { goal });
         expect(usual.goal?.balls[0]?.struck).not.toBeNull();
-        expect(usual.ballReturns).toBe(true);
+        expect(usual.faults.map((f) => f.law)).toEqual(["29.1.6"]);
+        expect(usual.ballReturns).toBe(false);
     });
 });
 

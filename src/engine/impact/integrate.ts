@@ -62,10 +62,19 @@
  */
 import { contactReference } from "../../reference/index";
 import { MERGE_SEPARATION } from "../faults";
-import { giveAt, stepSwing, strikeSwing, swingOf, swungTo, type Give, type HoopSwing } from "../hoopSwing";
+import {
+    giveAt,
+    stepSwing,
+    strikeSwing,
+    swingOf,
+    swungTo,
+    type Give,
+    type HoopBlows,
+    type HoopSwing,
+} from "../hoopSwing";
 import { ZERO, add, cross, dot, horizontal, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
 import { rollingDecelAt, type RollingLaw } from "../rollingLaw";
-import type { BallId, BallParams, BallState, BallStates, Hoop, HoopMake } from "../types";
+import type { BallId, BallParams, BallState, BallStates, Hoop } from "../types";
 import { hoopLateral } from "../world";
 import {
     carrySpring,
@@ -99,6 +108,7 @@ import {
     type Penetration,
 } from "./contacts";
 import { HEAD_REST_SPEED, headTurfLoad, newHeadTurfBed, type HeadTurfBed, type HeadTurfLoad } from "./headTurf";
+import { barClearance, barGaps, fastest, type Bar } from "./malletBars";
 import { angularAcceleration, integrateOrientation, rotate, rotateInverse } from "./rigidBody";
 import {
     closeTimeline,
@@ -152,6 +162,7 @@ import {
     type SwungBody,
 } from "./track";
 import type {
+    BarHit,
     BedLaw,
     ContactInterval,
     DriveSample,
@@ -325,6 +336,8 @@ export interface ImpactSetup {
      * are skipped.
      */
     readonly obstacles: readonly ImpactObstacle[];
+    /** The bars the mallet may meet, and its law against each; absent, it meets none. */
+    readonly bars?: readonly { readonly bar: Bar; readonly law: PairLaw }[];
     /**
      * The head–turf law (P2b.2b.2b.3 design §4), or null to leave the pair out: prepareImpact gives a tracked drive
      * the law of the turf under its head and a force table none. Isolated set-ups (tests) may give any head the pair.
@@ -446,6 +459,10 @@ export interface FollowThrough {
      * it started before the finish, so every run without one keeps its shape to the bit.
      */
     readonly advanced?: { readonly start: number; readonly end: number };
+    /** What the mallet first hit after the impact's end, besides the lawn; absent where there is nothing. */
+    readonly barsHit?: readonly BarHit[];
+    /** The blows it dealt the hoops that give after the impact's end; absent where there are none. */
+    readonly blows?: readonly HoopBlows[];
 }
 
 /** integrateStroke's result: the impact as integrate returns it, and its follow-through if asked for. */
@@ -644,26 +661,31 @@ interface LiveHoop {
     give: Give | null;
 }
 
-/** An obstacle's wire of a hoop that gives. */
-interface LiveWire {
+/** A place on a hoop that gives: how many half spans out of its middle, 1 at its first wire and −1 at its second. */
+interface Side {
     readonly of: LiveHoop;
-    readonly side: 1 | -1;
+    readonly side: number;
+}
+
+/** The live hoop `hoop` of `hoops`, put among them if it is not there; null where it is rigid. */
+function liveHoop(hoops: LiveHoop[], hoop: Hoop | null | undefined): LiveHoop | null {
+    if (hoop?.make === undefined) {
+        return null;
+    }
+    let of = hoops.find((h) => h.hoop.id === hoop.id);
+    if (of === undefined) {
+        of = { hoop, swing: swingOf(hoop, hoop.make), struck: false, height: NaN, give: null };
+        hoops.push(of);
+    }
+    return of;
 }
 
 /** The hoops of `obstacles` that give, each once, and for each obstacle its wire, null where it is rigid. */
-function liveHoops(obstacles: readonly ImpactObstacle[]): { hoops: LiveHoop[]; wires: (LiveWire | null)[] } {
+function liveHoops(obstacles: readonly ImpactObstacle[]): { hoops: LiveHoop[]; wires: (Side | null)[] } {
     const hoops: LiveHoop[] = [];
-    const wires = obstacles.map(({ wire }): LiveWire | null => {
-        if (wire?.hoop.make === undefined) {
-            return null;
-        }
-        const { hoop, side } = wire;
-        let of = hoops.find((h) => h.hoop.id === hoop.id);
-        if (of === undefined) {
-            of = { hoop, swing: swingOf(hoop, hoop.make as HoopMake), struck: false, height: NaN, give: null };
-            hoops.push(of);
-        }
-        return { of, side };
+    const wires = obstacles.map(({ wire }): Side | null => {
+        const of = liveHoop(hoops, wire?.hoop);
+        return wire === undefined || of === null ? null : { of, side: wire.side };
     });
     return { hoops, wires };
 }
@@ -677,23 +699,125 @@ function giveOf(live: LiveHoop, height: number): Give {
     return live.give;
 }
 
-/** How far `wire` has moved `height` (m) above the lawn, or (`rate` 1) how fast it is moving. */
-function wireMoved({ of, side }: LiveWire, height: number, rate: 0 | 1): Vec3 {
+/** How far a hoop has moved at `side`, `height` (m) above the lawn, or (`rate` 1) how fast it is moving there. */
+function wireMoved({ of, side }: Side, height: number, rate: 0 | 1): Vec3 {
     const give = giveOf(of, height);
     const read = (way: number): number => swungTo(of.swing, give, way, rate);
     const across = scale(hoopLateral(of.hoop), read(0) + side * read(1));
     return add(across, scale(of.hoop.normal, read(2) + side * read(3)));
 }
 
-/** Deals `wire` the blow `blow` (N·s), `height` (m) above the lawn. */
-function strikeWire({ of, side }: LiveWire, height: number, blow: Vec3): void {
+/** Deals a hoop the blow `blow` (N·s) at `side`, `height` (m) above the lawn; returns its share of each of the Ways. */
+function strikeWire({ of, side }: Side, height: number, blow: Vec3): readonly number[] {
     const give = giveOf(of, height);
     const [across, along] = [dot(blow, hoopLateral(of.hoop)), dot(blow, of.hoop.normal)];
+    const shares = [across, side * across, along, side * along];
     of.struck = true;
-    strikeSwing(of.swing, give, 0, across);
-    strikeSwing(of.swing, give, 1, side * across);
-    strikeSwing(of.swing, give, 2, along);
-    strikeSwing(of.swing, give, 3, side * along);
+    shares.forEach((share, way) => strikeSwing(of.swing, give, way, share));
+    return shares;
+}
+
+/** No struck wire moves faster (m/s) than this. Numerical: it decides only how often the mallet is looked for. */
+const WIRE_FASTEST = 30;
+
+/** A bar about the mallet, as the stroke goes on. */
+interface LiveBar {
+    readonly bar: Bar;
+    readonly law: PairLaw;
+    /** Its hoop, null where it stands still. */
+    readonly of: LiveHoop | null;
+    /** The step before which the mallet cannot reach it. */
+    wakeAt: number;
+    /** How high (m) and how many half spans out the mallet was last nearest it. */
+    height: number;
+    side: number;
+}
+
+/** The mallet among the bars about it: what it has hit, and by hoop the blows it has dealt since step `noted`. */
+interface MalletAmong {
+    readonly bars: readonly LiveBar[];
+    readonly hits: BarHit[];
+    readonly blows: Map<string, number[]>;
+    noted: number;
+}
+
+/**
+ * The bars of `setup` about its mallet, their hoops put among `hoops`. A hoop or the peg the mallet is already in at the
+ * start is left out: it would have met it on the way to the ball.
+ */
+function malletAmong(setup: ImpactSetup, hoops: LiveHoop[]): MalletAmong {
+    const given = setup.bars ?? [];
+    const inside = given.filter(({ bar }) => barClearance(setup.start, setup.head, bar) < 0).map(({ bar }) => bar.of);
+    const bars = given
+        .filter(({ bar }) => !inside.includes(bar.of))
+        .map(({ bar, law }) => ({
+            bar,
+            law,
+            of: liveHoop(hoops, bar.hoop),
+            wakeAt: 0,
+            height: setup.start.position.z,
+            side: bar.sides[0],
+        }));
+    return { bars, hits: [], blows: new Map(), noted: Infinity };
+}
+
+/** Adds to `loads` what the mallet in `state` meets of the bars of `among` in step `step`, and deals them the same. */
+function applyBars(
+    among: MalletAmong,
+    state: HeadState,
+    head: MalletHead,
+    dt: number,
+    loads: StepLoads,
+    step: number,
+): void {
+    for (const live of among.bars) {
+        const { bar, law, of } = live;
+        if (step < live.wakeAt) {
+            continue;
+        }
+        const swinging = of !== null && of.struck;
+        const moved = swinging ? wireMoved({ of, side: live.side }, live.height, 0) : ZERO;
+        let least = Infinity;
+        for (const { gap, normal, point, at } of barGaps(state, head, bar, moved)) {
+            const side = bar.sides[0] + at * (bar.sides[1] - bar.sides[0]);
+            const height = point.z;
+            if (gap < least) {
+                least = gap;
+                live.height = height;
+                live.side = side;
+            }
+            // Pressed where it is nearest, it is met as it has moved there, so that it gives back no more than it took.
+            const there = swinging ? sub(wireMoved({ of, side }, height, 0), moved) : ZERO;
+            const depth = dot(there, normal) - gap;
+            if (depth <= 0) {
+                continue;
+            }
+            const touch = add(point, scale(normal, bar.radius));
+            const going = pointVelocity(state.position, state.velocity, state.angularVelocity, touch);
+            const given = swinging ? wireMoved({ of, side }, height, 1) : ZERO;
+            const load = normalForce(law, depth, 0 - dot(sub(going, given), normal));
+            if (load === 0) {
+                continue;
+            }
+            const force = scale(normal, load);
+            loads.headForce = add(loads.headForce, force);
+            loads.headTorque = add(loads.headTorque, cross(sub(touch, state.position), force));
+            if (!among.hits.some(({ id }) => id === bar.of)) {
+                among.hits.push({ id: bar.of, t: step * dt });
+            }
+            if (of !== null) {
+                const shares = strikeWire({ of, side }, height, scale(force, 0 - dt));
+                if (step >= among.noted) {
+                    const noted = among.blows.get(bar.of) ?? [];
+                    noted.push((step - among.noted) * dt, height, ...shares);
+                    among.blows.set(bar.of, noted);
+                }
+            }
+        }
+        // Neither the mallet nor the wire goes faster than this before it is looked at again.
+        const closing = 2 * fastest(state, head) + 1 + (swinging ? WIRE_FASTEST : 0);
+        live.wakeAt = step + Math.max(1, Math.floor(least / (closing * dt)));
+    }
 }
 
 /** The struck of `hoops`, as they now swing. */
@@ -1363,6 +1487,7 @@ function strokeOnce(
 ): StrokeRun {
     const dt = options.dt ?? IMPACT_DT;
     const { hoops, wires } = liveHoops(given.obstacles);
+    const among = malletAmong(given, hoops);
     const { project } = given;
     // The balls are carried on past the hoops as they then swing.
     const setup: ImpactSetup =
@@ -1560,7 +1685,12 @@ function strokeOnce(
             // 2026-11-17). A saturation the strike began is the strike's while it runs on past the departure, and a
             // hold the hand cannot keep once it is still on when the hands' path restarts.
             const phase = grip.departedAt === null ? 0 : 1;
-            if (hand.saturated !== null && !limited[phase] && (phase === 0 || !saturating || restarted)) {
+            if (
+                hand.saturated !== null &&
+                among.hits.length === 0 &&
+                !limited[phase] &&
+                (phase === 0 || !saturating || restarted)
+            ) {
                 limited[phase] = true;
                 events.push({ kind: "grip-limit", t, hand: hand.saturated });
             }
@@ -1807,6 +1937,7 @@ function strokeOnce(
             }
         }
         resting = turfLoad !== null && atRest(turfLoad, state) ? resting + 1 : 0;
+        applyBars(among, state, head, dt, loads, steps);
         guardFootprints(balls, beds, R, ids);
 
         state = advance(state, balls, travel, loads, setup, ballInertia, dt, grip);
@@ -1906,7 +2037,11 @@ function strokeOnce(
     });
     const ended = finish(setup, state, balls, pairs, turf, jumps, events, steps, steps * dt, touchingAtStart, names);
     const left = hoopsLeft(hoops);
-    const run = left.length === 0 ? ended : { ...ended, hoops: left };
+    const run: ImpactRun = {
+        ...ended,
+        ...(left.length === 0 ? {} : { hoops: left }),
+        ...(among.hits.length === 0 ? {} : { barsHit: [...among.hits] }),
+    };
     const released =
         grip.releasedAt === null ? run : { ...run, release: { t: grip.releasedAt, deltaTheta: grip.releaseDelta } };
     const departed = grip.departedAt === null ? released : { ...released, departure: grip.departedAt };
@@ -1929,7 +2064,20 @@ function strokeOnce(
     const blocked = pairs.some(({ pair, peak }) => pair.kind === "ball-obstacle" && peak > 0);
     return {
         run: done,
-        follow: continueStroke(setup, finishing, state, grip, turf, steps, dt, trace, options.probe, blocked, until),
+        follow: continueStroke(
+            setup,
+            finishing,
+            state,
+            grip,
+            turf,
+            steps,
+            dt,
+            trace,
+            options.probe,
+            blocked,
+            { among, hoops },
+            until,
+        ),
     };
 }
 
@@ -2111,9 +2259,12 @@ function continueStroke(
     trace: StrokeState[],
     probe: ImpactProbe | undefined,
     blocked: boolean,
+    { among, hoops }: { readonly among: MalletAmong; readonly hoops: readonly LiveHoop[] },
     until = Infinity,
 ): FollowThrough {
     const { head } = setup;
+    const before = among.hits.length;
+    among.noted = first;
     const every = Math.max(1, Math.round(FOLLOW_SAMPLE / dt));
     const kind = finishKind(plan);
     // The balls are removed, so the face is on no ball and the hands' press is nil (pushIntent; primed push design
@@ -2179,7 +2330,8 @@ function continueStroke(
         }
         // The impact loop's hands, head–turf and advance, kept apart: sharing them would reorder the impact's sums.
         const hand = handLoad(path, state, head, t, grip, dt, t >= holdFrom);
-        if (hand.saturated !== null && !flags.includes("follow-grip-limit")) {
+        // A hand that slips as a hoop stops the mallet is no fault of the swing.
+        if (hand.saturated !== null && among.hits.length === 0 && !flags.includes("follow-grip-limit")) {
             flags.push("follow-grip-limit");
         }
         const loads: StepLoads = {
@@ -2197,8 +2349,18 @@ function continueStroke(
                 flags.push("follow-turf-yield");
             }
         }
+        applyBars(among, state, head, dt, loads, steps);
+        // A mallet stopped by a hoop or the peg is brought to rest where it is, as one stopped by its ball.
+        if (among.hits.length > 0 && dot(state.angularVelocity, plan.axis) <= 0) {
+            watch.thrown = true;
+        }
         state = advance(state, none, [], loads, setup, 0, dt, grip);
         assertFinite(state, none, [], (steps + 1) * dt - plan.arc.contactAt, steps + 1, "follow-through");
+        for (const { struck, swing } of hoops) {
+            if (struck) {
+                stepSwing(swing, dt);
+            }
+        }
         // Every stroke's chains step until a stop's hold lets them go (advanceChains skips a null chain).
         advanceChains(grip, plan.hands.chain, dt);
         steps++;
@@ -2233,9 +2395,16 @@ function continueStroke(
         trace.push({ t: end, head: state });
     }
     const pushed = plan.push === null ? null : plan.push.advance;
-    if (pushed !== null && pushed.start < end) {
-        const advanced = { start: pushed.start, end: pushed.end };
-        return { samples: trace, impactEnd: first * dt, finish: end, flags, advanced };
-    }
-    return { samples: trace, impactEnd: first * dt, finish: end, flags };
+    const hits = among.hits.slice(before);
+    return {
+        samples: trace,
+        impactEnd: first * dt,
+        finish: end,
+        flags,
+        ...(pushed !== null && pushed.start < end ? { advanced: { start: pushed.start, end: pushed.end } } : {}),
+        ...(hits.length === 0 ? {} : { barsHit: hits }),
+        ...(among.blows.size === 0
+            ? {}
+            : { blows: [...among.blows].map(([id, noted]) => ({ id, blows: Float64Array.from(noted) })) }),
+    };
 }

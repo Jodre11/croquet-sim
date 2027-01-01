@@ -19,38 +19,22 @@ import {
     NOTHING,
     PEG,
     STILL,
+    besideHit,
     liesIn,
     liesInOther,
+    malletReaches,
     metInStrike,
     metOnTheWay,
+    shookBall,
     toldFaults,
+    touchesIn,
     withStrike,
     type Near,
     type ToldFault,
 } from "./among";
-import {
-    allOn,
-    courtFrame,
-    courtRead,
-    nameOf,
-    postsAhead,
-    targetAt,
-    type CourtBall,
-    type CourtPoint,
-    type Running,
-} from "./court";
+import { allOn, courtFrame, courtRead, nameOf, targetAt, type CourtBall, type CourtPoint, type Running } from "./court";
 import { stoppedShort } from "./finish";
-import {
-    CROWN,
-    GOAL_LEAST,
-    HAMPERS_WITHIN,
-    atGoal,
-    goalWorld,
-    postsOf,
-    type AtGoal,
-    type Goal,
-    type Post,
-} from "./goal";
+import { GOAL_LEAST, HAMPERS_WITHIN, atGoal, goalWorld, type AtGoal, type Goal } from "./goal";
 import { openWorld } from "./lawn";
 import {
     FOURTH_ID,
@@ -187,8 +171,10 @@ export interface FramedPlay {
      * stroke is over: a second hit, which is not played.
      */
     readonly ballReturns: boolean;
-    /** The court's hoops, or its peg, but `goal`'s own, that the mallet's follow-through meets, which is not played. */
+    /** The court's hoops, or its peg, that the mallet hits. */
     readonly malletMeets: readonly string[];
+    /** Those of them it would have hit on its way to the ball, which is played as though it had not. */
+    readonly malletEarly: readonly string[];
 }
 
 /** A hoop or the peg as played: `balls` as a frame lists them, and `at` (s) the first strike on it, Infinity for none. */
@@ -198,7 +184,7 @@ export interface PlayedGoal {
     readonly id: string | null;
     readonly at: number;
     readonly balls: readonly AtGoal[];
-    /** Whether the mallet's follow-through meets it, which is not played. */
+    /** Whether the mallet hits it. */
     readonly malletMeets: boolean;
     /**
      * Whether it hampers the stroke and the mallet marks the lawn: a fault if the mark could affect a later stroke (Law
@@ -373,6 +359,7 @@ export function playFrames(
         hampered: false,
         ballReturns: false,
         malletMeets: [],
+        malletEarly: [],
     };
     if (first === null) {
         return { ...empty, rejected: open.sample.reason ?? "not played" };
@@ -426,26 +413,40 @@ export function playFrames(
     if (misplaced !== null) {
         return { ...empty, rejected: misplaced };
     }
+    // The hoops and the peg in the stroke's own frame.
+    const unplacedThings = {
+        hoops: world.hoops.map((hoop) => {
+            const at = unplaced({ position: hoop.centre, velocity: hoop.normal, angularVelocity: ZERO });
+            return { ...hoop, centre: at.position, normal: at.velocity };
+        }),
+        peg: {
+            ...world.peg,
+            centre: unplaced({ position: world.peg.centre, velocity: ZERO, angularVelocity: ZERO }).position,
+        },
+    };
     const amongOf = ({ things, balls }: Near): Among => ({
-        hoops: world.hoops
-            .filter(({ id }) => things.includes(id))
-            .map((hoop) => {
-                const at = unplaced({ position: hoop.centre, velocity: hoop.normal, angularVelocity: ZERO });
-                return { ...hoop, centre: at.position, normal: at.velocity };
-            }),
-        peg: things.includes(PEG)
-            ? {
-                  ...world.peg,
-                  centre: unplaced({ position: world.peg.centre, velocity: ZERO, angularVelocity: ZERO }).position,
-              }
-            : null,
+        hoops: unplacedThings.hoops.filter(({ id }) => things.includes(id)),
+        peg: things.includes(PEG) ? unplacedThings.peg : null,
         balls: Object.fromEntries(balls.map((id) => [id, unplaced(still[id] as BallState)])),
         learned: first.run,
     });
     // What a ball meets before the strike is over is put into it, and it is played again: then it may meet more.
     let [judged, kept, near] = [open, first, NOTHING];
     for (;;) {
-        const met = metOnTheWay(world, from, { ...still, ...placed(kept.run.result.handover) }, still, near);
+        // So is what the mallet comes to, whose blow on a hoop may reach a ball lying by it.
+        const reached = malletReaches(
+            unplacedThings,
+            kept.stroke.contact.head,
+            kept.run.follow.samples.map((s) => s.head),
+        ).filter((id) => !near.things.includes(id));
+        const about = reached.length === 0 ? near : { ...near, things: [...near.things, ...reached] };
+        const hit = (kept.run.result.barsHit ?? []).map(({ id }) => id);
+        const met = besideHit(
+            world,
+            hit,
+            still,
+            metOnTheWay(world, from, { ...still, ...placed(kept.run.result.handover) }, still, about),
+        );
         if (met === near) {
             break;
         }
@@ -537,7 +538,10 @@ export function playFrames(
     // The aim, and across it to the left, in the world the balls roll in.
     const on = frame?.aim ?? aim;
     const across = vec3(-on.y, on.x, 0);
-    const rolled = simulateFreeMotion(rolling, world, undefined, { hoops: run.result.hoops ?? [] });
+    const rolled = simulateFreeMotion(rolling, world, undefined, {
+        hoops: run.result.hoops ?? [],
+        blows: run.follow.blows ?? [],
+    });
     // What the balls did, in the strike too: a ball in the jaws may go through there without meeting a wire.
     const passable = frame === null ? near : { ...near, things: world.hoops.map(({ id }) => id) };
     const motion =
@@ -645,17 +649,32 @@ export function playFrames(
         const past = (d: number, half: number): number => Math.max(Math.abs(d) - half, 0);
         return Math.hypot(past(ahead, head.length / 2), past(above, half), past(seen.across, half)) < WORLD.ball.radius;
     };
-    // A straight head could just pass between the wires, but no player would swing it through them.
-    const swungInto = (posts: readonly Post[]): boolean => {
-        const nearest = Math.min(...posts.map((p) => p.along - p.radius));
-        const inWay =
-            Math.min(...posts.map((p) => p.across - p.radius)) < half &&
-            Math.max(...posts.map((p) => p.across + p.radius)) > -half;
-        return (
-            inWay &&
-            spun.some((f) => f.head.z < CROWN && f.head.x + (head.length / 2) * Math.cos(f.head.pitch) > nearest)
-        );
+    const hits = [...(run.result.barsHit ?? []), ...(run.follow.barsHit ?? [])];
+    // What the mallet would have hit on its way to the ball, which is played as though it had not.
+    const early = malletReaches(
+        unplacedThings,
+        head,
+        whole.samples.filter((s) => s.t <= whole.impactStart).map(headState),
+        0,
+    );
+    const struckOff = run.result.duration;
+    const ballAtTime = (id: BallId, t: number): BallState | undefined => {
+        if (t >= 0) {
+            return rolled.segments[id] === undefined ? undefined : stateAtTime(rolled, id, t);
+        }
+        const index = ids.indexOf(id);
+        const step = steps.filter((s) => s.t <= t + struckOff).at(-1);
+        return index < 0 || step === undefined ? from[id] : placedBall(step.balls[index] as BallState);
     };
+    const touches = touchesIn(motion, run.result);
+    const shook = [
+        // One met on the way to the ball is not played: only a ball leaning on it is known to have been shaken.
+        ...early.filter((id) => shookBall(world, { id, t: -Infinity }, [], ballAtTime)),
+        ...hits
+            .filter(({ id, t }) => shookBall(world, { id, t: t - struckOff }, touches, ballAtTime))
+            .map(({ id }) => id),
+    ];
+    const malletHits = [...new Set([...early, ...hits.map(({ id }) => id)])];
     const goalAt = Math.min(...meetings.slice(1));
     // One sent back in the strike is played there: after it, only one sent back again is told of.
     const sentBack = rolled.events.find((e) => e.kind === "ball-obstacle" && e.ball === setup.striker)?.t ?? Infinity;
@@ -701,7 +720,9 @@ export function playFrames(
                       id: aimedAt?.id ?? null,
                       at: goalAt,
                       balls: played.filter((p) => p !== null),
-                      malletMeets: swungInto(postsOf(goal)),
+                      malletMeets: malletHits.includes(
+                          aimedAt?.id ?? (goal.kind === "peg" ? PEG : (world.hoops[0]?.id ?? "")),
+                      ),
                       marksLawn:
                           goal.ahead < HAMPERS_WITHIN &&
                           (whole.flags.includes("follow-turf-yield") ||
@@ -709,14 +730,13 @@ export function playFrames(
                   },
         others,
         court: onCourt,
-        faults: toldFaults(judged.findings, run.result, setup.striker),
+        faults: [
+            ...toldFaults(judged.findings, run.result, setup.striker),
+            ...shook.map((id) => ({ law: "29.1.10" as const, id, ifSeen: false })),
+        ],
         hampered: setup.hampered,
         ballReturns: spun.some((f) => f.t <= strokeEnd && meets(f, end + sentBack)),
-        malletMeets:
-            court === undefined
-                ? []
-                : postsAhead(court)
-                      .filter(({ id, posts }) => id !== aimedAt?.id && swungInto(posts))
-                      .map(({ id }) => id),
+        malletMeets: court === undefined ? [] : malletHits,
+        malletEarly: court === undefined ? [] : early,
     };
 }

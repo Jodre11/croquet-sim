@@ -34,7 +34,8 @@
     import { createRunner, type WorkerLike } from "./runner";
     import Slider from "./Slider.svelte";
     import Struck from "./Struck.svelte";
-    import { missedOut, pushOf, sayPlay, swungBy, type Swung } from "./swung";
+    import Laws from "./Laws.svelte";
+    import { lawsBehind, missedOut, pushOf, sayPlay, swungBy, type Swung } from "./swung";
     import type { FramedPlay } from "../lab/frames";
     import { ballOf, liesOf, runningOf, type Laid } from "../lab/index";
     import { AWAY_BODY } from "../lab/play";
@@ -138,6 +139,8 @@
     let failed = $state("");
     /** What came of the last shot, once it has been seen. */
     let came = $state.raw<readonly string[]>([]);
+    /** The Laws behind the faults in it. */
+    const laws = $derived(struck === null || came.length === 0 ? [] : lawsBehind(struck.play, struck.framed));
     /** The hit last played, by when it was. */
     let answered: number | null = null;
     const runner = createRunner(
@@ -489,6 +492,9 @@
             <p data-testid="came">{working ? "Working out the shot…" : failed !== "" ? failed : came.join(" ")}</p>
         {/if}
     </div>
+    {#if laws.length > 0}
+        <div class="panel laws"><Laws {laws} /></div>
+    {/if}
     <details class="panel inputs">
         <summary>How forgiving it is</summary>
         {#each ["Mouse", "Finger"] as const as each (each)}

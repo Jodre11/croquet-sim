@@ -5,8 +5,10 @@
  */
 import type { Finding } from "../engine/faults";
 import { ballPairKey, obstacleKey } from "../engine/impact/contacts";
-import type { ImpactResult } from "../engine/impact/types";
-import { dot, sub, type Vec3 } from "../engine/math/vec3";
+import { barClearance, hoopBars, pegBar } from "../engine/impact/malletBars";
+import type { BarHit, HeadState, ImpactResult, MalletHead } from "../engine/impact/types";
+import { dot, length, sub, type Vec3 } from "../engine/math/vec3";
+import { IN_REACH } from "../engine/movingHoop";
 import type { BallId, BallState, BallStates, Hoop, Segment, ShotEvent, ShotResult, World } from "../engine/types";
 import { BALL_IDS } from "../engine/types";
 import { hoopHalfSpan, hoopLateral, motionParamsAt, uprightsOf } from "../engine/world";
@@ -98,6 +100,97 @@ export function metOnTheWay(world: World, from: BallStates, now: BallStates, sti
         : { things: [...near.things, ...things], balls: [...near.balls, ...balls] };
 }
 
+/** Numerical: how near (m) the mallet, looked at every millisecond, comes to what it may hit between two looks. */
+const LOOKED = 0.01;
+
+/** The hoops and the peg of `world`, by id, that the mallet `head` comes to in any of `states`, in the same frame. */
+export function malletReaches(
+    world: Pick<World, "hoops" | "peg">,
+    head: MalletHead,
+    states: readonly HeadState[],
+    within = LOOKED,
+): string[] {
+    const reach = head.length + head.shaft.length;
+    return [
+        ...world.hoops.map((hoop) => ({ id: hoop.id, at: hoop.centre, bars: hoopBars(hoop) })),
+        { id: PEG, at: world.peg.centre, bars: [pegBar(world.peg)] },
+    ]
+        .filter(({ at, bars }) =>
+            states.some(
+                (s) => between(s.position, at) < reach && bars.some((bar) => barClearance(s, head, bar) < within),
+            ),
+        )
+        .map(({ id }) => id);
+}
+
+/** How far (m) a ball at `p` is from the nearer post of the hoop or the peg `id` of `world`. */
+function clearOf(world: World, id: string, p: Point): number {
+    const gaps = standing(world)
+        .filter((thing) => thing.id === id)
+        .flatMap(({ ends, radius }) => ends.map((end) => between(p, end) - radius - world.ball.radius));
+    return Math.min(...gaps);
+}
+
+/** `near` with every ball of `still` that lies where the mallet's blow on one of the hoops `hit` may reach it. */
+export function besideHit(world: World, hit: readonly string[], still: BallStates, near: Near): Near {
+    const balls = BALL_IDS.filter((id) => {
+        const at = near.balls.includes(id) ? undefined : still[id]?.position;
+        return at !== undefined && hit.some((thing) => clearOf(world, thing, at) < IN_REACH);
+    });
+    return balls.length === 0 ? near : { ...near, balls: [...near.balls, ...balls] };
+}
+
+/** A ball no farther (m) than this from a wire or the peg leans on it, and is shaken when that is hit. Assumed. */
+const LEANS = 5e-4;
+
+/** How long (s) after the mallet hits a hoop a ball that it touches was moved by that. Assumed. */
+const SHAKEN_BY = 0.1;
+
+/** When something touched a ball: a hoop or the peg by its id, or another ball (null). */
+interface Touch {
+    readonly ball: BallId;
+    readonly by: string | null;
+    readonly t: number;
+}
+
+/** What touched each ball in the strike `result` and in `motion` (withStrike's), the strike's end at time 0. */
+export function touchesIn(motion: ShotResult, result: ImpactResult): Touch[] {
+    const pairs = BALL_IDS.flatMap((a, i) =>
+        BALL_IDS.slice(i + 1).flatMap((b) => {
+            const t = metInStrike(result, a, b);
+            return t === null ? [] : [a, b].map((ball) => ({ ball, by: null, t: t - result.duration }));
+        }),
+    );
+    const rolled = motion.events.flatMap((e): Touch[] =>
+        e.kind === "ball-ball"
+            ? e.balls.map((ball) => ({ ball, by: null, t: e.t }))
+            : e.kind === "ball-obstacle"
+              ? [{ ball: e.ball, by: e.obstacleId.split("/")[0] ?? null, t: e.t }]
+              : [],
+    );
+    return [...pairs, ...rolled];
+}
+
+/**
+ * Whether the mallet's hitting `id` at `t` shook or moved a ball that lay still (Law 29.1.10): one that leant on it, or
+ * that it then touched before another ball did. `touches` is touchesIn's, and `at` says where the balls are.
+ */
+export function shookBall(
+    world: World,
+    { id, t }: BarHit,
+    touches: readonly Touch[],
+    at: (ball: BallId, t: number) => BallState | undefined,
+): boolean {
+    return BALL_IDS.some((ball) => {
+        const was = at(ball, t);
+        if (was === undefined || length(was.velocity) > STILL) {
+            return false;
+        }
+        const next = touches.filter((touch) => touch.ball === ball && touch.t >= t).sort((a, b) => a.t - b.t)[0];
+        return clearOf(world, id, was.position) < LEANS || (next?.by === id && next.t < t + SHAKEN_BY);
+    });
+}
+
 /** One instant of the strike: when (s from the impact's start), and its balls as `ids` lists them. */
 export interface StrikeStep {
     readonly t: number;
@@ -168,12 +261,12 @@ export const metInStrike = ({ timeline }: ImpactResult, a: BallId, b: BallId): n
     timeline[ballPairKey(a, b)]?.[0]?.start ?? null;
 
 /** The laws the player is told of, each a fault for what the mallet did to the ball. */
-export type ToldLaw = "29.1.5" | "29.1.6" | "29.1.7" | "29.1.8" | "29.1.9" | "29.1.11";
+export type ToldLaw = "29.1.5" | "29.1.6" | "29.1.7" | "29.1.8" | "29.1.9" | "29.1.10" | "29.1.11";
 
 /** A fault in the stroke, as the player is told of it. */
 export interface ToldFault {
     readonly law: ToldLaw;
-    /** The hoop or the peg that a crush was against; null for any other fault. */
+    /** The hoop or the peg that a crush was against, or that the mallet hit; null for any other fault. */
     readonly id: string | null;
     /** Whether it is one only if it is seen or heard, or told from how the balls went (Law 29.2.7). */
     readonly ifSeen: boolean;

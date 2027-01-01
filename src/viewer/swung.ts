@@ -3,6 +3,7 @@
  * far off the ball's middle as the mallet came through, and what came of it in plain words.
  */
 import type { ToldFault } from "../lab/among";
+import type { FaultLawKey } from "../reference/index";
 import type { FramedPlay } from "../lab/frames";
 import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
@@ -181,31 +182,77 @@ function sayDeeds({ deeds, partway }: Pick<CourtBall, "deeds" | "partway">, inHa
 const careful = ({ type, extras }: Played): boolean =>
     type !== "single-ball" || extras.away === true || extras.jump === true;
 
-/** What `fault` was, in plain words. */
-function sayFault({ law, id, ifSeen }: ToldFault): string {
+/** A fault as it is told, and the Law it is under. */
+interface Told {
+    readonly said: string;
+    readonly law: FaultLawKey;
+}
+
+/** What `fault` was, in plain words, in a stroke that is a croquet stroke or not. */
+function tellFault({ law, id, ifSeen }: ToldFault, croquet: boolean): Told {
     const said = {
         "29.1.5": "the mallet hit the ball with its edge",
         "29.1.6": "the mallet hit the ball twice",
         "29.1.7": "the mallet was still pushing the ball as it met another ball",
         "29.1.8": `the ball was crushed against ${postOf(id)}, the mallet still on it`,
         "29.1.9": `the ball lay touching ${postOf(id)} and was hit into it`,
+        "29.1.10": `the mallet hit ${id === null ? "a hoop" : nameOf(id)}, which moved or shook a ball lying by it`,
         "29.1.11": "the mallet touched another ball",
     }[law];
-    return ifSeen ? `A fault if it is seen or heard: ${said}.` : `A fault: ${said}.`;
+    return told(ifSeen ? "A fault if it is seen or heard" : "A fault", said, law === "29.1.6" ? twice(croquet) : law);
 }
 
-/** What the mallet did wrong in the stroke `framed`, each fault once. */
-export function sayFaults({ faults, ballReturns, sample }: FramedPlay): string[] {
+const told = (fault: string, said: string, law: FaultLawKey): Told => ({
+    said: `${fault}: ${said} (Law ${law}).`,
+    law,
+});
+
+/** The Law against hitting the ball twice. */
+const twice = (croquet: boolean): FaultLawKey => (croquet ? "29.1.6.1" : "29.1.6.2");
+
+/** What the mallet did wrong in the stroke `framed`, a croquet stroke or not, each fault once. */
+function tellFaults({ faults, ballReturns, sample }: FramedPlay, croquet: boolean): Told[] {
     const crushed = faults.some(({ law }) => law === "29.1.9");
     // A ball hit into the wire it lay touching is against it under the mallet as well: one crush, told once.
-    const told = faults.filter(({ law }) => !(crushed && law === "29.1.8")).map(sayFault);
+    const all = faults.filter(({ law }) => !(crushed && law === "29.1.8")).map((fault) => tellFault(fault, croquet));
     if (sample.reason === "impact-cap") {
-        told.push("A fault: the mallet stayed on the ball.");
+        all.push(told("A fault", "the mallet stayed on the ball", "29.1.6.3"));
     }
     if (ballReturns && !faults.some(({ law }) => law === "29.1.6")) {
-        told.push("A fault: the ball came back on to the mallet, which would have hit it again.");
+        all.push(told("A fault", "the ball came back on to the mallet, which would have hit it again", twice(croquet)));
     }
-    return told;
+    return all;
+}
+
+/** What the mallet did wrong in the stroke `framed` in plain words, each fault once. */
+export const sayFaults = (framed: FramedPlay, croquet = false): string[] =>
+    tellFaults(framed, croquet).map(({ said }) => said);
+
+/** Whether the mallet's mark on the lawn may be a fault in `play`. */
+const marred = (play: Played, framed: FramedPlay): boolean =>
+    framed.sample.klass === "turf" && (careful(play) || framed.hampered);
+
+/** The Laws behind the faults told of in `play` as `framed`, each once. */
+export function lawsBehind(play: Played, framed: FramedPlay): FaultLawKey[] {
+    if (framed.rejected !== null) {
+        return [];
+    }
+    const laws = tellFaults(framed, play.type !== "single-ball").map(({ law }) => law);
+    return [...new Set([...laws, ...(marred(play, framed) ? (["29.1.14"] as const) : [])])];
+}
+
+/** What the mallet hit, where that moved no ball and so is no fault. */
+function sayHits({ malletMeets, malletEarly, faults }: FramedPlay): string[] {
+    const names = (ids: readonly string[]): string => ids.map(nameOf).join(" and ");
+    const harmless = malletMeets.filter(
+        (id) => !malletEarly.includes(id) && !faults.some((f) => f.law === "29.1.10" && f.id === id),
+    );
+    return [
+        ...(harmless.length === 0 ? [] : [`The mallet hit ${names(harmless)}, which is no fault by itself.`]),
+        ...(malletEarly.length === 0
+            ? []
+            : [`The mallet met ${names(malletEarly)} on its way to the ball: the shot is played as if it had not.`]),
+    ];
 }
 
 /** What came of `play` as `framed` in plain words, its balls named as a frame lists them. */
@@ -227,10 +274,11 @@ export function sayPlay(play: Played, framed: FramedPlay, names: readonly string
     });
     const { klass } = framed.sample;
     const deep = Math.max(1, Math.round(-1000 * Math.min(...framed.frames.map(({ low }) => low))));
-    const fault = careful(play) || framed.hampered ? ": a fault, if the mark could affect a later shot" : "";
+    const fault = marred(play, framed) ? ": a fault, if the mark could affect a later shot (Law 29.1.14)" : "";
     return [
         ...said,
-        ...sayFaults(framed),
+        ...sayFaults(framed, play.type !== "single-ball"),
+        ...sayHits(framed),
         ...(klass === "turf" ? [`The mallet dug ${deep} mm into the lawn${fault}.`] : []),
     ];
 }

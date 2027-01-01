@@ -16,10 +16,23 @@
  * upright can lift it off; its landing ends the stretch, for the caller to play (impact/landing.ts).
  */
 import { CONTACT_TOLERANCE } from "./detect";
-import { MODES, giveAt, reachOf, stepSwing, strikeSwing, swingOf, swungTo, type HoopSwing } from "./hoopSwing";
+import {
+    MODES,
+    blowFrom,
+    blowsSpan,
+    dealBlows,
+    giveAt,
+    reachOf,
+    stepSwing,
+    strikeSwing,
+    swingOf,
+    swungTo,
+    type HoopBlows,
+    type HoopSwing,
+} from "./hoopSwing";
 import { lawFromContactTime, normalForce, type PairLaw } from "./impact/contactLaw";
 import { IMPACT_DT } from "./impact/integrate";
-import { horizontal, length, vec3 } from "./math/vec3";
+import { horizontal, length, sub, vec3 } from "./math/vec3";
 import { onTurf } from "./motion";
 import { RESTING_SPEED } from "./push";
 import { SETTLE_SPEED } from "./resolve";
@@ -35,6 +48,9 @@ const STILL = 2e-5;
 /** Longest passage (s). A bound against a passage that never ends, not physical: real ones last 10 to 60 ms. */
 const PASSAGE_CAP = 1;
 
+/** How near (m) a wire a ball has to be for the mallet's push on it to reach the ball. Assumed. */
+export const IN_REACH = 0.05;
+
 /** A passage in progress: the hoop, and how its uprights are swinging. Never changed in place. */
 export interface Passage {
     readonly hoop: Hoop;
@@ -44,6 +60,8 @@ export interface Passage {
     readonly swing: Float64Array;
     /** Whether the ball was pressing on each upright. */
     readonly pressing: readonly [boolean, boolean];
+    /** The mallet's blows on the hoop meanwhile, and how long after the strike's end (s) the passage has come to. */
+    readonly mallet?: { readonly blows: HoopBlows; readonly now: number };
 }
 
 /** What a stretch of a passage did. */
@@ -82,6 +100,19 @@ export function passageLeft(hoop: Hoop, swing: Float64Array, ball: BallState, wo
     return isOver(ball, hoop, uprights, swingOf(hoop, make, swing), pressing, 0, reach)
         ? null
         : { hoop, age: 0, swing, pressing };
+}
+
+/** How `hoop` swings `at` (s after the strike's end) under the mallet's `blows`, from `left`, no ball touching it. */
+export function swungBy(hoop: Hoop, blows: HoopBlows, at: number, left?: Float64Array): Float64Array {
+    const swing = swingOf(hoop, hoop.make as HoopMake, left);
+    const from = left === undefined ? blowsSpan(blows)[0] : 0;
+    const dt = IMPACT_DT;
+    let next = 0;
+    for (let i = 1; from + i * dt <= at; i++) {
+        next = dealBlows(swing, blows, next, from + (i - 0.5) * dt);
+        stepSwing(swing, dt);
+    }
+    return swing.state;
 }
 
 const laws = new Map<string, PairLaw>();
@@ -125,6 +156,8 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
     let touchdown = false;
     let steps = 0;
     const last = Math.min(STRETCH_STEPS, Math.round(limit / dt));
+    const { mallet } = passage;
+    let blow = mallet === undefined ? 0 : blowFrom(mallet.blows, mallet.now - dt / 2);
 
     while (steps < last && !touchdown) {
         if (pz !== height) {
@@ -190,6 +223,9 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
         for (let way = 0; way < 4; way++) {
             strikeSwing(swing, give, way, blows[way] as number);
         }
+        if (mallet !== undefined) {
+            blow = dealBlows(swing, mallet.blows, blow, mallet.now + (steps + 0.5) * dt);
+        }
         stepSwing(swing, dt);
         vx += jx / M;
         vy += jy / M;
@@ -237,15 +273,23 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
 
     const ball = { position: vec3(px, py, pz), velocity: vec3(vx, vy, vz), angularVelocity: vec3(wx, wy, wz) };
     const age = passage.age + steps * dt;
+    const later = mallet === undefined ? undefined : { ...mallet, now: mallet.now + steps * dt };
     return {
         ball,
-        passage: { hoop, age, swing: swing.state, pressing },
+        passage: { hoop, age, swing: swing.state, pressing, ...(later === undefined ? {} : { mallet: later }) },
         duration: steps * dt,
         touchdown,
-        over: !touchdown && isOver(ball, hoop, uprights, swing, pressing, age, reach),
+        over:
+            !touchdown &&
+            !(later !== undefined && later.now <= blowsSpan(later.blows)[1] && isInReach(ball, uprights, R)) &&
+            isOver(ball, hoop, uprights, swing, pressing, age, reach),
         strikes,
     };
 }
+
+/** Whether a mallet pushing on one of `uprights` may push `ball`, of radius `radius`, with it. */
+export const isInReach = (ball: BallState, uprights: readonly Cylinder[], radius: number): boolean =>
+    uprights.some(({ centre, radius: r }) => length(horizontal(sub(ball.position, centre))) - radius - r < IN_REACH);
 
 /**
  * Whether the passage is over: neither upright pressed on, nor able to swing as far as the ball, and the ball out of the

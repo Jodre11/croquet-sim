@@ -260,6 +260,50 @@ export function strikeSwing({ kicks }: HoopSwing, give: Give, way: number, blow:
     }
 }
 
+/**
+ * The mallet's blows on the hoop `id` once the strike is over, in order. Six numbers each: when it falls (s after the
+ * strike's end), how high on the hoop (m), and what it deals each of the Ways (N·s).
+ */
+export interface HoopBlows {
+    readonly id: string;
+    readonly blows: Float64Array;
+}
+
+/** How many numbers a blow of HoopBlows takes. */
+const BLOW = 6;
+
+/** When the first of `blows` falls, and the last (s after the strike's end). */
+export const blowsSpan = ({ blows }: HoopBlows): readonly [number, number] => [
+    blows[0] as number,
+    blows[blows.length - BLOW] as number,
+];
+
+/** Deals `swing` each of `blows` from the one numbered `next` that falls before `until` (s); returns the next after. */
+export function dealBlows(swing: HoopSwing, { blows }: HoopBlows, next: number, until: number): number {
+    let i = next;
+    for (; i * BLOW < blows.length && (blows[i * BLOW] as number) < until; i++) {
+        const give = giveAt(swing.modes, blows[i * BLOW + 1] as number);
+        for (let way = 0; way < 4; way++) {
+            strikeSwing(swing, give, way, blows[i * BLOW + 2 + way] as number);
+        }
+    }
+    return i;
+}
+
+/** The number of the first of `blows` that falls at `from` (s) or after. */
+export function blowFrom({ blows }: HoopBlows, from: number): number {
+    let [low, high] = [0, blows.length / BLOW];
+    while (low < high) {
+        const middle = (low + high) >> 1;
+        if ((blows[middle * BLOW] as number) < from) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
+}
+
 /** Steps the hoop's swing by `dt` (s), under the blows dealt it since the last step. */
 export function stepSwing({ modes, state, kicks }: HoopSwing, dt: number): void {
     for (let way = 0; way < 4; way++) {

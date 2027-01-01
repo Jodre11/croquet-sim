@@ -163,6 +163,11 @@
         if (held === null || e.pointerId !== pointer) {
             return;
         }
+        // Let go where the view was not told of it: it would follow the pointer, and stay where it is, for good.
+        if (e.buttons === 0) {
+            held = null;
+            return;
+        }
         if (tapped) {
             if (Math.hypot(e.offsetX - from[0], e.offsetY - from[1]) < TAP) {
                 return;
@@ -204,4 +209,5 @@
     onpointermove={drag}
     onpointerup={release}
     onpointercancel={release}
+    onlostpointercapture={release}
 ></canvas>
