@@ -240,6 +240,10 @@ function tellFault({ law, id, ifSeen }: ToldFault, joined: boolean, code: Code):
             "29.1.7": ["pushed", "the mallet was still pushing the ball as it met another ball"],
             "29.1.8": ["crushed", `the ball was crushed against ${postOf(id)}, the mallet still on it`],
             "29.1.9": ["pinned", `the ball lay touching ${postOf(id)} and was hit into it`],
+            "29.1.10": [
+                "shaken",
+                `the mallet hit ${id === null ? "a hoop" : nameOf(id)}, which moved or shook a ball lying by it`,
+            ],
             "29.1.11": ["other", "the mallet touched another ball"],
             "29.1.13": ["unmoved", "the croqueted ball did not move"],
         } as const
@@ -267,6 +271,21 @@ function tellFaults({ faults, ballReturns, sample }: FramedPlay, joined: boolean
               )
             : []),
     ];
+}
+
+/** What the mallet hit without moving a ball by it. */
+function tellBars({ malletMeets, malletEarly, faults }: FramedPlay): Told[] {
+    const names = (ids: readonly string[]): string => ids.map(nameOf).join(" and ");
+    const harmless = malletMeets.filter(
+        (id) => !malletEarly.includes(id) && !faults.some((f) => f.law === "29.1.10" && f.id === id),
+    );
+    const said = [
+        ...(harmless.length === 0 ? [] : [`The mallet hit ${names(harmless)}, which is no fault by itself.`]),
+        ...(malletEarly.length === 0
+            ? []
+            : [`The mallet met ${names(malletEarly)} on its way to the ball: the shot is played as if it had not.`]),
+    ];
+    return said.map((says) => ({ says, rule: null, fault: false }));
 }
 
 /** What the mallet did wrong in the stroke `framed`, each fault once. */
@@ -330,7 +349,12 @@ export function tellPlay(
         return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${doing}${left}.`];
     });
     const faults = [...tellTouched(touched, code), ...tellFaults(framed, joined, code)];
-    const told = tellingOf([...faults, ...afterFault(faults, code), ...tellTurf(play, framed, code)]);
+    const told = tellingOf([
+        ...faults,
+        ...afterFault(faults, code),
+        ...tellBars(framed),
+        ...tellTurf(play, framed, code),
+    ]);
     return { said: [...said, ...told.said], rules: told.rules };
 }
 

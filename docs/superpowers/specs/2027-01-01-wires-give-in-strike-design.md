@@ -69,4 +69,4 @@ there and beyond.
 
 ## 7. Not done
 
-The mallet hitting the hoop, and the fault of moving a ball by it (29.1.10).
+The mallet hitting the hoop, and the fault of moving a ball by it (29.1.10). Done since: [the mallet hitting a hoop or the peg](2027-01-01-mallet-hits-hoop-design.md).

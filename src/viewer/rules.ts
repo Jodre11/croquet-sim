@@ -20,6 +20,7 @@ export type Breach =
     | "pushed"
     | "crushed"
     | "pinned"
+    | "shaken"
     | "other"
     | "unmoved"
     | "turf"
@@ -60,7 +61,7 @@ const BOOKS = {
         kind: "Rule",
         book: "The Rules of Golf Croquet, 6th edition",
         url: "https://croquet.org.nz/wp-content/uploads/2022/09/CNZ-2022-GC-Rules-web-high-res.pdf",
-        before: 2,
+        before: 3,
     },
 } as const;
 
@@ -81,19 +82,19 @@ const LAWS: Readonly<Record<Breach, Entry>> = {
         number: "29.1.6.1",
         page: 34,
         says: "The mallet may hit your ball only once. With balls touching it is a fault only if somebody sees the two hits.",
-        quoted: ["29.1.6.1", "29.2.4", "29.2.5"],
+        quoted: ["29.1.6.1", "29.2.5", "29.2.4"],
     },
     held: {
         number: "29.1.6.3",
         page: 34,
         says: "The mallet must hit the ball and not go on pushing it for long enough to be seen or heard.",
-        quoted: ["29.1.6.3", "29.2.6"],
+        quoted: ["29.1.6.3", "29.2.6", "29.2.4"],
     },
     pushed: {
         number: "29.1.7",
         page: 34,
         says: "The mallet must have left your ball by the time your ball hits another.",
-        quoted: ["29.1.7", "29.2.7"],
+        quoted: ["29.1.7", "29.2.7", "29.2.4"],
     },
     crushed: {
         number: "29.1.8",
@@ -106,6 +107,14 @@ const LAWS: Readonly<Record<Breach, Entry>> = {
         page: 34,
         says: "A ball that lies touching a wire or the peg has to be hit away from it.",
         quoted: ["29.1.9"],
+    },
+    shaken: {
+        number: "29.1.10",
+        page: 34,
+        says:
+            "You may not move or shake a ball that lies still by hitting a hoop or the peg with the mallet. Hitting " +
+            "one is no fault if it moves no ball.",
+        quoted: ["29.1.10"],
     },
     other: {
         number: "29.1.11",
@@ -144,49 +153,56 @@ const LAWS: Readonly<Record<Breach, Entry>> = {
 const RULES: Readonly<Record<Exclude<Breach, "unmoved">, Entry>> = {
     edge: {
         number: "11.2.3",
-        page: 50,
+        page: 49,
         says: "Near a hoop, the peg or another ball you have to take care that only the end face hits the ball.",
     },
-    twice: { number: "11.2.4", page: 50, says: "The mallet may hit the ball once only, and not touch it again." },
+    twice: { number: "11.2.4", page: 49, says: "The mallet may hit the ball once only, and not touch it again." },
     twiceJoined: {
         number: "11.2.4",
-        page: 50,
+        page: 49,
         says: "The mallet may hit the ball once only. With balls touching it is a fault only if somebody sees the two hits.",
     },
-    held: { number: "11.2.5", page: 50, says: "The mallet must hit the ball, and not stay on it." },
+    held: { number: "11.2.5", page: 49, says: "The mallet must hit the ball, and not stay on it." },
     pushed: {
         number: "11.2.6",
-        page: 50,
+        page: 49,
         says: "The mallet must have left the ball by the time it touches another, unless the two were touching already.",
     },
     crushed: {
         number: "11.2.6",
-        page: 50,
+        page: 49,
         says: "The mallet must have left the ball by the time it touches a hoop or the peg.",
     },
     pinned: {
         number: "11.2.7",
-        page: 51,
+        page: 50,
         says: "A ball that lies touching a wire or the peg has to be hit away from it.",
+    },
+    shaken: {
+        number: "11.2.9",
+        page: 50,
+        says:
+            "You may not move or shake a ball that lies still by hitting a hoop or the peg with the mallet. Hitting " +
+            "one is no fault if it moves no ball.",
     },
     other: {
         number: "11.2.8",
-        page: 51,
+        page: 50,
         says: "The mallet may touch no ball but the one you mean to hit, on its way back as well as on its way through.",
     },
     turf: {
         number: "11.2.10",
-        page: 51,
+        page: 50,
         says: "The mallet must not harm the lawn in a way that could put a later shot off, whatever the shot.",
     },
     missed: {
         number: "6.3.2",
-        page: 26,
+        page: 25,
         says: "A swing that misses the ball, or does not get to it, is no stroke, so long as it was not a fault: swing again.",
     },
     after: {
         number: "11.4",
-        page: 52,
+        page: 51,
         says:
             "After a fault the other side chooses whether the balls go back or stay, and then plays its next ball. You " +
             "do not play the shot again.",

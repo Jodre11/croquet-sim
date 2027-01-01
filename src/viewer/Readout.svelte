@@ -81,9 +81,12 @@
         "29.1.7": "a push into another ball",
         "29.1.8": "a crush",
         "29.1.9": "hit into what it lay touching",
+        "29.1.10": "the mallet moves or shakes a ball lying by it, hitting it,",
         "29.1.11": "the mallet touches another ball",
         "29.1.13": "the croqueted ball does not move",
     } as const;
+    /** What the mallet hits but the hoop or peg the stroke is at, which is told apart. */
+    const hits = $derived(framed === null ? [] : framed.malletMeets.filter((id) => id !== goal?.id));
     /** What a ball did on the court but at the hoop or peg the stroke is at, which is told apart; "" for nothing. */
     const onCourt = ({ deeds, left, placed }: CourtBall): string =>
         [
@@ -147,7 +150,7 @@
         {/each}
         {#if goal.malletMeets}
             <dt>Mallet</dt>
-            <dd>follows through into the {goal.kind} (not played)</dd>
+            <dd>hits the {goal.kind}</dd>
         {/if}
         {#if goal.marksLawn}
             <dt>Lawn</dt>
@@ -175,10 +178,12 @@
                 .join("; ")}
         </dd>
     {/if}
-    {#if framed !== null && framed.malletMeets.length > 0}
+    {#if framed !== null && hits.length > 0}
         <dt>Mallet on the court</dt>
         <dd data-testid="mallet-meets">
-            follows through into {framed.malletMeets.map(nameOf).join(" and ")} (not played)
+            hits {hits
+                .map((id) => `${nameOf(id)}${framed.malletEarly.includes(id) ? " before the ball (not played)" : ""}`)
+                .join(" and ")}
         </dd>
     {/if}
     {#each court as ball, i (i)}

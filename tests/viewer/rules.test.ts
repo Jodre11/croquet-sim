@@ -7,7 +7,19 @@ import { codeOf, ruleOn, type Breach } from "../../src/viewer/rules";
 import { inGround, tellMiss, tellPlay } from "../../src/viewer/swung";
 
 const FAULTS: readonly Breach[] = [
-    ...(["edge", "twice", "twiceJoined", "held", "pushed", "crushed", "pinned", "other", "unmoved", "turf"] as const),
+    ...([
+        "edge",
+        "twice",
+        "twiceJoined",
+        "held",
+        "pushed",
+        "crushed",
+        "pinned",
+        "shaken",
+        "other",
+        "unmoved",
+        "turf",
+    ] as const),
 ];
 const played = (type: Played["type"], extras: Played["extras"] = {}): Played => ({
     ...{ type, plan: textBook(type), power: 0.5, firmness: 0.6, extras },
@@ -15,6 +27,7 @@ const played = (type: Played["type"], extras: Played["extras"] = {}): Played => 
 const framed = (over: Partial<FramedPlay> = {}, klass: string | null = null): FramedPlay =>
     ({
         ...{ faults: [], hits: [], ballReturns: false, hampered: false, rejected: null, court: null },
+        ...{ malletMeets: [], malletEarly: [] },
         ...{ frames: [{ low: -0.004 }], sample: { reason: null, klass } },
         ...over,
     }) as unknown as FramedPlay;
@@ -40,6 +53,25 @@ describe("a Law or a Rule to read", () => {
         }
     });
 
+    it("opens each of golf croquet's at the page it gives, the file having three before its first", () => {
+        for (const [breach, page] of [
+            ["missed", 25],
+            ["twice", 49],
+            ["shaken", 50],
+            ["after", 51],
+        ] as const) {
+            const rule = ruleOn(breach, "golf");
+            expect(rule?.page, breach).toBe(page);
+            expect(rule?.href, breach).toMatch(new RegExp(`#page=${page + 3}$`));
+        }
+    });
+
+    it("comes with the Laws that limit it", () => {
+        const of = (breach: Breach) => ruleOn(breach, "association")?.quotes.map((quote) => quote.of.slice(4));
+        expect(of("held")).toEqual(["29.1.6.3", "29.2.6", "29.2.4"]);
+        expect(of("pushed")).toEqual(["29.1.7", "29.2.7", "29.2.4"]);
+    });
+
     it("goes by association croquet unless the lawn is set for golf croquet alone", () => {
         expect([codeOf("both"), codeOf("association"), codeOf("golf")]).toEqual(["association", "association", "golf"]);
     });
@@ -57,6 +89,24 @@ describe("a fault, as each code has it", () => {
         expect(tellPlay(played("single-ball"), twice, [], "golf").said).toEqual([
             "A fault (Rule 11.2.4): the mallet hit the ball twice.",
             "In a game the other side chooses whether the balls go back, and then plays (Rule 11.4).",
+        ]);
+    });
+
+    it("is a ball moved by the mallet's hitting a hoop, but not the hitting of it", () => {
+        const fault = { law: "29.1.10", id: "2", ifSeen: false } as const;
+        const shook = framed({ malletMeets: ["2"], faults: [fault] });
+        const first = (code: "association" | "golf") => tellPlay(played("single-ball"), shook, [], code);
+        const what = "the mallet hit hoop 2, which moved or shook a ball lying by it.";
+        expect(first("association").said[0]).toBe(`A fault (Law 29.1.10): ${what}`);
+        expect(first("golf").said[0]).toBe(`A fault (Rule 11.2.9): ${what}`);
+        expect(first("golf").said).toHaveLength(2);
+        expect(tellPlay(played("single-ball"), framed({ malletMeets: ["2"] }), [], "association")).toEqual({
+            said: ["The mallet hit hoop 2, which is no fault by itself."],
+            rules: [],
+        });
+        const early = framed({ malletMeets: ["2"], malletEarly: ["2"] });
+        expect(tellPlay(played("single-ball"), early, [], "golf").said).toEqual([
+            "The mallet met hoop 2 on its way to the ball: the shot is played as if it had not.",
         ]);
     });
 

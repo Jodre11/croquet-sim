@@ -42,7 +42,8 @@ import {
     trajectory,
     type Trajectory,
 } from "./motion";
-import { passageLeft, playPassage, startPassage, type Passage, type Stretch } from "./movingHoop";
+import { blowsSpan, type HoopBlows } from "./hoopSwing";
+import { isInReach, passageLeft, playPassage, startPassage, swungBy, type Passage, type Stretch } from "./movingHoop";
 import { observe } from "./observe";
 import {
     ACCELERATION_EPSILON,
@@ -78,7 +79,7 @@ import {
 import { motionParamsAt, obstaclesOf, turfAt, validateWorld } from "./world";
 
 /** Version of the physics; recorded in every result and share link. */
-export const ENGINE_VERSION = "0.76.0";
+export const ENGINE_VERSION = "0.77.0";
 
 /**
  * Work units (see linalg.ts) the resting-contact solver may spend in one shot (design §5). Fixed from the prototype's
@@ -107,6 +108,8 @@ export interface SimulationOptions {
     readonly landings?: (record: LandingRecord) => void;
     /** The hoops the strike left swinging (ImpactRun.hoops): a ball still among the wires of one plays on with it. */
     readonly hoops?: readonly HoopLeft[];
+    /** The mallet's blows on hoops as it follows through (FollowThrough.blows), t = 0 the strike's end. */
+    readonly blows?: readonly HoopBlows[];
 }
 
 /** One landing as the probe sees it (P2b.2b.2b.2a design §6): when, which ball, its state at touchdown, the landing. */
@@ -174,9 +177,18 @@ interface Simulation {
     work: number;
     readonly probe: SolveProbe | null;
     readonly landings: ((record: LandingRecord) => void) | null;
+    /** The hoops the strike left swinging, and what the mallet deals hoops after it. */
+    readonly left: readonly HoopLeft[];
+    readonly blows: readonly HoopBlows[];
+    /** Those of `blows` still to begin. */
+    awaited: readonly HoopBlows[];
 }
 
+/** How long (s) after the mallet's last blow a ball coming to a hoop still finds it swinging. Assumed. */
+const RINGS = 0.1;
+
 type Candidate =
+    | { readonly time: number; readonly kind: "mallet"; readonly blows: HoopBlows }
     | { readonly time: number; readonly kind: "transition"; readonly track: Track }
     | { readonly time: number; readonly kind: "regroup"; readonly track: Track }
     | { readonly time: number; readonly kind: "ball-ball"; readonly a: Track; readonly b: Track }
@@ -335,10 +347,12 @@ function openStretch(
     sim: Simulation,
     track: Track | null,
     id: BallId,
-    passage: Passage,
+    given: Passage,
     state: BallState,
     now: number,
 ): Track {
+    const blows = sim.blows.find(({ id: hoop }) => hoop === given.hoop.id);
+    const passage = blows === undefined ? given : { ...given, mallet: { blows, now } };
     const stretch = playPassage(passage, state, sim.world);
     const t = stretch.duration;
     const { ball } = stretch;
@@ -363,6 +377,25 @@ function leftAmong(world: World, state: BallState, hoops: readonly HoopLeft[]): 
         }
     }
     return null;
+}
+
+/** `hoop` as the mallet has it swinging at `now`; undefined where it has not touched it, or long since. */
+function malletSwing(sim: Simulation, hoop: Hoop, now: number): Float64Array | undefined {
+    const blows = sim.blows.find(({ id }) => id === hoop.id);
+    if (blows === undefined || hoop.make === undefined) {
+        return undefined;
+    }
+    const [first, last] = blowsSpan(blows);
+    const left = sim.left.find(({ id }) => id === hoop.id)?.swing;
+    return now < first || now > last + RINGS ? undefined : swungBy(hoop, blows, now, left);
+}
+
+/** The balls lying or passing where the mallet pushes `blows` on their hoop, each in no passage yet. */
+function inReachOf(sim: Simulation, { id }: HoopBlows, now: number): readonly Track[] {
+    const uprights = sim.obstacles.filter((o) => o.id.startsWith(`${id}/`));
+    return sim.tracks.filter(
+        (t) => !t.inert && t.passage === null && isInReach(stateAt(t, now), uprights, sim.world.ball.radius),
+    );
 }
 
 /** Records the blows dealt in `stretch`, the track's current one or as much of it as was played. */
@@ -901,6 +934,9 @@ function findNextEvent(sim: Simulation, now: number): Candidate | null {
     }
     let best: Candidate | null = null;
 
+    for (const blows of sim.awaited) {
+        best = earlier(best, { time: Math.max(now, blowsSpan(blows)[0]), kind: "mallet", blows });
+    }
     for (const track of live) {
         const end = track.t0 + track.duration;
         if (track.passage) {
@@ -1036,6 +1072,9 @@ export function simulateFreeMotion(
         work: 0,
         probe: options.probe ?? null,
         landings: options.landings ?? null,
+        left: options.hoops ?? [],
+        blows: options.blows ?? [],
+        awaited: options.blows ?? [],
     };
     for (const id of BALL_IDS) {
         const s = initial[id];
@@ -1052,7 +1091,8 @@ export function simulateFreeMotion(
     let now = 0;
     let count = 0;
     let aborted = false;
-    while (sim.tracks.some(moving)) {
+    // A ball at rest by a hoop waits for the mallet to hit that.
+    while (sim.tracks.some(moving) || sim.awaited.some((blows) => inReachOf(sim, blows, now).length > 0)) {
         if (count >= maxEvents) {
             aborted = true;
             break;
@@ -1064,6 +1104,21 @@ export function simulateFreeMotion(
         }
         now = next.time;
         switch (next.kind) {
+            case "mallet": {
+                const { blows } = next;
+                const hoop = world.hoops.find(({ id }) => id === blows.id);
+                sim.awaited = sim.awaited.filter((b) => b !== blows);
+                const near = inReachOf(sim, blows, now);
+                const passage = hoop === undefined ? null : startPassage(hoop);
+                if (hoop !== undefined && passage !== null) {
+                    release(sim, near, now);
+                    for (const track of near) {
+                        const swing = malletSwing(sim, hoop, now) ?? passage.swing;
+                        openStretch(sim, track, track.id, { ...passage, swing }, stateAt(track, now), now);
+                    }
+                }
+                break;
+            }
             case "transition": {
                 const { track } = next;
                 reopen(sim, track, track.id, endOfPhase(track.start, track.phase, track.params), now);
@@ -1100,10 +1155,11 @@ export function simulateFreeMotion(
                 const resting = approachSpeed(offset, s.velocity) <= RESTING_SPEED;
                 const hoop = hoopOf(sim, obstacle);
                 const passage = resting || hoop === null ? null : startPassage(hoop);
-                if (passage) {
+                if (hoop !== null && passage) {
                     // Its first stretch reports this blow.
                     release(sim, [track], now);
-                    openStretch(sim, track, track.id, passage, s, now);
+                    const swing = malletSwing(sim, hoop, now) ?? passage.swing;
+                    openStretch(sim, track, track.id, { ...passage, swing }, s, now);
                     break;
                 }
                 sim.events.push({ kind: "ball-obstacle", t: now, ball: track.id, obstacleId: obstacle.id, resting });

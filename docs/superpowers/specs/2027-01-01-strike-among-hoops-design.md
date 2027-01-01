@@ -38,11 +38,13 @@ From the engine's judge (`src/engine/faults.ts`), by the [Laws of Association Cr
 | 29.1.7 | still pushing the ball as it met another: a fault if it is seen or heard (29.2.7) |
 | 29.1.8 | the ball was crushed against the wire or the peg, the mallet still on it |
 | 29.1.9 | the ball lay touching a wire or the peg, and was hit into it |
+| 29.1.10 | the mallet hit a hoop or the peg, which moved or shook a ball lying by it (since engine 0.77.0) |
 | 29.1.11 | the mallet touched another ball |
 | 29.1.13 | the croqueted ball did not move |
 
 A ball that comes back off a wire on to the mallet once the strike is over, but before the mallet has stopped, is told as a
-fault and its second hit is not played. Before, this was told only of the hoop or peg aimed at.
+fault and its second hit is not played. Before, this was told only of the hoop or peg aimed at. (Since engine 0.77.0
+the second hit is played where the mallet follows on to within reach of the hoop.)
 
 ## 4. What was measured
 
@@ -81,6 +83,6 @@ the open.
 
 1. **A ball that has begun to run its hoop.** Done since: [a hoop run over more than one stroke](2027-01-01-partway-hoops-design.md).
 2. **Wires that give** in the strike. Done since: [wires that give in the strike](2027-01-01-wires-give-in-strike-design.md).
-3. **The mallet hitting the hoop**, and the fault of moving a ball by it (29.1.10).
+3. **The mallet hitting the hoop**, and the fault of moving a ball by it (29.1.10). Done since: [the mallet hitting a hoop or the peg](2027-01-01-mallet-hits-hoop-design.md).
 
 [laws]: https://worldcroquet.org/wp-content/uploads/2021/02/Laws-7th-Edition-master-new.pdf

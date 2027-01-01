@@ -64,8 +64,8 @@ The app enforces nothing. After a fault the balls may be put back or played on f
 
 ## 6. Left out
 
-- Hitting a hoop or the peg with the mallet, and moving a ball by it (Law 29.1.10). Coming against a hoop on the way
-  back is no fault of itself.
+- Moving a ball by hitting a hoop or the peg on the way back (Law 29.1.10, Rule 11.2.9). Coming against a hoop there is
+  no fault of itself. On the way through it is [played and told](2027-01-01-mallet-hits-hoop-design.md).
 - The commentaries on both books.
 - Golf croquet's rule on touching balls (11.3.3), by which some faults count only if seen: the engine judges them as
   association croquet does.

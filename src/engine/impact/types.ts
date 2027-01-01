@@ -492,6 +492,12 @@ export interface HoopLeft {
     readonly swing: Float64Array;
 }
 
+/** A hoop or the peg the mallet hit, by its id, and when it first did (s from t = 0). */
+export interface BarHit {
+    readonly id: string;
+    readonly t: number;
+}
+
 /** What the integrator returns: the bodies at the end of the impact and what happened on the way. */
 export interface ImpactRun {
     readonly balls: BallStates;
@@ -514,6 +520,8 @@ export interface ImpactRun {
     readonly touchingAtStart: readonly string[];
     /** The hoops a ball touched that give, as they swing at the end; absent where there are none. */
     readonly hoops?: readonly HoopLeft[];
+    /** What the mallet hit besides the balls and the lawn, each once; absent where there is nothing. */
+    readonly barsHit?: readonly BarHit[];
     /**
      * A tracked drive's bottom hand opening (P2b.2b.1 design §3.3): at the forward reach (P2b.2b.2c.3a A2 item 6): when
      * (s), and the shaft's turn since relaxAt (contact) then (rad). Absent if it never opened, as on every push

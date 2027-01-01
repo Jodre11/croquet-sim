@@ -71,6 +71,12 @@
         "provenance": "direct",
         "note": "C29.14.1: \"If its initial movement is in a different direction, even slightly, the hoop or the peg has contributed to the direction of travel of the ball and the stroke was a fault.\" Judged as the touching obstacle carrying force while the mallet is in contact. The pegged-out exception is not modelled."
     },
+    "29.1.10": {
+        "quote": "a fault is committed during the striking period if the striker: [...] moves or shakes a ball at rest by hitting a hoop or the peg [...];",
+        "source": "World Croquet Federation, The Laws of Association Croquet, 7th Edition (February 2021), with Official Rulings and Commentary (current as at April 2021), Law 29.1.10 and commentary C29.15; https://worldcroquet.org/wp-content/uploads/2021/04/Laws-Rulings-Commentary-combined-published-master-.pdf",
+        "provenance": "direct",
+        "note": "With the mallet or any part of the body; only the mallet is modelled. Hitting a hoop or the peg is no fault by itself. Told by the lab (src/lab/among.ts shookBall), not by the fault judge."
+    },
     "29.1.11": {
         "quote": "a fault is committed during the striking period if the striker: [...] touches any ball, other than the striker's ball, with the mallet;",
         "source": "World Croquet Federation, The Laws of Association Croquet, 7th Edition (February 2021), with Official Rulings and Commentary (current as at April 2021), Law 29.1.11 and commentary C29.16; https://worldcroquet.org/wp-content/uploads/2021/04/Laws-Rulings-Commentary-combined-published-master-.pdf",
