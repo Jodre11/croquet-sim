@@ -1,8 +1,8 @@
 # The moving hoop: design
 
 **Goal.** A ball off centre should run a hoop as often, and as far, as real ones do, and topspin should help it through.
-The user's account is the outcome to meet: from about 2 m a hard hit without top stuns in the hoop and stops dead unless
-it is dead centre; with top the ball may bounce back and still run the hoop as the spin takes over.
+The user's account is the outcome to meet: a ball that reaches the hoop without roll is less forgiving than one rolling,
+and the spin may take a ball through after it has bounced back. §8 has the account in full, as put right on 2027-01-01.
 
 **Status.** Built in engine 0.73.0 (`src/engine/movingHoop.ts`), and changed in 0.74.0 (§7), which has the figures that
 hold now. §1 and §2 are the evidence on 0.72.1; §5 is what was first built and how it compared.
@@ -154,10 +154,41 @@ So 9 mm, which fell short, is now within the hoops' spread. The 2013 ramp runs w
 | From 2 m at 4 m/s | 11.5 mm, 14.5 mm | 11.5 mm, 13 mm |
 | From 2 m at 7 m/s | 13 mm, 14.5 mm | 13 mm, 16 mm |
 
-A hard shot from 2 m without top therefore gets through from further off than it did, which goes against the user's
-account of it stunning unless dead centre.
+A hard ball from 2 m without top therefore gets through from a little further off than it did. §8 takes that up.
 
 **Numerical settings.** Twice the modes, or half the node spacing, move no mean in the 2014 table by more than 2 cm. A
 passage takes about 40% longer on the lawn and 30% longer in the air.
 
 **Jumps at angled hoops** are in the hoop and peg design, §3.
+
+## 8. Smooth against hard (the user, 2027-01-01)
+
+"Stops dead unless dead centre" was an exaggeration, the user says. The account now:
+
+- A ball hit hard without top, close to the hoop, tends to lose a lot of speed in it or, slightly off centre, to stun in
+  it and come back. Dead centre it goes through as if the hoop were not there.
+- There is an advantage in playing the hoop smooth, so that the ball has time to roll. From further off it has the roll
+  anyway, and it makes little difference.
+
+The engine, a free ball starting with the 9% of full roll that the usual stroke gives, aims 1 mm apart, hoop 1/8 in wide:
+
+| From | Leaves at | Reaches the hoop at | Runs from up to | Speed kept, 8 mm off | 12 mm off |
+|---|---|---|---|---|---|
+| 0.5 m | 3 m/s | 2.2 m/s, rolling | 15 mm | 43% | 4% |
+| 0.5 m | 4 m/s | 3.3 m/s, 60% rolled | 12 mm | 42% | 8% |
+| 0.5 m | 7 m/s | 6.6 m/s, 23% | 14 mm | 52% | 20% |
+| 0.5 m | 9 m/s | 8.7 m/s, 17% | 16 mm | 56% | 28% |
+| 2 m | 4 m/s | 2.6 m/s, rolling | 13 mm | 47% | none |
+| 2 m | 7 m/s | 5.4 m/s, 84% | 16 mm | 60% | 18% |
+
+At the same pace into the hoop, roll does help. Sent from just short of it at 7 m/s, a ball sliding runs from up to 14
+mm and one rolling from 17 mm; 12 mm off they go 1.6 and 8.7 m past.
+
+**So the engine agrees that roll helps,** that an off-centre ball loses most of its speed, and that from 2 m all but the
+hardest hits are rolling. **It does not show the advantage of playing smooth:** the hard ball's pace makes up for the
+roll it lacks. Nor does a ball slightly off centre come back; only one 17 mm or more off does, and that hit hard.
+
+Why is not known. The contact's bounce is the same at every speed, where the source's falls from 0.848 at 0.5 m/s to
+0.757 at 6.45 m/s (`reference/friction.json`), and the ground stays elastic however hard the blow. The hoop tests it is
+held to were played at 3.75 m/s only. A player is also less accurate when hitting hard, which the engine's aims leave
+out.
