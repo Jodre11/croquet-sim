@@ -52,7 +52,7 @@ describe("which balls hit which", () => {
 
     it("leaves out a croquet stroke's two balls, but not a third that one of them hits", () => {
         const red = { x: 9.6, y: 8 };
-        const from = single({ x: 9.6, y: 7, bearing: 0 }, [red, { x: 9.6, y: 11 }, FAR[2] as CourtPoint]);
+        const from = single({ x: 9.6, y: 7, bearing: 0 }, [red, { x: 9.6, y: 9.5 }, FAR[2] as CourtPoint]);
         const laid = croquetFrom(from, 1) as Laid;
         const framed = play(laid, 0.4);
         expect(framed.hits.some(({ balls }) => balls.includes(0) && balls.includes(1))).toBe(false);
