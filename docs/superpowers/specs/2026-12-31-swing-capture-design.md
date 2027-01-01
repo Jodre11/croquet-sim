@@ -236,5 +236,58 @@ The arms do little to a croquet stroke's split. A drive on a 10 s lawn (striker'
 | 20 cm | 1 | 1.62 m, 3.50 | 1.41 m, 3.47 |
 | 20 cm | 1.5 | 6.43 m, 3.57 | 7.30 m, 3.46 |
 
-**To try next:** a soft drive near a hoop with the hands pushed through to give the striker's ball "a bit extra" (the
-user). It needs a push that the hand can give in a drive, which only a full or a pass roll has now.
+## 12. Following through, pushing and stopping
+
+The user: it can be good "to push the hands through on a soft drive near the hoop in order to give the strokers ball a bit
+extra"; and, as it must work on a tablet, which has no button, how is a push told from a follow-through? They agreed
+(2027-01-01) that it goes by what the hand does at the ball, which a mouse and a finger tell alike:
+
+| The hand, holding on | Played as |
+| --- | --- |
+| Stops within 0.15 m of the ball | A stop, in a stroke that is cast |
+| Goes on, steady or slowing | The stroke as set up: a follow-through |
+| Goes on, still speeding up at the ball | A push |
+
+- **Only a push that has begun before the hit tells.** Following through by 0 or 0.3 m gives the same balls to the
+  centimetre, for they part in milliseconds.
+- **How soon it began is what tells**, and not how hard or how far it goes. So the faster the hand is speeding up, the
+  sooner it is taken to have begun: from the hit at 10% of its speed in 0.1 s, to 10 ms before it at 30% or more.
+- **It is read over the 60 ms each side of the ball**, by the even speeding up that fits best. A hand that speeds up
+  evenly all the way from 200 pixels back gains only some 8% in 40 ms, which comparing the two sides did not tell from
+  a steady one. One that is fastest at the ball, as an arm going as far past as it went back, is no push.
+- **It is a light one** (`drive` 0.1, `handReach` 0.02 m, or the set-up's own where that is more). A full one does the same
+  for the balls, but is more than a player could do in some drives.
+- **Only croquet strokes swung through have it.** A full or a pass roll has its own, and a stop is none. A single ball
+  gains next to nothing: about 0.1 m, and no wider a way through a hoop.
+
+On a 10 s lawn, straight, the striker's ball and the croqueted one (m), and the ratio:
+
+| Stroke | Strength | As set up | Half a push | A whole push |
+| --- | --- | --- | --- | --- |
+| Drive | 0.1 | 0.19, 0.70; 3.68 | 0.28, 0.71; 2.53 | 0.39, 0.71; 1.81 |
+| Drive | 0.3 | 0.55, 1.93; 3.55 | 0.66, 1.94; 2.94 | 0.79, 1.95; 2.47 |
+| Drive | 0.6 | 1.05, 3.59; 3.43 | 1.18, 3.61; 3.06 | 1.28, 3.62; 2.83 |
+| Drive | 1 | 1.66, 5.62; 3.38 | 1.80, 5.64; 3.13 | 1.89, 5.66; 2.99 |
+| Drive | 1.5 | 6.59, 22.90; 3.47 | 6.70, 22.92; 3.42 | 6.69, 22.94; 3.43 |
+| Half roll | 0.3 | 0.61, 1.18; 1.94 | 0.67, 1.19; 1.79 | 0.76, 1.21; 1.58 |
+| Half roll | 1 | 1.85, 3.60; 1.94 | 1.95, 3.62; 1.86 | 2.03, 3.65; 1.79 |
+
+Split by 45° a drive hardly changes: 1.20 to 1.24 m at strength 0.3.
+
+**A short backswing with a push at a hoop** (the user's question). How far off line a single ball may be sent and still run
+a straight hoop, tried in steps of 0.1° from 1 m and 0.06° from 2 m:
+
+| From | Strength | Swung through | Pushed | Feet 20 cm back |
+| --- | --- | --- | --- | --- |
+| 1 m | 0.15 | 0.5° | 0.6° | 0.4° |
+| 1 m | 0.3 | 0.6° | 0.6° | 0.6° |
+| 1 m | 0.6 | 0.7° | 0.7° | 0.6° |
+| 2 m | 0.3 | 0.30° | 0.30° | 0.24° |
+| 2 m | 0.6 | 0.30° | 0.30° | 0.30° |
+| 2 m | 1 | 0.30° | 0.30° | 0.36° |
+
+The line is what runs it. A swing gives no more than its backswing would, however hard it is pushed: 0.15 from 0.3 m back,
+0.3 from 0.5 m and 0.74 from 0.8 m.
+
+Left out: a push set up on a stroke at another ball, as in a rush, goes wrong in the lab, the balls overlapping or the
+striker's going through the other. A swing cannot give one.

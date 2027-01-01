@@ -243,6 +243,8 @@ const HARDER = 1.5;
 const UNSIGHTED = 1.5;
 /** Over how long (ms) a hand's speed is read, and how much of the way to the ball (rad) its line is. */
 const PACE = 40;
+/** Over how long (ms) each side of the ball a hand is read for speeding up, how often, and per how long it is told. */
+const [NEAR, READ, PER] = [60, 10, 100];
 const APPROACH = 0.35;
 /** A tap this near (ms) to the ball is a whole stop, and past the second none; and how late the screen shows things. */
 const [STOPS, MISSES] = [50, 100];
@@ -312,7 +314,10 @@ export interface Hit {
     readonly stop: number;
     /** How early (ms, negative) or late that tap was; null where there was none. */
     readonly tapped: number | null;
-    /** How far (m) the head went on past the ball, and how much faster the hand was then (a share); null until known. */
+    /**
+     * How far (m) the head went on past the ball, and by how much of its speed the hand was speeding up there, in 0.1 s
+     * (negative slowing); null until known.
+     */
     readonly follow: number | null;
     readonly push: number | null;
 }
@@ -784,16 +789,27 @@ export class Cast {
         const hit = this.#hit as Hit;
         this.#over = true;
         let push: number | null = null;
-        const known = this.#hold !== null || (this.#samples[this.#samples.length - 1] as Sample).at >= hit.at + PACE;
+        const known = this.#hold !== null || (this.#samples[this.#samples.length - 1] as Sample).at >= hit.at + NEAR;
         if (!hit.free && hit.tapped === null && known) {
-            const [before, at, after] = [hit.at - PACE, hit.at, hit.at + PACE].map(
-                (t) => turnAt(this.#samples, t).along,
-            );
-            const was = (at as number) - (before as number);
-            push = was > 0 ? ((after as number) - (at as number)) / was - 1 : 0;
+            push = quickening((t) => turnAt(this.#samples, hit.at + t).along);
         }
         this.#hit = { ...hit, follow: LEVER * this.#most, push };
     }
+}
+
+/**
+ * By how much of its speed at the ball a hand at `along` (rad), by the time (ms) from the hit, speeds up in PER. By the
+ * even speeding up that fits it best, for a smooth push gains little in the few hundredths of a second about the hit.
+ */
+function quickening(along: (t: number) => number): number {
+    const times = Array.from({ length: (2 * NEAR) / READ + 1 }, (_, i) => i * READ - NEAR);
+    const mean = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
+    const spread = mean(times.map((t) => t * t));
+    const at = times.map(along);
+    const fit = (shape: readonly number[]): number =>
+        mean(shape.map((s, i) => s * (at[i] as number))) / mean(shape.map((s) => s * s));
+    const [speed, gains] = [fit(times), 2 * fit(times.map((t) => t * t - spread))];
+    return speed > 0 ? (PER * gains) / speed : 0;
 }
 
 /** What the edge of the view says of a mallet drawn back: how brightly (0 to 1), and how far from strength 1 to 2. */
@@ -917,6 +933,16 @@ export function sayStrays(strays: readonly Stray[], wander: number, scale: numbe
 /** Whether the hands went on through the ball with `hit`: all there is to a roll's push, however hard (design §10). */
 export const wentOn = ({ follow }: Pick<Hit, "follow">): boolean => follow === null || follow >= STOPPED;
 
+/** By how much (a share of its speed in 0.1 s) a hand speeds up or slows at the ball before it counts, and is a whole push. */
+const [PUSHES, WHOLE] = [0.1, 0.3];
+
+/**
+ * How much of a push (0 to 1) `hit` was: by the hand still speeding up at the ball, and going on past it. One that only
+ * follows through, or stops, is none (swing capture design §12).
+ */
+export const pushedBy = ({ push, follow }: Pick<Hit, "push" | "follow">): number =>
+    push === null || !wentOn({ follow }) ? 0 : within((push - PUSHES) / (WHOLE - PUSHES), 0, 1);
+
 /** How much of a stop (0 to 1) `hit` was: by a tap, or by the hand going no further than the ball. A planted one never is. */
 export const stoppedBy = (
     { stop, free, follow }: Pick<Hit, "stop" | "free" | "follow">,
@@ -947,7 +973,7 @@ export function sayHit(hit: Hit, style = DRIVE): string[] {
     said.push(
         style.pushed
             ? `Strength ${strength.toFixed(1)}.`
-            : `Strength ${strength.toFixed(1)}, ${hit.free ? "let go" : style.away ? "pulled down" : "pushed through"}${short}.`,
+            : `Strength ${strength.toFixed(1)}, ${hit.free ? "let go" : style.away ? "pulled down" : "swung through"}${short}.`,
     );
     if (hit.free && hit.reach > 1.02 * style.knee && strength < 1) {
         said.push(
@@ -988,7 +1014,7 @@ export function sayHit(hit: Hit, style = DRIVE): string[] {
         said.push(
             !hit.free && hit.follow < STOPPED
                 ? "Stopped at the ball."
-                : push === null || Math.abs(push) < 0.15
+                : push === null || Math.abs(push) < PUSHES
                   ? `${far}.`
                   : `${far}, ${push > 0 ? "speeding up" : "slowing"}.`,
         );

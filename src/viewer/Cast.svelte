@@ -34,7 +34,7 @@
     import { createRunner, type WorkerLike } from "./runner";
     import Slider from "./Slider.svelte";
     import Struck from "./Struck.svelte";
-    import { missedOut, sayPlay, swungBy, type Swung } from "./swung";
+    import { missedOut, pushOf, sayPlay, swungBy, type Swung } from "./swung";
     import type { FramedPlay } from "../lab/frames";
     import { ballOf, liesOf, type Laid } from "../lab/index";
     import { AWAY_BODY } from "../lab/play";
@@ -75,6 +75,8 @@
         ),
     );
     const cast = new Cast(scaleOf(600));
+    /** Whether a hand that speeds up pushes the striker's ball on. */
+    const pushable = $derived(pushOf(own, stroke, { push: 1, follow: null }, style) > 0);
     /** Whether the feet are set back for the hands to go on through the ball. */
     const through = $derived(armsThrough(own, stroke));
     const said = $derived.by(() => {
@@ -82,9 +84,15 @@
             return [];
         }
         const met = !["over", "wide"].includes(outcomeOf(hit));
-        return met && missedOut(own, stroke, hit)
-            ? [...sayHit(hit, style), "Your hands did not go on through the ball, so standing back gave it no top."]
-            : sayHit(hit, style);
+        return [
+            ...sayHit(hit, style),
+            ...(met && missedOut(own, stroke, hit)
+                ? ["Your hands did not go on through the ball, so standing back gave it no top."]
+                : []),
+            ...(met && pushOf(own, stroke, hit, style) > 0
+                ? ["Your hands were still speeding up at the balls, which pushes yours on a little."]
+                : []),
+        ];
     });
     /** What is in the way of the backswing, if anything, and the most there is room for. */
     const blocked = $derived(inWay(laid, style));
@@ -446,12 +454,18 @@
             <p>
                 Press on the ring and hold, draw back, then {through ? THROUGH : "swing through or let go."}
             </p>
+            {#if pushable}
+                <p>To send your own ball a little further, keep speeding up through the balls.</p>
+            {/if}
             <p>To practise, stop short of the ball: the first swing to reach it is the shot.</p>
         {:else if said.length === 0}
             <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
             <p>
                 To hit the ball, hold “Lower” as well, draw back, and {through ? THROUGH : "swing through or let go."}
             </p>
+            {#if pushable}
+                <p>To send your own ball a little further, keep speeding up through the balls.</p>
+            {/if}
         {:else}
             <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
             <p data-testid="came">{working ? "Working out the shot…" : failed !== "" ? failed : came.join(" ")}</p>

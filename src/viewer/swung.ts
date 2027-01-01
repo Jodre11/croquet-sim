@@ -17,7 +17,7 @@ import {
     type Played,
     type Stroke,
 } from "../lab/setUp";
-import { slowed, stoppedBy, strengthOf, styleOf, wentOn, type Hit, type Style } from "./cast";
+import { pushedBy, slowed, stoppedBy, strengthOf, styleOf, wentOn, type Hit, type Style } from "./cast";
 import { shotOf, startOn } from "./shots";
 
 const RADIUS = COURT.ball.radius;
@@ -55,6 +55,30 @@ export interface CameThrough {
 export const missedOut = (own: OwnShot, stroke: Stroke, hit: Pick<Hit, "free" | "follow">): boolean =>
     armsThrough(own, stroke) && (hit.free || !wentOn(hit));
 
+/**
+ * The push of a hand that speeds up through the balls: how soon (s) before the hit it has begun at its most, which is all
+ * that tells, and the least hold and travel (m) that give it. Measured: swing capture design §12.
+ */
+const PUSH = { early: 0.01, drive: 0.1, handReach: 0.02 } as const;
+
+/**
+ * How much of a push (0 to 1) `hit` gives `stroke`: in a croquet stroke swung through, for a single ball gains nothing
+ * by one, and a full or a pass roll has its own.
+ */
+export const pushOf = (own: OwnShot, { swing }: Stroke, hit: Pick<Hit, "push" | "follow">, style: Style): number =>
+    own.aim.type === "single-ball" || style.pushed || swing.drive < 0 || swing.jab !== 0 ? 0 : pushedBy(hit);
+
+/** `swing` with `share` (0 to 1) of a push, which takes nothing from any that it was set up with. */
+const withPush = (swing: Stroke["swing"], share: number): Stroke["swing"] =>
+    share <= 0
+        ? swing
+        : {
+              ...swing,
+              drive: Math.max(swing.drive, PUSH.drive),
+              handReach: Math.max(swing.handReach, PUSH.handReach),
+              onset: Math.min(swing.onset, -share * PUSH.early),
+          };
+
 /** A stroke as a swing played it: what the lab plays, and the balls with the line the striker's is played along. */
 export interface Swung {
     readonly play: Played;
@@ -90,7 +114,8 @@ export function swungBy(
         }
         const next = changeAim(own, stroke, aim);
         // The feet are set back for hands that go on through the ball: let go or stopped, they give it no top.
-        const { swing } = missedOut(own, stroke, hit) ? armsStill(next.own, next.stroke) : next.stroke;
+        const still = missedOut(own, stroke, hit) ? armsStill(next.own, next.stroke) : next.stroke;
+        const swing = withPush(still.swing, pushOf(own, stroke, hit, style));
         const drive = stop > 0 && aim.type === "single-ball" ? Math.min(swing.drive, -stop) : swing.drive;
         // Hands that stop at the ball push it no further: how hard they push else hardly tells (swing capture design §10).
         const handReach = style.pushed && !wentOn(hit) ? 0 : swing.handReach;

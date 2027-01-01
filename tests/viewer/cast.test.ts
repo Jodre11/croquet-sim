@@ -13,6 +13,7 @@ import {
     glowOf,
     mostFrom,
     outcomeOf,
+    pushedBy,
     sayHit,
     stopOf,
     strengthOf,
@@ -201,6 +202,38 @@ describe("a mallet swung by the hand", () => {
                 [0, -120, 240],
             ]).push,
         ).toBeLessThan(-0.5);
+    });
+
+    it("tells a smooth push from a swing that is fastest at the ball, a mouse's or a finger's whole pixels apart", () => {
+        /** The push of a hand from 200 px back, at `where` (px past the ball) by the time (ms) from setting out. */
+        const push = (where: (t: number) => number, over: number, every: number): number => {
+            const cast = planted();
+            const { at } = hand(cast, START, [
+                [0, 200, 500],
+                [0, 200, 60],
+            ]);
+            for (let t = every; t <= over; t += every) {
+                cast.move({ x: 0, y: -Math.round(where(t)), at: at + t });
+            }
+            on(cast, at + over, 800);
+            return pushedBy(hitOf(cast));
+        };
+        /** As smoothly as an arm goes from rest to rest, over `ms`, ending `past` the ball. */
+        const arm = (past: number, ms: number) => {
+            const goes = (t: number): number => 10 * t ** 3 - 15 * t ** 4 + 6 * t ** 5;
+            return (t: number): number => -200 + (200 + past) * goes(Math.min(1, t / ms));
+        };
+        for (const every of [8, 16]) {
+            for (const ms of [500, 800, 1200]) {
+                expect(push(arm(200, ms), ms, every), `even, ${ms} ms, each ${every}`).toBeLessThan(0.1);
+                expect(push(arm(100, ms), ms, every), `short, ${ms} ms, each ${every}`).toBe(0);
+            }
+            // Speeding up evenly all the way, it comes to the ball at twice its average.
+            for (const ms of [300, 500]) {
+                const sped = (t: number): number => -200 + 200 * (t / ms) ** 2;
+                expect(push(sped, 1.4 * ms, every), `sped, ${ms} ms, each ${every}`).toBeGreaterThan(0.3);
+            }
+        }
     });
 
     it("takes a hand held off to one side as being on line, so long as it comes back the same way", () => {
