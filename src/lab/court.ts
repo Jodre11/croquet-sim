@@ -8,6 +8,7 @@ import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import type { BallId, BallState, BallStates, Hoop, ShotResult, World } from "../engine/types";
 import { defaultWorld, ruleThreshold, uprightsOf } from "../engine/world";
 import { courtReference } from "../reference/index";
+import { PEG, STILL } from "./among";
 import { GOAL_LEAST, GOAL_MOST, OFF_MOST, TURN_MOST, crownMet, postsOf, type Goal, type Post } from "./goal";
 import type { LawnPoint } from "./frames";
 
@@ -133,8 +134,6 @@ export interface Target {
     readonly goal: Goal;
 }
 
-const PEG = "peg";
-
 /** What stands on the court, as `place`'s aim sees it. A hoop is run the way the aim goes. */
 function seenFrom(place: Place): Target[] {
     const aim = aimOf(place.bearing);
@@ -239,83 +238,25 @@ export function courtFrame(place: Place, start: Vec3, aim: Vec3): CourtFrame {
     return { aim: there, to: (s) => carried(s, here, court), back: (s) => carried(s, court, here) };
 }
 
-/** The distance (m) between the lines `a` to `b` and `c` to `d` on the lawn. */
-function apart(a: CourtPoint, b: CourtPoint, c: CourtPoint, d: CourtPoint): number {
-    const turn = (p: CourtPoint, q: CourtPoint, r: CourtPoint): number =>
-        (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
-    if (turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0) {
-        return 0;
-    }
-    const to = (p: CourtPoint, q: CourtPoint, r: CourtPoint): number => {
-        const long = (r.x - q.x) ** 2 + (r.y - q.y) ** 2;
-        const u = long === 0 ? 0 : within(((p.x - q.x) * (r.x - q.x) + (p.y - q.y) * (r.y - q.y)) / long, 0, 1);
-        return Math.hypot(p.x - q.x - u * (r.x - q.x), p.y - q.y - u * (r.y - q.y));
-    };
-    return Math.min(to(a, c, d), to(b, c, d), to(c, a, b), to(d, a, b));
-}
-
-/** Numerical: a ball that has gone no further (m) than this in the stroke has not been moved by it. */
-export const STILL = 1e-4;
-
 /** What `id` is called. */
 export const nameOf = (id: string): string => (id === PEG ? "the peg" : `hoop ${id}`);
 
-/**
- * Why the balls cannot be played on over `world`'s court from `now`, having started the stroke at `from`; null where
- * they can. The stroke is worked out on an open lawn, so nothing may be met until the balls are rolling.
- */
-export function barred(world: World, from: BallStates, now: BallStates): string | null {
-    const reach = world.ball.radius;
-    const starts = Object.values(from).map((b) => b.position);
-    if (starts.some((p) => !isInside(p, reach))) {
-        return "a ball lies off the court";
-    }
-    const things = [
-        ...world.hoops.map((h) => {
-            const [a, b] = uprightsOf(h, world.ballUpright);
-            return { id: h.id, ends: [a.centre, b.centre] as const, radius: h.uprightRadius };
-        }),
-        { id: PEG, ends: [world.peg.centre, world.peg.centre] as const, radius: world.peg.radius },
-    ];
-    for (const { id, ends, radius } of things) {
-        if (starts.some((p) => ends.some((e) => Math.hypot(p.x - e.x, p.y - e.y) < reach + radius))) {
-            return `a ball lies where ${nameOf(id)} stands`;
-        }
-        const met = Object.entries(now).some(([ball, { position }]) => {
-            const before = from[ball as BallId]?.position ?? position;
-            const moved = Math.hypot(position.x - before.x, position.y - before.y) > STILL;
-            return moved && apart(before, position, ...ends) < reach + radius;
-        });
-        if (met) {
-            return `a ball is at ${nameOf(id)} before the stroke is over, which is not modelled yet`;
-        }
-    }
-    return null;
-}
+/** Whether every one of `balls` lies on `world`'s court. */
+export const allOn = (world: World, balls: BallStates): boolean =>
+    Object.values(balls).every((b) => isInside(b.position, world.ball.radius));
 
-/**
- * Why the stroke's balls cannot be played on from `now`, having started at `from`, with `others` lying still about them;
- * null where they can. The stroke is worked out without those, so none may be met until the balls are rolling.
- */
-export function crowded(world: World, from: BallStates, now: BallStates, others: readonly CourtPoint[]): string | null {
-    const reach = 2 * world.ball.radius;
-    const pairs = others.flatMap((other) =>
-        Object.entries(now).map(([id, { position }]) => ({
-            other,
-            before: from[id as BallId]?.position ?? position,
-            position,
-        })),
-    );
-    if (pairs.some(({ other, before }) => Math.hypot(before.x - other.x, before.y - other.y) < reach)) {
-        return "two balls lie in one place";
+/** `point` moved clear of a hoop's wire or the peg that it lies in by no more than a rounding of its place. */
+export function offPosts(point: CourtPoint): CourtPoint {
+    const posts = [...COURT.hoops.flatMap((h) => uprightsOf(h, COURT.ballUpright)), COURT.peg];
+    for (const { centre, radius } of posts) {
+        const reach = COURT.ball.radius + radius;
+        const off = Math.hypot(point.x - centre.x, point.y - centre.y);
+        if (off < reach && off > reach - 2 * STILL) {
+            const out = reach / off;
+            return { x: centre.x + out * (point.x - centre.x), y: centre.y + out * (point.y - centre.y) };
+        }
     }
-    return pairs.some(
-        ({ other, before, position }) =>
-            Math.hypot(position.x - before.x, position.y - before.y) > STILL &&
-            apart(before, position, other, other) < reach,
-    )
-        ? "a ball meets one lying by it before the stroke is over, which is not modelled yet"
-        : null;
+    return point;
 }
 
 export type Side = "north" | "south" | "east" | "west";
@@ -325,7 +266,7 @@ export interface Deed {
     readonly at: number;
     readonly id: string;
     /** Hit it, ran it, stayed in its jaws, or met its top, which is not played: nothing after that is to be believed. */
-    readonly did: "hit" | "ran" | "jaws" | "crown";
+    readonly did: "hit" | "ran" | "jaws" | "crown" | "through";
 }
 
 /** What a ball did on the court. */
@@ -382,6 +323,9 @@ export function courtRead(motion: ShotResult, ball: BallId, world: World, strike
             deeds.push({ at: passed.t, id: hoop.id, did: "ran" });
         } else if (passed !== undefined && verdicts.includes("incomplete")) {
             deeds.push({ at: passed.t, id: hoop.id, did: "jaws" });
+        } else if (passed?.kind === "hoop-passage" && verdicts[passed.direction === 1 ? 0 : 1] === "not-eligible") {
+            // It lay partly through already: whether that counts is for the stroke that put it there to say.
+            deeds.push({ at: passed.t, id: hoop.id, did: "through" });
         }
     });
     const peg = own.find((e) => e.kind === "ball-obstacle" && e.obstacleId === world.peg.id);

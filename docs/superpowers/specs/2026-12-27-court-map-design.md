@@ -32,8 +32,9 @@ frames are carried back, so every other view is as it was. With no place given a
 hoop starts at hoop 1, northwards; at the peg, from the west, where the line is clear; any other up the open line between
 hoops 1 and 5, or from wherever the player has put the ball.
 
-**Refused,** with the reason given: a ball that starts off the court or on a wire, and one that is at a hoop or the peg
-before the stroke is over, which the open lawn cannot show.
+**Refused,** with the reason given: a ball that starts off the court or on a wire. One that is at a hoop or the peg
+before the stroke is over was refused too until 2027-01-01, and is now played
+(`2027-01-01-strike-among-hoops-design.md`).
 
 **Read for each ball:** the hoops and peg it hit, ran, or stuck in; the boundary it left over; and where it is brought in
 to the yard-line (Laws 14 and 15: <https://worldcroquet.org/wp-content/uploads/2021/02/Laws-7th-Edition-master-new.pdf>).

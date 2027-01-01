@@ -5,7 +5,7 @@
 import { judgeHoopRun } from "../engine/hoopRun";
 import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import { segmentState, stateAtTime } from "../engine/sample";
-import type { BallId, BallStates, Hoop, ShotResult, World } from "../engine/types";
+import type { BallId, Hoop, ShotResult, World } from "../engine/types";
 import { defaultWorld, hoopHalfSpan, uprightsOf } from "../engine/world";
 
 /** A hoop or the peg, placed from the striker's ball. */
@@ -97,32 +97,6 @@ export function goalWorld(world: World, goal: Goal, start: Vec3, aim: Vec3): Wor
     const long = Math.hypot(n.x, n.y);
     return { ...world, hoops: [{ ...HOOP, id: HOOP_ID, centre, normal: vec3(n.x / long, n.y / long, 0) }] };
 }
-
-/**
- * Why the balls cannot be played on from `now`, having started the stroke along `aim` at `from`, with `goal` standing in
- * `world`; null where they can. A ball still lying beyond it is no bar.
- */
-export function blocked(world: World, goal: Goal, from: BallStates, now: BallStates, aim: Vec3): string | null {
-    const R = world.ball.radius;
-    const posts = goal.kind === "peg" ? [world.peg] : uprightsOf(world.hoops[0] as Hoop, world.ballUpright);
-    const nearest = Math.min(...posts.map((p) => dot(p.centre, aim) - p.radius));
-    const there = (p: Vec3): boolean => dot(p, aim) + R > nearest;
-    const inside = (p: Vec3): boolean =>
-        posts.some((post) => Math.hypot(p.x - post.centre.x, p.y - post.centre.y) < R + post.radius);
-    if (Object.values(from).some((b) => inside(b.position))) {
-        return `a ball lies where the ${goal.kind} stands`;
-    }
-    const moved = (id: BallId, p: Vec3): boolean => {
-        const before = from[id]?.position ?? p;
-        return Math.hypot(p.x - before.x, p.y - before.y) > STILL;
-    };
-    return Object.entries(now).some(([id, b]) => there(b.position) && moved(id as BallId, b.position))
-        ? `a ball is at the ${goal.kind} before the stroke is over, which is not modelled yet`
-        : null;
-}
-
-/** Numerical: a ball that has gone no further (m) than this in the stroke has not been moved by it. */
-const STILL = 1e-4;
 
 /** Numerical: how often (s) a flight is tried against the crown: a hard jump goes 5 mm on. */
 const CROWN_STEP = 5e-4;

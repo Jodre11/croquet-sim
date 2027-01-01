@@ -9,11 +9,18 @@
  * `docs/superpowers/plans/2026-10-31-p2b2b2c3b1-level-head.md`, Task 7): it reads its last pass, records its passes,
  * and a push still out of the band after practice is `unpractised`. Not part of the engine.
  */
-import { EFFECT_ANGLE, EFFECT_SPEED, judgeFaults, type FaultReport, type StrikeTaps } from "../engine/faults";
+import {
+    EFFECT_ANGLE,
+    EFFECT_SPEED,
+    judgeFaults,
+    type FaultReport,
+    type Finding,
+    type StrikeTaps,
+} from "../engine/faults";
 import { offPointReason, type OnPoint } from "../engine/impact/band";
 import { faceKey, outOfReach } from "../engine/impact/contacts";
 import type { FollowThrough, ImpactProbe } from "../engine/impact/integrate";
-import { practiseStroke, type PractisedStroke } from "../engine/impact/practice";
+import { PRACTICE_PASSES, practiseStroke, type PractisedStroke } from "../engine/impact/practice";
 import { faceHalfHeight } from "../engine/impact/shape";
 import { simulateStroke } from "../engine/impact/simulateImpact";
 import { rotate } from "../engine/impact/rigidBody";
@@ -37,7 +44,16 @@ import {
 import { requiredCouple } from "../engine/swing/downswing";
 import { DEFAULT_DRIVE, DEFAULT_TIMING, DEFAULT_WINDOW, defaultProfile } from "../engine/swing/profile";
 import type { ShotSetup } from "../engine/swing/types";
-import { BALL_IDS, type BallId, type BallState, type ShotResult, type World } from "../engine/types";
+import {
+    BALL_IDS,
+    type BallId,
+    type BallState,
+    type BallStates,
+    type Cylinder,
+    type Hoop,
+    type ShotResult,
+    type World,
+} from "../engine/types";
 import type { CourtPoint, Place } from "./court";
 import type { Goal } from "./goal";
 import { fourthPlace, leastGap, thirdPlace, type ThirdBall } from "./third";
@@ -917,13 +933,38 @@ export function playSample(
 }
 
 /**
+ * What a ball meets before the mallet has done with the stroke, in the stroke's own frame (strike among hoops design
+ * §2): the hoops, the peg and the balls lying still, every one of which may be roqueted.
+ */
+export interface Among {
+    readonly hoops: readonly Hoop[];
+    readonly peg: Cylinder | null;
+    readonly balls: BallStates;
+    /** The same stroke as it was practised on the open lawn: a player has not practised the ball's way off a wire. */
+    readonly learned: Pick<PractisedStroke, "lift" | "miss">;
+}
+
+/** `setup` with `among`'s balls lying by it, hampered by any hoop or the peg there (Law 29.2.3). */
+function setAmong(setup: ShotSetup, among: Among | undefined): ShotSetup {
+    return among === undefined
+        ? setup
+        : {
+              ...setup,
+              balls: { ...setup.balls, ...among.balls },
+              live: [...setup.live, ...BALL_IDS.filter((id) => among.balls[id] !== undefined)],
+              hampered: setup.hampered || among.hoops.length > 0 || among.peg !== null,
+          };
+}
+
+/**
  * playSample's sample with the judge's strike beside it (plan Task 8's super pass roll reads 29.2.5 from it): the
  * parting, the taps and the re-contacts (judgeFaults's `strike`), null where the sample was not played (a power above
  * 2, a planStroke rejection) or the judge gives none. The sample is playSample's exactly. With `hold` "found" the
  * sample is played in searchFirmness, at the least admissible σ that doesn't slip, else the least admissible, else at
  * σ_max (A7 item 4, A8 item 5), up to 16 practised plays. With a number, it is played at that hold firmness (0–1; the
  * grip sweep, plan C-d4), once. `early` is mapSetup's. `viewer` watches a play at a given hold (the side-on viewer's
- * frames, its plan Task 4); the found hold's search plays no watched play.
+ * frames, its plan Task 4); the found hold's search plays no watched play. `among` is what stands and lies so near that
+ * the strike is played among it, at a given hold only. `findings` are the judge's, none where unplayed.
  */
 export function playJudged(
     type: MapType,
@@ -934,17 +975,21 @@ export function playJudged(
     early = 0,
     viewer?: PlayWatch,
     extras: StrokeExtras = {},
-): { readonly sample: MapSample; readonly strike: StrikeTaps | null } {
+    among?: Among,
+): { readonly sample: MapSample; readonly strike: StrikeTaps | null; readonly findings: readonly Finding[] } {
+    const findings: readonly Finding[] = [];
     if (power > HARDEST) {
-        return { sample: unplayed(power, lawns, "superhuman", `power ${power} above ${HARDEST}`), strike: null };
+        const sample = unplayed(power, lawns, "superhuman", `power ${power} above ${HARDEST}`);
+        return { sample, strike: null, findings };
     }
-    const setup = mapSetup(type, plan, power, {}, early, extras);
+    const setup = setAmong(mapSetup(type, plan, power, {}, early, extras), among);
     let stroke: StrokePlan;
     try {
         stroke = planStroke(setup, IMPACT_WORLD);
     } catch (error) {
         if (error instanceof RangeError) {
-            return { sample: unplayed(power, lawns, rejectedClass(error.message), error.message), strike: null };
+            const sample = unplayed(power, lawns, rejectedClass(error.message), error.message);
+            return { sample, strike: null, findings };
         }
         throw error;
     }
@@ -953,17 +998,22 @@ export function playJudged(
         return {
             sample: unplayed(power, lawns, "unreachable", "the planned contact has no tracked drive"),
             strike: null,
+            findings,
         };
     }
     if (hold !== "found") {
         // A given firmness (the grip sweep, plan C-d4) is played as the preset's is, the stroke planned at it.
         const held = typeof hold === "number" ? { ...setup, stroke: { ...setup.stroke, holdFirmness: hold } } : setup;
         const heldStroke = held === setup ? stroke : planStroke(held, IMPACT_WORLD);
-        const { sample, strike, handover } = judgedPlay(type, plan, power, held, heldStroke, extras, viewer);
+        const judged = judgedPlay(type, plan, power, held, heldStroke, extras, viewer, among);
+        const { sample, strike, handover } = judged;
         const firmness = held.stroke.holdFirmness ?? held.profile.shape[type].holdFirmness;
         const byLawn = lawnReads(held, handover, lawns);
         const sigma = (heldStroke.contact.drive as TrackDrive).arc.holdFirmness;
-        return { sample: { ...sample, byLawn, firmness, sigma }, strike };
+        return { sample: { ...sample, byLawn, firmness, sigma }, strike, findings: judged.findings };
+    }
+    if (among !== undefined) {
+        throw new RangeError("playJudged: a stroke among others is played at a given hold");
     }
     // The hold acts after planning, so the planner's rejection, checked above, does not depend on it (design §5). The
     // class needs no free motion, so the search plays none and the kept play's handover alone rolls (plan B-d6).
@@ -976,6 +1026,7 @@ export function playJudged(
     return {
         sample: { ...played.judged.sample, byLawn, firmness: found.firmness, sigma: found.sigma },
         strike: played.judged.strike,
+        findings: played.judged.findings,
     };
 }
 
@@ -1045,9 +1096,11 @@ function judgedPlay(
     stroke: StrokePlan,
     extras: StrokeExtras,
     viewer?: PlayWatch,
+    among?: Among,
 ): {
     readonly sample: Omit<MapSample, "byLawn" | "firmness" | "sigma">;
     readonly strike: StrikeTaps | null;
+    readonly findings: readonly Finding[];
     readonly handover: ImpactResult["handover"];
 } {
     const drive = stroke.contact.drive as TrackDrive;
@@ -1078,10 +1131,15 @@ function judgedPlay(
         };
     };
     const over = overBallWatch(setup, stroke.contact.head, drive.arc.aim, IMPACT_WORLD.ball.radius);
+    const learned = among?.learned.lift ?? null;
     const run = practiseStroke(
-        stroke.contact,
+        learned === null
+            ? stroke.contact
+            : { ...stroke.contact, drive: { ...drive, arc: { ...drive.arc, lift: learned } } },
         setup.balls,
-        IMPACT_WORLD,
+        among === undefined
+            ? IMPACT_WORLD
+            : { ...IMPACT_WORLD, hoops: among.hoops, peg: among.peg ?? IMPACT_WORLD.peg },
         setup.striker,
         () => {
             const watch = over.probeFor();
@@ -1107,16 +1165,19 @@ function judgedPlay(
             };
         },
         setup.profile.body.leanLimit,
+        among === undefined ? PRACTICE_PASSES : 1,
     );
     viewer?.played(run, stroke, setup);
     const impact = run.result;
     const faults = judgeFaults(strokeContext(setup, impact), impact);
     // A stroke without a push is not practised (design §4; the plan's Global Constraints): its class is today's.
-    const miss = drive.arc.handReach > 0 ? run.miss : null;
-    const { klass, reason } = withOverBall(
-        runClass(setup, run, faults, run.point, miss),
-        drive.arc.handReach > 0 && over.passed(),
-    );
+    const miss = drive.arc.handReach > 0 ? (among === undefined ? run.miss : among.learned.miss) : null;
+    // Among others a ball sent back onto the mallet is a fault before it is a mishit.
+    const fault = among === undefined ? undefined : faults.findings.find(({ tier }) => tier === "fault");
+    const { klass, reason } =
+        fault === undefined
+            ? withOverBall(runClass(setup, run, faults, run.point, miss), drive.arc.handReach > 0 && over.passed())
+            : { klass: "unlawful" as const, reason: fault.law };
     const shipped = faults.findings.some((f) => f.law === "29.1.6.1");
     const trace: VelocityTrace = {
         initial: (setup.balls[setup.striker] as BallState).velocity,
@@ -1137,7 +1198,7 @@ function judgedPlay(
         followSlip: run.follow.flags.includes("follow-grip-limit"),
         passes: run.passes,
     };
-    return { sample, strike: faults.strike ?? null, handover: impact.handover };
+    return { sample, strike: faults.strike ?? null, findings: faults.findings, handover: impact.handover };
 }
 
 /** A ball's travel (m) on the turf from `setup`'s start to its rest in `motion`. */

@@ -4,7 +4,7 @@ import { AC_FIRST, aimedFrom, liesOf, type Laid } from "../../src/lab/index";
 import { changeStep, ownShot, type OwnShot } from "../../src/lab/setUp";
 import { strengthOf, styleOf, type Hit } from "../../src/viewer/cast";
 import { shotOf } from "../../src/viewer/shots";
-import { pushOf, sayPlay, swungBy, type Swung } from "../../src/viewer/swung";
+import { pushOf, sayFaults, sayPlay, swungBy, type Swung } from "../../src/viewer/swung";
 
 const DEG = Math.PI / 180;
 const PLACE = { x: 14, y: 6, bearing: 0 };
@@ -148,5 +148,28 @@ describe("a stroke as it was swung", () => {
         expect(said(0)).toMatch(/^Blue went \d\.\d m, running hoop 1\.$/);
         expect(said(0.05)).toMatch(/running hoop 1 off the wire\.$/);
         expect(said(0.24)).toMatch(/hitting a wire of hoop 1\.$/);
+    });
+});
+
+describe("the faults of a stroke in plain words", () => {
+    const framed = (faults: FramedPlay["faults"], ballReturns = false, reason: string | null = null): FramedPlay =>
+        ({ faults, ballReturns, sample: { reason } }) as unknown as FramedPlay;
+    const crush = { law: "29.1.8", id: "2", ifSeen: false } as const;
+
+    it("names the wire or the peg of a crush, and tells one hit into what it lay touching once", () => {
+        expect(sayFaults(framed([]))).toEqual([]);
+        expect(sayFaults(framed([crush])).join()).toMatch(/^A fault: the ball was crushed against a wire of hoop 2/);
+        expect(sayFaults(framed([{ ...crush, id: "peg" }])).join()).toMatch(/against the peg/);
+        expect(sayFaults(framed([crush, { ...crush, law: "29.1.9" }]))).toHaveLength(1);
+    });
+
+    it("tells a push as a fault only if it is seen or heard", () => {
+        const [push] = sayFaults(framed([{ law: "29.1.7", id: null, ifSeen: true }]));
+        expect(push).toMatch(/^A fault if it is seen or heard: .*another ball/);
+    });
+
+    it("tells a ball that comes back on to the mallet, but not twice", () => {
+        expect(sayFaults(framed([], true)).join()).toMatch(/came back on to the mallet/);
+        expect(sayFaults(framed([{ law: "29.1.6", id: null, ifSeen: false }], true))).toHaveLength(1);
     });
 });

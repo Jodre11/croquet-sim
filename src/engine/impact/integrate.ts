@@ -468,6 +468,8 @@ export function finishKind(plan: PreparedTrack): FinishKind {
 interface SwingWatch {
     risen: boolean;
     last: number | null;
+    /** Whether the blow off a ball held against an obstacle threw the head back. */
+    thrown: boolean;
 }
 
 /**
@@ -479,6 +481,7 @@ interface SwingWatch {
  * - A swing released at releaseOf with no push: at the mallet's apex after it, the first step whose rate, having risen
  *   above 0 since the release (`watch`), is back at or below 0. A rise counts only while the rate gains: a rate
  *   carried positive through the release and dying away is not the swing's. If it never rises, at the release.
+ * - A swing thrown back off a ball held against an obstacle (`watch.thrown`): once the hands have brought it to rest.
  * - A check: at rest relative to the hands once any push's hands are at their apex.
  */
 function finished(
@@ -509,6 +512,9 @@ function finished(
         return length(sub(state.velocity, handsAt(plan, t).velocity)) < FINISH_SPEED;
     }
     const rate = dot(state.angularVelocity, plan.axis);
+    if (watch.thrown) {
+        return rate > 0;
+    }
     const release = releaseOf(plan);
     if (release === null) {
         return push === null && rate <= 0;
@@ -1802,9 +1808,10 @@ function strokeOnce(
     }
     const path = played ?? plan;
     const finishing = struck && finishKind(path) !== "check" ? settleHands(path, steps * dt) : path;
+    const blocked = pairs.some(({ pair, peak }) => pair.kind === "ball-obstacle" && peak > 0);
     return {
         run: done,
-        follow: continueStroke(setup, finishing, state, grip, turf, steps, dt, trace, options.probe, until),
+        follow: continueStroke(setup, finishing, state, grip, turf, steps, dt, trace, options.probe, blocked, until),
     };
 }
 
@@ -1985,6 +1992,7 @@ function continueStroke(
     dt: number,
     trace: StrokeState[],
     probe: ImpactProbe | undefined,
+    blocked: boolean,
     until = Infinity,
 ): FollowThrough {
     const { head } = setup;
@@ -2021,7 +2029,11 @@ function continueStroke(
     let steps = first;
     let deep = false;
     let held = false;
-    const watch: SwingWatch = { risen: false, last: null };
+    const watch: SwingWatch = {
+        risen: false,
+        last: null,
+        thrown: blocked && dot(start.angularVelocity, plan.axis) <= 0,
+    };
     for (;;) {
         const t = steps * dt;
         const planned = plannedTime(plan, t);

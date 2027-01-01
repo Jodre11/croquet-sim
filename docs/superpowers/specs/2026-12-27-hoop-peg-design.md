@@ -69,7 +69,7 @@ reaches 0.6 to 0.7 m, and so a hoop 40 cm on. The viewer says so, but does not p
 
 - **The peg's rebound has no measurement.** From 5 m at the usual strength the ball comes back 0.8 m. Its bounce is a
   ball's on wood (`reference/friction.json`), and the peg stays rigid.
-- **A ball at the hoop while the mallet is still on it is refused:** hard rolls at the nearest hoops. The impact has
-  rigid wires only.
+- **A ball at the hoop while the mallet is still on it** was refused until 2027-01-01, and is now played, against rigid
+  wires (`2027-01-01-strike-among-hoops-design.md`).
 - **The mallet striking the hoop** is not played, nor a jumped ball striking its top, the engine's hoop being two wires.
   The viewer says where either happens.

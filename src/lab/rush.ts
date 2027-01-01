@@ -9,7 +9,7 @@ import type { BallId, BallState, ShotResult } from "../engine/types";
 import type { ShotStart } from "./jump";
 import { textBook, type RushTarget } from "./play";
 
-/** The nearest (m) the other ball may lie: the impact, which knows nothing of it, is over well before. */
+/** The nearest (m) the other ball may lie: but for a push, the impact is over well before the balls meet. */
 export const RUSH_LEAST = 0.3;
 
 /** The furthest cut offered (rad): past it the balls barely touch. */
@@ -49,7 +49,17 @@ export interface RushRead {
     readonly direction: number;
 }
 
-/** The first meeting of `striker` and `other` in `motion`, aim along `aim`; null where they never met. */
+/** A meeting of the balls in the strike itself: when (s from the start of the motion after it, so below 0), and each. */
+export interface MetInStrike {
+    readonly at: number;
+    readonly striker: BallState;
+    readonly other: BallState;
+}
+
+/**
+ * The first meeting of `striker` and `other` in `motion`, aim along `aim`, or the one before it `inStrike`; null where
+ * they never met.
+ */
 export function rushRead(
     motion: ShotResult,
     striker: BallId,
@@ -57,17 +67,21 @@ export function rushRead(
     aim: Vec3,
     radius: number,
     gravity: number,
+    inStrike: MetInStrike | null = null,
 ): RushRead | null {
     const met = motion.events.find(
         (e) => e.kind === "ball-ball" && e.balls.includes(striker) && e.balls.includes(other),
     );
-    if (met === undefined) {
+    const at = inStrike?.at ?? met?.t;
+    if (at === undefined) {
         return null;
     }
-    const at = met.t;
     // The state at the instant is the one after the collision: the one before it is read a nanosecond earlier.
-    const before = stateAtTime(motion, striker, Math.max(0, at - 1e-9));
-    const from = [stateAtTime(motion, striker, at).position, stateAtTime(motion, other, at).position] as const;
+    const before = inStrike?.striker ?? stateAtTime(motion, striker, Math.max(0, at - 1e-9));
+    const from = [
+        (inStrike?.striker ?? stateAtTime(motion, striker, at)).position,
+        (inStrike?.other ?? stateAtTime(motion, other, at)).position,
+    ] as const;
     const speed = length(vec3(before.velocity.x, before.velocity.y, 0));
     // True rolling spins the ball about up × travel at speed / radius.
     const forward = dot(before.angularVelocity, cross(vec3(0, 0, 1), scale(before.velocity, 1 / speed)));
