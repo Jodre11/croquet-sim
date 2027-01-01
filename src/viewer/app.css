@@ -316,6 +316,29 @@ canvas.court.corner {
     border-radius: 6px;
 }
 
+/* Level with the page's heading, where there is room, so as to take none from the views. */
+.stage {
+    position: relative;
+}
+
+.stage .undo {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 2px);
+    min-height: 44px;
+    padding: 2px 16px;
+    border-radius: 999px;
+    font-size: 1rem;
+}
+
+@media (max-width: 800px) {
+    .stage .undo {
+        position: static;
+        align-self: flex-end;
+        min-height: 48px;
+    }
+}
+
 /*
  * The aim's views, and the set-up's: the main one as tall as the window allows, for its height is what sizes the balls
  * in it, and the others beside it.

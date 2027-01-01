@@ -98,21 +98,23 @@ be read: [faults found by playing](2027-01-01-faults-by-playing-design.md).
 
 ## 6. Undo
 
-One button in the aim, "Undo", with what it takes back beside it: "blue's shot", "moving red", "playing black" or "the
-new lawn".
+One button in the aim, above the views, with what it takes back: "Undo blue's shot", "Undo moving red", "Undo playing
+black" or "Undo the new lawn". It is always there, pale with nothing to take back, lest the views move as it comes.
 
 - **A step** is anything that changes where a ball lies or which is the striker's: a shot played on from, a ball moved,
   a ball taken up, croquet taken, balls joined or parted, or a lawn laid out. A drag is one step, and so is a run of
-  small turns. Turning the aim or changing the set-up is none.
+  small turns. Turning the aim or changing the set-up is none, and nor is a drag that comes back to where it began.
+- **A ball has been moved** once it is 1 mm off, or has been given a small turn, for a croquet stroke's balls shift a
+  little with its aim.
 - **It brings back** the balls, the aim, the shot, its set-up and its swing as they were before, so that a shot can be
   changed and tried again.
 - **It goes back to the start of the visit,** up to 200 steps (assumed). There is no redo (assumed): a shot can be
   played again, but not with the very same swing.
 
 In code: a list of what `App.svelte` holds of a shot (`shot`, `own`, `stroke`, `place`, `placed`, `others`, `order`,
-`position`). All of it is replaced and never changed in place, so a step costs little. The one kept as a pointer goes
-down, `before`, becomes the same thing. The list and its rules go in a module of their own, `src/viewer/steps.ts`, to be
-tested without the screen.
+`partway`, `position`, and what is chosen to be moved). All of it is replaced and never changed in place, so a step costs
+little. The one kept as a pointer goes down, `before`, is the same thing. The list and its rules are in a module of their
+own, `src/viewer/steps.ts`, tested without the screen.
 
 ## 7. Kept between visits
 
@@ -131,8 +133,8 @@ The app opens with them, on the aim, with the shot's usual set-up.
 - **Turns, live and dead balls, hoops in order, clips, scoring and pegging out:** the games'. All four balls stay on the
   lawn.
 - **A ball partway through its hoop** (Laws 20.2.2 and 20.4.1) was built apart
-  (`2027-01-01-partway-hoops-design.md`). `Laid.partway` is carried on by both of §2's and §3's ways to go on, and is to
-  be by undo and by the keeping of §7.
+  (`2027-01-01-partway-hoops-design.md`). `Laid.partway` is carried on by both of §2's and §3's ways to go on and by undo, and is
+  to be by the keeping of §7.
 - **Golf croquet's boundary,** where a ball that goes off is put back where it left: it comes with golf croquet. Until
   then the yard-line is used whatever the lawn is set for, and each ball of its start has to be dragged to corner IV.
 - **Balls that block each other on the yard-line** (Law 15.2) should be placed touching. They are put just clear, as
