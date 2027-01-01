@@ -3,16 +3,18 @@
  *
  * An upright is a slender rod standing in turf. Struck low down it bends away, swings back and shakes its energy into
  * the ground, all while the ball is still in the jaws, so neither a rigid upright nor a lower bounce plays it. From a
- * ball's first touch until it is clear, the ball and both uprights are therefore played together at IMPACT_DT.
+ * ball's first touch until it is clear, the ball and the whole hoop are therefore played together at IMPACT_DT.
  *
- * The rod. Upright and leg are one Euler–Bernoulli rod in finite differences, its foot free, the ground a spring and a
- * dashpot along the leg and half the crown's mass on its top. It is reduced to its MODES lowest modes, whose dampings
- * stay coupled because the ground damps only the leg. An upright swings alike, and independently, across the hoop's
- * plane and along it. The two uprights are not joined, and an upright does not move vertically.
+ * The rods. Each upright and its leg are one Euler–Bernoulli rod in finite differences, its foot free, the ground a
+ * spring and a dashpot along the leg. The crown, a bar of the same section, joins their tops. The two being alike, they
+ * swing together or apart, across the hoop's plane or along it: four Ways, each one rod with its own hold at the
+ * top, and an upright's place the sum or the difference of two. Each is reduced to its MODES lowest modes, whose
+ * dampings stay coupled because the ground damps only the leg. An upright does not move vertically, nor twist.
  *
  * The contact. The impact's clamped spring and dashpot (impact/contactLaw.ts), set by the restitution and contact time
  * of a ball on a body that cannot move, so that the hoop's own give comes only from the rod; and Coulomb friction, at
- * most what stops the slip. The rod is met at the height of a ball on the turf, however high the ball is.
+ * most what stops the slip. The rod is met at the height of the ball's centre, and mostly gives more the
+ * higher that is; above the crown it is met as at its top.
  *
  * The turf. A ball on it is held up, rubbed against its slip and slowed as it rolls, as in free motion. Friction from an
  * upright can lift it off; its landing ends the stretch, for the caller to play (impact/landing.ts).
@@ -42,17 +44,84 @@ const STILL = 2e-5;
 /** Longest passage (s). A bound against a passage that never ends, not physical: real ones last 10 to 60 ms. */
 const PASSAGE_CAP = 1;
 
-/** One upright's modes, their shapes scaled to unit modal mass. */
+/** How the crown holds the top of an upright swinging one way, for each of the two. */
+export interface Hold {
+    /** The crown's mass that goes with it (kg). */
+    readonly mass: number;
+    /** What holds it from moving (N/m), and from turning (N·m/rad). */
+    readonly push: number;
+    readonly turn: number;
+}
+
+/** The ways a hoop swings: together across its plane, apart across it, together along it, apart along it. */
+export type Ways<T> = readonly [T, T, T, T];
+
+/**
+ * How the crown, a bar of `hoop`'s upright's section made as `make`, holds them each way. Together across, it bends
+ * into an S; apart across, it is squeezed or stretched, and bows. Together along, it only goes with them; apart along,
+ * it turns about its middle, and is twisted.
+ */
+export function crownHolds(hoop: Hoop, make: HoopMake): Ways<Hold> {
+    const { uprightRadius: r } = hoop;
+    const half = hoopHalfSpan(hoop);
+    const area = Math.PI * r * r;
+    const bend = (make.youngModulus * area * r * r) / 4 / half;
+    const mass = make.density * area * (half + r);
+    return [
+        { mass, push: 0, turn: 3 * bend },
+        { mass: 0, push: (make.youngModulus * area) / half, turn: bend },
+        { mass, push: 0, turn: 0 },
+        // Steel's shear modulus is 1/2.6 of its Young's, and a round bar's twist meets twice what its bending does.
+        { mass: mass / 3, push: 0, turn: bend / 1.3 },
+    ];
+}
+
+/** An upright's modes swinging one way, their shapes scaled to unit modal mass. */
 export interface UprightModes {
-    /** Each mode's squared angular frequency (1/s²), and its displacement at the ball's height (1/√kg). */
+    /** Each mode's squared angular frequency (1/s²). */
     readonly stiffness: Float64Array;
-    readonly shape: Float64Array;
+    /** The modes' displacements (1/√kg), node by node from the leg's foot up, and which node is at the lawn. */
+    readonly shapes: Float64Array;
+    readonly lawn: number;
     /** The ground's damping between modes (1/s), row by row. */
     readonly damping: Float64Array;
-    /** How far a steady force moves the upright at the ball's height (m/N). */
+}
+
+/** How one upright gives where it is struck. */
+export interface Give {
+    /** Each mode's displacement there (1/√kg), by the way the hoop swings. */
+    readonly shapes: Ways<Float64Array>;
+    /** How far a steady force moves it there (m/N), the way it gives the more. */
     readonly compliance: number;
-    /** What a blow there gives the upright in speed (1/kg). */
+    /** What a blow there gives it in speed (1/kg), likewise. */
     readonly mobility: number;
+}
+
+/** How an upright of a hoop with `modes` gives `height` (m) above the lawn: at its top, for any higher. */
+export function giveAt(modes: Ways<UprightModes>, height: number): Give {
+    const compliance = [0, 0];
+    const mobility = [0, 0];
+    const shapes = modes.map(({ stiffness, shapes: all, lawn }, way) => {
+        const m = stiffness.length;
+        const top = all.length / m - 1;
+        const struck = Math.min(lawn + height / NODE_SPACING, top);
+        const low = Math.min(Math.floor(struck), top - 1);
+        const axis = way >> 1;
+        return Float64Array.from(stiffness, (k, i) => {
+            const below = all[low * m + i] as number;
+            const there = below + (struck - low) * ((all[(low + 1) * m + i] as number) - below);
+            // Half of it goes each way: a blow on one upright swings the pair together and apart alike.
+            const s = there * Math.SQRT1_2;
+            compliance[axis] = (compliance[axis] as number) + (s * s) / k;
+            mobility[axis] = (mobility[axis] as number) + s * s;
+            return s;
+        });
+    });
+    return {
+        shapes: shapes as unknown as Ways<Float64Array>,
+        compliance: Math.max(...compliance),
+        mobility: Math.max(...mobility),
+    };
 }
 
 /** The eigenvalues of the symmetric matrix `a` (n × n, by rows; overwritten) and its eigenvectors, by columns. */
@@ -99,8 +168,8 @@ function symmetricModes(a: Float64Array, n: number): { values: Float64Array; vec
     return { values: Float64Array.from({ length: n }, (_, i) => a[i * n + i] as number), vectors };
 }
 
-/** Works out the `kept` lowest modes of an upright of `hoop`, made as `make`, struck `height` above the lawn. */
-export function uprightModes(hoop: Hoop, make: HoopMake, height: number, kept = MODES): UprightModes {
+/** Works out the `kept` lowest modes of an upright of `hoop`, made as `make`, its top held by `hold`. */
+export function uprightModes(hoop: Hoop, make: HoopMake, hold: Hold, kept = MODES): UprightModes {
     const h = NODE_SPACING;
     const { uprightRadius: radius, crownClearance } = hoop;
     const buried = Math.round(make.legLength / h);
@@ -127,8 +196,12 @@ export function uprightModes(hoop: Hoop, make: HoopMake, height: number, kept = 
             curve.forEach((a, p) => curve.forEach((b, q) => add(i - 1 + p, i - 1 + q, bend * a * b)));
         }
     }
-    // Half the crown: a bar of the upright's section across half the hoop.
-    mass[n - 1] = (mass[n - 1] as number) + make.density * Math.PI * radius * radius * (hoopHalfSpan(hoop) + radius);
+    mass[n - 1] = (mass[n - 1] as number) + hold.mass;
+    const turn = hold.turn / (h * h);
+    add(n - 1, n - 1, hold.push + turn);
+    add(n - 2, n - 2, turn);
+    add(n - 1, n - 2, -turn);
+    add(n - 2, n - 1, -turn);
     const root = Float64Array.from(mass, (m) => Math.sqrt(m));
     for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
@@ -140,9 +213,9 @@ export function uprightModes(hoop: Hoop, make: HoopMake, height: number, kept = 
         .sort((a, b) => (values[a] as number) - (values[b] as number) || a - b)
         .slice(0, kept);
     const at = (node: number, mode: number): number => (vectors[node * n + mode] as number) / (root[node] as number);
-    const struck = buried + height / h;
-    const low = Math.min(Math.floor(struck), n - 2);
-    const shape = Float64Array.from(order, (m) => at(low, m) + (struck - low) * (at(low + 1, m) - at(low, m)));
+    const shapes = Float64Array.from({ length: n * order.length }, (_, i) =>
+        at(Math.floor(i / order.length), order[i % order.length] as number),
+    );
     const stiffness = Float64Array.from(order, (m) => values[m] as number);
     const damping = new Float64Array(order.length * order.length);
     order.forEach((a, p) =>
@@ -154,23 +227,25 @@ export function uprightModes(hoop: Hoop, make: HoopMake, height: number, kept = 
             damping[p * order.length + q] = sum;
         }),
     );
-    let [compliance, mobility] = [0, 0];
-    shape.forEach((s, m) => {
-        compliance += (s * s) / (stiffness[m] as number);
-        mobility += s * s;
-    });
-    return { stiffness, shape, damping, compliance, mobility };
+    return { stiffness, shapes, lawn: buried, damping };
 }
 
-const cache = new Map<string, UprightModes>();
+/** The `kept` lowest modes of `hoop`, made as `make`, each way it swings. */
+export function hoopModes(hoop: Hoop, make: HoopMake, kept = MODES): Ways<UprightModes> {
+    const [a, b, c, d] = crownHolds(hoop, make);
+    const of = (hold: Hold): UprightModes => uprightModes(hoop, make, hold, kept);
+    return [of(a), of(b), of(c), of(d)];
+}
 
-function modesOf(hoop: Hoop, make: HoopMake, height: number): UprightModes {
+const cache = new Map<string, Ways<UprightModes>>();
+
+function modesOf(hoop: Hoop, make: HoopMake): Ways<UprightModes> {
     const metal = [make.legDiameter, make.legLength, make.youngModulus, make.density];
     const ground = [make.groundModulus, make.groundDensity];
-    const key = [hoop.uprightRadius, hoop.innerWidth, hoop.crownClearance, height, ...metal, ...ground].join("/");
+    const key = [hoop.uprightRadius, hoop.innerWidth, hoop.crownClearance, ...metal, ...ground].join("/");
     let modes = cache.get(key);
     if (modes === undefined) {
-        modes = uprightModes(hoop, make, height);
+        modes = hoopModes(hoop, make);
         cache.set(key, modes);
     }
     return modes;
@@ -181,10 +256,7 @@ export interface Passage {
     readonly hoop: Hoop;
     /** Time (s) since the ball first touched. */
     readonly age: number;
-    /**
-     * The modes' displacements and then their speeds, for upright a across the hoop's plane, a along it, b across and b
-     * along it.
-     */
+    /** The modes' displacements and then their speeds, for each way the hoop swings (Ways). */
     readonly swing: Float64Array;
     /** Whether the ball was pressing on each upright. */
     readonly pressing: readonly [boolean, boolean];
@@ -211,16 +283,20 @@ export function startPassage(hoop: Hoop): Passage | null {
     return { hoop, age: 0, swing: new Float64Array(8 * MODES), pressing: [false, false] };
 }
 
-/** The furthest (m) an upright can still swing at the ball's height, from the energy left in it. */
-function reachOf(modes: UprightModes, swing: Float64Array, upright: number): number {
-    const m = modes.shape.length;
+/** The furthest (m) an upright can still swing where it gives by `compliance`, from the energy left in the hoop. */
+function reachOf(modes: Ways<UprightModes>, { compliance }: Give, swing: Float64Array): number {
     let energy = 0;
-    for (let i = 0; i < 2 * m; i++) {
-        const q = swing[4 * m * upright + (i < m ? i : i + m)] as number;
-        const v = swing[4 * m * upright + (i < m ? i : i + m) + m] as number;
-        energy += v * v + (modes.stiffness[i % m] as number) * q * q;
+    let from = 0;
+    for (const { stiffness } of modes) {
+        const m = stiffness.length;
+        for (let i = 0; i < m; i++) {
+            const q = swing[from + i] as number;
+            const v = swing[from + m + i] as number;
+            energy += v * v + (stiffness[i] as number) * q * q;
+        }
+        from += 2 * m;
     }
-    return Math.sqrt(energy * modes.compliance);
+    return Math.sqrt(energy * compliance);
 }
 
 const laws = new Map<string, PairLaw>();
@@ -244,9 +320,8 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
     const { hoop } = passage;
     const { radius: R, mass: M } = world.ball;
     const dt = IMPACT_DT;
-    const modes = modesOf(hoop, hoop.make as HoopMake, R);
-    const { shape, stiffness, damping, mobility } = modes;
-    const m = shape.length;
+    const modes = modesOf(hoop, hoop.make as HoopMake);
+    const m = modes[0].stiffness.length;
     const law = contactLaw(world, hoop);
     const uprights = uprightsOf(hoop, world.ballUpright);
     const across = hoopLateral(hoop);
@@ -261,14 +336,19 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
     let [px, py, pz] = [s.position.x, s.position.y, s.position.z];
     let [vx, vy, vz] = [s.velocity.x, s.velocity.y, s.velocity.z];
     let [wx, wy, wz] = [s.angularVelocity.x, s.angularVelocity.y, s.angularVelocity.z];
+    let height = pz;
+    let give = giveAt(modes, height);
     let grounded = onTurf(s, R);
     let touchdown = false;
     let steps = 0;
     const last = Math.min(STRETCH_STEPS, Math.round(limit / dt));
 
     const kicks = new Float64Array(m);
-    // Steps one direction of one upright's swing, its modes at `from`, under the blow `blow` (N·s) at the ball's height.
-    const drive = (from: number, blow: number): void => {
+    // Steps the hoop's swing one `way` under the blow `blow` (N·s) at the ball's height.
+    const drive = (way: number, blow: number): void => {
+        const { stiffness, damping } = modes[way] as UprightModes;
+        const shape = give.shapes[way] as Float64Array;
+        const from = 2 * m * way;
         for (let i = 0; i < m; i++) {
             let pull = (stiffness[i] as number) * (swing[from + i] as number);
             for (let j = 0; j < m; j++) {
@@ -282,7 +362,10 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
             swing[from + i] = (swing[from + i] as number) + v * dt;
         }
     };
-    const read = (from: number): number => {
+    // How far the uprights have swung one `way` at the ball's height, or (`rate` 1) how fast they are.
+    const read = (way: number, rate: 0 | 1): number => {
+        const shape = give.shapes[way] as Float64Array;
+        const from = (2 * way + rate) * m;
         let sum = 0;
         for (let i = 0; i < m; i++) {
             sum += (shape[i] as number) * (swing[from + i] as number);
@@ -291,13 +374,21 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
     };
 
     while (steps < last && !touchdown) {
+        if (pz !== height) {
+            height = pz;
+            give = giveAt(modes, height);
+        }
         // The step's impulse on the ball, and its moment about the ball's centre.
         let [jx, jy, jz] = [0, 0, 0];
         let [tx, ty, tz] = [0, 0, 0];
+        // The blows across and along, on the uprights together and apart.
+        const blows = [0, 0, 0, 0];
+        const [q0, q1, q2, q3] = [read(0, 0), read(1, 0), read(2, 0), read(3, 0)];
+        const [v0, v1, v2, v3] = [read(0, 1), read(1, 1), read(2, 1), read(3, 1)];
         for (let u = 0; u < 2; u++) {
-            const from = 4 * m * u;
+            const side = u === 0 ? 1 : -1;
             const { centre, id } = uprights[u] as Cylinder;
-            const [qa, va, ql, vl] = [read(from), read(from + m), read(from + 2 * m), read(from + 3 * m)];
+            const [qa, va, ql, vl] = [q0 + side * q1, v0 + side * v1, q2 + side * q3, v2 + side * v3];
             const dx = px - centre.x - across.x * qa - along.x * ql;
             const dy = py - centre.y - across.y * qa - along.y * ql;
             const d = Math.sqrt(dx * dx + dy * dy);
@@ -324,7 +415,7 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
                 const sz = vz + wx * cy - wy * cx;
                 const slip = Math.sqrt(sx * sx + sy * sy + sz * sz);
                 // Coulomb, and no more than stops the slip: a free ball's surface gives 7/(2M), the upright its own.
-                const rub = slip > 0 ? Math.min(law.friction * load, slip / (3.5 / M + mobility)) / slip : 0;
+                const rub = slip > 0 ? Math.min(law.friction * load, slip / (3.5 / M + give.mobility)) / slip : 0;
                 const [fx, fy, fz] = [-rub * sx, -rub * sy, -rub * sz];
                 bx = load * nx + fx;
                 by = load * ny + fy;
@@ -336,9 +427,13 @@ export function playPassage(passage: Passage, s: BallState, world: World, limit 
                 tz += cx * fy - cy * fx;
             }
             pressing[u] = touching;
-            drive(from, 0 - (bx * across.x + by * across.y));
-            drive(from + 2 * m, 0 - (bx * along.x + by * along.y));
+            const [blowAcross, blowAlong] = [0 - (bx * across.x + by * across.y), 0 - (bx * along.x + by * along.y)];
+            blows[0] = (blows[0] as number) + blowAcross;
+            blows[1] = (blows[1] as number) + side * blowAcross;
+            blows[2] = (blows[2] as number) + blowAlong;
+            blows[3] = (blows[3] as number) + side * blowAlong;
         }
+        blows.forEach((blow, way) => drive(way, blow));
         vx += jx / M;
         vy += jy / M;
         wx += tx / inertia;
@@ -404,7 +499,7 @@ function isOver(
     ball: BallState,
     hoop: Hoop,
     uprights: readonly Cylinder[],
-    modes: UprightModes,
+    modes: Ways<UprightModes>,
     swing: Float64Array,
     pressing: readonly boolean[],
     age: number,
@@ -418,10 +513,10 @@ function isOver(
     const inJaws =
         Math.abs(x * lateral.x + y * lateral.y) < hoopHalfSpan(hoop) &&
         Math.abs(x * hoop.normal.x + y * hoop.normal.y) < reach;
+    const swings = reachOf(modes, giveAt(modes, ball.position.z), swing);
     return uprights.every((upright, u) => {
         const [dx, dy] = [ball.position.x - upright.centre.x, ball.position.y - upright.centre.y];
         const d = Math.sqrt(dx * dx + dy * dy);
-        const swings = reachOf(modes, swing, u);
         if (swings < STILL && d - reach > -STILL) {
             const closing = 0 - (dx * ball.velocity.x + dy * ball.velocity.y) / d;
             return !(pressing[u] as boolean) ? d - reach >= -CONTACT_TOLERANCE : closing <= RESTING_SPEED;

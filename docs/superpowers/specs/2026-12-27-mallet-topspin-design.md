@@ -45,7 +45,7 @@ Balls sent straight at hoop 1 from 2 m, 1 mm between aims, clearance 0.8 mm:
 | | 100% | 100% | 13 mm |
 
 The user's account is that a hard ball without top "will stun in the hoop and stop dead unless it is dead centre", with
-"some leeway on dead centre". The model does the same. Distances past the hoop at rest, at 9 m/s:
+"some leeway on dead centre". (An exaggeration, they said on 2027-01-01: see the moving hoop design, §8.) Distances past the hoop at rest, at 9 m/s:
 
 | Off centre | 0 mm | 4 mm | 8 mm | 10 mm | 12 mm | 14 mm | 16 mm |
 |---|---|---|---|---|---|---|---|
