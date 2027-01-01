@@ -21,10 +21,12 @@
         placeFor,
         relaid,
         roomMade,
+        runningOf,
         turnedBySome,
         turns,
         type CourtPoint,
         type Laid,
+        type Partway,
         type Place,
     } from "./lab/index";
     import {
@@ -111,6 +113,8 @@
     /** Which of the four each ball is, the striker's first. */
     const IN_TURN: readonly number[] = NAMES.map((_, i) => i);
     let order = $state.raw(IN_TURN);
+    /** The balls the last shot left partway through a hoop, where they came to lie. */
+    let partway = $state.raw<readonly Partway[]>([]);
     let stage = $state<Stage>("aim");
     /** Whether the swing's detail has been asked for, in place of the player's own swing. */
     let detailed = $state(false);
@@ -157,7 +161,7 @@
     const third = $derived(own.aim.third ?? null);
     const goal = $derived(own.aim.goal ?? null);
     /** The balls where they lie on the court, and the aim. */
-    const laid = $derived<Laid>({ place, aim: own.aim, others, order });
+    const laid = $derived<Laid>({ place, aim: own.aim, others, order, partway });
     const startBalls = $derived(ballsAt(own.aim).map(({ along, across }) => ({ x: along, z: RADIUS, across })));
     const notch = $derived(arrowheadCamera(laid));
     /** The aim's views, and the one shown large, which only the player changes (user ruling 2026-12-28). */
@@ -361,6 +365,7 @@
         own = ahead === undefined ? { ...start.own, aim: aimedFrom(aim, place) } : start.own;
         stroke = start.stroke;
         order = IN_TURN;
+        partway = [];
         others =
             roomMade({ place, aim: own.aim, others: (next.lies ?? MATCH_START).slice(ballsAt(own.aim).length) })
                 .others ?? [];
@@ -457,7 +462,7 @@
     async function run(): Promise<void> {
         running = true;
         runError = "";
-        const asked = { play, lawn, place, others };
+        const asked = { play, lawn, place, others, running: runningOf(laid) };
         try {
             const { type, plan, power, extras, firmness } = asked.play;
             const result = await runner.run({
@@ -465,7 +470,7 @@
                 plan,
                 power,
                 lawn,
-                extras: { ...extras, court: asked.place, others: asked.others },
+                extras: { ...extras, court: asked.place, others: asked.others, running: asked.running },
                 firmness,
             });
             // A Run whose inputs have since changed is dropped: the swing shown is the inputs' own.
@@ -512,6 +517,7 @@
         placed = true;
         others = next.others ?? [];
         order = next.order ?? IN_TURN;
+        partway = next.partway ?? [];
         position = null;
         look = null;
         moving = "aim";

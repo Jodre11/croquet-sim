@@ -36,7 +36,7 @@
     import Struck from "./Struck.svelte";
     import { missedOut, pushOf, sayPlay, swungBy, type Swung } from "./swung";
     import type { FramedPlay } from "../lab/frames";
-    import { ballOf, liesOf, type Laid } from "../lab/index";
+    import { ballOf, liesOf, runningOf, type Laid } from "../lab/index";
     import { AWAY_BODY } from "../lab/play";
     import { armsThrough, type OwnShot, type Stroke } from "../lab/setUp";
 
@@ -156,7 +156,12 @@
                 power,
                 lawn,
                 firmness,
-                extras: { ...extras, court: place, ...(others === undefined ? {} : { others }) },
+                extras: {
+                    ...extras,
+                    court: place,
+                    ...(others === undefined ? {} : { others }),
+                    running: runningOf(swung.laid),
+                },
             });
             if (result === "superseded") {
                 return;

@@ -6,7 +6,7 @@
 import { judgeHoopRun } from "../engine/hoopRun";
 import { add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import type { BallId, BallState, BallStates, Hoop, ShotResult, World } from "../engine/types";
-import { defaultWorld, ruleThreshold, uprightsOf } from "../engine/world";
+import { defaultWorld, hoopLateral, ruleThreshold, uprightsOf } from "../engine/world";
 import { courtReference } from "../reference/index";
 import { PEG, STILL } from "./among";
 import { GOAL_LEAST, GOAL_MOST, OFF_MOST, TURN_MOST, crownMet, postsOf, type Goal, type Post } from "./goal";
@@ -261,12 +261,22 @@ export function offPosts(point: CourtPoint): CourtPoint {
 
 export type Side = "north" | "south" | "east" | "west";
 
+/** A hoop a ball has started to run, and which way along its normal (Law 20.1). */
+export interface Running {
+    readonly id: string;
+    readonly way: 1 | -1;
+}
+
 /** Something a ball did at a hoop or the peg `id`, and when (s from the start of the motion read). */
 export interface Deed {
     readonly at: number;
     readonly id: string;
-    /** Hit it, ran it, stayed in its jaws, or met its top, which is not played: nothing after that is to be believed. */
-    readonly did: "hit" | "ran" | "jaws" | "crown" | "through";
+    /**
+     * Hit it, ran it, stopped in its jaws, or met its top, which is not played: nothing after that is to be believed. Of
+     * one that lay partway through: finished the run it had started, came back out the way it went in, or came out with
+     * nothing known of how it got there.
+     */
+    readonly did: "hit" | "ran" | "jaws" | "crown" | "finished" | "back" | "through";
 }
 
 /** What a ball did on the court. */
@@ -277,6 +287,8 @@ export interface CourtBall {
     readonly left: (CourtPoint & { readonly at: number; readonly side: Side }) | null;
     /** Where it lies for the next stroke if it is brought in to the yard-line (Laws 14 and 15), else null. */
     readonly placed: CourtPoint | null;
+    /** The hoop it now lies partway through and has started to run, to be finished in a later stroke; else null. */
+    readonly partway: Running | null;
 }
 
 /** The boundary nearest to `point`. */
@@ -290,11 +302,25 @@ function sideOf({ x, y }: CourtPoint): Side {
     return gaps.reduce((a, b) => (b[1] < a[1] ? b : a))[0];
 }
 
+/** Whether a ball at `p` lies between `hoop`'s wires and out of the jaws both ways, as one partway through it does. */
+function liesPartway(world: World, hoop: Hoop, p: Vec3): boolean {
+    const off = sub(p, hoop.centre);
+    const done = ruleThreshold(world.hoopRunComplete, world.ball.radius, hoop.uprightRadius);
+    return Math.abs(dot(off, hoopLateral(hoop))) < hoop.innerWidth / 2 && Math.abs(dot(off, hoop.normal)) < done;
+}
+
 /**
- * What `ball` did on `world`'s court over `motion`. The striker's ball is played from where it lies in the yard-line area
- * until the turn ends (Law 14.1); any other is brought in. Balls in each other's way there (Law 15.2) are not moved.
+ * What `ball` did on `world`'s court over `motion`, and the hoop it has `running` from an earlier stroke. The striker's
+ * ball is played from where it lies in the yard-line area until the turn ends (Law 14.1); any other is brought in. Balls
+ * in each other's way there (Law 15.2) are not moved.
  */
-export function courtRead(motion: ShotResult, ball: BallId, world: World, striker: boolean): CourtBall {
+export function courtRead(
+    motion: ShotResult,
+    ball: BallId,
+    world: World,
+    striker: boolean,
+    running: Running | null = null,
+): CourtBall {
     const own = motion.events.filter((e) => "ball" in e && e.ball === ball);
     const out = own.find((e) => e.kind === "out-of-court");
     // Past the boundary a ball is out of play, and past a hoop's top its motion is not what a hoop would do.
@@ -306,11 +332,19 @@ export function courtRead(motion: ShotResult, ball: BallId, world: World, strike
             ? { x: out.position.x, y: out.position.y, at: out.t, side: sideOf(out.position) }
             : null;
     const deeds: Deed[] = [];
+    const from = (motion.segments[ball]?.[0]?.start.position ?? motion.rest[ball]) as Vec3;
+    const stop = motion.rest[ball] as Vec3;
+    const stopped = motion.segments[ball]?.at(-1)?.t1 ?? 0;
+    let partway: Running | null = null;
     world.hoops.forEach((hoop, i) => {
         const hit = own.find((e) => e.kind === "ball-obstacle" && e.obstacleId.startsWith(`${hoop.id}/`));
-        const passed = own.filter((e) => e.kind === "hoop-passage" && e.hoopId === hoop.id).at(-1);
-        const verdicts = ([1, -1] as const).map((direction) =>
-            judgeHoopRun(motion, ball, { hoopId: hoop.id, direction }, world),
+        const passages = own.flatMap((e) => (e.kind === "hoop-passage" && e.hoopId === hoop.id ? [e] : []));
+        const began = liesPartway(world, hoop, from);
+        const started = began && running?.id === hoop.id ? running.way : null;
+        const ran = ([1, -1] as const).some(
+            (direction) =>
+                judgeHoopRun(motion, ball, { hoopId: hoop.id, direction, started: started === direction }, world) ===
+                "ran",
         );
         if (hit !== undefined) {
             deeds.push({ at: hit.t, id: hoop.id, did: "hit" });
@@ -319,13 +353,18 @@ export function courtRead(motion: ShotResult, ball: BallId, world: World, strike
         if (crown < Infinity) {
             deeds.push({ at: crown, id: hoop.id, did: "crown" });
         }
-        if (passed !== undefined && verdicts.includes("ran")) {
-            deeds.push({ at: passed.t, id: hoop.id, did: "ran" });
-        } else if (passed !== undefined && verdicts.includes("incomplete")) {
-            deeds.push({ at: passed.t, id: hoop.id, did: "jaws" });
-        } else if (passed?.kind === "hoop-passage" && verdicts[passed.direction === 1 ? 0 : 1] === "not-eligible") {
-            // It lay partly through already: whether that counts is for the stroke that put it there to say.
-            deeds.push({ at: passed.t, id: hoop.id, did: "through" });
+        const at = passages.at(-1)?.t ?? stopped;
+        if (ran) {
+            deeds.push({ at, id: hoop.id, did: started === null ? "ran" : "finished" });
+        } else if (liesPartway(world, hoop, stop)) {
+            deeds.push({ at, id: hoop.id, did: "jaws" });
+            // It started to run the hoop from the side it first came in by, even if it has been out beyond and come back
+            // (Laws 20.1, 20.2.1 and 20.4.1). Of one that lay there already, only an earlier stroke can say.
+            const side = dot(sub(stop, hoop.centre), hoop.normal) < 0 ? 1 : -1;
+            const way = began ? started : (passages[0]?.direction ?? side);
+            partway = way === null ? null : { id: hoop.id, way };
+        } else if (began) {
+            deeds.push({ at, id: hoop.id, did: started === null ? "through" : "back" });
         }
     });
     const peg = own.find((e) => e.kind === "ball-obstacle" && e.obstacleId === world.peg.id);
@@ -340,5 +379,6 @@ export function courtRead(motion: ShotResult, ball: BallId, world: World, strike
         deeds: deeds.filter((d) => d.at <= end).sort((a, b) => a.at - b.at),
         left,
         placed: moves ? line : null,
+        partway: end === Infinity ? partway : null,
     };
 }

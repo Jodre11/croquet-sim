@@ -54,7 +54,7 @@ import {
     type ShotResult,
     type World,
 } from "../engine/types";
-import type { CourtPoint, Place } from "./court";
+import type { CourtPoint, Place, Running } from "./court";
 import type { Goal } from "./goal";
 import { fourthPlace, leastGap, thirdPlace, type ThirdBall } from "./third";
 import { swingReference } from "../reference/index";
@@ -203,6 +203,11 @@ export interface StrokeExtras {
     readonly court?: Place;
     /** Where on that court the balls not in the stroke lie, to be met as the balls roll. Only playFrames reads it. */
     readonly others?: readonly CourtPoint[];
+    /**
+     * The hoop each ball lies partway through and has started to run: the striker's first, then the stroke's others, then
+     * `others`. Only playFrames reads it.
+     */
+    readonly running?: readonly (Running | null)[];
 }
 
 /**

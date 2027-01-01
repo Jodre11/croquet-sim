@@ -61,11 +61,13 @@ export {
     playedOn,
     relaid,
     roomMade,
+    runningOf,
     turnOf,
     turnedBySome,
     turns,
     type Guide,
     type Laid,
+    type Partway,
 } from "./laid";
 export {
     CROWN,
