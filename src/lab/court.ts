@@ -245,10 +245,16 @@ export const nameOf = (id: string): string => (id === PEG ? "the peg" : `hoop ${
 export const allOn = (world: World, balls: BallStates): boolean =>
     Object.values(balls).every((b) => isInside(b.position, world.ball.radius));
 
+/** Every hoop's wires, and the peg. */
+const POSTS = [...COURT.hoops.flatMap((h) => uprightsOf(h, COURT.ballUpright)), COURT.peg];
+
+/** Whether a ball at `point` lies clear of every hoop's wires and the peg. */
+export const clearOfPosts = ({ x, y }: CourtPoint): boolean =>
+    POSTS.every(({ centre, radius }) => Math.hypot(x - centre.x, y - centre.y) >= COURT.ball.radius + radius);
+
 /** `point` moved clear of a hoop's wire or the peg that it lies in by no more than a rounding of its place. */
 export function offPosts(point: CourtPoint): CourtPoint {
-    const posts = [...COURT.hoops.flatMap((h) => uprightsOf(h, COURT.ballUpright)), COURT.peg];
-    for (const { centre, radius } of posts) {
+    for (const { centre, radius } of POSTS) {
         const reach = COURT.ball.radius + radius;
         const off = Math.hypot(point.x - centre.x, point.y - centre.y);
         if (off < reach && off > reach - 2 * STILL) {

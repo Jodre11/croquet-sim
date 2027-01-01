@@ -168,7 +168,7 @@ export const metInStrike = ({ timeline }: ImpactResult, a: BallId, b: BallId): n
     timeline[ballPairKey(a, b)]?.[0]?.start ?? null;
 
 /** The laws the player is told of, each a fault for what the mallet did to the ball. */
-export type ToldLaw = "29.1.5" | "29.1.6" | "29.1.7" | "29.1.8" | "29.1.9" | "29.1.11";
+export type ToldLaw = "29.1.5" | "29.1.6" | "29.1.7" | "29.1.8" | "29.1.9" | "29.1.11" | "29.1.13";
 
 /** A fault in the stroke, as the player is told of it. */
 export interface ToldFault {
@@ -187,6 +187,7 @@ const TOLD: Readonly<Record<string, ToldLaw>> = {
     "29.1.8": "29.1.8",
     "29.1.9": "29.1.9",
     "29.1.11": "29.1.11",
+    "29.1.13": "29.1.13",
 };
 
 /** What the judge found in `striker`'s stroke, each fault once, in the order it was found. */
