@@ -53,6 +53,7 @@
     import { BALLS, NAMES, ballsOf, withBalls, type Balls } from "./balls";
     import { bearingText } from "./courtMap";
     import { GRIPS, TOP_HANDS, type Grip, type Holding, type TopHand } from "./grips";
+    import { LAWNS } from "./keptLawn";
     import { SET_FOR, type SetFor } from "./markers";
     import { STEPS, degrees, mm, sided } from "./say";
     import { POSITIONS, shotOf, shotsOn, type Shot } from "./shots";
@@ -115,7 +116,6 @@
         onplay,
     }: Props = $props();
 
-    const LAWNS = [6, 10, 14];
     const RADIUS = openWorld(10).ball.radius;
     /** The widest gap (m) between a cannon's third ball and the striker's that is worth reading out. */
     const GAP_SHOWN = 0.03;

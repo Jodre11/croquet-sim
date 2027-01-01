@@ -58,6 +58,7 @@ export {
     joinedIn,
     liesOf,
     lineOf,
+    mayLie,
     parted,
     playedOn,
     relaid,
