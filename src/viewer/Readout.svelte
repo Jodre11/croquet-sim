@@ -69,8 +69,17 @@
     const DEEDS = {
         hit: (id: string) => (id === "peg" ? "hits the peg" : `hits a wire of ${nameOf(id)}`),
         ran: (id: string) => `runs ${nameOf(id)}`,
+        through: (id: string) => `goes on through ${nameOf(id)}, having lain partly through it`,
         jaws: (id: string) => `stays in the jaws of ${nameOf(id)}`,
         crown: (id: string) => `flies into the top of ${nameOf(id)} (not played)`,
+    } as const;
+    const FAULTS = {
+        "29.1.5": "hit with the mallet's edge",
+        "29.1.6": "hit more than once",
+        "29.1.7": "a push into another ball",
+        "29.1.8": "a crush",
+        "29.1.9": "hit into what it lay touching",
+        "29.1.11": "the mallet touches another ball",
     } as const;
     /** What a ball did on the court but at the hoop or peg the stroke is at, which is told apart; "" for nothing. */
     const onCourt = ({ deeds, left, placed }: CourtBall): string =>
@@ -143,14 +152,25 @@
                 marked by the mallet: so near the {goal.kind}, a fault if it could affect a later stroke (Law 29.1.14)
             </dd>
         {/if}
-        {#if goal.ballReturns}
-            <dt>Second hit</dt>
-            <dd>
-                the ball comes back off the {goal.kind} onto the mallet, a fault{goal.kind === "peg"
-                    ? " unless it scores the peg point"
-                    : ""} (not played)
-            </dd>
-        {/if}
+    {/if}
+    {#if framed !== null && framed.ballReturns}
+        <dt>Second hit</dt>
+        <dd data-testid="ball-returns">
+            the ball comes back on to the mallet, a fault (Law 29.1.6){goal?.kind === "peg"
+                ? " unless it scores the peg point"
+                : ""} (not played)
+        </dd>
+    {/if}
+    {#if framed !== null && framed.faults.length > 0}
+        <dt>Faults</dt>
+        <dd data-testid="faults">
+            {framed.faults
+                .map(({ law, id, ifSeen }) => {
+                    const where = id === null ? "" : ` at ${nameOf(id)}`;
+                    return `${FAULTS[law]}${where} (Law ${law}${ifSeen ? ", if seen or heard" : ""})`;
+                })
+                .join("; ")}
+        </dd>
     {/if}
     {#if framed !== null && framed.malletMeets.length > 0}
         <dt>Mallet on the court</dt>

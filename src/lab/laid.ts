@@ -3,14 +3,15 @@
  * moved. In a croquet stroke the striker's ball goes round the croqueted, always touching it, and the aim is then taken
  * from the striker's ball. Design: docs/superpowers/specs/2026-12-28-three-stages-design.md §3.
  */
+import { STILL } from "./among";
 import { croquetGapAt } from "./canonical";
 import {
     COURT,
     MATCH_START,
-    STILL,
     bearingOf,
     keptInYard,
     keptOn,
+    offPosts,
     onCourt,
     staysInYard,
     staysOn,
@@ -432,7 +433,7 @@ export function playedOn(laid: Laid, { frames, court }: Pick<FramedPlay, "frames
         const rest = rests[i];
         const at = court?.[i]?.placed ?? (rest === undefined ? lie : onCourt(laid.place, rest));
         // A frame's places are rounded: a ball never touched lies just where it did.
-        return apartBy(at, lie) < STILL ? lie : at;
+        return apartBy(at, lie) < STILL ? lie : offPosts(at);
     });
     return roomMade({
         place: keptOn({ ...(striker ?? laid.place), bearing }),

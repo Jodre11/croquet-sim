@@ -138,13 +138,15 @@ describe("hoops", () => {
         expect(jumped(2).crown).not.toBeNull();
     });
 
-    it("says where the mallet reaches the hoop, and will not play a ball that is there before the stroke is over", () => {
+    it("says where the mallet reaches the hoop, and plays a ball that is there before the stroke is over", () => {
         expect(single(hoopStart(WORLD), { ahead: 0.4 }, 1.5).goal?.malletMeets).toBe(true);
         expect(single(hoopStart(WORLD), {}, 1.5).goal?.malletMeets).toBe(false);
         const roll = playFrames("full-roll", textBook("full-roll"), 1.5, 1, 10, {
             goal: { ...HOOP, ahead: 0.4 },
         });
-        expect(roll.rejected).toMatch(/hoop before the stroke is over/);
+        expect(roll.rejected).toBeNull();
+        expect(roll.hampered).toBe(true);
+        expect(roll.goal?.balls[1]?.run).toBe("ran");
         expect(() => single(hoopStart(WORLD), { ahead: 0.05 })).toThrow(RangeError);
     });
 });
@@ -158,7 +160,8 @@ describe("the glancing shot (docs/superpowers/specs/2026-12-27-glancing-shot-des
         const framed = single(START, { ahead });
         expect(framed.sample.klass).toBeNull();
         expect(framed.goal?.balls[0]?.run).toBe("ran");
-        expect(framed.goal).toMatchObject({ malletMeets: false, ballReturns: false });
+        expect(framed.goal?.malletMeets).toBe(false);
+        expect(framed.ballReturns).toBe(false);
         expect(nose(framed)).toBeLessThan(0.03);
         expect(framed.goal?.marksLawn).toBe(true);
     });
@@ -171,7 +174,8 @@ describe("the glancing shot (docs/superpowers/specs/2026-12-27-glancing-shot-des
 
     it("stops short up to a middling strength, and breaks on into the hoop past it", () => {
         const framed = single(START, {}, 0.6);
-        expect(framed.goal).toMatchObject({ malletMeets: false, ballReturns: false });
+        expect(framed.goal?.malletMeets).toBe(false);
+        expect(framed.ballReturns).toBe(false);
         expect(framed.goal?.balls[0]?.past).toBeGreaterThan(3);
         expect(single(START, {}, 1).goal?.malletMeets).toBe(true);
     });
@@ -180,7 +184,7 @@ describe("the glancing shot (docs/superpowers/specs/2026-12-27-glancing-shot-des
         const goal = { ...HOOP, ahead: 0.12, across: 0.045 };
         const usual = playFrames("single-ball", textBook("single-ball"), 0.5, 1, 10, { goal });
         expect(usual.goal?.balls[0]?.struck).not.toBeNull();
-        expect(usual.goal?.ballReturns).toBe(true);
+        expect(usual.ballReturns).toBe(true);
     });
 });
 

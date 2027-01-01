@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { vec3 } from "../../src/engine/math/vec3";
 import { simulateFreeMotion } from "../../src/engine/simulate";
 import type { BallState } from "../../src/engine/types";
-import { barred, courtFrame, courtRead, type CourtBall } from "../../src/lab/court";
+import { courtFrame, courtRead, offPosts, type CourtBall } from "../../src/lab/court";
 import { playFrames, type FramedPlay } from "../../src/lab/frames";
 import {
     COURT,
@@ -145,13 +145,12 @@ describe("a stroke on the court", () => {
         expect(pegged.court?.[0]?.deeds[0]).toMatchObject({ id: "peg", did: "hit" });
     });
 
-    it("refuses balls lying off the court or on a hoop, and one that reaches a hoop during the stroke", () => {
+    it("refuses balls lying off the court or on a hoop", () => {
         const drive = { plan: textBook("drive"), extras: {}, power: canonicalPower("drive", WORLD) };
         const at = (x: number, y: number, bearing = 0): string | null =>
             played("drive", drive, { x, y, bearing }).rejected;
         expect(at(5, NORTH_SPAN.most)).toMatch(/off the court/);
         expect(at(6.35, 6.4)).toMatch(/lies where hoop 1 stands/);
-        expect(at(6.4008, 6.4008 - 0.16)).toMatch(/at hoop 1 before the stroke is over/);
         expect(at(6.4008, 6.4008 + 0.1)).toBeNull();
     });
 
@@ -172,10 +171,13 @@ describe("a stroke on the court", () => {
         expect(flightOf(framed)?.landedBy).toBeLessThan(framed.impactEnd + (hit?.at as number));
     });
 
-    it("lets a ball lie in a hoop it does not move through", () => {
-        const still = { blue: rolling(6.4008, 6.4008, 0, 0) };
-        expect(barred(COURT, still, still)).toBeNull();
-        expect(barred(COURT, still, { blue: rolling(6.4008, 6.6, 0, 1) })).toMatch(/at hoop 1/);
+    it("keeps a ball put into a wire by no more than a rounding just clear of it", () => {
+        const { centre, radius } = COURT.peg;
+        const near = offPosts({ x: centre.x + R + radius - 1e-4, y: centre.y });
+        expect(near.x - centre.x).toBeGreaterThanOrEqual(R + radius);
+        expect(near.x - centre.x).toBeCloseTo(R + radius, 5);
+        const clear = { x: centre.x + 0.2, y: centre.y };
+        expect(offPosts(clear)).toBe(clear);
     });
 });
 
@@ -248,8 +250,7 @@ describe("the balls lying about a stroke", () => {
         expect(framed.frames.at(-1)?.others?.[1]?.along).toBeCloseTo(3 + (hit?.travel ?? NaN), 1);
     });
 
-    it("refuses one met before the stroke is over, and one lying where another does", () => {
-        expect(among({ along: 2 * R + 1e-3, across: 0 }).rejected).toMatch(/before the stroke is over/);
+    it("refuses one lying where another does", () => {
         expect(among({ along: 0, across: R }).rejected).toMatch(/one place/);
     });
 

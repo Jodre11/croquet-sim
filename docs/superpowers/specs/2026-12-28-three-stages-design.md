@@ -55,7 +55,8 @@ at it. Assumptions, and what is left out:
   1, and the others wait on the east boundary, 1.8 m apart;
 - only where the balls lie differs between the two: a stroke is still judged by the Laws of association croquet;
 - laying out another lawn sends the balls not in its stroke back there;
-- a ball met before the stroke is over is refused, and the mallet's meeting one is not looked at;
+- a ball met before the stroke is over was refused until 2027-01-01, and is now played in the strike
+  (`2027-01-01-strike-among-hoops-design.md`);
 - the side-on view and its inset show the stroke's own balls only.
 
 ## 3. The views

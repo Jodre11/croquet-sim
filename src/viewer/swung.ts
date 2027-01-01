@@ -2,6 +2,7 @@
  * The shot a player's own swing plays (shot played design §2): the stroke as set up, at the strength, on the line and as
  * far off the ball's middle as the mallet came through, and what came of it in plain words.
  */
+import type { ToldFault } from "../lab/among";
 import type { FramedPlay } from "../lab/frames";
 import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
@@ -140,6 +141,10 @@ export function swungBy(
 /** The least (m) a ball goes that is told of. */
 const TOLD = 0.05;
 
+/** What a ball meets at the hoop or the peg `id`. */
+const postOf = (id: string | null): string =>
+    id === null ? "a wire" : id === "peg" ? nameOf(id) : `a wire of ${nameOf(id)}`;
+
 /** What a ball did at each hoop and the peg, in order: only the last of it at each, and whether off the wire. */
 function sayDeeds(deeds: readonly Deed[]): string {
     const said = [...new Set(deeds.map(({ id }) => id))].map((id) => {
@@ -151,9 +156,10 @@ function sayDeeds(deeds: readonly Deed[]): string {
         if (did.has("jaws")) {
             return `stopping in the jaws of ${name}`;
         }
-        return did.has("crown")
-            ? `into the top of ${name}, which is not played`
-            : `hitting ${id === "peg" ? name : `a wire of ${name}`}`;
+        if (did.has("through")) {
+            return `going on through ${name}${did.has("hit") ? " off the wire" : ""}, where it already lay partway`;
+        }
+        return did.has("crown") ? `into the top of ${name}, which is not played` : `hitting ${postOf(id)}`;
     });
     return said.length === 0 ? "" : `, ${said.join(" and ")}`;
 }
@@ -161,6 +167,33 @@ function sayDeeds(deeds: readonly Deed[]): string {
 /** Whether damage to the lawn is a fault in `play`: hampered, meant to jump, or a croquet stroke (Laws 29.1.14, 29.2.3). */
 const careful = ({ type, extras }: Played): boolean =>
     type !== "single-ball" || extras.away === true || extras.jump === true;
+
+/** What `fault` was, in plain words. */
+function sayFault({ law, id, ifSeen }: ToldFault): string {
+    const said = {
+        "29.1.5": "the mallet hit the ball with its edge",
+        "29.1.6": "the mallet hit the ball twice",
+        "29.1.7": "the mallet was still pushing the ball as it met another ball",
+        "29.1.8": `the ball was crushed against ${postOf(id)}, the mallet still on it`,
+        "29.1.9": `the ball lay touching ${postOf(id)} and was hit into it`,
+        "29.1.11": "the mallet touched another ball",
+    }[law];
+    return ifSeen ? `A fault if it is seen or heard: ${said}.` : `A fault: ${said}.`;
+}
+
+/** What the mallet did wrong in the stroke `framed`, each fault once. */
+export function sayFaults({ faults, ballReturns, sample }: FramedPlay): string[] {
+    const crushed = faults.some(({ law }) => law === "29.1.9");
+    // A ball hit into the wire it lay touching is against it under the mallet as well: one crush, told once.
+    const told = faults.filter(({ law }) => !(crushed && law === "29.1.8")).map(sayFault);
+    if (sample.reason === "impact-cap") {
+        told.push("A fault: the mallet stayed on the ball.");
+    }
+    if (ballReturns && !faults.some(({ law }) => law === "29.1.6")) {
+        told.push("A fault: the ball came back on to the mallet, which would have hit it again.");
+    }
+    return told;
+}
 
 /** What came of `play` as `framed` in plain words, its balls named as a frame lists them. */
 export function sayPlay(play: Played, framed: FramedPlay, names: readonly string[]): string[] {
@@ -181,10 +214,10 @@ export function sayPlay(play: Played, framed: FramedPlay, names: readonly string
     });
     const { klass } = framed.sample;
     const deep = Math.max(1, Math.round(-1000 * Math.min(...framed.frames.map(({ low }) => low))));
-    const fault = careful(play) ? ": a fault, if the mark could affect a later shot" : "";
+    const fault = careful(play) || framed.hampered ? ": a fault, if the mark could affect a later shot" : "";
     return [
         ...said,
-        ...(klass === "unlawful" ? ["A fault: the mallet hit the ball twice, or stayed on it."] : []),
+        ...sayFaults(framed),
         ...(klass === "turf" ? [`The mallet dug ${deep} mm into the lawn${fault}.`] : []),
     ];
 }
