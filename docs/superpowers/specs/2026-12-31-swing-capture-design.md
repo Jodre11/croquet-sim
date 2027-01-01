@@ -125,18 +125,18 @@ The room, the four fifths and the half are assumptions, to be set by trying.
 The user (2026-12-31): a mallet is not to be swung back through a hoop, the peg or another ball. `src/viewer/inWay.ts`
 finds how far back it goes along the aim before its head or its shaft comes to one.
 
-- **The mallet stops there**, held or let go, and the screen names what is in the way and the most strength there is room
-  for. The strengths there is no room for are not marked, nor are their arcs drawn.
+- **The mallet stops there**, held or let go. Nothing says so beforehand (the user, 2027-01-01): the screen names what is
+  in the way once the mallet has come against it.
 - **A short backswing in what room there is may be played** (the user, 2026-12-31).
-- **With no room to draw it back at all** (0.05 rad, the least that hits), the shot cannot be played, and the screen says
-  so in place of the swing.
+- **With no room to draw it back at all** (0.05 rad, the least that hits), a swing at the ball is blocked, and is told as
+  [faults found by playing](2027-01-01-faults-by-playing-design.md) has it.
 
 Assumptions: the mallet is kept 5 mm clear of things; its shaft is 25 mm thick; and it goes back along the aim, lowered, so a cast in the air is stopped where a hit would be.
 
 Left out: the same check on the lab's own shots, and on the follow-through, which still goes through what is ahead.
 
-For the games, later: AC and GC differ on what the mallet hitting an obstacle means (the user, 2026-12-31). Nothing is
-judged here, for the mallet stops short of touching anything. The laws of each are to be read when the games are built.
+AC and GC differ on what a blocked swing means (the user, 2026-12-31), and each is now told by its own book. A ball that
+the mallet comes against on the way back counts as touched, which is a fault in both.
 
 ## 9. The hammer
 
@@ -154,8 +154,8 @@ half roll's lean and spread hands, and a drive's one swing with no push. `styleO
   been as hard as could be. The lab's own slider still goes to 3.
 - **The lawn stops it**, so no stop or follow-through is measured or told.
 - **Pulled too hard it digs in**, from a little over 1.2 at the usual 31° of lean. The words after the shot say how deep,
-  and that it is a fault if the mark could affect a later shot, as in any hampered stroke, jump or croquet stroke (Laws
-  29.1.14 and 29.2.3). The user found this a reasonable limit (2026-12-31).
+  and that it is a fault if the mark could affect a later shot, as in a hampered stroke, a jump or a stroke with three balls
+  or more together (Laws 29.1.14 and 29.2.3). The user found this a reasonable limit (2026-12-31).
 - **That a gentle one stays off the lawn is an assumption:** the set-up has the player check the mallet after the hit
   (`drive` −0.5). Without that, every one from strength 0.6 marks it, by 3 mm or more. The user has never damaged a lawn
   with one, but worries about it.

@@ -15,7 +15,9 @@
 - The mallet comes in with the set-up: the aim shows none.
 - In a croquet stroke the croqueted ball stays where it lies and the striker's ball goes round it, always touching it.
   Only then does the player aim, from the striker's ball, anywhere that still moves the croqueted ball.
-- The app opens as a match starts: blue on the baulk line, and the other three balls on the south boundary.
+- The app opens as a match starts: blue on the baulk line, and the other three balls on the south boundary. (Since
+  2027-01-01 only the first time: after that it opens with the balls where they were left,
+  [the rehearsal](2027-01-01-rehearsal-design.md) §7, which the user has still to confirm.)
 - Association and golf croquet matches start in different ways, so each has its own layout (2026-12-29).
 - As far as possible the balls and the aim are moved by dragging in the views, not by sliders.
 - The simulator shows guidelines on every view. In a later game a player's ability decides how far along them they see.
@@ -44,7 +46,7 @@ it lies, and sets the set-up and swing to that shot's usual values. The choices 
 
 Changing to balls the shot cannot be played with takes their usual shot.
 
-**All four balls are always on the lawn**, blue the striker's until another is brought to a ball (§3). Those not in the stroke lie where they are, may be dragged,
+**All four balls are always on the lawn**, blue the striker's until another is played, or brought to a ball (§3). Those not in the stroke lie where they are, may be dragged,
 and are hit as the balls roll. A ball is croqueted or rushed from where it lies: the striker's ball goes to it, or is aimed
 at it. Assumptions, and what is left out:
 
@@ -188,10 +190,12 @@ comes of it. "Play the shot" there plays it as the player's own swing is played 
 and "Swing it yourself" goes back. The detail stays open until then, through another stage too (assumed).
 
 **After a shot** (the user, 2027-01-01) the player repeats it, the balls back where they were, or presses "Play on", to
-aim from where they now lie (`playedOn` in `src/lab/laid.ts`). Assumptions:
+go on from where they now lie (`playedOn` in `src/lab/laid.ts`). "What next?" then offers croquet from each ball that was
+hit, the same ball again, another ball, or the balls put back (`2027-01-01-rehearsal-design.md` §3). Any ball on its own
+may be taken up in the aim too, or croquet taken from it, by a button under the balls' buttons once it is chosen.
+Assumptions:
 
-- the same ball is the striker's, and it is aimed the way it was before. To rush or croquet another, or to play another
-  ball in a croquet stroke, the player aims or drags it as ever;
+- the same ball played again is aimed the way it was before, and another at the peg;
 - a ball that left the court, or any but the striker's that stopped short of the yard-line, is on the yard-line;
 - the shot starts as the usual single ball, whatever the last one was;
 - a fault changes nothing: the player may still play on. Whose turn it is and what is scored are for the games.

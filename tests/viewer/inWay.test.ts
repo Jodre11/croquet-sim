@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AC_FIRST, COURT, MATCH_START, aimedFrom, onCourt, type CourtPoint, type Laid } from "../../src/lab/index";
 import { ownShot } from "../../src/lab/setUp";
-import { Cast, DRAWN, HIGHEST, KNEE, LEVER } from "../../src/viewer/cast";
+import { Cast, DRAWN, HIGHEST, KNEE, LEVER, isMiss, outcomeOf, sayHit, type Hit } from "../../src/viewer/cast";
 import { inWay } from "../../src/viewer/inWay";
 import { shotOf } from "../../src/viewer/shots";
 
@@ -28,6 +28,7 @@ describe("what is in the way of a backswing", () => {
     it("is a ball behind, the nearer the sooner, and not one well to the side", () => {
         const [near, far] = [inWay(ballBehind(0.45)), inWay(ballBehind(0.6))];
         expect(near?.name).toBe("the red ball");
+        expect(near?.ball).toBe(1);
         expect(near?.back).toBeGreaterThan(DRAWN);
         expect(near?.back ?? NaN).toBeLessThan(far?.back ?? HIGHEST);
         expect(inWay(ballBehind(0.4, 0.2))).toBeNull();
@@ -41,6 +42,7 @@ describe("what is in the way of a backswing", () => {
         const wire = inWay(laidAt(HOOP.x + 0.04, HOOP.y + 0.5, 0));
         const between = inWay(laidAt(HOOP.x, HOOP.y + 0.5, 0));
         expect(wire?.name).toBe("hoop 1");
+        expect(wire?.ball).toBeNull();
         expect(between?.name).toBe("hoop 1");
         expect(between?.back).toBeGreaterThan(wire?.back ?? Infinity);
         expect(between?.back).toBeLessThan(KNEE);
@@ -68,5 +70,51 @@ describe("a mallet with something in its way", () => {
         cast.advance(2500);
         expect(cast.hit?.reach).toBeCloseTo(room, 9);
         expect(cast.hit?.speed).toBeCloseTo(Math.sqrt(2 * 9.81 * LEVER * (1 - Math.cos(room))), 1);
+    });
+
+    /** A mallet with `room` (rad), lowered or not, drawn back by `px` of the hand, and swung through past the ball. */
+    function swung(room: number, px: number, lowered = true): Cast {
+        const cast = new Cast(240);
+        cast.room = room;
+        cast.lower(lowered, 0);
+        cast.press({ x: 0, y: 0, at: 500 });
+        for (let i = 1; i <= 50; i++) {
+            cast.move({ x: 0, y: (px * i) / 50, at: 500 + 8 * i });
+        }
+        for (let i = 1; i <= 30; i++) {
+            cast.move({ x: 0, y: px - ((px + 100) * i) / 30, at: 900 + 8 * i });
+        }
+        cast.advance(2000);
+        return cast;
+    }
+
+    it("has come against it only once the hand goes on past the room there is", () => {
+        expect(swung(0.3, 60).hit?.against).toBeUndefined();
+        const hit = swung(0.3, 200).hit as Hit;
+        expect(hit.against).toBe("short");
+        expect(isMiss(hit)).toBe(false);
+        expect(sayHit(hit, undefined, "hoop 2").join(" ")).toMatch(/came against hoop 2 on its way back/);
+        // On the open lawn nothing stops it but the arms.
+        expect(swung(HIGHEST, 600).hit?.against).toBeUndefined();
+    });
+
+    it("gets nowhere with no room at all, once swung at the ball, and may be swung again", () => {
+        for (const room of [0, 0.04]) {
+            const cast = swung(room, 200);
+            const hit = cast.hit as Hit;
+            expect(outcomeOf(hit)).toBe("blocked");
+            expect(cast.over).toBe(true);
+            expect(sayHit(hit, undefined, "hoop 2")).toEqual([
+                "Blocked: hoop 2 left no room to swing the mallet back, so it did not get to the ball.",
+            ]);
+            cast.press({ x: 0, y: 0, at: 3000 });
+            expect(cast.hit).toBeNull();
+            expect(cast.against).toBe(false);
+        }
+    });
+
+    it("is not a try at the ball where it is swung over it, or only drawn back a little", () => {
+        expect(swung(0, 200, false).hit).toBeNull();
+        expect(swung(0, 5).hit).toBeNull();
     });
 });

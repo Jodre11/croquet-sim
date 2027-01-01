@@ -1,7 +1,7 @@
 <!--
     A shot played (shot played design §3), by the player's own swing or as its detail has it, at full speed: side on in the
     top half until the striker's ball is rolling as it should, and in the rest from over the ball, with the mallet's head,
-    until it is hit, then from behind the balls. Then it may be seen again, slowly, or played on from.
+    until it is hit, then from behind the balls. Then it may be seen again, slowly, or played on from (WhatNext).
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
@@ -15,8 +15,9 @@
     import type { Marker } from "./markers";
     import { drawScene } from "./scene";
     import { drawStrike } from "./strikeScene";
-    import type { CameThrough } from "./swung";
+    import type { CameThrough, Telling } from "./swung";
     import { slowly } from "./time";
+    import WhatNext from "./WhatNext.svelte";
 
     interface Props {
         framed: FramedPlay;
@@ -24,6 +25,8 @@
         laid: Laid;
         /** How the mallet came through. */
         came: CameThrough;
+        /** What came of it. */
+        told: Telling;
         /** The flags and pegs round the lawn. */
         markers: readonly Marker[];
         /** The shot is over. */
@@ -34,7 +37,7 @@
         /** The next shot is to be aimed, from where the balls have come to lie. */
         onplayon: (laid: Laid) => void;
     }
-    let { framed, laid, came, markers, onseen, back, onback, onplayon }: Props = $props();
+    let { framed, laid, came, told, markers, onseen, back, onback, onplayon }: Props = $props();
     let side: HTMLCanvasElement | undefined = $state();
     let behind: HTMLCanvasElement | undefined = $state();
     const follow = $derived(following(framed, laid.place, came.aimed));
@@ -47,6 +50,8 @@
     let t = $state(-Infinity);
     let slow = $state(false);
     let playing = $state(true);
+    /** Whether the player is being asked what to do next. */
+    let asking = $state(false);
     /** Whether the stroke is still to be seen side on. */
     const close = $derived(t < framed.settled);
 
@@ -117,11 +122,19 @@
         {/if}
         <button type="button" onclick={onback}>{back}</button>
         {#if !playing}
-            <button type="button" class="on" onclick={() => onplayon(playedOn(laid, framed, came.aimed))}>
-                Play on
-            </button>
+            <button type="button" class="on" onclick={() => (asking = true)}>Play on</button>
         {/if}
     </div>
+    {#if asking}
+        <WhatNext
+            {told}
+            laid={playedOn(laid, framed, came.aimed)}
+            met={framed.hits.filter(({ balls }) => balls.includes(0)).map(({ balls: [a, b] }) => (a === 0 ? b : a))}
+            {onplayon}
+            {onback}
+            onclose={() => (asking = false)}
+        />
+    {/if}
 </div>
 
 <style>

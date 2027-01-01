@@ -83,6 +83,7 @@
         "29.1.9": "hit into what it lay touching",
         "29.1.10": "the mallet moves or shakes a ball lying by it, hitting it,",
         "29.1.11": "the mallet touches another ball",
+        "29.1.13": "the croqueted ball does not move",
     } as const;
     /** What the mallet hits but the hoop or peg the stroke is at, which is told apart. */
     const hits = $derived(framed === null ? [] : framed.malletMeets.filter((id) => id !== goal?.id));

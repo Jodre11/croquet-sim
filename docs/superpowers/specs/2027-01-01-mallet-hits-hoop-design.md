@@ -13,7 +13,8 @@ knows well could not be told: moving a ball by hitting the hoop it lies against.
 
 Law 29.1.10 makes it a fault to move or shake a ball at rest by hitting a hoop or the peg with the mallet. Hitting
 either is no fault by itself, and nor is swinging the mallet between the wires. The commentary (C29.15) gives two usual
-cases: a hoop hit on the backswing, and one hit when aiming at a ball that rests on it.
+cases: a hoop hit on the backswing, and one hit when aiming at a ball that rests on it. Golf croquet has the same
+fault, Rule 11.2.9.
 
 ## 3. How it is played
 
@@ -32,8 +33,8 @@ A ball that comes back off a wire to a mallet following it is now really hit aga
 
 ## 4. What is told
 
-- "A fault: the mallet hit hoop 1, which moved or shook a ball lying by it (Law 29.1.10)", where a ball lay still and
-  leant on what was hit, or was then touched by it before any other ball touched it.
+- "A fault (Law 29.1.10): the mallet hit hoop 1, which moved or shook a ball lying by it", where a ball lay still and
+  leant on what was hit, or was then touched by it before any other ball touched it. In golf croquet it is Rule 11.2.9.
 - "The mallet hit hoop 1, which is no fault by itself", otherwise.
 - A hoop or the peg the mallet is in as it reaches the ball was met on the way there. The fault is told if a ball leans on
   it, the striker's own included, which is the user's case. The shot is then played as if it had not been met, and the app
@@ -41,9 +42,9 @@ A ball that comes back off a wire to a mallet following it is now really hit aga
 
 ## 5. The Law to read
 
-Asked for by the user: every fault told gives its Law's number, and under it the Law can be opened and read, with those
-that limit it and a link to where it is published. The words are the sourced quotes of `reference/laws.json`, so there is
-one copy of them. The Laws are association croquet's; golf croquet's are not shown.
+Asked for by the user: every fault told gives its Law's number, and the Law can be opened and read. It is done as
+[faults found by playing](2027-01-01-faults-by-playing-design.md) §4 has it, for both games, and this part adds its own
+Law and Rule there.
 
 ## 6. Assumptions
 

@@ -316,6 +316,29 @@ canvas.court.corner {
     border-radius: 6px;
 }
 
+/* Level with the page's heading, where there is room, so as to take none from the views. */
+.stage {
+    position: relative;
+}
+
+.stage .undo {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 2px);
+    min-height: 44px;
+    padding: 2px 16px;
+    border-radius: 999px;
+    font-size: 1rem;
+}
+
+@media (max-width: 800px) {
+    .stage .undo {
+        position: static;
+        align-self: flex-end;
+        min-height: 48px;
+    }
+}
+
 /*
  * The aim's views, and the set-up's: the main one as tall as the window allows, for its height is what sizes the balls
  * in it, and the others beside it.
@@ -614,23 +637,6 @@ canvas.court.still:not(.peeks) {
     align-content: center;
 }
 
-.views .problem {
-    position: absolute;
-    left: 50%;
-    top: 60px;
-    width: max-content;
-    max-width: calc(100% - 32px);
-    margin: 0;
-    padding: 8px 16px;
-    box-sizing: border-box;
-    border: 2px solid var(--non-viable);
-    border-radius: 8px;
-    background: var(--panel);
-    text-align: center;
-    transform: translateX(-50%);
-    pointer-events: none;
-}
-
 /* The large lawn's name would lie under the chooser, and is plain without. */
 .views .main:has(canvas.court) figcaption {
     display: none;
@@ -648,6 +654,27 @@ canvas.court.still:not(.peeks) {
 
 .views .chooser span {
     margin-right: 4px;
+}
+
+/* What else may be done with the ball chosen, in a row beneath the balls' buttons, which stay where they were. */
+.views .chooser:has(.take) {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 24px;
+}
+
+.views .chooser .take {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    order: 2;
+    width: 100%;
+}
+
+.views .chooser .take button {
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 /* In the buttons' place while the player only looks. */
@@ -1040,11 +1067,6 @@ canvas.top-down {
     /* What a drag moves is said under the balls, in place of the view's name. */
     .views .main figcaption {
         display: none;
-    }
-
-    /* Clear of what is said and the button, which take a row each. */
-    .views .problem {
-        top: 108px;
     }
 
     .views .main .tools {

@@ -7,6 +7,7 @@ import {
     MATCH_START,
     NORTH_SPAN,
     YARD,
+    clearOfPosts,
     fromAim,
     staysOn,
     type CourtPoint,
@@ -17,6 +18,7 @@ import {
     aimedAt,
     ballTo,
     broughtOn,
+    croquetFrom,
     draggedTo,
     goneRound,
     guidesOf,
@@ -27,6 +29,7 @@ import {
     playedOn,
     relaid,
     roomMade,
+    struckBy,
     turnOf,
     turnedBySome,
     turns,
@@ -725,5 +728,96 @@ describe("playing on", () => {
         expect(framed.court?.[0]?.left?.side).toBe("east");
         expect(next.place.x).toBeCloseTo(COURT.lawn.width - YARD, 9);
         expect(next.place.y).toBeCloseTo(15, 1);
+    });
+});
+
+/** Any ball may be the striker's, and croquet taken from any (rehearsal design §2 and §3). */
+describe("taking up another ball", () => {
+    const START: Laid = {
+        place: { ...(MATCH_START[0] as CourtPoint), bearing: 0 },
+        aim: { type: "single-ball", split: 0 },
+        others: MATCH_START.slice(1),
+        order: [0, 1, 2, 3],
+    };
+    const PEG = COURT.peg.centre;
+
+    it("plays each in turn from the yard-line at a match's start, aimed at the peg, the others lying still", () => {
+        for (const i of [1, 2, 3]) {
+            const next = struckBy(START, i);
+            expect(next.order?.[0]).toBe(i);
+            expect([...(next.order ?? [])].sort()).toEqual([0, 1, 2, 3]);
+            expect(next.aim).toEqual({ type: "single-ball", split: 0 });
+            expect(next.place).toMatchObject({ x: MATCH_START[i]?.x, y: YARD });
+            const { along, across } = fromAim(next.place, PEG);
+            expect(along).toBeGreaterThan(0);
+            expect(across).toBeCloseTo(0, 9);
+            liesOf(next).forEach((lie, k) => {
+                const ball = next.order?.[k] as number;
+                if (ball !== i) {
+                    expect(apart(lie, MATCH_START[ball])).toBe(0);
+                }
+            });
+        }
+    });
+
+    it("brings the one before in to the yard-line, its turn being over, but no other", () => {
+        const near: Laid = { ...START, place: { x: 20, y: 0.3, bearing: 0 } };
+        const next = struckBy(near, 2);
+        expect(next.order).toEqual([2, 0, 1, 3]);
+        expect(liesOf(next)[1]).toEqual({ x: 20, y: YARD });
+        expect(liesOf(next)[2]).toEqual(MATCH_START[1]);
+    });
+
+    it("leaves joined balls, each on its own and where it lay but for a hair, whichever is taken", () => {
+        const others = [
+            { x: 5, y: 20 },
+            { x: 20, y: 25 },
+        ];
+        const pair: Laid = { ...PAIR, others, order: [2, 0, 1, 3] };
+        for (const i of [1, 2, 3]) {
+            const next = struckBy(pair, i);
+            expect(joinedIn(next)).toBe(1);
+            expect(next.order?.[0]).toBe(pair.order?.[i]);
+            for (const [k, ball] of (next.order ?? []).entries()) {
+                const was = liesOf(pair)[pair.order?.indexOf(ball) ?? 0];
+                expect(apart(liesOf(next)[k], was)).toBeLessThan(TOUCH);
+            }
+        }
+    });
+
+    it("keeps what a ball has run of its hoop, for its next turn", () => {
+        const partway = [{ id: "2", way: 1 as const, x: 5, y: 20 }];
+        expect(struckBy({ ...START, partway }, 1).partway).toBe(partway);
+    });
+
+    it("takes croquet on the side it lies, straight through both, from any ball", () => {
+        const laid: Laid = {
+            ...START,
+            place: { x: 12, y: 9, bearing: 1 },
+            others: [{ x: 12, y: 15 }, ...MATCH_START.slice(2)],
+        };
+        const next = croquetFrom(laid, 1) as Laid;
+        expect([joinedIn(next), next.aim.split, next.order]).toEqual([2, 0, [0, 1, 2, 3]]);
+        expect(apart(liesOf(next)[1], { x: 12, y: 15 })).toBe(0);
+        expect(next.place.y).toBeLessThan(15);
+        expect(Math.sin(next.place.bearing)).toBeCloseTo(0, 6);
+        // From one waiting at the boundary, which comes in to the yard-line.
+        expect(liesOf(croquetFrom(laid, 3) as Laid)[1]?.y).toBeCloseTo(YARD, 6);
+        expect(croquetFrom(laid, 0)).toBeNull();
+        expect(croquetFrom(next, 2)).toBeNull();
+    });
+
+    it("puts the striker's ball clear of a wire that stands where it would lie", () => {
+        const hoop = COURT.hoops[0] as (typeof COURT.hoops)[number];
+        const wire = hoop.centre.x + hoop.innerWidth / 2 + hoop.uprightRadius;
+        const red = { x: wire, y: hoop.centre.y + 0.1 };
+        const laid: Laid = {
+            ...START,
+            place: { x: wire, y: hoop.centre.y - 2, bearing: 0 },
+            others: [red, ...MATCH_START.slice(2)],
+        };
+        const next = croquetFrom(laid, 1) as Laid;
+        expect(clearOfPosts(next.place)).toBe(true);
+        expect(apart(next.place, red)).toBeLessThan(2 * R + TOUCH);
     });
 });

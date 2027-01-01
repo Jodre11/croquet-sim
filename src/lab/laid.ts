@@ -9,6 +9,7 @@ import {
     COURT,
     MATCH_START,
     bearingOf,
+    clearOfPosts,
     keptInYard,
     keptOn,
     offPosts,
@@ -171,6 +172,21 @@ const isCroqueted = (aim: Aim, i: number): boolean => i === 1 && aim.type !== "s
  */
 const liesWell = (laid: Laid): boolean =>
     playedAt(laid).every((lie, i) => (isCroqueted(laid.aim, i) ? staysInYard(lie) : staysOn(lie)));
+
+/**
+ * Whether the four balls of `laid` may all lie as it has them: on the court, a croqueted one within the yard-line, and
+ * none in another, a hoop's wire or the peg.
+ */
+export function mayLie(laid: Laid): boolean {
+    const lies = liesOf(laid);
+    return (
+        lies.length === MATCH_START.length &&
+        liesWell(laid) &&
+        lies.every(
+            (a, i) => staysOn(a) && clearOfPosts(a) && lies.every((b, k) => k <= i || apartBy(a, b) >= 2 * RADIUS),
+        )
+    );
+}
 
 /** `laid` with the balls of its stroke moved together, no further than it takes, to lie where they may (liesWell). */
 export function broughtOn(laid: Laid): Laid {
@@ -467,6 +483,35 @@ export function playedOn(laid: Laid, { frames, court }: Pick<FramedPlay, "frames
     return { ...next, partway };
 }
 
+/**
+ * `laid` with its ball `i` taken up as the striker's, on its own and aimed at the peg, the others lying where they did.
+ * The balls just played come in to the yard-line, for their turn is over (Law 14.1), and so does ball `i`, which has to lie
+ * there already (Law 14.2).
+ */
+export function struckBy(laid: Laid, i: number): Laid {
+    const lies = liesOf(laid);
+    const own = keptInYard(lies[i] ?? laid.place);
+    const played = joinedIn(laid);
+    const others = lies.map((lie, k) => (k < played ? keptInYard(lie) : lie)).filter((_, k) => k !== i);
+    return roomMade({
+        place: { ...own, bearing: bearingTo(own, COURT.peg.centre) },
+        aim: { type: "single-ball", split: 0 },
+        others,
+        order: ordered(laid, [i]).order,
+        ...(laid.partway === undefined ? {} : { partway: laid.partway }),
+    });
+}
+
+/**
+ * `laid` with its striker's ball put against ball `i` for croquet, on the side it lies, aimed straight through both, as if
+ * it had been dragged there (broughtTo); null where balls are joined already, or there is no room.
+ */
+export function croquetFrom(laid: Laid, i: number): Laid | null {
+    const at = liesOf(laid)[i];
+    const taken = at === undefined || i === 0 || joinedIn(laid) > 1 ? null : broughtTo(laid, 0, at, BROUGHT);
+    return taken === null || laid.partway === undefined ? taken : { ...taken, partway: laid.partway };
+}
+
 /** How near (m) their middles a ball is brought to another to be joined to it. */
 export const BROUGHT = 2 * RADIUS + 0.05;
 
@@ -490,12 +535,15 @@ const beyond = (from: CourtPoint, bearing: number, off: number): CourtPoint => (
 /** Numerical: how far (rad) each step looks further round for room. */
 const STEP = (5 * Math.PI) / 180;
 
-/** The bearing nearest `bearing` where a ball `off` (m) from `from` lies on the court and clear of `balls`, or null. */
+/**
+ * The bearing nearest `bearing` where a ball `off` (m) from `from` lies on the court and clear of `balls`, the hoops' wires
+ * and the peg, or null.
+ */
 function roomRound(from: CourtPoint, bearing: number, off: number, balls: readonly CourtPoint[]): number | null {
     for (let turn = 0; turn <= Math.PI; turn += STEP) {
         for (const way of [bearing + turn, bearing - turn]) {
             const at = beyond(from, way, off);
-            if (staysOn(at) && balls.every((b) => apartBy(b, at) >= CLEAR)) {
+            if (staysOn(at) && clearOfPosts(at) && balls.every((b) => apartBy(b, at) >= CLEAR)) {
                 return bearingOf(way);
             }
         }

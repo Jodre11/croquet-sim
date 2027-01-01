@@ -40,6 +40,7 @@ From the engine's judge (`src/engine/faults.ts`), by the [Laws of Association Cr
 | 29.1.9 | the ball lay touching a wire or the peg, and was hit into it |
 | 29.1.10 | the mallet hit a hoop or the peg, which moved or shook a ball lying by it (since engine 0.77.0) |
 | 29.1.11 | the mallet touched another ball |
+| 29.1.13 | the croqueted ball did not move |
 
 A ball that comes back off a wire on to the mallet once the strike is over, but before the mallet has stopped, is told as a
 fault and its second hit is not played. Before, this was told only of the hoop or peg aimed at. (Since engine 0.77.0
@@ -75,7 +76,8 @@ the open.
   The Law goes by the swing and the stance, which are not looked at.
 - **The wires stay rigid in the strike.** They give in the roll. (Until engine 0.76.0.)
 - The peg is never scored: a ball pegged out is excused a crush on it (29.1.8), which the app cannot tell.
-- The Laws are association croquet's. Golf croquet's own have not been checked.
+- The judge goes by association croquet's Laws. Golf croquet's own numbers and consequences are told where the lawn is
+  set for it ([faults found by playing](2027-01-01-faults-by-playing-design.md)).
 
 ## 6. Not done
 

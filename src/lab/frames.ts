@@ -35,6 +35,7 @@ import {
 import { allOn, courtFrame, courtRead, nameOf, targetAt, type CourtBall, type CourtPoint, type Running } from "./court";
 import { stoppedShort } from "./finish";
 import { GOAL_LEAST, HAMPERS_WITHIN, atGoal, goalWorld, type AtGoal, type Goal } from "./goal";
+import { hitsOf, type BallHit } from "./hits";
 import { openWorld } from "./lawn";
 import {
     FOURTH_ID,
@@ -48,6 +49,7 @@ import {
     type StrokeExtras,
 } from "./play";
 import { RUSH_LEAST, rushBall, rushRead, type RushRead } from "./rush";
+import { TOUCHING } from "./third";
 
 const UP = vec3(0, 0, 1);
 
@@ -64,6 +66,9 @@ export const DEPARTURE = 0.25;
 
 /** Numerical, not physical: the frames' spacing (s) through the balls' roll-out to rest, the mallet held still. */
 export const ROLL_STEP = 2e-2;
+
+/** Numerical: how much further apart (m) than TOUCHING a stroke's balls may be worked out to lie, and still be joined. */
+const JOINED = 1e-4;
 
 /** How long (s) before and after the balls of a rush meet the frames stay FOLLOW_STEP apart: past the balls' hops. */
 const RUSH_BEFORE = 0.05;
@@ -162,6 +167,11 @@ export interface FramedPlay {
     readonly others: readonly { readonly id: BallId; readonly travel: number }[];
     /** What each ball did on the real court, in a frame's order, `others` last; null on the open lawn. */
     readonly court: readonly CourtBall[] | null;
+    /**
+     * Which balls hit which, in order: each pair's first meeting, but not of two that lay touching as the stroke began, nor
+     * once either has left the court or met the top of a hoop.
+     */
+    readonly hits: readonly BallHit[];
     /** The faults in what the mallet did to the ball. */
     readonly faults: readonly ToldFault[];
     /** Whether a hoop or the peg, met in the strike, or the stance hampers the stroke (Law 29.2.3). */
@@ -355,6 +365,7 @@ export function playFrames(
         goal: null,
         others: [],
         court: null,
+        hits: [],
         faults: [],
         hampered: false,
         ballReturns: false,
@@ -603,6 +614,21 @@ export function playFrames(
                           : { deeds: [], left: null, placed: null, partway };
                   }),
               ];
+    /** Whether two of the stroke's balls lay joined. A cannon's third is close to the striker's too, but is for it to hit. */
+    const joined = (a: BallId, b: BallId): boolean => {
+        const besides = [a, b].filter((id) => id !== setup.striker);
+        const [p, q] = [own.balls[a]?.position, own.balls[b]?.position];
+        return (
+            p !== undefined &&
+            q !== undefined &&
+            (besides.length === 2 || besides[0] === setup.croqueted) &&
+            Math.hypot(p.x - q.x, p.y - q.y) < 2 * WORLD.ball.radius + TOUCHING + JOINED
+        );
+    };
+    const until = (onCourt ?? []).map(({ deeds, left }) =>
+        Math.min(left?.at ?? Infinity, ...deeds.filter((d) => d.did === "crown").map((d) => d.at)),
+    );
+    const hits = hitsOf(run.result, rolled, [...listed, ...otherIds], joined, until);
     const deeds = (onCourt ?? []).flatMap((ball) => ball.deeds.map((deed) => end + deed.at));
     const meetings = [metAt, ...played.map((p) => end + Math.min(p?.struck ?? Infinity, p?.crown ?? Infinity))];
     const rollStep = (t: number): number =>
@@ -649,7 +675,7 @@ export function playFrames(
         const past = (d: number, half: number): number => Math.max(Math.abs(d) - half, 0);
         return Math.hypot(past(ahead, head.length / 2), past(above, half), past(seen.across, half)) < WORLD.ball.radius;
     };
-    const hits = [...(run.result.barsHit ?? []), ...(run.follow.barsHit ?? [])];
+    const barHits = [...(run.result.barsHit ?? []), ...(run.follow.barsHit ?? [])];
     // What the mallet would have hit on its way to the ball, which is played as though it had not.
     const early = malletReaches(
         unplacedThings,
@@ -670,11 +696,11 @@ export function playFrames(
     const shook = [
         // One met on the way to the ball is not played: only a ball leaning on it is known to have been shaken.
         ...early.filter((id) => shookBall(world, { id, t: -Infinity }, [], ballAtTime)),
-        ...hits
+        ...barHits
             .filter(({ id, t }) => shookBall(world, { id, t: t - struckOff }, touches, ballAtTime))
             .map(({ id }) => id),
     ];
-    const malletHits = [...new Set([...early, ...hits.map(({ id }) => id)])];
+    const malletHits = [...new Set([...early, ...barHits.map(({ id }) => id)])];
     const goalAt = Math.min(...meetings.slice(1));
     // One sent back in the strike is played there: after it, only one sent back again is told of.
     const sentBack = rolled.events.find((e) => e.kind === "ball-obstacle" && e.ball === setup.striker)?.t ?? Infinity;
@@ -730,6 +756,7 @@ export function playFrames(
                   },
         others,
         court: onCourt,
+        hits,
         faults: [
             ...toldFaults(judged.findings, run.result, setup.striker),
             ...shook.map((id) => ({ law: "29.1.10" as const, id, ifSeen: false })),
