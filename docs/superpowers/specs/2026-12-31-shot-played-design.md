@@ -51,8 +51,9 @@
   face. It fades from 0.1 s after the ball has gone, over 0.4 s. A ball caught with the edge is played by its stand-in
   (§2), but the head is drawn where it was swung. The aim as it was set up is a dotted line beside it, and fades with it.
 - `src/viewer/Struck.svelte` is the screen: both views, the map in its corner, and at the end "Watch in slow motion",
-  "Watch again" and "Swing again". The last is there throughout. The slow replay has the swing at a quarter of its speed
+  "Watch again", "Swing again" and "Play on" (three stages design §3). "Swing again" is there throughout. The slow replay has the swing at a quarter of its speed
   and the strike at a tenth, until the ball rolls, and then goes on at full speed.
+- A shot played from the swing's detail is seen in the same way, its mallet on the line set up.
 - The swing's screen has the balls as the lab has them laid out, and says how far each went. The arcs of how far each
   strength goes are for a single ball clear of the others only.
 

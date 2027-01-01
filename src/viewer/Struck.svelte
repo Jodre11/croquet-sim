@@ -1,12 +1,12 @@
 <!--
-    A shot the player's own swing has played (shot played design §3), at full speed: side on in the top half until the
-    striker's ball is rolling as it should, and in the rest from over the ball, with the mallet's head, until it is hit,
-    then from behind the balls. Then it may be seen again, slowly.
+    A shot played (shot played design §3), by the player's own swing or as its detail has it, at full speed: side on in the
+    top half until the striker's ball is rolling as it should, and in the rest from over the ball, with the mallet's head,
+    until it is hit, then from behind the balls. Then it may be seen again, slowly, or played on from.
 -->
 <script lang="ts">
     import { onDestroy } from "svelte";
     import type { FramedPlay } from "../lab/frames";
-    import type { Laid } from "../lab/index";
+    import { playedOn, type Laid } from "../lab/index";
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
     import { frameBetween } from "./compare/between";
@@ -27,11 +27,14 @@
         /** The flags and pegs round the lawn. */
         markers: readonly Marker[];
         /** The shot is over. */
-        onseen: () => void;
-        /** The player is to swing again. */
-        onagain: () => void;
+        onseen?: () => void;
+        /** What the button that puts the balls back as they lay is called, and what it does. */
+        back: string;
+        onback: () => void;
+        /** The next shot is to be aimed, from where the balls have come to lie. */
+        onplayon: (laid: Laid) => void;
     }
-    let { framed, laid, came, markers, onseen, onagain }: Props = $props();
+    let { framed, laid, came, markers, onseen, back, onback, onplayon }: Props = $props();
     let side: HTMLCanvasElement | undefined = $state();
     let behind: HTMLCanvasElement | undefined = $state();
     const follow = $derived(following(framed, laid.place, came.aimed));
@@ -65,7 +68,7 @@
             t = Math.min(end, t + wall * (slow ? slowly(t, framed.impactStart, framed.settled) : 1));
             if (t >= end) {
                 playing = false;
-                onseen();
+                onseen?.();
             }
         }
         last = now;
@@ -112,7 +115,12 @@
             <button type="button" onclick={() => play(true)}>Watch in slow motion</button>
             <button type="button" onclick={() => play(false)}>Watch again</button>
         {/if}
-        <button type="button" onclick={onagain}>Swing again</button>
+        <button type="button" onclick={onback}>{back}</button>
+        {#if !playing}
+            <button type="button" class="on" onclick={() => onplayon(playedOn(laid, framed, came.aimed))}>
+                Play on
+            </button>
+        {/if}
     </div>
 </div>
 
@@ -180,5 +188,25 @@
         border-radius: 999px;
         background: var(--panel);
         font-size: 1.05rem;
+    }
+
+    .buttons .on {
+        background: var(--ink);
+        color: var(--panel);
+    }
+
+    /* On a phone the buttons have the whole width, in two rows, and the map is over them: the ball is then clear. */
+    @media (max-width: 480px) {
+        .struck :global(canvas.court.corner) {
+            bottom: 124px;
+        }
+
+        .buttons {
+            max-width: calc(100% - 24px);
+        }
+
+        .buttons button {
+            padding: 4px 14px;
+        }
     }
 </style>

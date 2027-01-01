@@ -1,5 +1,5 @@
 <!--
-    The player's own swing, to try (swing capture design): one hand on the lawn swings the mallet, and the other, on the
+    The player's own swing (swing capture design): one hand on the lawn swings the mallet, and the other, on the
     button down the side or the space bar, lowers it to the ball. A hit plays the shot set up, which is then shown
     (Struck).
 -->
@@ -54,8 +54,10 @@
         own: OwnShot;
         stroke: Stroke;
         laid: Laid;
+        /** The next shot is to be aimed, from where the last left the balls. */
+        onplayon: (laid: Laid) => void;
     }
-    let { topHand, lawn, markers, own, stroke, laid }: Props = $props();
+    let { topHand, lawn, markers, own, stroke, laid, onplayon }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
@@ -422,7 +424,9 @@
                 came={struck.came}
                 {markers}
                 onseen={() => (came = struck === null ? [] : sayPlay(struck.play, struck.framed, names))}
-                onagain={again}
+                back="Swing again"
+                onback={again}
+                {onplayon}
             />
         {/if}
     </div>
@@ -526,7 +530,7 @@
         grid-template-columns: 1fr minmax(120px, 24%);
         gap: 8px;
         grid-template-rows: minmax(0, 1fr);
-        height: max(420px, calc(100dvh - 170px));
+        height: max(420px, calc(100dvh - 184px));
         margin: 12px 0;
         user-select: none;
         -webkit-user-select: none;
@@ -544,7 +548,7 @@
 
     /* Room for what matters in the stroke to be read beneath it. */
     .cast.coached {
-        height: max(420px, calc(100dvh - 235px));
+        height: max(420px, calc(100dvh - 249px));
     }
 
     .cast > * {

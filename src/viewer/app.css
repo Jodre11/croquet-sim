@@ -56,6 +56,22 @@ header {
     gap: 0 16px;
 }
 
+/* A finger's width or more, as in the views. */
+header .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+    outline: none;
+}
+
+header .ways button {
+    min-height: 44px;
+    padding: 2px 16px;
+    border-radius: 999px;
+    font-size: 1rem;
+}
+
 header h1 {
     margin: 0;
     font-size: 1.4rem;
@@ -66,6 +82,16 @@ header h1 {
     grid-template-columns: minmax(260px, 320px) 1fr;
     gap: 16px;
     margin-top: 12px;
+}
+
+.layout.away {
+    display: none;
+}
+
+/* The shot as it is played, in place of the detail's views. */
+.watched {
+    position: relative;
+    height: max(420px, calc(100dvh - 100px));
 }
 
 @media (max-width: 800px) {
