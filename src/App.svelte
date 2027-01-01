@@ -71,6 +71,7 @@
     import { savedHolding, saveHolding, type Holding } from "./viewer/grips";
     import { markersFor, saveSetFor, savedSetFor } from "./viewer/markers";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
+    import { keepLawn, savedLawn, textOf } from "./viewer/keptLawn";
     import { createRunner, type WorkerLike } from "./viewer/runner";
     import {
         aimCamera,
@@ -585,6 +586,13 @@
      */
     function playOn(next: Laid, says: string): void {
         keepStep(asItIs(), says);
+        goOn(next);
+        moving = joinedIn(next) > 1 ? ballOf(next, 0) : "aim";
+        openStage("aim");
+    }
+
+    /** The balls as `next` has them, for their usual shot. */
+    function goOn(next: Laid): void {
         const aim = aimedFrom(next.aim, next.place);
         place = next.place;
         placed = true;
@@ -593,16 +601,34 @@
         partway = next.partway ?? [];
         position = null;
         look = null;
-        moving = joinedIn(next) > 1 ? ballOf(next, 0) : "aim";
         own = { ...own, aim };
         pickShot(usualShot(aim));
-        openStage("aim");
     }
 
     loadData()
         .then((data) => (grips = data.grips))
         .catch((error: unknown) => (loadError = error instanceof Error ? error.message : String(error)));
+    // Opened with the lawn as it was left, or as a match starts (rehearsal design §7).
     layOut(FIRST);
+    const asKept = (): string => textOf({ laid, lawn });
+    let keeping = asKept();
+    const left = savedLawn();
+    if (left !== null && textOf(left) !== keeping) {
+        lawn = left.lawn;
+        goOn(left.laid);
+        keeping = asKept();
+    }
+    $effect(() => {
+        // Not while a ball is dragged, for what it is brought to in passing is not where it is put.
+        if (before !== null) {
+            return;
+        }
+        const text = asKept();
+        if (text !== keeping) {
+            keeping = text;
+            keepLawn(text);
+        }
+    });
 </script>
 
 <svelte:window

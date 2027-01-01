@@ -126,15 +126,18 @@ The app opens with them, on the aim, with the shot's usual set-up.
   off is more often to be gone on with.)
 - What is read back is checked: four different balls, all on the court, none overlapping another, a wire or the peg, and
   only joined as the app joins them. Otherwise it is dropped, and a match starts.
+- Nothing is kept of a ball still being dragged, nor of a lawn that would be dropped: the last that would not be stays.
 - The set-up, the swing and the steps to undo are not kept.
+
+In code: `src/viewer/keptLawn.ts`, with `mayLie` in `src/lab/laid.ts` for where the balls may lie.
 
 ## 8. Not in it
 
 - **Turns, live and dead balls, hoops in order, clips, scoring and pegging out:** the games'. All four balls stay on the
   lawn.
 - **A ball partway through its hoop** (Laws 20.2.2 and 20.4.1) was built apart
-  (`2027-01-01-partway-hoops-design.md`). `Laid.partway` is carried on by both of §2's and §3's ways to go on and by undo, and is
-  to be by the keeping of §7.
+  (`2027-01-01-partway-hoops-design.md`). `Laid.partway` is carried on by both of §2's and §3's ways to go on, by undo and
+  by what is kept between visits.
 - **Golf croquet's boundary,** where a ball that goes off is put back where it left: it comes with golf croquet. Until
   then the yard-line is used whatever the lawn is set for, and each ball of its start has to be dragged to corner IV.
 - **Balls that block each other on the yard-line** (Law 15.2) should be placed touching. They are put just clear, as

@@ -173,6 +173,21 @@ const isCroqueted = (aim: Aim, i: number): boolean => i === 1 && aim.type !== "s
 const liesWell = (laid: Laid): boolean =>
     playedAt(laid).every((lie, i) => (isCroqueted(laid.aim, i) ? staysInYard(lie) : staysOn(lie)));
 
+/**
+ * Whether the four balls of `laid` may all lie as it has them: on the court, a croqueted one within the yard-line, and
+ * none in another, a hoop's wire or the peg.
+ */
+export function mayLie(laid: Laid): boolean {
+    const lies = liesOf(laid);
+    return (
+        lies.length === MATCH_START.length &&
+        liesWell(laid) &&
+        lies.every(
+            (a, i) => staysOn(a) && clearOfPosts(a) && lies.every((b, k) => k <= i || apartBy(a, b) >= 2 * RADIUS),
+        )
+    );
+}
+
 /** `laid` with the balls of its stroke moved together, no further than it takes, to lie where they may (liesWell). */
 export function broughtOn(laid: Laid): Laid {
     const { place } = laid;

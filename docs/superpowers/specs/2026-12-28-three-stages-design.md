@@ -15,7 +15,9 @@
 - The mallet comes in with the set-up: the aim shows none.
 - In a croquet stroke the croqueted ball stays where it lies and the striker's ball goes round it, always touching it.
   Only then does the player aim, from the striker's ball, anywhere that still moves the croqueted ball.
-- The app opens as a match starts: blue on the baulk line, and the other three balls on the south boundary.
+- The app opens as a match starts: blue on the baulk line, and the other three balls on the south boundary. (Since
+  2027-01-01 only the first time: after that it opens with the balls where they were left,
+  [the rehearsal](2027-01-01-rehearsal-design.md) §7, which the user has still to confirm.)
 - Association and golf croquet matches start in different ways, so each has its own layout (2026-12-29).
 - As far as possible the balls and the aim are moved by dragging in the views, not by sliders.
 - The simulator shows guidelines on every view. In a later game a player's ability decides how far along them they see.
