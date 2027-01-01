@@ -257,8 +257,9 @@ extra"; and, as it must work on a tablet, which has no button, how is a push tol
   a steady one. One that is fastest at the ball, as an arm going as far past as it went back, is no push.
 - **It is a light one** (`drive` 0.1, `handReach` 0.02 m, or the set-up's own where that is more). A full one does the same
   for the balls, but is more than a player could do in some drives.
-- **Only croquet strokes swung through have it.** A full or a pass roll has its own, and a stop is none. A single ball
-  gains next to nothing: about 0.1 m, and no wider a way through a hoop.
+- **Every stroke swung through has it**, a single ball too, but a full or a pass roll has its own, and a stop, a jump, a
+  hammer and the glancing shot have none. Nor has a stroke at another ball, as in a rush: a push set up on one goes wrong in the
+  lab, the balls overlapping or the striker's going through the other.
 
 On a 10 s lawn, straight, the striker's ball and the croqueted one (m), and the ratio:
 
@@ -289,5 +290,16 @@ a straight hoop, tried in steps of 0.1° from 1 m and 0.06° from 2 m:
 The line is what runs it. A swing gives no more than its backswing would, however hard it is pushed: 0.15 from 0.3 m back,
 0.3 from 0.5 m and 0.74 from 0.8 m.
 
-Left out: a push set up on a stroke at another ball, as in a rush, goes wrong in the lab, the balls overlapping or the
-striker's going through the other. A swing cannot give one.
+**A push does promote roll**, as the user says, and they find that roll "helps to iron out inaccuracy at the hoop". Where a
+single ball comes to roll without skidding (m), and its roll on the way, a share of full:
+
+| Strength | Swung through | Pushed | Feet 20 cm back and pushed | At 0.3 m, swung through | Pushed |
+| --- | --- | --- | --- | --- | --- |
+| 0.3 | 0.25 | 0.23 | 0.15 | 99% | 100% |
+| 0.6 | 0.47 | 0.41 | 0.29 | 58% | 71% |
+| 1 | 0.69 | 0.63 | 0.50 | 43% | 51% |
+| 1.5 | 3.12 | 3.02 | 4.90 | 8% | 9% |
+
+The lawn has a soft ball fully rolling within half a metre or so whatever the hands do, so it comes to the hoop the same.
+From 0.5 m, in steps of 0.25°, and at a hoop 30° off straight from a yard, in steps of 2 mm, a pushed ball ran from just
+as far out as one that was not. A hard ball still skids for 3 m, and a push hardly changes that.

@@ -77,6 +77,11 @@
     const cast = new Cast(scaleOf(600));
     /** Whether a hand that speeds up pushes the striker's ball on. */
     const pushable = $derived(pushOf(own, stroke, { push: 1, follow: null }, style) > 0);
+    const pushing = $derived(
+        own.aim.type === "single-ball"
+            ? "To get the ball rolling sooner, keep speeding up through it."
+            : "To send your own ball a little further, keep speeding up through the balls.",
+    );
     /** Whether the feet are set back for the hands to go on through the ball. */
     const through = $derived(armsThrough(own, stroke));
     const said = $derived.by(() => {
@@ -90,7 +95,11 @@
                 ? ["Your hands did not go on through the ball, so standing back gave it no top."]
                 : []),
             ...(met && pushOf(own, stroke, hit, style) > 0
-                ? ["Your hands were still speeding up at the balls, which pushes yours on a little."]
+                ? [
+                      own.aim.type === "single-ball"
+                          ? "Your hands were still speeding up at the ball, which gets it rolling a little sooner."
+                          : "Your hands were still speeding up at the balls, which pushes yours on a little.",
+                  ]
                 : []),
         ];
     });
@@ -455,7 +464,7 @@
                 Press on the ring and hold, draw back, then {through ? THROUGH : "swing through or let go."}
             </p>
             {#if pushable}
-                <p>To send your own ball a little further, keep speeding up through the balls.</p>
+                <p>{pushing}</p>
             {/if}
             <p>To practise, stop short of the ball: the first swing to reach it is the shot.</p>
         {:else if said.length === 0}
@@ -464,7 +473,7 @@
                 To hit the ball, hold “Lower” as well, draw back, and {through ? THROUGH : "swing through or let go."}
             </p>
             {#if pushable}
-                <p>To send your own ball a little further, keep speeding up through the balls.</p>
+                <p>{pushing}</p>
             {/if}
         {:else}
             <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>

@@ -103,18 +103,26 @@ describe("a stroke as it was swung", () => {
         expect((whole[1] as number) / (plain[1] as number)).toBeCloseTo(1, 1);
     });
 
-    it("is pushed only where the hand speeds up and goes on, in a croquet stroke swung through", () => {
+    it("speeding up through a single ball gets it rolling sooner", () => {
+        const rollingFrom = (push: number): number => {
+            const { frames, settled } = played(swing("single-ball", { speed: 2.4, free: false, push }));
+            return frames.find(({ t }) => t >= settled)?.lawn[0]?.along ?? NaN;
+        };
+        expect(rollingFrom(1)).toBeLessThan(0.95 * rollingFrom(0));
+    });
+
+    it("is pushed only where the hand speeds up and goes on, in a stroke swung through but at no other ball", () => {
         const push = (id: string, hit: Partial<Hit>): number => {
             const shot = own(id);
             return pushOf(shot, shot, { ...CLEAN, free: false, ...hit }, styleOf(shot, shot));
         };
-        for (const id of ["drive", "half-roll"]) {
+        for (const id of ["drive", "half-roll", "single-ball"]) {
             expect(push(id, { push: 1 }), id).toBe(1);
             expect(push(id, { push: 0.1 }), id).toBe(0);
             expect(push(id, { push: -0.5 }), id).toBe(0);
             expect(push(id, { push: 1, follow: 0.1 }), id).toBe(0);
         }
-        for (const id of ["single-ball", "stop-ac", "full-roll", "hammer"]) {
+        for (const id of ["rush", "stop-ac", "full-roll", "jump", "hammer", "glance"]) {
             expect(push(id, { push: 1 }), id).toBe(0);
         }
         // One let go or only followed through is the stroke as set up.

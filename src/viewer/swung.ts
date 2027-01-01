@@ -62,11 +62,11 @@ export const missedOut = (own: OwnShot, stroke: Stroke, hit: Pick<Hit, "free" | 
 const PUSH = { early: 0.01, drive: 0.1, handReach: 0.02 } as const;
 
 /**
- * How much of a push (0 to 1) `hit` gives `stroke`: in a croquet stroke swung through, for a single ball gains nothing
- * by one, and a full or a pass roll has its own.
+ * How much of a push (0 to 1) `hit` gives `stroke`: in any swung through, for a full or a pass roll has its own. One at
+ * another ball has none, for the lab does not play that rightly (swing capture design §12).
  */
-export const pushOf = (own: OwnShot, { swing }: Stroke, hit: Pick<Hit, "push" | "follow">, style: Style): number =>
-    own.aim.type === "single-ball" || style.pushed || swing.drive < 0 || swing.jab !== 0 ? 0 : pushedBy(hit);
+export const pushOf = ({ aim }: OwnShot, { swing }: Stroke, hit: Pick<Hit, "push" | "follow">, style: Style): number =>
+    aim.rush !== undefined || style.away || style.pushed || swing.drive < 0 || swing.jab !== 0 ? 0 : pushedBy(hit);
 
 /** `swing` with `share` (0 to 1) of a push, which takes nothing from any that it was set up with. */
 const withPush = (swing: Stroke["swing"], share: number): Stroke["swing"] =>
