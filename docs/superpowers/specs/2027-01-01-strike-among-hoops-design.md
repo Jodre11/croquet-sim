@@ -39,6 +39,7 @@ From the engine's judge (`src/engine/faults.ts`), by the [Laws of Association Cr
 | 29.1.8 | the ball was crushed against the wire or the peg, the mallet still on it |
 | 29.1.9 | the ball lay touching a wire or the peg, and was hit into it |
 | 29.1.11 | the mallet touched another ball |
+| 29.1.13 | the croqueted ball did not move |
 
 A ball that comes back off a wire on to the mallet once the strike is over, but before the mallet has stopped, is told as a
 fault and its second hit is not played. Before, this was told only of the hoop or peg aimed at.

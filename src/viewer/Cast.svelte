@@ -136,6 +136,7 @@
     let struck = $state.raw<(Swung & { readonly framed: FramedPlay }) | null>(null);
     let working = $state(false);
     let failed = $state("");
+    const outcome = $derived(struck === null ? [] : sayPlay(struck.play, struck.framed, names));
     /** What came of the last shot, once it has been seen. */
     let came = $state.raw<readonly string[]>([]);
     /** The hit last played, by when it was. */
@@ -427,8 +428,9 @@
                 framed={struck.framed}
                 laid={struck.laid}
                 came={struck.came}
+                said={outcome}
                 {markers}
-                onseen={() => (came = struck === null ? [] : sayPlay(struck.play, struck.framed, names))}
+                onseen={() => (came = outcome)}
                 back="Swing again"
                 onback={again}
                 {onplayon}

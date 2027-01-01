@@ -14,6 +14,7 @@
         ballOf,
         ballsAt,
         broughtOn,
+        croquetFrom,
         isCannon,
         joinedIn,
         openWorld,
@@ -22,6 +23,7 @@
         relaid,
         roomMade,
         runningOf,
+        struckBy,
         turnedBySome,
         turns,
         type CourtPoint,
@@ -83,6 +85,7 @@
     import { FIRST, laidOut, playable, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { Seen, StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
+    import { sayPlay } from "./viewer/swung";
 
     const RADIUS = openWorld(10).ball.radius;
     const HEAD = {
@@ -176,10 +179,13 @@
         moving = next === "aim" ? next : ballOf(laid, next);
     };
     /** The balls by name, the striker's first, and how many lie joined. */
-    const named = $derived(order.map((ball) => NAMES[ball]));
+    const named = $derived(order.map((ball) => NAMES[ball] ?? "ball"));
     const joined = $derived(joinedIn(laid));
     /** What a joined ball is in the stroke, the striker's first (the user's words, 2026-12-29). */
     const ROLES = ["striker's", "croqueted", "other", "other"] as const;
+    /** The ball chosen, where it is on its own and not the striker's: it may be played, or croquet taken from it. */
+    const other = $derived(chosen !== "aim" && chosen >= joined && chosen > 0 ? chosen : null);
+    const croquet = $derived(other === null ? null : croquetFrom(laid, other));
     const movingText = $derived.by(() => {
         if (chosen === "aim") {
             return "Turning the aim";
@@ -510,7 +516,10 @@
         plays += 1;
     }
 
-    /** Back to the aim with the balls lying as `next` has them, for the usual shot of a ball on its own. */
+    /**
+     * Back to the aim with the balls lying as `next` has them, for their usual shot. In a croquet stroke the striker's ball
+     * is taken round the other first, and the aim comes last.
+     */
     function playOn(next: Laid): void {
         const aim = aimedFrom(next.aim, next.place);
         place = next.place;
@@ -520,7 +529,7 @@
         partway = next.partway ?? [];
         position = null;
         look = null;
-        moving = "aim";
+        moving = joinedIn(next) > 1 ? ballOf(next, 0) : "aim";
         own = { ...own, aim };
         pickShot(usualShot(aim));
         openStage("aim");
@@ -684,6 +693,7 @@
                                     {framed}
                                     {laid}
                                     came={{ aimed: place.bearing, line: place.bearing, right: 0, on: 0 }}
+                                    said={sayPlay(play, framed, named)}
                                     {markers}
                                     back="Back to the detail"
                                     onback={() => (watching = false)}
@@ -872,6 +882,18 @@
 {#snippet chooser()}
     <div class="chooser" role="group" aria-label="What a drag moves">
         <span data-testid="chosen">{movingText}</span>
+        {#if other !== null}
+            <div class="take">
+                <button type="button" data-testid="play-ball" onclick={() => playOn(struckBy(laid, other))}>
+                    Play {named[other]}
+                </button>
+                {#if croquet !== null}
+                    <button type="button" data-testid="take-croquet" onclick={() => playOn(croquet)}>
+                        Take croquet from {named[other]}
+                    </button>
+                {/if}
+            </div>
+        {/if}
         {#if group.length > 0}
             <div class="group" role="group" aria-label="Joined balls" data-testid="group">
                 {#each group as ball, i (ball)}

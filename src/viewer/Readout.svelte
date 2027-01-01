@@ -82,6 +82,7 @@
         "29.1.8": "a crush",
         "29.1.9": "hit into what it lay touching",
         "29.1.11": "the mallet touches another ball",
+        "29.1.13": "the croqueted ball does not move",
     } as const;
     /** What a ball did on the court but at the hoop or peg the stroke is at, which is told apart; "" for nothing. */
     const onCourt = ({ deeds, left, placed }: CourtBall): string =>

@@ -24,7 +24,8 @@ both sides: its middle is within 38.1 mm of the hoop's (`hoopRunStart` and `hoop
 `Laid.partway` holds each ball left partway through a hoop it has started to run: the hoop, which way, and where the ball
 lies. It is found by where the ball lies and not by which ball it is, so a ball moved by hand has lost it, and one joined
 for a croquet stroke and taken off again without playing has not, as 20.2.2.1 has it. `runningOf` leaves out the
-striker's ball in a croquet stroke. Only "Play on" carries it forward; laying out a preset clears it.
+striker's ball in a croquet stroke. "Play on" carries it forward, whichever ball is played next, for a hoop may be finished
+in a later turn; laying out a preset clears it.
 
 The way a ball is running is the way it first came into the hoop in the stroke, even if it has been out beyond and come
 back. Of one that lay partway already, only the record can say.

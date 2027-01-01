@@ -8,6 +8,7 @@ import { headShapeOf } from "../engine/swing/buildContact";
 import { defaultProfile } from "../engine/swing/profile";
 import { COURT, aimedAt, aimedFrom, nameOf, type Laid } from "../lab/index";
 import type { CourtBall } from "../lab/court";
+import type { BallHit } from "../lab/hits";
 import {
     armsStill,
     armsThrough,
@@ -145,12 +146,18 @@ const TOLD = 0.05;
 const postOf = (id: string | null): string =>
     id === null ? "a wire" : id === "peg" ? nameOf(id) : `a wire of ${nameOf(id)}`;
 
+/** Something a ball did, in plain words, and when (s from the end of the strike). */
+interface Said {
+    readonly at: number;
+    readonly says: string;
+}
+
 /**
  * What a ball did at each hoop and the peg, in order: only the last of it at each, and whether off the wire. `inHand`: it
  * was put where it lay for a croquet stroke, which starts no hoop (Law 20.4.2).
  */
-function sayDeeds({ deeds, partway }: Pick<CourtBall, "deeds" | "partway">, inHand: boolean): string {
-    const said = [...new Set(deeds.map(({ id }) => id))].map((id) => {
+function sayDeeds({ deeds, partway }: Pick<CourtBall, "deeds" | "partway">, inHand: boolean): Said[] {
+    const say = (id: string): string => {
         const did = new Set(deeds.filter((d) => d.id === id).map((d) => d.did));
         const name = nameOf(id);
         const off = did.has("hit") ? " off the wire" : "";
@@ -173,9 +180,17 @@ function sayDeeds({ deeds, partway }: Pick<CourtBall, "deeds" | "partway">, inHa
             return `coming out of ${name}${off}, ${why}`;
         }
         return did.has("crown") ? `into the top of ${name}, which is not played` : `hitting ${postOf(id)}`;
-    });
-    return said.length === 0 ? "" : `, ${said.join(" and ")}`;
+    };
+    return deeds
+        .filter(({ id }, k) => deeds.findIndex((d) => d.id === id) === k)
+        .map(({ id, at }) => ({ at, says: say(id) }));
 }
+
+/** The balls that ball `i` of a frame hit. */
+const sayHits = (hits: readonly BallHit[], i: number, names: readonly string[]): Said[] =>
+    hits.flatMap(({ balls: [by, other], at }) =>
+        by === i ? [{ at, says: `hitting ${names[other] ?? "another ball"}` }] : [],
+    );
 
 /** Whether damage to the lawn is a fault in `play`: hampered, meant to jump, or a croquet stroke (Laws 29.1.14, 29.2.3). */
 const careful = ({ type, extras }: Played): boolean =>
@@ -190,6 +205,7 @@ function sayFault({ law, id, ifSeen }: ToldFault): string {
         "29.1.8": `the ball was crushed against ${postOf(id)}, the mallet still on it`,
         "29.1.9": `the ball lay touching ${postOf(id)} and was hit into it`,
         "29.1.11": "the mallet touched another ball",
+        "29.1.13": "the croqueted ball did not move",
     }[law];
     return ifSeen ? `A fault if it is seen or heard: ${said}.` : `A fault: ${said}.`;
 }
@@ -222,8 +238,10 @@ export function sayPlay(play: Played, framed: FramedPlay, names: readonly string
         const [name, did] = [names[i] ?? "A ball", framed.court?.[i]];
         const left = did?.left == null ? "" : ", and off the court";
         const named = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-        const deeds = did === undefined ? "" : sayDeeds(did, i === 0 && play.type !== "single-ball");
-        return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${deeds}${left}.`];
+        const deeds = did === undefined ? [] : sayDeeds(did, i === 0 && play.type !== "single-ball");
+        const all = [...sayHits(framed.hits, i, names), ...deeds].sort((a, b) => a.at - b.at).map(({ says }) => says);
+        const doing = all.length === 0 ? "" : `, ${all.join(" and ")}`;
+        return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${doing}${left}.`];
     });
     const { klass } = framed.sample;
     const deep = Math.max(1, Math.round(-1000 * Math.min(...framed.frames.map(({ low }) => low))));

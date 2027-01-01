@@ -1,7 +1,7 @@
 # Rehearsing a game
 
-**Status:** design, 2027-01-01, not built. **Follows:** `2026-12-28-three-stages-design.md`, whose "Play on" this goes
-on from, and `2027-01-01-strike-among-hoops-design.md` (pull request 135), which it needs merged first.
+**Status:** design, 2027-01-01; §2 to §5 built, §6 and §7 not yet. **Follows:** `2026-12-28-three-stages-design.md`,
+whose "Play on" this goes on from, and `2027-01-01-strike-among-hoops-design.md` (pull request 135).
 
 ## 1. Why
 
@@ -60,16 +60,22 @@ That is `broughtTo`, as if it had been dragged there, so the other ball is on or
 takes it round and aims as now. It is not offered from the ball just croqueted, which is dead (Law 18.6), nor where
 there is no room.
 
+The striker's ball is not put where a hoop's wire, the peg or another ball is: it goes as little further round as clears
+them. It is then what a drag moves, for it is taken round first, and the aim comes last (assumed). In code:
+`croquetFrom(laid, i)`.
+
 The aim has the same button beside "Play red", for a ball laid out by hand: "Take croquet from red". It is there only
 while no balls are joined.
 
 ## 4. What a ball hit
 
-`FramedPlay` gains `hits`: which two balls met, by their place in a frame, and when.
+`FramedPlay` has `hits` (`src/lab/hits.ts`): which two balls met, by their place in a frame, the one that hit the other
+first, and when. The faster of the two as they met is the one that hit.
 
 - From both parts of the play. In the roll they are the engine's `ball-ball` events that are not `resting`; in the
   strike they are in the impact's timeline, which `withStrike` does not carry over (`metInStrike`).
-- The first meeting of each pair only, and none of a pair that lay touching as the stroke began.
+- The first meeting of each pair only, and none of a pair that lay joined as the stroke began. The striker's ball and a
+  cannon's third lie as little as half a millimetre apart, but are not joined: that is a hit.
 - None once either ball has left the court or met the top of a hoop: nothing after that is to be believed (`courtRead`).
 
 It is told among what the ball did, in order: "Blue went 6.2 m, hitting red and running hoop 2." The word is "hitting",
@@ -121,9 +127,9 @@ The app opens with them, on the aim, with the shot's usual set-up.
 
 - **Turns, live and dead balls, hoops in order, clips, scoring and pegging out:** the games'. All four balls stay on the
   lawn.
-- **A ball partway through its hoop** (Laws 20.2.2 and 20.4.1): the next part of the work begun in pull request 135.
-  What it remembers of each ball is best held in `Laid`, so that undo and the keeping of §7 carry it with no work of
-  their own. Taking croquet has to clear it for the striker's ball (Law 20.2.2.1).
+- **A ball partway through its hoop** (Laws 20.2.2 and 20.4.1) was built apart
+  (`2027-01-01-partway-hoops-design.md`). `Laid.partway` is carried on by both of §2's and §3's ways to go on, and is to
+  be by undo and by the keeping of §7.
 - **Golf croquet's boundary,** where a ball that goes off is put back where it left: it comes with golf croquet. Until
   then the yard-line is used whatever the lawn is set for, and each ball of its start has to be dragged to corner IV.
 - **Balls that block each other on the yard-line** (Law 15.2) should be placed touching. They are put just clear, as
@@ -141,7 +147,7 @@ Each is a pull request of its own, usable when merged:
 Tests:
 
 - `tests/lab/laid.test.ts`: taking up each ball in turn, near the boundary, and out of joined balls.
-- `tests/lab/frames.test.ts`: a hit in the strike, one in the roll, a croquet stroke's two balls left out, one after a
+- `tests/lab/hits.test.ts`: a hit in the strike, one in the roll, a croquet stroke's two balls left out, one after a
   ball has gone off.
 - `tests/viewer/steps.test.ts`: what is a step, a drag as one, and back to the start.
 - Reading back what was kept: whole, damaged, and from a lawn that cannot be.

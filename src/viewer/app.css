@@ -650,6 +650,27 @@ canvas.court.still:not(.peeks) {
     margin-right: 4px;
 }
 
+/* What else may be done with the ball chosen, in a row beneath the balls' buttons, which stay where they were. */
+.views .chooser:has(.take) {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 24px;
+}
+
+.views .chooser .take {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    order: 2;
+    width: 100%;
+}
+
+.views .chooser .take button {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 /* In the buttons' place while the player only looks. */
 .views p.chooser {
     min-height: 40px;

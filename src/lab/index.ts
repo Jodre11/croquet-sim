@@ -51,6 +51,7 @@ export {
     ballTo,
     ballsAt,
     broughtOn,
+    croquetFrom,
     draggedTo,
     goneRound,
     guidesOf,
@@ -62,6 +63,7 @@ export {
     relaid,
     roomMade,
     runningOf,
+    struckBy,
     turnOf,
     turnedBySome,
     turns,
@@ -83,6 +85,7 @@ export {
     type Goal,
     type Post,
 } from "./goal";
+export type { BallHit } from "./hits";
 export { angledHoopStart, glanceStart, hoopStart, peelStart, pegStart } from "./hoop";
 export { bombardStart, cornerCannonPlace, cornerCannonStart, waferPlace, waferStart } from "./cannon";
 export {
