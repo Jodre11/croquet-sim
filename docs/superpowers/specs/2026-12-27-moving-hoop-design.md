@@ -188,7 +188,30 @@ mm and one rolling from 17 mm; 12 mm off they go 1.6 and 8.7 m past.
 hardest hits are rolling. **It does not show the advantage of playing smooth:** the hard ball's pace makes up for the
 roll it lacks. Nor does a ball slightly off centre come back; only one 17 mm or more off does, and that hit hard.
 
-Why is not known. The contact's bounce is the same at every speed, where the source's falls from 0.848 at 0.5 m/s to
-0.757 at 6.45 m/s (`reference/friction.json`), and the ground stays elastic however hard the blow. The hoop tests it is
-held to were played at 3.75 m/s only. A player is also less accurate when hitting hard, which the engine's aims leave
-out.
+**Looked into the same day, in a copy of the engine; nothing was changed.** From half a metre, smooth is a ball
+leaving at 3 m/s and hard one at 7 m/s:
+
+| Tried | Smooth runs from up to | Hard runs from up to |
+|---|---|---|
+| As it is | 15 mm | 14 mm |
+| The bounce falls with speed, as in `reference/friction.json` | 15 mm | 14 mm |
+| The bounce 0.5 at every speed | 15 mm | 15 mm |
+| The ground yields, as clay of 50 kPa | 15 mm | 17 mm |
+| The wires grip less, friction 0.2 for 0.3 | 17 mm | 16 mm |
+| The wires grip more, 0.5 | 12 mm | 12 mm |
+| The hoop 1/16 in wide | 14 mm | 13 mm |
+| The hoop 1/32 in wide | 10 to 13 mm | 12 mm |
+
+None of them makes hard clearly less forgiving than smooth. The bounce hardly matters because a wire's give takes up
+most of the blow. Ground that yields lets the wires spread, which helps a hard ball most. Yielding was capped at
+Matlock's shallow resistance for clay (3 to 9 times its strength), from a textbook's account of it.
+
+**How far a hoop moves** fits what is known. At 7 to 9 m/s the engine's crown moves up to 5 to 7 mm, and the upright 2
+mm at the lawn. Samir Patel's photographs of one firm angled stroke (<https://oxfordcroquet.org/tech/hoopmove/>, read
+2027-01-01 through a summarising reader) have them about 5 mm and 1.3 mm out of place just after the ball had left,
+and more before. In the 2013 report (§1), twenty very hard strokes widened two hoops by 0.1 and 0.2 mm, so the ground
+keeps little of each blow.
+
+**What is left** is the player, not the hoop: from half a metre, 14 mm is an aim 1.6° out, and from a metre 0.8°.
+Somebody who strays further when hitting hard misses more often, by an unchanged hoop. That is likely but not shown:
+no source read has a ball played at a hoop at more than one pace.
