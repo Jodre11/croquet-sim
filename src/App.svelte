@@ -85,6 +85,7 @@
     import { FIRST, laidOut, playable, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { Seen, StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
+    import { movedFrom, withStep, type Step } from "./viewer/steps";
     import { codeOf } from "./viewer/rules";
     import { tellPlay } from "./viewer/swung";
 
@@ -183,6 +184,8 @@
     /** The balls by name, the striker's first, and how many lie joined. */
     const named = $derived(order.map((ball) => NAMES[ball] ?? "ball"));
     const joined = $derived(joinedIn(laid));
+    /** What a shot played on from is called, to be undone. */
+    const shotSaid = $derived(`${named[0]}'s shot`);
     /** What a joined ball is in the stroke, the striker's first (the user's words, 2026-12-29). */
     const ROLES = ["striker's", "croqueted", "other", "other"] as const;
     /** The ball chosen, where it is on its own and not the striker's: it may be played, or croquet taken from it. */
@@ -200,8 +203,42 @@
         }
         return `Moving the ${named[chosen]} ball`;
     });
-    /** The shot as it was when a pointer went down, null once it is up: for balls joined and taken off again in passing. */
-    let before = $state.raw<{ by: number; shot: Shot; own: OwnShot; stroke: Stroke } | null>(null);
+    /** All that a step changes, and undo brings back. None of it is changed in place, so that it costs little to keep. */
+    interface Lawn {
+        readonly shot: Shot;
+        readonly own: OwnShot;
+        readonly stroke: Stroke;
+        readonly place: Place;
+        readonly placed: boolean;
+        readonly others: readonly CourtPoint[];
+        readonly order: readonly number[];
+        readonly partway: readonly Partway[];
+        readonly position: string | null;
+        readonly moving: Held;
+    }
+    const asItIs = (): Lawn => ({ shot, own, stroke, place, placed, others, order, partway, position, moving });
+    const laidIn = ({ place, own, others, order, partway }: Lawn): Laid => ({
+        place,
+        aim: own.aim,
+        others,
+        order,
+        partway,
+    });
+    /**
+     * The lawn as it was when a pointer, or a slider's key, went down, null once it is up: for what one drag does to be one
+     * step, and for balls joined and taken off again in passing.
+     */
+    let before = $state.raw<{ readonly by: number | string; readonly drag: number; readonly was: Lawn } | null>(null);
+    let drags = 0;
+    const holdBy = (by: number | string): void => {
+        drags += 1;
+        before = { by, drag: drags, was: asItIs() };
+    };
+    const letGo = (by: number | string): void => {
+        if (by === before?.by) {
+            before = null;
+        }
+    };
     /** Where on the map the player looks from, while it is held, and whether that is in the window's upper half. */
     let spot = $state.raw<CourtPoint | null>(null);
     let high = $state(false);
@@ -211,13 +248,37 @@
         }
         // Another finger put down leaves the first one's drag as it is.
         if (before === null || isPrimary) {
-            before = { by: pointerId, shot, own, stroke };
+            holdBy(pointerId);
         }
     }
-    function pointerUp({ pointerId }: PointerEvent): void {
-        if (pointerId === before?.by) {
-            before = null;
+    function keyDown({ key, repeat, target }: KeyboardEvent): void {
+        if (!repeat && target instanceof HTMLInputElement && target.type === "range") {
+            holdBy(key);
         }
+    }
+
+    /** What has been done since the app was opened, the last of it last (rehearsal design §6). */
+    let steps = $state.raw<readonly Step<Lawn>[]>([]);
+    /** Keeps what was just done to the lawn as it `was`, told as `says`, or by the balls that have moved. */
+    function keepStep(was: Lawn, says: string | null, during: string | null = null): void {
+        steps = withStep(steps, { was, says, during });
+    }
+    /** keepStep for balls moved by hand: from where they were as the drag began, if they are dragged. */
+    function keepMove(was: Lawn): void {
+        const from = before?.was ?? was;
+        const held = from.moving === "aim" ? null : from.moving;
+        keepStep(from, movedFrom(laidIn(from), laid, held), before === null ? null : `drag ${before.drag}`);
+    }
+    function undo(): void {
+        const last = steps.at(-1);
+        if (last === undefined) {
+            return;
+        }
+        steps = steps.slice(0, -1);
+        ({ shot, own, stroke, place, placed, others, order, partway, position, moving } = last.was);
+        step = null;
+        look = look === "down" ? look : null;
+        replay();
     }
     /** Whether the views are laid out for joined balls: not until the drag that joins them is over, lest they shift. */
     let forPair = $state(false);
@@ -407,6 +468,7 @@
         if (next === laid || still) {
             return;
         }
+        const was = asItIs();
         endLookingAhead(fine);
         place = next.place;
         placed = true;
@@ -416,12 +478,17 @@
         const aim = aimedFrom(next.aim, next.place);
         if (playable(shot, aim)) {
             standAt(aim);
-        } else if (before !== null && playable(before.shot, aim)) {
-            ({ shot, own, stroke } = before);
+        } else if (before !== null && playable(before.was.shot, aim)) {
+            ({ shot, own, stroke } = before.was);
             standAt(aim);
         } else {
             own = { ...own, aim };
             pickShot(usualShot(aim));
+        }
+        if (!fine) {
+            keepMove(was);
+        } else if (moving !== "aim") {
+            keepStep(was, `moving ${NAMES[moving]}`, `small turns of ${moving}`);
         }
     }
 
@@ -430,6 +497,7 @@
      * shot is not played with takes their usual shot.
      */
     function aimAt(aim: Aim): void {
+        const was = asItIs();
         endLookingAhead();
         if (aim.goal !== own.aim.goal) {
             place = aim.goal === undefined ? START : placeFor(aim.goal, place);
@@ -445,12 +513,13 @@
             }
         }
         position = null;
-        if (!playable(shot, aim)) {
+        if (playable(shot, aim)) {
+            standAt(aim);
+        } else {
             own = { ...own, aim };
             pickShot(usualShot(aim));
-            return;
         }
-        standAt(aim);
+        keepMove(was);
     }
 
     /** `aim` with all after it as it was. */
@@ -511,10 +580,11 @@
     }
 
     /**
-     * Back to the aim with the balls lying as `next` has them, for their usual shot. In a croquet stroke the striker's ball
-     * is taken round the other first, and the aim comes last.
+     * Back to the aim with the balls lying as `next` has them, for their usual shot: a step told as `says`. In a croquet
+     * stroke the striker's ball is taken round the other first, and the aim comes last.
      */
-    function playOn(next: Laid): void {
+    function playOn(next: Laid, says: string): void {
+        keepStep(asItIs(), says);
         const aim = aimedFrom(next.aim, next.place);
         place = next.place;
         placed = true;
@@ -535,7 +605,14 @@
     layOut(FIRST);
 </script>
 
-<svelte:window onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={pointerUp} />
+<svelte:window
+    onpointerdown={pointerDown}
+    onpointerup={(e) => letGo(e.pointerId)}
+    onpointercancel={(e) => letGo(e.pointerId)}
+    onkeydown={keyDown}
+    onkeyup={(e) => letGo(e.key)}
+    onblur={() => (before = null)}
+/>
 
 <main>
     <header>
@@ -572,7 +649,16 @@
         <Compare {lawn} />
     {:else}
         {#if byHand}
-            <Cast {lawn} {markers} {code} topHand={holding.topHand} {own} {stroke} {laid} onplayon={playOn} />
+            <Cast
+                {lawn}
+                {markers}
+                {code}
+                topHand={holding.topHand}
+                {own}
+                {stroke}
+                {laid}
+                onplayon={(next) => playOn(next, shotSaid)}
+            />
         {/if}
         <!-- The inputs are kept, out of sight, while the player swings. -->
         <div class={["layout", { away: byHand }]}>
@@ -588,7 +674,10 @@
                     {holding}
                     {laid}
                     {still}
-                    onposition={layOut}
+                    onposition={(next) => {
+                        keepStep(asItIs(), "the new lawn");
+                        layOut(next);
+                    }}
                     onshot={pickShot}
                     onaim={aimAt}
                     onstand={standAt}
@@ -635,6 +724,10 @@
                 style:--fourth="var(--{named[3]})"
             >
                 {#if stage === "aim"}
+                    <!-- Always there, lest the views move as it comes. -->
+                    <button type="button" class="undo" data-testid="undo" disabled={steps.length === 0} onclick={undo}>
+                        {steps.length === 0 ? "Undo" : `Undo ${steps.at(-1)?.says}`}
+                    </button>
                     <div class={["views", { pair: pairShown }]}>
                         {@render aimView("line", aimLine)}
                         {#if pairShown}
@@ -694,7 +787,7 @@
                                     {markers}
                                     back="Back to the detail"
                                     onback={() => (watching = false)}
-                                    onplayon={playOn}
+                                    onplayon={(next) => playOn(next, shotSaid)}
                                 />
                             {/key}
                         {/if}
@@ -878,11 +971,19 @@
         <span data-testid="chosen">{movingText}</span>
         {#if other !== null}
             <div class="take">
-                <button type="button" data-testid="play-ball" onclick={() => playOn(struckBy(laid, other))}>
+                <button
+                    type="button"
+                    data-testid="play-ball"
+                    onclick={() => playOn(struckBy(laid, other), `playing ${named[other]}`)}
+                >
                     Play {named[other]}
                 </button>
                 {#if croquet !== null}
-                    <button type="button" data-testid="take-croquet" onclick={() => playOn(croquet)}>
+                    <button
+                        type="button"
+                        data-testid="take-croquet"
+                        onclick={() => playOn(croquet, `taking croquet from ${named[other]}`)}
+                    >
                         Take croquet from {named[other]}
                     </button>
                 {/if}
