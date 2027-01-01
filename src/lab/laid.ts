@@ -7,6 +7,7 @@ import { croquetGapAt } from "./canonical";
 import {
     COURT,
     MATCH_START,
+    STILL,
     bearingOf,
     keptInYard,
     keptOn,
@@ -17,7 +18,7 @@ import {
     type CourtPoint,
     type Place,
 } from "./court";
-import type { LawnPoint } from "./frames";
+import type { FramedPlay, LawnPoint } from "./frames";
 import { CUT_MOST, RUSH_LEAST } from "./rush";
 import type { Aim } from "./setUp";
 import {
@@ -418,6 +419,27 @@ export function relaid(laid: Laid, aim: Aim): Laid {
     }
     const others = kept.slice(count);
     return roomMade({ ...next, others, ...(laid.order === undefined ? {} : { order: laid.order }) });
+}
+
+/**
+ * `laid` once its stroke has been played as `framed`: each ball where it came to rest, or on the yard-line where it was
+ * brought in, and the striker's on its own, aimed at `bearing` (rad).
+ */
+export function playedOn(laid: Laid, { frames, court }: Pick<FramedPlay, "frames" | "court">, bearing: number): Laid {
+    const last = frames.at(-1);
+    const rests = [...(last?.lawn ?? []), ...(last?.others ?? [])];
+    const [striker, ...others] = liesOf(laid).map((lie, i) => {
+        const rest = rests[i];
+        const at = court?.[i]?.placed ?? (rest === undefined ? lie : onCourt(laid.place, rest));
+        // A frame's places are rounded: a ball never touched lies just where it did.
+        return apartBy(at, lie) < STILL ? lie : at;
+    });
+    return roomMade({
+        place: keptOn({ ...(striker ?? laid.place), bearing }),
+        aim: { type: "single-ball", split: 0 },
+        others,
+        ...(laid.order === undefined ? {} : { order: laid.order }),
+    });
 }
 
 /** How near (m) their middles a ball is brought to another to be joined to it. */

@@ -24,6 +24,7 @@ import {
     liesOf,
     lineOf,
     parted,
+    playedOn,
     relaid,
     roomMade,
     turnOf,
@@ -32,6 +33,9 @@ import {
     type Guide,
     type Laid,
 } from "../../src/lab/laid";
+import { playFrames } from "../../src/lab/frames";
+import { ownShot, playOf } from "../../src/lab/setUp";
+import { shotOf } from "../../src/viewer/shots";
 import { CUT_MOST, RUSH_LEAST } from "../../src/lab/rush";
 import { BOMBARD_LEAST, NEAR_LEAST, TOUCHING, nearGap, type ThirdBall } from "../../src/lab/third";
 
@@ -681,5 +685,45 @@ describe("joining balls", () => {
         for (const { x, y } of [pair, apartAgain].flatMap(liesOf)) {
             expect(Math.min(x, y)).toBeGreaterThan(0);
         }
+    });
+});
+
+/** The user, 2027-01-01: once a shot is over the player may go back to aiming from where it left the balls. */
+describe("playing on", () => {
+    /** `id`'s shot played at strength `power` by red, blue next to it in the stroke or lying first about it. */
+    const after = (id: string, at: typeof place, power: number, others: readonly CourtPoint[]) => {
+        const shot = ownShot(shotOf(id).type, shotOf(id).start(10));
+        const { type, plan, extras, firmness } = playOf(shot, shot);
+        const laid: Laid = { place: at, aim: shot.aim, others, order: [1, 0, 2, 3] };
+        const framed = playFrames(type, plan, power, firmness, 10, { ...extras, court: at, others });
+        return { laid, framed, next: playedOn(laid, framed, 1) };
+    };
+    const FAR = [
+        { x: 20, y: 20 },
+        { x: 22, y: 20 },
+    ];
+
+    it("leaves every ball where it stopped, the same ball the striker's, on its own and aimed as asked", () => {
+        const { laid, framed, next } = after("drive", place, 0.3, FAR);
+        expect(next.aim).toEqual({ type: "single-ball", split: 0 });
+        expect(next.place.bearing).toBe(1);
+        expect(next.order).toEqual(laid.order);
+        const [was, is] = [liesOf(laid), liesOf(next)];
+        expect(is).toHaveLength(4);
+        const last = framed.frames.at(-1);
+        for (const i of [0, 1]) {
+            const { along, across } = last?.lawn[i] ?? { along: NaN, across: NaN };
+            expect(apart(was[0], is[i])).toBeCloseTo(Math.hypot(along, across), 9);
+        }
+        expect(apart(is[0], is[1])).toBeGreaterThan(0.5);
+        expect(is.slice(2)).toEqual(FAR);
+    });
+
+    it("brings a ball that left the court in to the yard-line", () => {
+        const east = { x: COURT.lawn.width - 2, y: 15, bearing: 90 * DEG };
+        const { framed, next } = after("single-ball", east, 1, [{ x: 5, y: 5 }, ...FAR]);
+        expect(framed.court?.[0]?.left?.side).toBe("east");
+        expect(next.place.x).toBeCloseTo(COURT.lawn.width - YARD, 9);
+        expect(next.place.y).toBeCloseTo(15, 1);
     });
 });

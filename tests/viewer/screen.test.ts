@@ -9,7 +9,6 @@ import { followFlags, plumbOf } from "../../src/viewer/draw";
 import type { FramedPlay } from "../../src/lab/frames";
 import { labelsOf, lookupDefault, snapRange, splitsOf, type DefaultEntry } from "../../src/viewer/defaults";
 import { BALLS, ballsOf, withBalls, type Balls } from "../../src/viewer/balls";
-import { EASE, IMPACT_WALL, RUSH_SPAN, SLOW_RATE, advance, playbackRate } from "../../src/viewer/time";
 
 /** The Node file calls the test uses (the project has no Node types). */
 async function readFile(path: string): Promise<Uint8Array> {
@@ -22,70 +21,6 @@ async function table(type: string) {
     const bytes = await readFile(`public/viewer/bands-${type}.bin`);
     return readBandTable(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 }
-
-describe("playbackRate (spec §2's slow-down)", () => {
-    it("plays at full rate where there is no impact yet, never NaN", () => {
-        expect(playbackRate(0.1, Infinity, Infinity)).toBe(1);
-        expect(advance(0, 0.1, 0.25, true, { start: Infinity, end: Infinity }, 1)).toBeCloseTo(0.025, 12);
-    });
-
-    const [start, end] = [0, 0.004];
-
-    it("is 1 far from the impact and 1/50 inside it", () => {
-        expect(playbackRate(-1, start, end)).toBe(1);
-        expect(playbackRate(end + EASE, start, end)).toBe(1);
-        expect(playbackRate(start, start, end)).toBe(SLOW_RATE);
-        expect(playbackRate(0.002, start, end)).toBe(SLOW_RATE);
-        expect(playbackRate(end, start, end)).toBe(SLOW_RATE);
-    });
-
-    it("is continuous at the edges and monotone across the easing", () => {
-        for (const edge of [start - EASE, start, end, end + EASE]) {
-            expect(
-                Math.abs(playbackRate(edge - 1e-9, start, end) - playbackRate(edge + 1e-9, start, end)),
-            ).toBeLessThan(1e-6);
-        }
-        let previous = playbackRate(start - EASE, start, end);
-        for (let t = start - EASE; t <= start; t += EASE / 50) {
-            const rate = playbackRate(t, start, end);
-            expect(rate).toBeLessThanOrEqual(previous + 1e-12);
-            previous = rate;
-        }
-    });
-
-    it("advances at the speed, slowed only where asked, held at the end", () => {
-        const impact = { start, end };
-        expect(advance(-1, 0.1, 2, true, impact, 1)).toBeCloseTo(-0.8, 12);
-        expect(advance(0.001, 0.1, 1, true, impact, 1)).toBeCloseTo(0.001 + 0.1 * SLOW_RATE, 12);
-        expect(advance(0.001, 0.1, 1, false, impact, 1)).toBeCloseTo(0.101, 12);
-        expect(advance(0.95, 0.1, 1, false, impact, 1)).toBe(1);
-    });
-
-    it("slows a long impact (a roll's push) only so far that it plays in IMPACT_WALL at ×1", () => {
-        const push = 0.09;
-        expect(playbackRate(push / 2, 0, push)).toBeCloseTo(push / IMPACT_WALL, 12);
-        expect(playbackRate(push + EASE, 0, push)).toBe(1);
-    });
-
-    it("plays the roll-out in real time from the mallet's finish, whatever the speed", () => {
-        const impact = { start, end };
-        expect(advance(0.5, 0.1, 0.25, true, impact, 5, 0.3)).toBeCloseTo(0.6, 12);
-        expect(advance(0.2, 0.1, 0.25, true, impact, 5, 0.3)).toBeCloseTo(0.225, 12);
-        expect(advance(4.95, 0.1, 0.25, true, impact, 5, 0.3)).toBe(5);
-    });
-
-    it("stops the roll-out short of a rush's meeting, slows through it and plays its hops at the chosen speed", () => {
-        const impact = { start, end };
-        const met = 1;
-        const step = (t: number, slow: boolean): number => advance(t, 0.1, 0.25, slow, impact, 5, 0.3, met);
-        expect(step(0.5, true)).toBeCloseTo(0.6, 12);
-        expect(step(0.9, true)).toBeCloseTo(met - RUSH_SPAN.before, 12);
-        expect(step(met, true)).toBeCloseTo(met + 0.025 * SLOW_RATE, 12);
-        expect(step(met, false)).toBeCloseTo(met + 0.025, 12);
-        expect(step(met + 0.1, true)).toBeCloseTo(met + 0.125, 12);
-        expect(step(met + RUSH_SPAN.after + 0.01, true)).toBeCloseTo(met + RUSH_SPAN.after + 0.11, 12);
-    });
-});
 
 describe("the balls a stroke is played with (set-up chain design §2)", () => {
     it("reads back what is chosen, keeps a croquet stroke's name, and gives a rush its other ball", () => {

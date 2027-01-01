@@ -1,7 +1,7 @@
 <!--
-    The side-on viewer, the app's first screen (side-on viewer spec §2, decision 10): one set of inputs decides the
-    shot, a shot's pick only setting them (user ruling 2026-11-23), and each set-up step those after it (set-up chain
-    design); each change runs in the worker, and Play shows the swing, contact and roll-out side on.
+    The app's first screen: one set of inputs decides the shot, a shot's pick only setting them (user ruling
+    2026-11-23), and each set-up step those after it (set-up chain design). The swing is the player's own (swing capture
+    design); its detail, with every input of it, is there when asked for (the user, 2027-01-01).
 -->
 <script lang="ts">
     import { onDestroy, type Snippet } from "svelte";
@@ -56,6 +56,7 @@
     import SceneView from "./viewer/SceneView.svelte";
     import StanceCanvas from "./viewer/StanceCanvas.svelte";
     import SideOn from "./viewer/SideOn.svelte";
+    import Struck from "./viewer/Struck.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
     import { NAMES } from "./viewer/balls";
@@ -80,7 +81,6 @@
     import { FIRST, laidOut, playable, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { Seen, StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
-    import { advance } from "./viewer/time";
 
     const RADIUS = openWorld(10).ball.radius;
     const HEAD = {
@@ -93,11 +93,8 @@
     let loadError = $state("");
 
     let lawn = $state(10);
-    /**
-     * The screen shown: the viewer, the comparison mode beside a filmed clip (comparison mode design), or the player's own
-     * swing (swing capture design).
-     */
-    let mode = $state<"viewer" | "compare" | "cast">("viewer");
+    /** Whether the comparison mode, beside a filmed clip, is shown (comparison mode design). */
+    let comparing = $state(false);
 
     let shot = $state.raw<Shot>(FIRST);
     /** The lawn laid out, by its shot's id; null once the player has changed it. */
@@ -115,6 +112,9 @@
     const IN_TURN: readonly number[] = NAMES.map((_, i) => i);
     let order = $state.raw(IN_TURN);
     let stage = $state<Stage>("aim");
+    /** Whether the swing's detail has been asked for, in place of the player's own swing. */
+    let detailed = $state(false);
+    const byHand = $derived(stage === "swing" && !detailed);
     /** Which of the swing's views is large, the other in its corner. */
     let large = $state<"court" | "stroke">("stroke");
     /** How the player holds the mallet, whatever the shot. */
@@ -133,9 +133,10 @@
     let runError = $state("");
 
     let t = $state(0);
-    let playing = $state(false);
-    let speed = $state(0.25);
-    let slow = $state(true);
+    /** Whether the detail's shot is to be seen played, once its Run is back, and how often it has been asked for. */
+    let watching = $state(false);
+    let plays = $state(0);
+    const shown = $derived(watching && runError === "" && (framed === null || framed.rejected === null));
 
     // The sweep gripped straight strokes, or nearly: past this split (rad) its grips and timings say nothing of the shot.
     const SWEPT_SPLIT = (10 * Math.PI) / 180;
@@ -304,12 +305,9 @@
         goal,
         ...(rush === null && goal === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
     });
-    const impact = $derived(
-        framed === null ? { start: Infinity, end: Infinity } : { start: framed.impactStart, end: framed.impactEnd },
-    );
 
-    // Any input changed: the old play is discarded and a Run follows once the inputs settle. The new play waits at its
-    // start for the player to press Play (user ruling 2026-12-28).
+    // Any input changed: the old play is discarded and a Run follows once the inputs settle. The new play waits for the
+    // player to press Play (user ruling 2026-12-28).
     let requests = $state(0);
     let pending = $state(false);
     function replay(): void {
@@ -317,7 +315,7 @@
         played = null;
         runError = "";
         t = frameSpan.start;
-        playing = false;
+        watching = false;
         pending = true;
         requests += 1;
     }
@@ -484,7 +482,6 @@
             played = result.firmness;
             t = frameSpan.start;
         } catch (error) {
-            playing = false;
             runError = error instanceof Error ? error.message : String(error);
         } finally {
             running = false;
@@ -495,38 +492,33 @@
     function openStage(next: Stage): void {
         stage = next;
         large = "stroke";
-        playing = false;
+        watching = false;
         t = frameSpan.start;
+        window.scrollTo(0, 0);
     }
-    function playShot(): void {
-        t = frameSpan.start;
-        playing = true;
+    function showDetail(next: boolean): void {
+        detailed = next;
+        openStage("swing");
+    }
+    function watch(): void {
+        watching = true;
+        plays += 1;
     }
 
-    let last: number | null = null;
-    function tick(now: number): void {
-        // Play pressed before the Run is back waits for it; where the Run failed, the planned swing plays alone.
-        if (playing && (framed !== null || runError !== "") && frameSpan.end > frameSpan.start) {
-            const wall = last === null ? 0 : (now - last) / 1000;
-            t = advance(
-                t,
-                wall,
-                speed,
-                slow,
-                impact,
-                frameSpan.end,
-                framed?.strokeEnd ?? Infinity,
-                framed?.rush?.at ?? framed?.goal?.at ?? Infinity,
-            );
-            if (t >= frameSpan.end) {
-                playing = false;
-            }
-        }
-        last = now;
-        frame = requestAnimationFrame(tick);
+    /** Back to the aim with the balls lying as `next` has them, for the usual shot of a ball on its own. */
+    function playOn(next: Laid): void {
+        const aim = aimedFrom(next.aim, next.place);
+        place = next.place;
+        placed = true;
+        others = next.others ?? [];
+        order = next.order ?? IN_TURN;
+        position = null;
+        look = null;
+        moving = "aim";
+        own = { ...own, aim };
+        pickShot(usualShot(aim));
+        openStage("aim");
     }
-    let frame = requestAnimationFrame(tick);
-    onDestroy(() => cancelAnimationFrame(frame));
 
     loadData()
         .then((data) => (grips = data.grips))
@@ -539,33 +531,42 @@
 <main>
     <header>
         <h1>Croquet Shot Lab</h1>
-        <p class="note">The stroke side on, played by the engine in your browser.</p>
-        <label class="mode">
-            <input
-                type="checkbox"
-                checked={mode === "compare"}
-                onchange={(e) => (mode = e.currentTarget.checked ? "compare" : "viewer")}
-            />
-            Compare with a filmed clip
-        </label>
-        <label class="mode">
-            <input
-                type="checkbox"
-                checked={mode === "cast"}
-                onchange={(e) => (mode = e.currentTarget.checked ? "cast" : "viewer")}
-            />
-            Try swinging the mallet yourself
-        </label>
+        {#if comparing || !byHand}
+            <label class="mode">
+                <input type="checkbox" bind:checked={comparing} />
+                Compare with a filmed clip
+            </label>
+        {/if}
+        {#if stage === "swing" && !comparing}
+            <!-- It takes the focus from the button pressed to come here, now gone. -->
+            <div
+                class="ways"
+                role="group"
+                aria-label="Your swing"
+                tabindex="-1"
+                {@attach (group) => group.focus({ preventScroll: true })}
+            >
+                {#if byHand}
+                    <button type="button" onclick={() => openStage("aim")}>Change the aim</button>
+                    <button type="button" onclick={() => openStage("setUp")}>Change the set-up</button>
+                {/if}
+                <button type="button" data-testid="detail" onclick={() => showDetail(!detailed)}>
+                    {detailed ? "Swing it yourself" : "Show the detail"}
+                </button>
+            </div>
+        {/if}
     </header>
     {#if loadError !== ""}
         <p class="error">{loadError}</p>
     {/if}
-    {#if mode === "compare"}
+    {#if comparing}
         <Compare {lawn} />
-    {:else if mode === "cast"}
-        <Cast {lawn} {markers} topHand={holding.topHand} {own} {stroke} {laid} />
     {:else}
-        <div class="layout">
+        {#if byHand}
+            <Cast {lawn} {markers} topHand={holding.topHand} {own} {stroke} {laid} onplayon={playOn} />
+        {/if}
+        <!-- The inputs are kept, out of sight, while the player swings. -->
+        <div class={["layout", { away: byHand }]}>
             <aside>
                 <Inputs
                     {stage}
@@ -600,7 +601,7 @@
                         hold(next);
                     }}
                     onstage={openStage}
-                    onplay={frameSpan.end > frameSpan.start ? playShot : null}
+                    onplay={frameSpan.end > frameSpan.start ? watch : null}
                 />
                 <p class="note" data-testid="run-status">
                     {#if running}
@@ -609,6 +610,8 @@
                         This cannot be played: {runBlocked}
                     {:else if runError !== ""}
                         {runError}
+                    {:else if watching && framed !== null && framed.rejected !== null}
+                        This cannot be played: {framed.rejected}
                     {/if}
                 </p>
             </aside>
@@ -664,7 +667,26 @@
                         </figure>
                         {@render peek(false)}
                     </div>
-                {:else}
+                {:else if !byHand && shown}
+                    <div class="watched" {@attach (view) => view.scrollIntoView({ block: "nearest" })}>
+                        {#if framed === null}
+                            <p class="panel">Working out the shot…</p>
+                        {:else}
+                            <!-- Played again from the panel, it starts again. -->
+                            {#key plays}
+                                <Struck
+                                    {framed}
+                                    {laid}
+                                    came={{ aimed: place.bearing, line: place.bearing, right: 0, on: 0 }}
+                                    {markers}
+                                    back="Back to the detail"
+                                    onback={() => (watching = false)}
+                                    onplayon={playOn}
+                                />
+                            {/key}
+                        {/if}
+                    </div>
+                {:else if !byHand}
                     <div class="row">
                         <button
                             type="button"
@@ -698,31 +720,16 @@
                         {/if}
                     </div>
                 {/if}
-                {#if stage === "swing"}
+                {#if stage === "swing" && !byHand && !shown}
                     <TimeBar
                         {t}
                         start={frameSpan.start}
                         end={frameSpan.end}
-                        {playing}
-                        {speed}
-                        {slow}
                         disabled={frameSpan.end <= frameSpan.start}
-                        onseek={(next) => {
-                            t = next;
-                            playing = false;
-                        }}
-                        ontoggle={() => {
-                            if (!playing && t >= frameSpan.end) {
-                                playShot();
-                            } else {
-                                playing = !playing;
-                            }
-                        }}
-                        onspeed={(next) => (speed = next)}
-                        onslow={(next) => (slow = next)}
+                        onseek={(next) => (t = next)}
                     />
                 {/if}
-                {#if stage === "swing" || (framed?.rejected ?? null) !== null}
+                {#if stage === "swing" ? !byHand : (framed?.rejected ?? null) !== null}
                     <Badges
                         outcome={framed === null
                             ? null

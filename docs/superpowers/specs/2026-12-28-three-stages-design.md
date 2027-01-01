@@ -180,8 +180,20 @@ lines of the set-up, as a player reads it on the lawn, and not of the play: the 
 
 **The set-up** has the mallet at the ball, side on, its parts dragged (`2026-12-29-set-up-stage-design.md`).
 
-**The swing** is to be described by the user. Until then it has the whole stroke, side on, with the court in the corner
-and a button to swap them. The time bar and how the shot comes out are in it until the fourth stage has them.
+**The swing** is the player's own, on its own screen (`2026-12-31-swing-capture-design.md`), and the rest is hidden
+unless called for (the user, 2027-01-01). Over it are "Change the aim", "Change the set-up" and "Show the detail". The
+detail has every input of the swing, the stroke side on with a bar to step through it by hand, and the figures of what
+comes of it. "Play the shot" there plays it as the player's own swing is played (`2026-12-31-shot-played-design.md` §3),
+and "Swing it yourself" goes back. The detail stays open until then, through another stage too (assumed).
+
+**After a shot** (the user, 2027-01-01) the player repeats it, the balls back where they were, or presses "Play on", to
+aim from where they now lie (`playedOn` in `src/lab/laid.ts`). Assumptions:
+
+- the same ball is the striker's, and it is aimed the way it was before. To rush or croquet another, or to play another
+  ball in a croquet stroke, the player aims or drags it as ever;
+- a ball that left the court, or any but the striker's that stopped short of the yard-line, is on the yard-line;
+- the shot starts as the usual single ball, whatever the last one was;
+- a fault changes nothing: the player may still play on. Whose turn it is and what is scored are for the games.
 
 [gc]: https://worldcroquet.org/2013-golf-croquet-rules/
 [laws]: https://croquet.org.nz/wp-content/uploads/2021/05/Laws-7th-Edition-master-new.pdf

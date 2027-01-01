@@ -58,6 +58,7 @@ export {
     liesOf,
     lineOf,
     parted,
+    playedOn,
     relaid,
     roomMade,
     turnOf,

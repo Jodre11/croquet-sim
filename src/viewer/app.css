@@ -56,6 +56,22 @@ header {
     gap: 0 16px;
 }
 
+/* A finger's width or more, as in the views. */
+header .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+    outline: none;
+}
+
+header .ways button {
+    min-height: 44px;
+    padding: 2px 16px;
+    border-radius: 999px;
+    font-size: 1rem;
+}
+
 header h1 {
     margin: 0;
     font-size: 1.4rem;
@@ -66,6 +82,16 @@ header h1 {
     grid-template-columns: minmax(260px, 320px) 1fr;
     gap: 16px;
     margin-top: 12px;
+}
+
+.layout.away {
+    display: none;
+}
+
+/* The shot as it is played, in place of the detail's views. */
+.watched {
+    position: relative;
+    height: max(420px, calc(100dvh - 100px));
 }
 
 @media (max-width: 800px) {
@@ -297,7 +323,7 @@ canvas.court.corner {
 .views {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(220px, 36%, 460px);
+    grid-template-columns: minmax(0, 1fr) clamp(236px, 36%, 460px);
     grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
     gap: 8px;
     height: max(420px, calc(100vh - 82px));
@@ -417,6 +443,35 @@ canvas.court.corner {
     padding: 9px;
     border-radius: 50%;
     transform: translate(-50%, -50%);
+}
+
+/* On a tablet held upright the aim has the whole width, for its buttons, and the others lie side by side under it. */
+@media (min-width: 801px) and (max-aspect-ratio: 1/1) {
+    .views:not(.set-up) {
+        grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+        grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    }
+
+    .views:not(.set-up) figure.main,
+    .views:not(.set-up) figure.peek:not(.main) {
+        grid-area: 1 / 1 / 2 / -1;
+    }
+
+    .views:not(.set-up) figure:not(.main, .peek) {
+        grid-area: 2 / auto;
+    }
+
+    .views:not(.set-up, .pair) figure:not(.main, .peek),
+    .views:not(.set-up) figure.peek.aside:not(.main) {
+        grid-area: 2 / 1 / 3 / -1;
+    }
+
+    .views:not(.set-up) .swap {
+        top: calc(100% + 4px);
+        left: 50%;
+        grid-area: 1 / 1 / 2 / 2;
+        transform: translate(-50%, -50%) rotate(90deg);
+    }
 }
 
 .views .swap svg {
@@ -749,6 +804,13 @@ canvas.court.still:not(.peeks) {
     white-space: nowrap;
 }
 
+/* The view's name stands over the row of buttons where there is no room for it beside them. */
+@container (width < 800px) {
+    .views .main:has(canvas.scene) figcaption {
+        bottom: 52px;
+    }
+}
+
 /* All five of the small turns and the ways to look in one row: their words on two lines. */
 @container (width < 640px) {
     .views .fine {
@@ -766,10 +828,6 @@ canvas.court.still:not(.peeks) {
 }
 
 @container (width < 540px) {
-    .views .main:has(canvas.scene) figcaption {
-        bottom: 52px;
-    }
-
     .views .main .tools > button,
     .views .main .tools .fine button {
         padding: 2px 8px;
@@ -817,6 +875,17 @@ canvas.court.still:not(.peeks) {
     }
 }
 
+/* On a tablet held upright the button that swaps two views is over the foot of the main one: its own clear it. */
+@media (min-width: 801px) and (max-aspect-ratio: 1/1) {
+    .views:has(.swap) .main:has(canvas.scene) .tools {
+        bottom: 26px;
+    }
+
+    .views:has(.swap) .main:has(canvas.scene) figcaption {
+        bottom: 70px;
+    }
+}
+
 /* On a phone that row is too long: the ways to look stand in one of their own, over the small turns. */
 @container (width < 420px) {
     .views .fine {
@@ -833,6 +902,18 @@ canvas.court.still:not(.peeks) {
     .views .tools .fine button[aria-pressed] {
         grid-column: span 2;
         order: -1;
+    }
+
+    /* It would lie under them. */
+    .views .main:has(canvas.scene) figcaption {
+        display: none;
+    }
+}
+
+/* Narrower than a phone, their words are on two lines. */
+@container (width < 330px) {
+    .views .tools .fine button[aria-pressed] {
+        white-space: normal;
     }
 }
 
@@ -949,8 +1030,9 @@ canvas.top-down {
         inset: auto 8px 8px;
     }
 
+    /* Below the main view's own buttons, which are as low as they can be to have the balls clear. */
     .views .swap {
-        top: calc(var(--main) + 4px);
+        top: calc(var(--main) + 22px);
         left: 50%;
         transform: translate(-50%, -50%) rotate(90deg);
     }
