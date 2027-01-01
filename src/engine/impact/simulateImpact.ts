@@ -13,7 +13,15 @@ import { CONTACT_TOLERANCE } from "../detect";
 import { add, dot, horizontal, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
 import { stateAtTime } from "../sample";
 import { simulateFreeMotion } from "../simulate";
-import { BALL_IDS, type BallId, type BallState, type BallStates, type ShotResult, type World } from "../types";
+import {
+    BALL_IDS,
+    type BallId,
+    type BallState,
+    type BallStates,
+    type Cylinder,
+    type ShotResult,
+    type World,
+} from "../types";
 import { obstaclesOf, rollingLawOf, validateWorld } from "../world";
 import { lawFromContactTime } from "./contactLaw";
 import { headBottom, headLowestPoint, outsideObstacle } from "./contacts";
@@ -33,6 +41,7 @@ import {
 import { FREE_STEP, pitchAxis, prepareTrack } from "./track";
 import { bedLawOf, staticSink } from "./turfBed";
 import type {
+    HoopLeft,
     ContactState,
     DriveSample,
     Downswing,
@@ -571,12 +580,17 @@ export function prepareImpact(
         ball,
         gravity,
         balls: entries,
-        obstacles: obstacles.map((o) => ({
-            id: o.id,
-            centre: o.centre,
-            radius: o.radius,
-            law: lawFromContactTime(ball.mass, o.material.restitution, o.contactTime, o.material.friction),
-        })),
+        obstacles: obstacles.map((o, i) => {
+            // Each hoop's two wires come first, in hoop order (obstaclesOf).
+            const hoop = world.hoops[i >> 1];
+            return {
+                id: o.id,
+                centre: o.centre,
+                radius: o.radius,
+                law: lawFromContactTime(ball.mass, o.material.restitution, o.contactTime, o.material.friction),
+                ...(hoop?.make === undefined ? {} : { wire: { hoop, side: i % 2 === 0 ? 1 : -1 } }),
+            };
+        }),
         headTurf: headTurfLaw(contact, world),
     };
 }
@@ -591,6 +605,14 @@ export function prepareImpact(
  */
 export function handoverLimit(depth: number, sink: number): number {
     return Math.max(sink, Math.min(depth, TURF_PIT_DEPTH)) + CONTACT_TOLERANCE;
+}
+
+/**
+ * What the handover clears the balls from: every obstacle but the wires of `hoops`. A ball may end the impact where such
+ * a wire stands at rest, the wire being bent away from it: phase 2 plays it on from there.
+ */
+function standingStill(world: World, hoops: readonly HoopLeft[]): readonly Cylinder[] {
+    return obstaclesOf(world).filter((o) => !hoops.some(({ id }) => o.id.startsWith(`${id}/`)));
 }
 
 /**
@@ -619,7 +641,7 @@ function handedOver(
         const capped = run.events.some((e) => e.kind === "impact-cap");
         mallet = { state: run.head, head: contact.head, limits, capped };
     }
-    const handed = handover(run.balls, world.ball.radius, obstaclesOf(world), undefined, mallet);
+    const handed = handover(run.balls, world.ball.radius, standingStill(world, run.hoops ?? []), undefined, mallet);
     return { ...run, handover: handed.balls, overlapCorrection: handed.overlapCorrection };
 }
 
@@ -632,15 +654,16 @@ export const PROJECTION_HALT_MARGIN = 1e3;
  * handover or phase 2 rejects them, the balls are carried on in a straight line at their velocity. The boundary does
  * not halt them (PROJECTION_HALT_MARGIN): a halted ball would stand where it crossed, for the head to catch.
  */
-export function followProjection(world: World): (balls: BallStates, dt: number) => BallStates {
+export function followProjection(world: World): NonNullable<ImpactSetup["project"]> {
     const runs = new WeakMap<BallStates, ShotResult | null>();
     const R = world.ball.radius;
     const unbounded: World = { ...world, haltMargin: PROJECTION_HALT_MARGIN };
-    return (balls, dt) => {
+    return (balls, dt, hoops = []) => {
         let result = runs.get(balls);
         if (result === undefined) {
             try {
-                result = simulateFreeMotion(handover(balls, R, obstaclesOf(world)).balls, unbounded);
+                const placed = handover(balls, R, standingStill(world, hoops)).balls;
+                result = simulateFreeMotion(placed, unbounded, undefined, { hoops });
             } catch {
                 result = null;
             }
