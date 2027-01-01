@@ -93,6 +93,9 @@ both ways of playing.
 A fault changes nothing, as now: the player decides whether to put the balls back. In a game that is the opponent's
 choice (Law 29.3.2).
 
+The user has since asked that nothing is pointed out before a shot, that a try which fails counts, and that the Law can
+be read: [faults found by playing](2027-01-01-faults-by-playing-design.md).
+
 ## 6. Undo
 
 One button in the aim, "Undo", with what it takes back beside it: "blue's shot", "moving red", "playing black" or "the
@@ -141,8 +144,9 @@ The app opens with them, on the aim, with the shot's usual set-up.
 Each is a pull request of its own, usable when merged:
 
 1. **Any ball, and what next:** §2 to §5.
-2. **Undo:** §6.
-3. **Kept between visits:** §7.
+2. **Faults found by playing,** added on the day (§5).
+3. **Undo:** §6.
+4. **Kept between visits:** §7.
 
 Tests:
 

@@ -90,7 +90,8 @@ The shot's usual set-up is drawn faintly behind once the player has left it, and
 the player does. What is dragged and its value are said over the picture.
 
 Many set-ups the steps allow cannot be played: leaning well back, or meeting the ball high on the face, puts the head in
-the turf. The mallet is drawn there all the same, by the set-up's geometry alone (`stanceOf`), and the picture says so.
+the turf. The mallet is drawn there all the same, by the set-up's geometry alone (`stanceOf`). The picture no longer says
+so: the player finds out by swinging ([faults found by playing](2027-01-01-faults-by-playing-design.md)).
 
 The shots the balls allow, facing away from the aim and trying to jump the ball are buttons. The sliders are kept, folded
 away, for exact figures and for the keyboard.

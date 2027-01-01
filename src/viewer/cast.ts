@@ -235,6 +235,8 @@ const FLAT = 0.025;
 
 /** How far back (rad) it must be drawn for a swing forward to hit. */
 export const DRAWN = 0.05;
+/** How much further back (rad) than there is room for a hand goes before its mallet has touched what is there. */
+const TOUCHES = 0.05;
 /** By how far back (rad) the mallet has taken the hand's new way back as its line. */
 const LINED = 0.3;
 /** How many times as much of a wander counts at the hardest as up to strength 2. */
@@ -320,6 +322,8 @@ export interface Hit {
      */
     readonly follow: number | null;
     readonly push: number | null;
+    /** Where the backswing came against something: whether it left a short swing, or none that reaches the ball. */
+    readonly against?: "short" | "blocked";
 }
 
 /** How the hand itself (px) came back to the ball on one swing, before any help: what the tuning is set by. */
@@ -371,6 +375,9 @@ export class Cast {
     #style: Style = DRIVE;
     /** How far back (rad) it goes before something is in its way, or the arms go no further. */
     #room = HIGHEST;
+    /** Where the hand would have it with nothing in its way, and whether it has come against something on its way back. */
+    #wanted = 0;
+    #against = false;
     /** The hand's own turn since then, and what of it across is on line: it goes from one to the other in a backswing. */
     #hand: Turn = { across: 0, along: 0 };
     #line = { from: 0, to: 0 };
@@ -411,6 +418,10 @@ export class Cast {
     get held(): boolean {
         return this.#hold !== null;
     }
+    /** Whether, on this backswing, it has come against what is in its way. */
+    get against(): boolean {
+        return this.#against;
+    }
     /** How far down the screen (px, as a touch's) the hand is with the mallet `back` (rad); null while it is let go. */
     downAt(back: number): number | null {
         const hold = this.#hold;
@@ -438,6 +449,7 @@ export class Cast {
     set style(style: Style) {
         this.#style = style;
         this.#room = style.highest;
+        this.#against = false;
         this.#turn = { across: 0, along: 0 };
         this.#speed = { across: 0, along: 0 };
     }
@@ -489,6 +501,7 @@ export class Cast {
             this.#hit = null;
             this.#over = false;
             this.#armed = false;
+            this.#against = false;
             this.#reach = 0;
             this.#turn = { across: 0, along: 0 };
             this.#pass = [];
@@ -513,6 +526,7 @@ export class Cast {
         this.#hold = { ...this.#seen({ x, y }), along };
         this.#travel = travel;
         this.#hand = { across: 0, along };
+        this.#wanted = along;
         this.#far = 0;
         const line = -across / this.#share(this.#reach);
         this.#line = { from: line, to: line };
@@ -526,17 +540,21 @@ export class Cast {
         }
         this.#now = Math.max(this.#now, at);
         const seen = this.#seen({ x, y });
-        let along = within(
-            malletAt(
-                handAt(hold.along, this.#travel, this.#style) + (hold.y - seen.y) / this.#scale,
-                this.#travel,
-                this.#style,
-            ),
-            -this.#room,
-            FURTHEST,
+        const wanted = malletAt(
+            handAt(hold.along, this.#travel, this.#style) + (hold.y - seen.y) / this.#scale,
+            this.#travel,
+            this.#style,
         );
+        const comesThrough = this.#wanted < 0 && wanted >= 0;
+        if (this.#wanted >= 0 && wanted < 0) {
+            this.#against = false;
+        }
+        this.#wanted = wanted;
+        this.#against ||= this.#room < this.#style.highest && wanted < -this.#room - TOUCHES;
+        let along = within(wanted, -this.#room, FURTHEST);
         // Not yet drawn back, a lowered mallet has the ball in its way.
-        if (!this.#armed && this.#hit === null && this.#turn.along <= 0 && this.high() < OVER) {
+        const unmet = this.#hit === null || this.#hit.against === "blocked";
+        if (!this.#armed && unmet && this.#turn.along <= 0 && this.high() < OVER) {
             along = Math.min(0, along);
         }
         const was = this.#hand;
@@ -570,6 +588,9 @@ export class Cast {
         this.#samples.push({ across, along, at });
         this.#samples = this.#samples.filter((s) => at - s.at < 1000);
         this.#go({ across, along }, at, false);
+        if (comesThrough) {
+            this.#block(at);
+        }
     }
 
     /** The hand taken off it, which leaves it the speed it has. */
@@ -582,9 +603,24 @@ export class Cast {
             if (this.#style.pushed) {
                 this.#speed = { across: 0, along: 0 };
                 this.#armed = false;
+            } else {
+                this.#block(at);
             }
         }
         this.advance(at);
+    }
+
+    /** A swing at the ball, as a hit would be, from where there is no room to draw back: it is tried, and gets nowhere. */
+    #block(at: number): void {
+        if (!this.#against || this.#room >= DRAWN || this.#hit !== null || this.high(at) >= CLEAR) {
+            return;
+        }
+        this.#hit = {
+            ...{ at, speed: 0, line: 0, across: 0, high: this.high(at), down: this.#down.on, free: false },
+            ...{ reach: this.#room, stop: 0, tapped: null, follow: 0, push: null, against: "blocked" },
+        };
+        this.#over = true;
+        this.#passes = [];
     }
 
     /** On to `at`. */
@@ -704,6 +740,8 @@ export class Cast {
         this.#turn = to;
         if (to.along < 0 && from.along >= 0) {
             this.#reach = 0;
+            // One that swings back of itself stops short of what is there.
+            this.#against &&= !free;
             this.#pass = [];
         }
         this.#reach = Math.max(this.#reach, -to.along);
@@ -760,6 +798,7 @@ export class Cast {
             tapped: off,
             follow: null,
             push: null,
+            ...(this.#against ? { against: "short" } : {}),
         };
         this.#passes = [];
         this.#most = 0;
@@ -896,9 +935,16 @@ export const slowed = (strength: number, share: number, style = DRIVE): number =
     strengthAt(share * speedAt(strength, style), style);
 
 /** What came of a hit. */
-export type Outcome = "over" | "wide" | "thin" | "edge" | "clean";
+export type Outcome = "blocked" | "over" | "wide" | "thin" | "edge" | "clean";
 
-export function outcomeOf({ high, across }: Pick<Hit, "high" | "across">): Outcome {
+/** Whether the mallet did not get to the ball. */
+export const isMiss = (hit: Pick<Hit, "high" | "across" | "against">): boolean =>
+    ["blocked", "over", "wide"].includes(outcomeOf(hit));
+
+export function outcomeOf({ high, across, against }: Pick<Hit, "high" | "across" | "against">): Outcome {
+    if (against === "blocked") {
+        return "blocked";
+    }
     if (high >= OVER) {
         return "over";
     }
@@ -949,13 +995,13 @@ export const stoppedBy = (
     { planted } = DRIVE,
 ): number => (planted ? 0 : !free && follow !== null && follow < STOPPED ? 1 : stop);
 
-/** `hit` in plain words, a sentence for each thing about it. */
-export function sayHit(hit: Hit, style = DRIVE): string[] {
+/** `hit` in plain words, a sentence for each thing about it, with `thing` in the way of its backswing. */
+export function sayHit(hit: Hit, style = DRIVE, thing = "something"): string[] {
     const advice = hit.down ? "Lower the mallet a little sooner." : "Stay down until the ball has gone.";
     const outcome = outcomeOf(hit);
-    const missed = outcome === "over" || outcome === "wide";
     const said = [
         {
+            blocked: `Blocked: ${thing} left no room to swing the mallet back, so it did not get to the ball.`,
             over: `Missed: the mallet went over the ball. ${advice}`,
             wide: `Missed: the mallet passed to the ${side(hit.across, style)} of the ball.`,
             thin: `Hit thin: the mallet was too high. ${advice}`,
@@ -963,8 +1009,11 @@ export function sayHit(hit: Hit, style = DRIVE): string[] {
             clean: "A clean hit.",
         }[outcome],
     ];
-    if (missed) {
+    if (isMiss(hit)) {
         return said;
+    }
+    if (hit.against === "short") {
+        said.push(`Your mallet came against ${thing} on its way back, so it was a short swing.`);
     }
     const line = Math.abs(hit.line * DEG);
     const [strength, most] = [strengthOf(hit, style), mostFrom(hit.reach, style)];

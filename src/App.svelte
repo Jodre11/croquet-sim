@@ -85,7 +85,8 @@
     import { FIRST, laidOut, playable, startOn, usualShot, type Shot } from "./viewer/shots";
     import type { Seen, StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
-    import { sayPlay } from "./viewer/swung";
+    import { codeOf } from "./viewer/rules";
+    import { tellPlay } from "./viewer/swung";
 
     const RADIUS = openWorld(10).ball.radius;
     const HEAD = {
@@ -133,6 +134,7 @@
     /** The games the lawn is marked for, whatever the shot, and so what stands round it. */
     let setFor = $state(savedSetFor());
     const markers = $derived(markersFor(setFor));
+    const code = $derived(codeOf(setFor));
 
     let framed = $state<FramedPlay | null>(null);
     let played = $state<number | null>(null);
@@ -296,14 +298,6 @@
     });
     /** The step of the set-up last taken hold of. */
     let step = $state<SetUpStep | null>(null);
-    /** Why the shot as set up cannot be played, in plain words; empty where it can. */
-    const problem = $derived(
-        planned.path !== null
-            ? ""
-            : planned.why.includes("in the turf")
-              ? "The mallet is in the ground here."
-              : "The shot cannot be played like this.",
-    );
     const view: SideView = $derived({
         path: planned.path,
         framed,
@@ -578,7 +572,7 @@
         <Compare {lawn} />
     {:else}
         {#if byHand}
-            <Cast {lawn} {markers} topHand={holding.topHand} {own} {stroke} {laid} onplayon={playOn} />
+            <Cast {lawn} {markers} {code} topHand={holding.topHand} {own} {stroke} {laid} onplayon={playOn} />
         {/if}
         <!-- The inputs are kept, out of sight, while the player swings. -->
         <div class={["layout", { away: byHand }]}>
@@ -618,17 +612,20 @@
                     onstage={openStage}
                     onplay={frameSpan.end > frameSpan.start ? watch : null}
                 />
-                <p class="note" data-testid="run-status">
-                    {#if running}
-                        Working out the shot…
-                    {:else if runBlocked !== "" && stage !== "setUp"}
-                        This cannot be played: {runBlocked}
-                    {:else if runError !== ""}
-                        {runError}
-                    {:else if watching && framed !== null && framed.rejected !== null}
-                        This cannot be played: {framed.rejected}
-                    {/if}
-                </p>
+                {#if stage === "swing"}
+                    <!-- Only in the detail: the player is to find it by playing the shot (the user, 2027-01-01). -->
+                    <p class="note" data-testid="run-status">
+                        {#if running}
+                            Working out the shot…
+                        {:else if runBlocked !== ""}
+                            This cannot be played: {runBlocked}
+                        {:else if runError !== ""}
+                            {runError}
+                        {:else if watching && framed !== null && framed.rejected !== null}
+                            This cannot be played: {framed.rejected}
+                        {/if}
+                    </p>
+                {/if}
             </aside>
             <section
                 class="stage"
@@ -693,7 +690,7 @@
                                     {framed}
                                     {laid}
                                     came={{ aimed: place.bearing, line: place.bearing, right: 0, on: 0 }}
-                                    said={sayPlay(play, framed, named)}
+                                    told={tellPlay(play, framed, named, code)}
                                     {markers}
                                     back="Back to the detail"
                                     onback={() => (watching = false)}
@@ -745,7 +742,7 @@
                         onseek={(next) => (t = next)}
                     />
                 {/if}
-                {#if stage === "swing" ? !byHand : (framed?.rejected ?? null) !== null}
+                {#if stage === "swing" && !byHand}
                     <Badges
                         outcome={framed === null
                             ? null
@@ -801,9 +798,6 @@
                     {holding.style === "side" ? "Switch to centre" : "Switch to side"}
                 </button>
             </div>
-        {/if}
-        {#if main && problem !== ""}
-            <p class="problem" role="status">{problem}</p>
         {/if}
         <figcaption>{name}</figcaption>
     </figure>

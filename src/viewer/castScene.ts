@@ -113,7 +113,7 @@ export interface CastView {
     readonly marks: readonly Mark[];
     /** How far the eyes are up from the ball (0 to 1), to look at the lawn ahead. */
     readonly ahead: number;
-    /** Where the mallet and the hand are with the mallet at what is in its way, and what that is, if anything. */
+    /** Where the mallet and the hand are with the mallet at what it has come against, and what that is, if anything. */
     readonly stop: (Pick<Mark, "back" | "down"> & { readonly name: string }) | null;
     /** How far the ball goes at each strength. */
     readonly arcs: readonly Arc[];
@@ -219,7 +219,7 @@ export function drawCast(
             ctx.globalAlpha = 1;
             ctx.fillStyle = c.panel;
             ctx.textBaseline = "bottom";
-            ctx.fillText(`No further back: ${stop.name} is in the way`, 12, top - 8);
+            ctx.fillText(`Your mallet is against ${stop.name}`, 12, top - 8);
         }
         marks.forEach((mark) => rule(mark, level(mark.back)));
         ctx.restore();
@@ -244,7 +244,7 @@ export function drawCast(
             ctx.textAlign = "left";
             ctx.textBaseline = "top";
             ctx.font = "16px system-ui, sans-serif";
-            ctx.fillText(`No further back: ${stop.name} is in the way`, 12, style.beside === 0 ? y + 8 : 60);
+            ctx.fillText(`Your mallet is against ${stop.name}`, 12, style.beside === 0 ? y + 8 : 60);
         }
         ctx.restore();
         return;
@@ -272,7 +272,7 @@ export function drawCast(
         ctx.globalAlpha = 1;
         ctx.fillStyle = c.panel;
         ctx.textBaseline = "top";
-        ctx.fillText(`No further back: ${stop.name} is in the way`, 12, stop.down + 8);
+        ctx.fillText(`Your mallet is against ${stop.name}`, 12, stop.down + 8);
     }
     // The marks are the hand's: beside a mallet still in sight, which is not where the hand is, they would mislead.
     const front = turn.along < 0 ? Math.min(...corners.map((p) => at(p)?.[1] ?? Infinity)) : 0;

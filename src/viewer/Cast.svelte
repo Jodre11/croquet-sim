@@ -7,13 +7,11 @@
     import { onDestroy } from "svelte";
     import {
         Cast,
-        DRAWN,
         USUAL,
         backFor,
         glowOf,
+        isMiss,
         isPushed,
-        mostFrom,
-        outcomeOf,
         sayHit,
         sayStrays,
         styleOf,
@@ -32,9 +30,22 @@
     import type { Marker } from "./markers";
     import { NAMES } from "./balls";
     import { createRunner, type WorkerLike } from "./runner";
+    import { type Code } from "./rules";
+    import Rules from "./Rules.svelte";
     import Slider from "./Slider.svelte";
     import Struck from "./Struck.svelte";
-    import { missedOut, pushOf, sayPlay, swungBy, type Swung } from "./swung";
+    import {
+        NOTHING_SAID,
+        inGround,
+        missedOut,
+        pushOf,
+        swungBy,
+        tellMiss,
+        tellPlay,
+        type Swung,
+        type Telling,
+    } from "./swung";
+    import WhatNext from "./WhatNext.svelte";
     import type { FramedPlay } from "../lab/frames";
     import { ballOf, liesOf, runningOf, type Laid } from "../lab/index";
     import { AWAY_BODY } from "../lab/play";
@@ -50,6 +61,8 @@
         lawn: number;
         /** The flags and pegs round the lawn. */
         markers: readonly Marker[];
+        /** The laws the shot is told by. */
+        code: Code;
         /** The shot picked, the stroke as the player has set it up, and the balls as they lie. */
         own: OwnShot;
         stroke: Stroke;
@@ -57,7 +70,7 @@
         /** The next shot is to be aimed, from where the last left the balls. */
         onplayon: (laid: Laid) => void;
     }
-    let { topHand, lawn, markers, own, stroke, laid, onplayon }: Props = $props();
+    let { topHand, lawn, markers, code, own, stroke, laid, onplayon }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
@@ -90,9 +103,9 @@
         if (hit === null) {
             return [];
         }
-        const met = !["over", "wide"].includes(outcomeOf(hit));
+        const met = !isMiss(hit);
         return [
-            ...sayHit(hit, style),
+            ...sayHit(hit, style, blocked?.name),
             ...(met && missedOut(own, stroke, hit)
                 ? ["Your hands did not go on through the ball, so standing back gave it no top."]
                 : []),
@@ -105,9 +118,8 @@
                 : []),
         ];
     });
-    /** What is in the way of the backswing, if anything, and the most there is room for. */
+    /** What is in the way of the backswing, if anything: the player finds it by swinging (the user, 2027-01-01). */
     const blocked = $derived(inWay(laid, style));
-    const most = $derived(blocked === null ? Infinity : mostFrom(blocked.back, style));
     $effect(() => {
         cast.style = style;
         cast.room = blocked?.back ?? Infinity;
@@ -116,29 +128,35 @@
     const instead = $derived(
         style.away
             ? stroke.setUp.lean < AWAY_BODY.leanLimit - 0.01
-                ? " Leaning the mallet more might clear it."
+                ? "Leaning the mallet more might clear it."
                 : ""
             : own.aim.type === "single-ball"
-              ? " A hammer shot might get over it."
+              ? "A hammer shot might get over it."
               : "",
-    );
-    const named = $derived(blocked === null ? "" : `${blocked.name.charAt(0).toUpperCase()}${blocked.name.slice(1)}`);
-    /** Why the shot set up cannot be swung; null where it can. */
-    const barred = $derived(
-        blocked !== null && blocked.back <= DRAWN
-            ? `This shot cannot be played: ${blocked.name} is in the way, with no room to swing the mallet back.${instead}`
-            : null,
     );
     /** The balls by name, as the stroke has them. */
     const names = $derived(liesOf(laid).map((_, i) => NAMES[ballOf(laid, i)] ?? "ball"));
 
     /** The shot the last hit played, while it is shown; and what is said meanwhile, and of a hit that could not be. */
-    let struck = $state.raw<(Swung & { readonly framed: FramedPlay }) | null>(null);
+    let struck = $state.raw<(Swung & { readonly framed: FramedPlay; readonly told: Telling }) | null>(null);
     let working = $state(false);
     let failed = $state("");
-    const outcome = $derived(struck === null ? [] : sayPlay(struck.play, struck.framed, names));
     /** What came of the last shot, once it has been seen. */
-    let came = $state.raw<readonly string[]>([]);
+    let came = $state.raw<Telling>(NOTHING_SAID);
+    /** What came of a swing that did not get to the ball and is the player's shot all the same, until they go on. */
+    let missed = $state.raw<Telling | null>(null);
+    /** The ball that `made`'s mallet touched on its way back, by name; null for none. */
+    const touchedBy = (made: Hit): string | null =>
+        made.against === undefined || blocked === null || blocked.ball === null ? null : blocked.name;
+    /** A swing that did not get to the ball, `why` in plain words. */
+    function miss(why: readonly string[], touched: string | null): void {
+        const { counts, ...told } = tellMiss(why, code, touched);
+        came = told;
+        if (counts) {
+            lower(false, performance.now());
+            missed = told;
+        }
+    }
     /** The hit last played, by when it was. */
     let answered: number | null = null;
     const runner = createRunner(
@@ -167,20 +185,23 @@
             if (result === "superseded") {
                 return;
             }
-            if (result.framed.rejected === null) {
+            const { framed } = result;
+            if (framed.rejected === null) {
                 lower(false, performance.now());
-                struck = { ...swung, framed: result.framed };
+                struck = { ...swung, framed, told: tellPlay(swung.play, framed, names, code, touchedBy(made)) };
+            } else if (inGround(framed.rejected)) {
+                miss(["Blocked: the mallet went into the ground before it got to the ball."], touchedBy(made));
             } else {
-                came = sayPlay(swung.play, result.framed, names);
+                came = tellPlay(swung.play, framed, names, code);
             }
         } catch (error) {
-            failed = `The shot cannot be played like that: ${error instanceof Error ? error.message : String(error)}.`;
+            failed = `The app cannot play that shot: ${error instanceof Error ? error.message : String(error)}.`;
         }
         working = false;
     }
 
     /** How far the ball goes at each strength, to judge by. */
-    const arcs = $derived(arcsOf(laid, lawn).filter(({ tint }) => (SHOWN[tint]?.strength ?? 0) <= most));
+    const arcs = $derived(arcsOf(laid, lawn));
     /** Whether the player has their eyes up to look ahead, how far up they are (0 to 1), and how long (ms) that takes. */
     let looking = $state(false);
     let ahead = 0;
@@ -217,7 +238,7 @@
         if (swinging !== -1 || e.button !== 0 || working) {
             return;
         }
-        [came, failed] = [[], ""];
+        [came, failed] = [NOTHING_SAID, ""];
         swinging = e.pointerId;
         looking = false;
         kind = e.pointerType === "mouse" ? "Mouse" : "Finger";
@@ -262,6 +283,7 @@
     function again(): void {
         letGo(performance.now());
         struck = null;
+        missed = null;
     }
     function lower(on: boolean, at: number): void {
         lowered = on;
@@ -282,8 +304,9 @@
         }
     }
     function key(e: KeyboardEvent): void {
-        // While a shot is shown, the space bar is for its buttons.
-        if (e.code === "Space" && struck === null && !style.planted) {
+        // While a shot is shown, or what came of one, the space bar is for its buttons.
+        const reading = struck !== null || missed !== null || (e.target as Element).closest?.(".rules") != null;
+        if (e.code === "Space" && !reading && !style.planted) {
             e.preventDefault();
             if (!e.repeat) {
                 lower(e.type === "keydown", e.timeStamp);
@@ -306,8 +329,10 @@
         hit = cast.hit;
         if (hit !== null && cast.over && hit.at !== answered) {
             answered = hit.at;
-            const outcome = outcomeOf(hit);
-            if (outcome !== "over" && outcome !== "wide") {
+            if (isMiss(hit)) {
+                // What else might have got at it: told once it has been tried.
+                miss([...said, ...(hit.against === "blocked" && instead !== "" ? [instead] : [])], touchedBy(hit));
+            } else {
                 void playHit(hit);
             }
         }
@@ -328,11 +353,10 @@
             cast.scale = scale;
             const { turn, passes } = cast;
             const { top } = canvas.getBoundingClientRect();
-            const room = blocked?.back ?? Infinity;
-            const end = blocked === null ? null : cast.downAt(blocked.back);
+            const end = blocked === null || !cast.against ? null : cast.downAt(blocked.back);
             const stop = blocked === null || end === null ? null : { ...blocked, down: end - top };
             const marks = places.flatMap(({ back, ...mark }) => {
-                const down = back > room ? null : cast.downAt(back);
+                const down = cast.downAt(back);
                 return down === null ? [] : [{ ...mark, back, down: down - top }];
             });
             const eased = ahead * ahead * (3 - 2 * ahead);
@@ -346,189 +370,180 @@
 
 <svelte:window onkeydown={key} onkeyup={key} onblur={(e) => lower(false, e.timeStamp)} />
 
-{#if barred !== null}
-    <p class="panel said" role="status">{barred}</p>
-{:else}
-    <div
-        class={["cast", { mirrored: topHand === "right", alone: style.planted, coached: style.pushed }]}
-        style:--striker="var(--{names[0]})"
-        style:--croqueted="var(--{names[1]})"
-        style:--third="var(--{names[2]})"
-        style:--fourth="var(--{names[3]})"
-    >
-        <div class="lawn">
-            <canvas
-                class="swing"
-                bind:this={canvas}
-                aria-label="The ball and your mallet"
-                onpointerdown={press}
-                onpointermove={swing}
-                onpointerup={release}
-                onpointercancel={release}
-                onlostpointercapture={release}
-                oncontextmenu={(e) => e.preventDefault()}
-            ></canvas>
-            <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
-            <div
-                class={["hold", { inviting, away: style.away }]}
-                style:top="{100 * (style.beside === 0 ? holdAt : 0.72)}%"
-                style:left="{50 + 6 * style.beside}%"
-            >
-                <span class="ring"></span>
-                <span>
-                    {style.away
-                        ? "Hold here, push up"
-                        : style.beside === 0
-                          ? "Hold here, draw back"
-                          : style.beside > 0
-                            ? "Hold here, draw back to the right"
-                            : "Hold here, draw back to the left"}
-                </span>
-            </div>
-            {#if pushed}
-                <button type="button" class="look" data-testid="watch" onclick={() => watch(!beside)}>
-                    {beside ? "Look along the line" : "Play by the side"}
-                </button>
-            {:else if !style.away}
-                <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
-                    Look ahead
-                </button>
-            {/if}
-            <CourtMap
-                {laid}
-                framed={null}
-                t={0}
-                large={false}
-                still
-                {arcs}
-                {markers}
-                guides="aim"
-                onlay={() => undefined}
-                onenlarge={() => undefined}
-            />
+<div
+    class={["cast", { mirrored: topHand === "right", alone: style.planted, coached: style.pushed }]}
+    style:--striker="var(--{names[0]})"
+    style:--croqueted="var(--{names[1]})"
+    style:--third="var(--{names[2]})"
+    style:--fourth="var(--{names[3]})"
+>
+    <div class="lawn">
+        <canvas
+            class="swing"
+            bind:this={canvas}
+            aria-label="The ball and your mallet"
+            onpointerdown={press}
+            onpointermove={swing}
+            onpointerup={release}
+            onpointercancel={release}
+            onlostpointercapture={release}
+            oncontextmenu={(e) => e.preventDefault()}
+        ></canvas>
+        <div class="glow" style:opacity={glow.bright} style:--past="{100 * glow.past}%"></div>
+        <div
+            class={["hold", { inviting, away: style.away }]}
+            style:top="{100 * (style.beside === 0 ? holdAt : 0.72)}%"
+            style:left="{50 + 6 * style.beside}%"
+        >
+            <span class="ring"></span>
+            <span>
+                {style.away
+                    ? "Hold here, push up"
+                    : style.beside === 0
+                      ? "Hold here, draw back"
+                      : style.beside > 0
+                        ? "Hold here, draw back to the right"
+                        : "Hold here, draw back to the left"}
+            </span>
         </div>
-        {#if !style.planted}
-            <button
-                type="button"
-                class={["lower", { on: lowered }]}
-                aria-pressed={lowered}
-                onpointerdown={lean}
-                onpointerup={straighten}
-                onpointercancel={straighten}
-                onlostpointercapture={straighten}
-                oncontextmenu={(e) => e.preventDefault()}
-            >
-                <strong>Lower</strong>
-                <span>Hold to reach the ball</span>
-                <span class="note">or hold the space bar</span>
+        {#if pushed}
+            <button type="button" class="look" data-testid="watch" onclick={() => watch(!beside)}>
+                {beside ? "Look along the line" : "Play by the side"}
+            </button>
+        {:else if !style.away}
+            <button type="button" class="look" aria-pressed={looking} onclick={() => (looking = !looking)}>
+                Look ahead
             </button>
         {/if}
-        {#if struck !== null}
-            <Struck
-                framed={struck.framed}
-                laid={struck.laid}
-                came={struck.came}
-                said={outcome}
-                {markers}
-                onseen={() => (came = outcome)}
-                back="Swing again"
-                onback={again}
-                {onplayon}
-            />
-        {/if}
-    </div>
-    <div class="panel said" role="status">
-        {#if blocked !== null}
-            <p data-testid="blocked">
-                <strong>{named} is in the way of your backswing.</strong>
-                {style.pushed
-                    ? "There is room for a short one."
-                    : `There is room for strength ${most.toFixed(1)} at the most.${instead}`}
-            </p>
-        {/if}
-        {#if said.length === 0 && style.away}
-            <p>You are facing back over the ball, which goes behind you. Press on the ring and hold, and push up.</p>
-            <p>
-                Pull down or let go to hit it. To practise, stop short of the ball: the first swing to reach it is the
-                shot.
-            </p>
-        {:else if said.length === 0 && style.pushed}
-            <p>
-                Press on the ring and hold. Draw back a little, then push {style.beside === 0
-                    ? "up the screen"
-                    : `to the ${style.beside > 0 ? "left" : "right"}`}, through the balls and on.
-            </p>
-            <ul>
-                <li>
-                    Start softly and speed up smoothly: how fast your hand is moving at the ball is how hard you hit.
-                </li>
-                <li>Hold on, and keep your hand moving past the ball. If it stops there, your ball falls short.</li>
-                <li>
-                    {style.beside === 0
-                        ? "Looking along the line is for accuracy. Play by the side for more power."
-                        : "By the side you can hit harder, but it is not so easy to keep to the line."}
-                </li>
-                <li>To practise, stop short of the ball: the first swing to reach it is the shot.</li>
-            </ul>
-        {:else if said.length === 0 && style.planted}
-            <p>
-                Press on the ring and hold, draw back, then {through ? THROUGH : "swing through or let go."}
-            </p>
-            {#if pushable}
-                <p>{pushing}</p>
-            {/if}
-            <p>To practise, stop short of the ball: the first swing to reach it is the shot.</p>
-        {:else if said.length === 0}
-            <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
-            <p>
-                To hit the ball, hold “Lower” as well, draw back, and {through ? THROUGH : "swing through or let go."}
-            </p>
-            {#if pushable}
-                <p>{pushing}</p>
-            {/if}
-        {:else}
-            <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
-            <p data-testid="came">{working ? "Working out the shot…" : failed !== "" ? failed : came.join(" ")}</p>
-        {/if}
-    </div>
-    <details class="panel inputs">
-        <summary>How forgiving it is</summary>
-        {#each ["Mouse", "Finger"] as const as each (each)}
-            {#if strays[each].length > 0}
-                <p>{each}, {sayStrays(strays[each], tuning.wander, scale, style)}</p>
-            {/if}
-        {/each}
-        <Slider
-            name="How much of your wander off line counts"
-            value={tuning.wander}
-            least={0.05}
-            most={1}
-            usual={USUAL.wander}
-            shown={(v) => `${Math.round(100 * v)}%`}
-            onmove={(wander) => tune({ wander })}
+        <CourtMap
+            {laid}
+            framed={null}
+            t={0}
+            large={false}
+            still
+            {arcs}
+            {markers}
+            guides="aim"
+            onlay={() => undefined}
+            onenlarge={() => undefined}
         />
-        {#if !style.planted}
-            <Slider
-                name="Time to lower the mallet"
-                value={tuning.lowering}
-                least={50}
-                most={600}
-                usual={USUAL.lowering}
-                shown={(v) => `${(v / 1000).toFixed(2)} s`}
-                onmove={(lowering) => tune({ lowering })}
-            />
-            <Slider
-                name="Time to come back up"
-                value={tuning.lifting}
-                least={50}
-                most={1000}
-                usual={USUAL.lifting}
-                shown={(v) => `${(v / 1000).toFixed(2)} s`}
-                onmove={(lifting) => tune({ lifting })}
-            />
+    </div>
+    {#if !style.planted}
+        <button
+            type="button"
+            class={["lower", { on: lowered }]}
+            aria-pressed={lowered}
+            onpointerdown={lean}
+            onpointerup={straighten}
+            onpointercancel={straighten}
+            onlostpointercapture={straighten}
+            oncontextmenu={(e) => e.preventDefault()}
+        >
+            <strong>Lower</strong>
+            <span>Hold to reach the ball</span>
+            <span class="note">or hold the space bar</span>
+        </button>
+    {/if}
+    {#if struck !== null}
+        <Struck
+            framed={struck.framed}
+            laid={struck.laid}
+            came={struck.came}
+            told={struck.told}
+            {markers}
+            onseen={() => (came = struck?.told ?? NOTHING_SAID)}
+            back="Swing again"
+            onback={again}
+            {onplayon}
+        />
+    {:else if missed !== null}
+        <WhatNext told={missed} {laid} met={[]} {onplayon} onback={again} onclose={null} />
+    {/if}
+</div>
+<div class="panel said" role="status">
+    {#if said.length === 0 && style.away}
+        <p>You are facing back over the ball, which goes behind you. Press on the ring and hold, and push up.</p>
+        <p>
+            Pull down or let go to hit it. To practise, stop short of the ball: the first swing to reach it is the shot.
+        </p>
+    {:else if said.length === 0 && style.pushed}
+        <p>
+            Press on the ring and hold. Draw back a little, then push {style.beside === 0
+                ? "up the screen"
+                : `to the ${style.beside > 0 ? "left" : "right"}`}, through the balls and on.
+        </p>
+        <ul>
+            <li>Start softly and speed up smoothly: how fast your hand is moving at the ball is how hard you hit.</li>
+            <li>Hold on, and keep your hand moving past the ball. If it stops there, your ball falls short.</li>
+            <li>
+                {style.beside === 0
+                    ? "Looking along the line is for accuracy. Play by the side for more power."
+                    : "By the side you can hit harder, but it is not so easy to keep to the line."}
+            </li>
+            <li>To practise, stop short of the ball: the first swing to reach it is the shot.</li>
+        </ul>
+    {:else if said.length === 0 && style.planted}
+        <p>
+            Press on the ring and hold, draw back, then {through ? THROUGH : "swing through or let go."}
+        </p>
+        {#if pushable}
+            <p>{pushing}</p>
         {/if}
-    </details>
-{/if}
+        <p>To practise, stop short of the ball: the first swing to reach it is the shot.</p>
+    {:else if said.length === 0}
+        <p>Press on the ring and hold, then swing the mallet back and forth. It passes over the ball.</p>
+        <p>
+            To hit the ball, hold “Lower” as well, draw back, and {through ? THROUGH : "swing through or let go."}
+        </p>
+        {#if pushable}
+            <p>{pushing}</p>
+        {/if}
+    {:else if hit !== null && isMiss(hit)}
+        <p><strong>{came.said[0] ?? said[0]}</strong> {came.said.slice(1).join(" ")}</p>
+        <Rules rules={came.rules} />
+    {:else}
+        <p><strong>{said[0]}</strong> {said.slice(1).join(" ")}</p>
+        <p data-testid="came">{working ? "Working out the shot…" : failed !== "" ? failed : came.said.join(" ")}</p>
+        <Rules rules={came.rules} />
+    {/if}
+</div>
+<details class="panel inputs">
+    <summary>How forgiving it is</summary>
+    {#each ["Mouse", "Finger"] as const as each (each)}
+        {#if strays[each].length > 0}
+            <p>{each}, {sayStrays(strays[each], tuning.wander, scale, style)}</p>
+        {/if}
+    {/each}
+    <Slider
+        name="How much of your wander off line counts"
+        value={tuning.wander}
+        least={0.05}
+        most={1}
+        usual={USUAL.wander}
+        shown={(v) => `${Math.round(100 * v)}%`}
+        onmove={(wander) => tune({ wander })}
+    />
+    {#if !style.planted}
+        <Slider
+            name="Time to lower the mallet"
+            value={tuning.lowering}
+            least={50}
+            most={600}
+            usual={USUAL.lowering}
+            shown={(v) => `${(v / 1000).toFixed(2)} s`}
+            onmove={(lowering) => tune({ lowering })}
+        />
+        <Slider
+            name="Time to come back up"
+            value={tuning.lifting}
+            least={50}
+            most={1000}
+            usual={USUAL.lifting}
+            shown={(v) => `${(v / 1000).toFixed(2)} s`}
+            onmove={(lifting) => tune({ lifting })}
+        />
+    {/if}
+</details>
 
 <style>
     .cast {

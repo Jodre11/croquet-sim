@@ -26,6 +26,8 @@ interface Piece {
 
 interface Thing {
     readonly name: string;
+    /** Which of the four balls it is; null for a hoop or the peg. */
+    readonly ball: number | null;
     readonly pieces: readonly Piece[];
 }
 
@@ -51,12 +53,17 @@ function thingsAbout(laid: Laid): Thing[] {
             })) as [CourtPoint, CourtPoint];
             const top = CROWN + r;
             const pieces = [bar(at(a, 0), at(a, top), r), bar(at(b, 0), at(b, top), r), bar(at(a, top), at(b, top), r)];
-            return { name: nameOf(id), pieces: pieces.flat() };
+            return { name: nameOf(id), ball: null, pieces: pieces.flat() };
         }),
-        { name: nameOf("peg"), pieces: bar(at(peg.centre, 0), at(peg.centre, PEG_HEIGHT + EXTENSION), peg.radius) },
+        {
+            name: nameOf("peg"),
+            ball: null,
+            pieces: bar(at(peg.centre, 0), at(peg.centre, PEG_HEIGHT + EXTENSION), peg.radius),
+        },
         ...liesOf(laid)
             .map((lie, i) => ({
                 name: `the ${NAMES[ballOf(laid, i)] ?? "other"} ball`,
+                ball: ballOf(laid, i),
                 pieces: [{ ...at(lie, RADIUS), radius: RADIUS }],
             }))
             .slice(1),
@@ -80,6 +87,8 @@ function meets(back: number, { along, across, up, radius }: Piece, { hands, lean
 /** What stops a backswing, and how far back (rad) the mallet goes before it does. */
 export interface InWay {
     readonly name: string;
+    /** Which of the four balls it is, for the mallet may not touch one; null for a hoop or the peg. */
+    readonly ball: number | null;
     readonly back: number;
 }
 
@@ -91,7 +100,7 @@ export function inWay(laid: Laid, style = DRIVE): InWay | null {
     for (let back = 0; back <= style.highest; back += TURN) {
         const met = things.find(({ pieces }) => pieces.some((piece) => meets(back, piece, style)));
         if (met !== undefined) {
-            return { name: met.name, back: Math.max(0, back - TURN) };
+            return { name: met.name, ball: met.ball, back: Math.max(0, back - TURN) };
         }
     }
     return null;
