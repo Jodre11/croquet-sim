@@ -303,3 +303,6 @@ single ball comes to roll without skidding (m), and its roll on the way, a share
 The lawn has a soft ball fully rolling within half a metre or so whatever the hands do, so it comes to the hoop the same.
 From 0.5 m, in steps of 0.25°, and at a hoop 30° off straight from a yard, in steps of 2 mm, a pushed ball ran from just
 as far out as one that was not. A hard ball still skids for 3 m, and a push hardly changes that.
+
+Roll may be worth more than this at a real hoop: balls with heavy topspin ran the tested ones from further off centre, and
+went much further, than the engine's do (moving hoop design §5).
