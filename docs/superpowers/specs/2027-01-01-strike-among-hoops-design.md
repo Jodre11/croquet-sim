@@ -45,6 +45,8 @@ fault and its second hit is not played. Before, this was told only of the hoop o
 
 ## 4. What was measured
 
+With rigid wires. They give since engine 0.76.0, which changes these figures: [wires that give in the strike](2027-01-01-wires-give-in-strike-design.md).
+
 One ball, hit straight at a wire of hoop 1 at strength 0.6:
 
 | From the wire | What happens |
@@ -69,14 +71,14 @@ the open.
   a push (Law 29.2.4), so with a ball already roqueted some faults would be missed.
 - **A hoop or the peg met in the strike makes the stroke hampered** (Law 29.2.3), so that damage to the lawn is a fault.
   The Law goes by the swing and the stance, which are not looked at.
-- **The wires stay rigid in the strike.** They give in the roll.
+- **The wires stay rigid in the strike.** They give in the roll. (Until engine 0.76.0.)
 - The peg is never scored: a ball pegged out is excused a crush on it (29.1.8), which the app cannot tell.
 - The Laws are association croquet's. Golf croquet's own have not been checked.
 
 ## 6. Not done
 
 1. **A ball that has begun to run its hoop.** Done since: [a hoop run over more than one stroke](2027-01-01-partway-hoops-design.md).
-2. **Wires that give** in the strike.
+2. **Wires that give** in the strike. Done since: [wires that give in the strike](2027-01-01-wires-give-in-strike-design.md).
 3. **The mallet hitting the hoop**, and the fault of moving a ball by it (29.1.10).
 
 [laws]: https://worldcroquet.org/wp-content/uploads/2021/02/Laws-7th-Edition-master-new.pdf

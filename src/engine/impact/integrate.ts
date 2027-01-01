@@ -11,8 +11,10 @@
  * 3. updates every position, and the head's orientation, from the new velocities.
  *
  * Bodies and pairs are visited in a fixed order and forces summed in it, so repeated runs are bit-identical, and
- * set-ups mirrored across a vertical plane give exactly mirrored results. Obstacles (hoop uprights and the peg) are
- * immovable: a ball–obstacle pair's force acts on the ball alone.
+ * set-ups mirrored across a vertical plane give exactly mirrored results. The peg, and a hoop given no make, are
+ * immovable: a ball–obstacle pair's force acts on the ball alone. Any other hoop gives (wires that give design,
+ * 2027-01-01): from the first touch on a wire of it, its two wires swing together (hoopSwing.ts) under what every ball
+ * deals them, and each is met where it then is.
  *
  * The balls stand on the turf bed (turfBed.ts; P2b.2b.2b.2a design §4): each ball–turf pair is its ball's own cells,
  * stepped with the pair, and a ball is in the turf while it holds a cell. The impact ends once a face–ball contact has
@@ -47,7 +49,8 @@
  * A ball–obstacle pair is skipped while the ball cannot yet have reached the obstacle: each ball's horizontal path
  * length is summed, and a pair found open is not evaluated again until the ball has travelled its gap (less
  * WAKE_MARGIN). The filter is exact: a skipped pair is open, so evaluating it would add no force and change no state,
- * and the pairs evaluated are visited, and their forces summed, in the same order.
+ * and the pairs evaluated are visited, and their forces summed, in the same order. A hoop once struck may come to the
+ * ball, so its pairs are then evaluated at every step.
  *
  * With a follow-through (integrateStroke, P2b.2b.2a design §4.1) a tracked drive's loop continues once the impact has
  * ended, the balls removed: the hands and the head–turf pair act on the head until the stroke type's finish, or
@@ -59,9 +62,11 @@
  */
 import { contactReference } from "../../reference/index";
 import { MERGE_SEPARATION } from "../faults";
+import { giveAt, stepSwing, strikeSwing, swingOf, swungTo, type Give, type HoopSwing } from "../hoopSwing";
 import { ZERO, add, cross, dot, horizontal, length, scale, sub, vec3, type Vec3 } from "../math/vec3";
 import { rollingDecelAt, type RollingLaw } from "../rollingLaw";
-import type { BallId, BallParams, BallState, BallStates } from "../types";
+import type { BallId, BallParams, BallState, BallStates, Hoop, HoopMake } from "../types";
+import { hoopLateral } from "../world";
 import {
     carrySpring,
     closeFace,
@@ -80,6 +85,7 @@ import {
     headBallContact,
     headClosing,
     headLowestPoint,
+    obstacleContact,
     obstacleGap,
     outOfReach,
     pairContact,
@@ -153,6 +159,7 @@ import type {
     ForceDrive,
     HeadState,
     HeadTurfLaw,
+    HoopLeft,
     ImpactEvent,
     ImpactRun,
     MalletHead,
@@ -293,9 +300,11 @@ export interface ImpactBall {
     readonly rolling?: RollingLaw;
 }
 
-/** A fixed obstacle in the impact: its geometry and its ball–obstacle law (P2b.2a design §4). */
+/** An obstacle in the impact: its geometry at rest and its ball–obstacle law (P2b.2a design §4). */
 export interface ImpactObstacle extends ObstacleGeometry {
     readonly law: PairLaw;
+    /** The hoop it is a wire of, where that gives, and which wire: 1 for uprightsOf's first, −1 for its second. */
+    readonly wire?: { readonly hoop: Hoop; readonly side: 1 | -1 };
 }
 
 /** Everything the integrator needs, every law already solved. */
@@ -324,8 +333,9 @@ export interface ImpactSetup {
     /**
      * The balls `dt` (s) after the impact's end, carried on from `balls` (the run's at its end) by phase 2's own motion
      * with no head (soft follow-through design §2.1); absent, they are carried on in a straight line at their velocity.
+     * `hoops` are those the impact has set swinging, as they then are.
      */
-    readonly project?: (balls: BallStates, dt: number) => BallStates;
+    readonly project?: (balls: BallStates, dt: number, hoops?: readonly HoopLeft[]) => BallStates;
 }
 
 /** One closed pair in one step, as the probe sees it: forces applied during the step, on body B. */
@@ -623,11 +633,81 @@ interface StepLoads {
     readonly torques: Vec3[];
 }
 
+/** A hoop that gives, in the impact. */
+interface LiveHoop {
+    readonly hoop: Hoop;
+    readonly swing: HoopSwing;
+    /** Whether a ball has touched it: until then it stands still. */
+    struck: boolean;
+    /** How it gives at the height (m) last asked for. */
+    height: number;
+    give: Give | null;
+}
+
+/** An obstacle's wire of a hoop that gives. */
+interface LiveWire {
+    readonly of: LiveHoop;
+    readonly side: 1 | -1;
+}
+
+/** The hoops of `obstacles` that give, each once, and for each obstacle its wire, null where it is rigid. */
+function liveHoops(obstacles: readonly ImpactObstacle[]): { hoops: LiveHoop[]; wires: (LiveWire | null)[] } {
+    const hoops: LiveHoop[] = [];
+    const wires = obstacles.map(({ wire }): LiveWire | null => {
+        if (wire?.hoop.make === undefined) {
+            return null;
+        }
+        const { hoop, side } = wire;
+        let of = hoops.find((h) => h.hoop.id === hoop.id);
+        if (of === undefined) {
+            of = { hoop, swing: swingOf(hoop, hoop.make as HoopMake), struck: false, height: NaN, give: null };
+            hoops.push(of);
+        }
+        return { of, side };
+    });
+    return { hoops, wires };
+}
+
+/** How `live` gives `height` (m) above the lawn. */
+function giveOf(live: LiveHoop, height: number): Give {
+    if (live.give === null || live.height !== height) {
+        live.height = height;
+        live.give = giveAt(live.swing.modes, height);
+    }
+    return live.give;
+}
+
+/** How far `wire` has moved `height` (m) above the lawn, or (`rate` 1) how fast it is moving. */
+function wireMoved({ of, side }: LiveWire, height: number, rate: 0 | 1): Vec3 {
+    const give = giveOf(of, height);
+    const read = (way: number): number => swungTo(of.swing, give, way, rate);
+    const across = scale(hoopLateral(of.hoop), read(0) + side * read(1));
+    return add(across, scale(of.hoop.normal, read(2) + side * read(3)));
+}
+
+/** Deals `wire` the blow `blow` (N·s), `height` (m) above the lawn. */
+function strikeWire({ of, side }: LiveWire, height: number, blow: Vec3): void {
+    const give = giveOf(of, height);
+    const [across, along] = [dot(blow, hoopLateral(of.hoop)), dot(blow, of.hoop.normal)];
+    of.struck = true;
+    strikeSwing(of.swing, give, 0, across);
+    strikeSwing(of.swing, give, 1, side * across);
+    strikeSwing(of.swing, give, 2, along);
+    strikeSwing(of.swing, give, 3, side * along);
+}
+
+/** The struck of `hoops`, as they now swing. */
+function hoopsLeft(hoops: readonly LiveHoop[]): HoopLeft[] {
+    return hoops
+        .filter(({ struck }) => struck)
+        .map(({ hoop, swing }) => ({ id: hoop.id, swing: Float64Array.from(swing.state) }));
+}
+
 /**
  * The normal and tangential force of one closed face–ball, ball–ball or ball–obstacle pair (the ball–turf pair is the
  * bed's, bedLoad), from the current state; returns the normal force (N). Advances the pair's tangential spring, adds
- * the force to body B and its reaction to body A (the head, the other ball, or the immovable obstacle), and appends the
- * pair as the probe sees it to `samples` (null without a probe).
+ * the force to body B and its reaction to body A (the head or the other ball; an obstacle's is the caller's), and
+ * appends the pair as the probe sees it to `samples` (null without a probe). `wire` is an obstacle's velocity.
  */
 function applyPair(
     p: PairState,
@@ -638,17 +718,18 @@ function applyPair(
     dt: number,
     loads: StepLoads,
     samples: ContactSample[] | null,
+    wire: Vec3,
 ): number {
     const { pair } = p;
     const sb = balls[pair.b] as BallState;
     const sa = pair.kind === "ball-ball" ? (balls[pair.a] as BallState) : null;
-    // u: velocity of B's material point at the contact relative to A's (an obstacle's is zero).
+    // u: velocity of B's material point at the contact relative to A's.
     const va =
         pair.kind === "face-ball"
             ? pointVelocity(head.position, head.velocity, head.angularVelocity, contact.point)
             : sa
               ? pointVelocity(sa.position, sa.velocity, sa.angularVelocity, contact.point)
-              : ZERO;
+              : wire;
     const u = sub(pointVelocity(sb.position, sb.velocity, sb.angularVelocity, contact.point), va);
     const along = dot(u, contact.normal);
     let law: PairLaw;
@@ -1227,7 +1308,7 @@ function catchAt(setup: ImpactSetup, stroke: StrokeRun): number | null {
         const balls =
             project === undefined
                 ? straight(dt)
-                : Object.values(project(run.balls, dt)).filter((b): b is BallState => b !== undefined);
+                : Object.values(project(run.balls, dt, run.hoops)).filter((b): b is BallState => b !== undefined);
         for (const b of balls) {
             if (headBallContact(s.head, setup.head, b.position, R) !== null) {
                 return s.t;
@@ -1274,13 +1355,20 @@ function restartPath(
  * follow-through runs no further than `until` (s).
  */
 function strokeOnce(
-    setup: ImpactSetup,
+    given: ImpactSetup,
     options: ImpactOptions,
     follow: boolean,
     openUntil: number,
     until = Infinity,
 ): StrokeRun {
     const dt = options.dt ?? IMPACT_DT;
+    const { hoops, wires } = liveHoops(given.obstacles);
+    const { project } = given;
+    // The balls are carried on past the hoops as they then swing.
+    const setup: ImpactSetup =
+        project === undefined || hoops.length === 0
+            ? given
+            : { ...given, project: (ahead, after) => project(ahead, after, hoopsLeft(hoops)) };
     const { head, ball, drive: plan } = setup;
     // A check holds its pendulum from its window's end, or contact if later, in the impact as in the follow-through
     // (holdPendulum), a brake before contact planned as it was: free, the
@@ -1521,13 +1609,23 @@ function strokeOnce(
             }
             // A skipped pair was open when last evaluated: its spring is already ZERO and it has no open interval, so
             // evaluating it would change nothing.
-            if (pair.kind === "ball-obstacle" && (travel[pair.b] as number) < p.wakeAt) {
+            const wire = pair.kind === "ball-obstacle" ? (wires[pair.a] ?? null) : null;
+            const swinging = wire !== null && wire.of.struck;
+            if (pair.kind === "ball-obstacle" && !swinging && (travel[pair.b] as number) < p.wakeAt) {
                 continue;
             }
             // A tracked drive's face–ball pair meets the whole head (design §4.5); a force table keeps the face alone.
             const hit =
                 p.regions === null ? null : headBallContact(state, head, (balls[pair.b] as BallState).position, R);
-            const contact = p.regions === null ? pairContact(pair, state, head, balls, R, setup.obstacles) : hit;
+            const height = (balls[pair.b] as BallState).position.z;
+            let contact: Penetration | typeof OFF_FACE | null;
+            if (swinging) {
+                const { id, centre, radius } = setup.obstacles[pair.a] as ImpactObstacle;
+                const moved = { id, centre: add(centre, wireMoved(wire, height, 0)), radius };
+                contact = obstacleContact((balls[pair.b] as BallState).position, R, moved);
+            } else {
+                contact = p.regions === null ? pairContact(pair, state, head, balls, R, setup.obstacles) : hit;
+            }
             if (contact === OFF_FACE || contact === null) {
                 // A tracked stroke latches a ball's first departure from the face (gate round 13 ruling, "Relax from
                 // first departure", 2026-10-12; on every tracked stroke, roll launch design §3.1): the first step a
@@ -1666,7 +1764,20 @@ function strokeOnce(
             }
             p.peak = Math.max(p.peak, contact.depth);
             const prior = loads.forces[pair.b] as Vec3;
-            const force = applyPair(p, setup.face, contact, state, balls, dt, loads, options.probe ? samples : null);
+            const force = applyPair(
+                p,
+                setup.face,
+                contact,
+                state,
+                balls,
+                dt,
+                loads,
+                options.probe ? samples : null,
+                swinging ? wireMoved(wire, height, 1) : ZERO,
+            );
+            if (wire !== null) {
+                strikeWire(wire, height, scale(sub(prior, loads.forces[pair.b] as Vec3), dt));
+            }
             // The face's impulse on the ball this step: the change applyPair made to the ball's force, times dt.
             const face =
                 pair.kind === "face-ball"
@@ -1700,6 +1811,11 @@ function strokeOnce(
 
         state = advance(state, balls, travel, loads, setup, ballInertia, dt, grip);
         assertFinite(state, balls, ids, (steps + 1) * dt - contactAt, steps + 1, "impact");
+        for (const { struck: moving, swing } of hoops) {
+            if (moving) {
+                stepSwing(swing, dt);
+            }
+        }
         // The hand–arm chains step with the head, under the forces handLoad gave them (gate round 3 ruling); every
         // stroke has them from contact (P2b.2b.2c.3a A2 item 5).
         if (plan.kind === "track") {
@@ -1788,7 +1904,9 @@ function strokeOnce(
             events.push({ kind: "impact-turf-pit", t: steps * dt, ball: ids[i] as BallId });
         }
     });
-    const run = finish(setup, state, balls, pairs, turf, jumps, events, steps, steps * dt, touchingAtStart, names);
+    const ended = finish(setup, state, balls, pairs, turf, jumps, events, steps, steps * dt, touchingAtStart, names);
+    const left = hoopsLeft(hoops);
+    const run = left.length === 0 ? ended : { ...ended, hoops: left };
     const released =
         grip.releasedAt === null ? run : { ...run, release: { t: grip.releasedAt, deltaTheta: grip.releaseDelta } };
     const departed = grip.departedAt === null ? released : { ...released, departure: grip.departedAt };

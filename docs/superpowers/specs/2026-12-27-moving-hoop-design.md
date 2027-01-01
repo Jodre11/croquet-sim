@@ -114,7 +114,8 @@ describes there needs top beyond full roll, off the mallet. That is the next pie
 
 - Two balls in the jaws each meet their own copy of the uprights' swing; a ball pushed slowly against one in a passage
   is played as small blows, 0.5 ms apart.
-- The peg, and a hoop met while the mallet is still on the ball, stay rigid.
+- The peg stays rigid. So did a hoop met while the mallet was still on the ball, until engine 0.76.0:
+  [wires that give in the strike](2027-01-01-wires-give-in-strike-design.md).
 - An upright is met at the height of the ball's centre, and above the crown as at its top (§7). Until 0.74.0 it was met
   at the height of a ball on the turf, and the two uprights swung without regard to one another.
 - A landing inside a passage takes no time, as everywhere in free motion.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { judgeHoopRun } from "../../src/engine/hoopRun";
+import { MODES, giveAt, hoopModes } from "../../src/engine/hoopSwing";
 import { length, sub, vec3 } from "../../src/engine/math/vec3";
-import { MODES, giveAt, hoopModes, playPassage, startPassage } from "../../src/engine/movingHoop";
+import { playPassage, startPassage } from "../../src/engine/movingHoop";
 import { segmentState } from "../../src/engine/sample";
 import { simulateFreeMotion } from "../../src/engine/simulate";
 import type { BallState, Hoop, HoopMake, Segment, ShotResult, World } from "../../src/engine/types";

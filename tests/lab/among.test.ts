@@ -38,12 +38,19 @@ describe("a stroke in the jaws of a hoop", () => {
         expect(went(framed)).toBeGreaterThan(3);
     });
 
-    it("is a double hit straight at the wire, and the ball and the mallet are followed on from it", () => {
-        const framed = played({ ...JAWS, bearing: 0 }, 0.935);
+    it("is a double hit when a soft one is straight at the wire, and is followed on from there", () => {
+        const framed = played({ ...JAWS, bearing: 0 }, 0.3);
         expect(framed.sample).toMatchObject({ klass: "unlawful", reason: "29.1.6.2" });
         expect(laws(framed)).toEqual(["29.1.6"]);
         expect(framed.frames.at(-1)?.t).toBeCloseTo(framed.finish, 6);
-        expect(went(framed)).toBeGreaterThan(0.5);
+        expect(went(framed)).toBeGreaterThan(0.3);
+    });
+
+    it("bends the wire out of its way when a harder one is, and goes through with no fault", () => {
+        const framed = played({ ...JAWS, bearing: 0 }, 0.935);
+        expect(framed.sample.klass).toBeNull();
+        expect(laws(framed)).toEqual([]);
+        expect(went(framed)).toBeGreaterThan(1.5);
     });
 
     it("tells a ball that went on through from partway as no running of the hoop", () => {
@@ -55,7 +62,7 @@ describe("a stroke in the jaws of a hoop", () => {
 });
 
 describe("a ball hit at a wire", () => {
-    it.each([0.0005, 0.001])("is crushed on it from %s m", (gap) => {
+    it.each([0.0005, 0.005])("is crushed on it from %s m", (gap) => {
         expect(atWire(gap).faults).toContainEqual({ law: "29.1.8", id: "1", ifSeen: false });
     });
 

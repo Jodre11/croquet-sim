@@ -28,6 +28,7 @@ import {
 import { handover } from "./impact/handover";
 import { land, type Landing } from "./impact/landing";
 import { bedLawOf } from "./impact/turfBed";
+import type { HoopLeft } from "./impact/types";
 import { solveSystem } from "./linalg";
 import { ZERO, add, dot, horizontal, length, normalize, scale, sub, vec3, type Vec3 } from "./math/vec3";
 import {
@@ -41,7 +42,7 @@ import {
     trajectory,
     type Trajectory,
 } from "./motion";
-import { playPassage, startPassage, type Passage, type Stretch } from "./movingHoop";
+import { passageLeft, playPassage, startPassage, type Passage, type Stretch } from "./movingHoop";
 import { observe } from "./observe";
 import {
     ACCELERATION_EPSILON,
@@ -77,7 +78,7 @@ import {
 import { motionParamsAt, obstaclesOf, turfAt, validateWorld } from "./world";
 
 /** Version of the physics; recorded in every result and share link. */
-export const ENGINE_VERSION = "0.75.0";
+export const ENGINE_VERSION = "0.76.0";
 
 /**
  * Work units (see linalg.ts) the resting-contact solver may spend in one shot (design §5). Fixed from the prototype's
@@ -104,6 +105,8 @@ export interface SimulationOptions {
     readonly probe?: SolveProbe;
     /** Called after every landing (scripts/shotMix.ts records them). */
     readonly landings?: (record: LandingRecord) => void;
+    /** The hoops the strike left swinging (ImpactRun.hoops): a ball still among the wires of one plays on with it. */
+    readonly hoops?: readonly HoopLeft[];
 }
 
 /** One landing as the probe sees it (P2b.2b.2b.2a design §6): when, which ball, its state at touchdown, the landing. */
@@ -243,6 +246,10 @@ function assertNoOverlap(tracks: readonly Track[], obstacles: readonly Cylinder[
             }
         }
         for (const o of obstacles) {
+            // A wire the strike left bent away from the ball may have it where it stands at rest.
+            if (a.passage !== null && o.id.startsWith(`${a.passage.from.hoop.id}/`)) {
+                continue;
+            }
             const gap = length(horizontal(sub(a.start.position, o.centre))) - radius - o.radius;
             if (gap < -CONTACT_TOLERANCE) {
                 throw new RangeError(`ball ${a.id} overlaps ${o.id}`);
@@ -324,7 +331,14 @@ function reopen(
  * Plays the next stretch of `passage` from `state` and opens it as the track's segment: the uniform accelerations that
  * join its two ends. The ball's true speed at the end is the stretch's, which the next segment starts from.
  */
-function openStretch(sim: Simulation, track: Track, passage: Passage, state: BallState, now: number): void {
+function openStretch(
+    sim: Simulation,
+    track: Track | null,
+    id: BallId,
+    passage: Passage,
+    state: BallState,
+    now: number,
+): Track {
     const stretch = playPassage(passage, state, sim.world);
     const t = stretch.duration;
     const { ball } = stretch;
@@ -336,7 +350,19 @@ function openStretch(sim: Simulation, track: Track, passage: Passage, state: Bal
     };
     const R = sim.world.ball.radius;
     const phase = onTurf(state, R) && onTurf(ball, R) ? "sliding" : "airborne";
-    reopen(sim, track, track.id, state, now, { phase, push, passage: { from: passage, start: state, stretch } });
+    return reopen(sim, track, id, state, now, { phase, push, passage: { from: passage, start: state, stretch } });
+}
+
+/** The passage of a ball starting at `state` among the wires of one of `hoops`, which swing; null in none. */
+function leftAmong(world: World, state: BallState, hoops: readonly HoopLeft[]): Passage | null {
+    for (const { id, swing } of hoops) {
+        const hoop = world.hoops.find((h) => h.id === id);
+        const passage = hoop === undefined ? null : passageLeft(hoop, swing, state, world);
+        if (passage !== null) {
+            return passage;
+        }
+    }
+    return null;
 }
 
 /** Records the blows dealt in `stretch`, the track's current one or as much of it as was played. */
@@ -376,7 +402,7 @@ function metAt(sim: Simulation, track: Track, now: number): Met {
  */
 function carryOn(sim: Simulation, track: Track, passage: Passage | null, state: BallState, now: number): void {
     if (passage) {
-        openStretch(sim, track, passage, state, now);
+        openStretch(sim, track, track.id, passage, state, now);
     } else {
         reopen(sim, track, track.id, state, now);
     }
@@ -1014,7 +1040,11 @@ export function simulateFreeMotion(
     for (const id of BALL_IDS) {
         const s = initial[id];
         if (s) {
-            sim.tracks.push(reopen(sim, null, id, initialState(id, s, world.ball.radius), 0));
+            const start = initialState(id, s, world.ball.radius);
+            const passage = leftAmong(world, start, options.hoops ?? []);
+            sim.tracks.push(
+                passage === null ? reopen(sim, null, id, start, 0) : openStretch(sim, null, id, passage, start, 0),
+            );
         }
     }
     assertNoOverlap(sim.tracks, sim.obstacles, world.ball.radius);
@@ -1073,7 +1103,7 @@ export function simulateFreeMotion(
                 if (passage) {
                     // Its first stretch reports this blow.
                     release(sim, [track], now);
-                    openStretch(sim, track, passage, s, now);
+                    openStretch(sim, track, track.id, passage, s, now);
                     break;
                 }
                 sim.events.push({ kind: "ball-obstacle", t: now, ball: track.id, obstacleId: obstacle.id, resting });
@@ -1094,9 +1124,9 @@ export function simulateFreeMotion(
                 if (over) {
                     endPassage(sim, track, ball, now);
                 } else if (touchdown) {
-                    landBall(sim, track, ball, now, (left) => openStretch(sim, track, passage, left, now));
+                    landBall(sim, track, ball, now, (left) => openStretch(sim, track, track.id, passage, left, now));
                 } else {
-                    openStretch(sim, track, passage, ball, now);
+                    openStretch(sim, track, track.id, passage, ball, now);
                 }
                 break;
             }
