@@ -213,5 +213,7 @@ and more before. In the 2013 report (§1), twenty very hard strokes widened two 
 keeps little of each blow.
 
 **What is left** is the player, not the hoop: from half a metre, 14 mm is an aim 1.6° out, and from a metre 0.8°.
-Somebody who strays further when hitting hard misses more often, by an unchanged hoop. That is likely but not shown:
-no source read has a ball played at a hoop at more than one pace.
+Somebody who strays further when hitting hard misses more often, by an unchanged hoop. The user suspects that their
+own aim does get worse when they hit hard (2027-01-01), so the hoop is left as it is. It is not shown: no source read
+has a ball played at a hoop at more than one pace. A swing made by hand in the viewer sends the ball where the hand
+strayed, so there it should come of itself.
