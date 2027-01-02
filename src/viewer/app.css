@@ -65,6 +65,7 @@ header .ways {
     outline: none;
 }
 
+header .game,
 header .ways button {
     min-height: 44px;
     padding: 2px 16px;

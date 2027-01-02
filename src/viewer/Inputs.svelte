@@ -5,7 +5,7 @@
     simulator's presets.
 -->
 <script lang="ts">
-    import { tick, type Snippet } from "svelte";
+    import type { Snippet } from "svelte";
     import {
         BOMBARD_LEAST,
         BOMBARD_MOST,
@@ -39,9 +39,7 @@
         type ThirdBall,
     } from "../lab/index";
     import {
-        SET_UP_STEPS,
         SWING_SPANS,
-        stepSpan,
         usualSwing,
         type Aim,
         type OwnShot,
@@ -49,15 +47,18 @@
         type Stroke,
         type SwingSetting,
     } from "../lab/setUp";
+    import SetUpInputs from "./SetUpInputs.svelte";
     import Slider from "./Slider.svelte";
+    import StagePart from "./StagePart.svelte";
+    import You from "./You.svelte";
     import { BALLS, NAMES, ballsOf, withBalls, type Balls } from "./balls";
     import { bearingText } from "./courtMap";
-    import { GRIPS, TOP_HANDS, type Grip, type Holding, type TopHand } from "./grips";
+    import type { Holding } from "./grips";
     import { LAWNS } from "./keptLawn";
     import { SET_FOR, type SetFor } from "./markers";
-    import { STEPS, degrees, mm, sided } from "./say";
-    import { POSITIONS, shotOf, shotsOn, type Shot } from "./shots";
-    import { STAGES, nextStage, type Stage } from "./stages";
+    import { degrees, mm, setUpSays, sided } from "./say";
+    import { POSITIONS, shotOf, type Shot } from "./shots";
+    import { nextStage, type Stage } from "./stages";
 
     interface Props {
         /** The stage open. */
@@ -212,7 +213,7 @@
     /** Each stage in a line, for when it is closed. */
     const summary: Record<Stage, string> = $derived({
         aim: `aimed ${bearingText(place.bearing)}`,
-        setUp: `${shot.name}, hands ${[stroke.setUp.top, stroke.setUp.bottom].map((v) => (v * 100).toFixed(1)).join(" and ")} cm up, ${STEPS.lean.shown(stroke.setUp.lean)}`,
+        setUp: `${shot.name}, ${setUpSays(stroke)}`,
         swing: `strength ${stroke.swing.power.toFixed(3)}`,
     });
     /** Whether the presets are open: while the lawn is laid out, and not once the player is past the aim. */
@@ -222,48 +223,23 @@
             presets = false;
         }
     });
-    const headers: Partial<Record<Stage, HTMLButtonElement>> = $state({});
-    /** Opens the next stage, whose header takes the focus from the button pressed, now gone. */
-    async function go(next: Stage): Promise<void> {
-        onstage(next);
-        await tick();
-        headers[next]?.focus();
-    }
 </script>
 
 {#snippet part(key: Stage, number: number, body: Snippet)}
-    {@const next = nextStage(key)}
-    <section class={["panel", "inputs", { closed: stage !== key }]} data-testid={`stage-${key}`}>
-        <h2 class="stage-name">
-            <button
-                type="button"
-                aria-expanded={stage === key}
-                bind:this={headers[key]}
-                onclick={() => stage !== key && onstage(key)}
-            >
-                <strong>{number}. {STAGES[key].name}</strong>
-                {#if stage !== key}
-                    <span class="note">{summary[key]}</span>
-                {/if}
-            </button>
-        </h2>
-        {#if stage === key}
-            {#if still && key === "aim"}
-                <p class="note">
-                    You are standing back, to look. Press “Stand back” again to turn the aim or move the balls.
-                </p>
-            {:else}
-                {@render body()}
-            {/if}
-            {#if next !== null}
-                <button type="button" class="run" onclick={() => go(next)}>Next: {STAGES[next].name}</button>
-            {:else}
-                <button type="button" class="run" onclick={() => onplay?.()} disabled={onplay === null}>
-                    Play the shot
-                </button>
-            {/if}
+    <StagePart {key} {number} {stage} summary={summary[key]} {onstage}>
+        {#if still && key === "aim"}
+            <p class="note">
+                You are standing back, to look. Press “Stand back” again to turn the aim or move the balls.
+            </p>
+        {:else}
+            {@render body()}
         {/if}
-    </section>
+        {#if nextStage(key) === null}
+            <button type="button" class="run" onclick={() => onplay?.()} disabled={onplay === null}>
+                Play the shot
+            </button>
+        {/if}
+    </StagePart>
 {/snippet}
 
 <details class="panel inputs" data-testid="presets" bind:open={presets}>
@@ -337,38 +313,7 @@
     </label>
 </details>
 
-<details class="panel inputs" data-testid="player">
-    <summary>
-        <strong>You</strong>
-        <span class="note">
-            {GRIPS[holding.grip].name} grip, {TOP_HANDS[holding.topHand].name.toLowerCase()}
-        </span>
-    </summary>
-    <div class="choices wide" role="group" aria-label="Your grip">
-        {#each Object.entries(GRIPS) as [key, { name }] (key)}
-            <button
-                type="button"
-                aria-pressed={holding.grip === key}
-                onclick={() => onhold({ ...holding, grip: key as Grip })}
-            >
-                {name} grip
-            </button>
-        {/each}
-    </div>
-    <p class="note">{GRIPS[holding.grip].note}</p>
-    <div class="choices" role="group" aria-label="Your top hand">
-        {#each Object.entries(TOP_HANDS) as [key, { name }] (key)}
-            <button
-                type="button"
-                aria-pressed={holding.topHand === key}
-                onclick={() => onhold({ ...holding, topHand: key as TopHand })}
-            >
-                {name}
-            </button>
-        {/each}
-    </div>
-    <p class="note">These are kept for every shot, and change only how you are drawn.</p>
-</details>
+<You {holding} {onhold} />
 
 {@render part("aim", 1, aim)}
 {@render part("setUp", 2, setUp)}
@@ -540,55 +485,7 @@
 {/snippet}
 
 {#snippet setUp()}
-    <p class="note">Choose a shot. Then drag the hands, the lean or the feet on the picture, if you want to.</p>
-    <div class="choices" role="group" aria-label="Shot" data-testid="shot">
-        {#each shotsOn(own.aim, shot) as choice (choice.id)}
-            <!-- Pressed again, the one chosen leaves the player's set-up as it is. -->
-            <button
-                type="button"
-                aria-pressed={choice === shot}
-                onclick={() => {
-                    if (choice !== shot) {
-                        onshot(choice);
-                    }
-                }}
-            >
-                {choice.name}
-            </button>
-        {/each}
-    </div>
-    <div class="choices wide" role="group" aria-label="How you stand">
-        <button
-            type="button"
-            aria-pressed={own.aim.away ?? false}
-            onclick={() => onstand({ ...own.aim, away: own.aim.away !== true })}
-        >
-            Face away from the aim
-        </button>
-        <button
-            type="button"
-            aria-pressed={own.aim.jump ?? false}
-            onclick={() => onstand({ ...own.aim, jump: own.aim.jump !== true })}
-        >
-            Try to jump the ball
-        </button>
-    </div>
-    <details>
-        <summary>Exact figures</summary>
-        <p class="note">
-            Moving one sets everything after it, the swing too, back to usual. The feet leave the hands and the lean
-            alone.
-        </p>
-        {#each SET_UP_STEPS as step (step)}
-            <Slider
-                name={STEPS[step].name}
-                value={stroke.setUp[step]}
-                {...stepSpan(own, stroke, step)}
-                shown={STEPS[step].shown}
-                onmove={(value) => onstep(step, value)}
-            />
-        {/each}
-    </details>
+    <SetUpInputs {shot} {own} {stroke} {onshot} {onstand} {onstep} />
 {/snippet}
 
 {#snippet swing()}

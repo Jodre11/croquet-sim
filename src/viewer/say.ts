@@ -37,3 +37,7 @@ export const STEPS: Readonly<Record<SetUpStep, { readonly name: string; readonly
         feet: { name: "Feet", shown: (v) => sided(v, cm, "forward", "back", "usual") },
         up: { name: "Ball met", shown: (v) => sided(v, mm, "above centre", "below centre", "at the face's centre") },
     };
+
+/** `stroke`'s set-up in a line: where the hands are, and the lean. */
+export const setUpSays = ({ setUp }: Stroke): string =>
+    `hands ${[setUp.top, setUp.bottom].map((v) => (v * 100).toFixed(1)).join(" and ")} cm up, ${STEPS.lean.shown(setUp.lean)}`;

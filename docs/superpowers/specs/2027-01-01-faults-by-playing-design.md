@@ -64,6 +64,8 @@ The app enforces nothing. After a fault the balls may be put back or played on f
 - **Damage to the lawn** was called a fault in every croquet stroke. Law 29.2.3 limits it to hampered strokes, jumps and
   groups of three balls or more. A hammer is taken as hampered (assumed). In golf croquet it always is one (Rule 11.2.10).
 - **Golf croquet** has no fault for a croqueted ball that does not move, so none is told there.
+- **Golf croquet has no roquet** (2027-01-02). Law 29.2.4.1 excuses a second hit once the ball has made a roquet; Rules
+  11.2.4 and 11.2.6 have no such excuse, so a ball driven at another just in front of it is a double hit there.
 
 ## 6. Left out
 

@@ -140,7 +140,8 @@ export type Press = Held | "look" | null;
 
 /**
  * What a press at (`x`, `y`) does, the balls to be had in any of `sets` as heldAt has them. Where the lawn `looks`, the
- * aim is had only by its line, and open lawn is to look from; else a press there moves what is `chosen`.
+ * aim is had only by its line, and open lawn is to look from; else a press there moves what is `chosen`. Only the balls
+ * that are `free` are had, where that is given.
  */
 export function pressAt(
     fit: Fit,
@@ -148,16 +149,21 @@ export function pressAt(
     sets: readonly (readonly CourtPoint[])[],
     x: number,
     y: number,
-    how: { readonly moves: boolean; readonly looks: boolean; readonly chosen?: Held | undefined },
+    how: {
+        readonly moves: boolean;
+        readonly looks: boolean;
+        readonly chosen?: Held | undefined;
+        readonly free?: readonly number[] | undefined;
+    },
 ): Press {
     if (!how.moves) {
         return how.looks ? "look" : null;
     }
     const on = heldAt(fit, sets, x, y);
-    if (on !== "aim") {
+    if (on !== "aim" && how.free?.includes(on) !== false) {
         return on;
     }
-    return how.looks ? (onAim(fit, place, x, y) ? on : "look") : (how.chosen ?? on);
+    return how.looks ? (onAim(fit, place, x, y) ? "aim" : "look") : (how.chosen ?? "aim");
 }
 
 /** An eye, dark edged with white to show on any ground. */

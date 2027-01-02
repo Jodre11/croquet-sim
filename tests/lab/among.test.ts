@@ -25,6 +25,25 @@ const went = ({ frames }: FramedPlay): number => {
     return Math.hypot((to?.along ?? NaN) - (from?.along ?? NaN), (to?.across ?? NaN) - (from?.across ?? NaN));
 };
 
+describe("a ball hit at another just in front of it", () => {
+    const atBall = (gap: number, extras: { roquets?: boolean } = {}): FramedPlay =>
+        playFrames("single-ball", textBook("single-ball"), 1, HOLD, 10, {
+            ...{ court: OPEN, others: [{ x: OPEN.x, y: OPEN.y + 2 * R + gap }] },
+            ...extras,
+        });
+
+    it("is hit twice with no fault in association croquet, for it has made a roquet (Law 29.2.4.1)", () => {
+        expect(atBall(3e-3).hits).toMatchObject([{ balls: [0, 1] }]);
+        expect(laws(atBall(3e-3))).toEqual([]);
+    });
+
+    it("is hit twice, a fault, in golf croquet, which has no roquet (GC Rule 11.2.4)", () => {
+        expect(laws(atBall(3e-3, { roquets: false }))).toEqual(["29.1.6"]);
+        // From far enough off the mallet has stopped following before the ball is met.
+        expect(laws(atBall(2, { roquets: false }))).toEqual([]);
+    });
+});
+
 describe("a stroke in the jaws of a hoop", () => {
     it("plays the user's, off the wire and away with no fault", () => {
         const framed = played(JAWS, 0.935);

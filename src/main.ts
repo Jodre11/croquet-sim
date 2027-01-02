@@ -1,5 +1,5 @@
 import { mount } from "svelte";
-import App from "./App.svelte";
+import Root from "./Root.svelte";
 import "./viewer/app.css";
 
 const target = document.getElementById("app");
@@ -7,4 +7,4 @@ if (!target) {
     throw new Error("Missing #app element");
 }
 
-export default mount(App, { target });
+export default mount(Root, { target });

@@ -208,6 +208,11 @@ export interface StrokeExtras {
      * `others`. Only playFrames reads it.
      */
     readonly running?: readonly (Running | null)[];
+    /**
+     * Whether the striker's ball may roquet another, which excuses what the mallet then does to it (Law 29.2.4.1);
+     * absent, it may. Golf croquet has no roquet, and excuses nothing by one (GC Rules 11.2.4 and 11.2.6).
+     */
+    readonly roquets?: boolean;
 }
 
 /**
@@ -987,7 +992,8 @@ export function playJudged(
         const sample = unplayed(power, lawns, "superhuman", `power ${power} above ${HARDEST}`);
         return { sample, strike: null, findings };
     }
-    const setup = setAmong(mapSetup(type, plan, power, {}, early, extras), among);
+    const own = setAmong(mapSetup(type, plan, power, {}, early, extras), among);
+    const setup = extras.roquets === false ? { ...own, live: [] } : own;
     let stroke: StrokePlan;
     try {
         stroke = planStroke(setup, IMPACT_WORLD);

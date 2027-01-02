@@ -74,7 +74,7 @@ export default defineConfig(
     },
     {
         // The browser's code (side-on viewer spec §3.1): nothing from the tests, the scripts or Node.
-        files: ["src/lab/**", "src/viewer/**"],
+        files: ["src/lab/**", "src/match/**", "src/viewer/**"],
         rules: {
             "no-restricted-imports": [
                 "error",
@@ -82,9 +82,9 @@ export default defineConfig(
                     patterns: [
                         {
                             group: ["**/tests/**", "**/scripts/**"],
-                            message: "src/lab and src/viewer run in the browser.",
+                            message: "src/lab, src/match and src/viewer run in the browser.",
                         },
-                        { group: ["node:*"], message: "src/lab and src/viewer run in the browser." },
+                        { group: ["node:*"], message: "src/lab, src/match and src/viewer run in the browser." },
                     ],
                 },
             ],

@@ -4,7 +4,8 @@
     (Struck).
 -->
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, type Snippet } from "svelte";
+    import type { After, PlayedShot } from "./after";
     import {
         Cast,
         USUAL,
@@ -46,7 +47,6 @@
         type Telling,
         type Touched,
     } from "./swung";
-    import WhatNext from "./WhatNext.svelte";
     import type { FramedPlay } from "../lab/frames";
     import { ballOf, liesOf, runningOf, type Laid } from "../lab/index";
     import { AWAY_BODY } from "../lab/play";
@@ -68,10 +68,12 @@
         own: OwnShot;
         stroke: Stroke;
         laid: Laid;
-        /** The next shot is to be aimed, from where the last left the balls. */
-        onplayon: (laid: Laid) => void;
+        /** What is asked after the shot. */
+        after: Snippet<[After]>;
+        /** A shot has been played that stands, as in a match; absent, any may be swung again. */
+        onshot?: ((shot: PlayedShot) => void) | undefined;
     }
-    let { topHand, lawn, markers, code, own, stroke, laid, onplayon }: Props = $props();
+    let { topHand, lawn, markers, code, own, stroke, laid, after, onshot }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let hit = $state.raw<Hit | null>(null);
     let lowered = $state(false);
@@ -155,6 +157,7 @@
         if (counts) {
             lower(false, performance.now());
             missed = told;
+            onshot?.({ framed: null, laid, aimed: laid.place.bearing, told });
         }
     }
     /** The hit last played, by when it was. */
@@ -180,6 +183,7 @@
                     court: place,
                     ...(others === undefined ? {} : { others }),
                     running: runningOf(swung.laid),
+                    roquets: code === "association",
                 },
             });
             if (result === "superseded") {
@@ -188,7 +192,9 @@
             const { framed } = result;
             if (framed.rejected === null) {
                 lower(false, performance.now());
-                struck = { ...swung, framed, told: tellPlay(swung.play, framed, names, code, touchedBy(made)) };
+                const told = tellPlay(swung.play, framed, names, code, touchedBy(made));
+                struck = { ...swung, framed, told };
+                onshot?.({ framed, laid: swung.laid, aimed: swung.came.aimed, told });
             } else if (inGround(framed.rejected)) {
                 miss(["Blocked: the mallet went into the ground before it got to the ball."], touchedBy(made));
             } else {
@@ -453,12 +459,12 @@
             {code}
             {markers}
             onseen={() => (came = struck?.told ?? NOTHING_SAID)}
-            back="Swing again"
+            back={onshot === undefined ? "Swing again" : null}
             onback={again}
-            {onplayon}
+            {after}
         />
     {:else if missed !== null}
-        <WhatNext told={missed} {laid} {code} met={[]} {onplayon} onback={again} onclose={null} />
+        {@render after({ told: missed, laid, met: [], onback: again, onclose: null })}
     {/if}
 </div>
 <div class="panel said" role="status">
@@ -574,7 +580,8 @@
         height: max(420px, calc(100dvh - 249px));
     }
 
-    .cast > * {
+    /* Whatever lies in it, other components' too, reads the usual way. */
+    .cast > :global(*) {
         direction: ltr;
         touch-action: none;
     }
