@@ -21,3 +21,16 @@ export function slowly(t: number, impactStart: number, settled: number): number 
     }
     return STRIKE_RATE + (SWING_RATE - STRIKE_RATE) * smooth((impactStart - NEARLY - t) / EASE);
 }
+
+/** Numerical: the steps (s) a changing rate is added up in. */
+const STEP = 1e-3;
+
+/** How long (s) a shot shown at `rate` takes to go from `from` to `to` (s). */
+export function takes(from: number, to: number, rate: (t: number) => number): number {
+    const steps = Math.ceil((to - from) / STEP);
+    let sum = 0;
+    for (let i = 0; i < steps; i++) {
+        sum += 1 / rate(from + ((i + 0.5) / steps) * (to - from));
+    }
+    return steps <= 0 ? 0 : (sum * (to - from)) / steps;
+}

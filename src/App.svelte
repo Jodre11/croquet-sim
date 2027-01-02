@@ -51,6 +51,7 @@
     import Readout from "./viewer/Readout.svelte";
     import SetUpViews from "./viewer/SetUpViews.svelte";
     import SideOn from "./viewer/SideOn.svelte";
+    import SoundButton from "./viewer/SoundButton.svelte";
     import Struck from "./viewer/Struck.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
@@ -613,6 +614,7 @@
                     <button type="button" onclick={() => openStage("aim")}>Change the aim</button>
                     <button type="button" onclick={() => openStage("setUp")}>Change the set-up</button>
                 {/if}
+                <SoundButton />
                 <button type="button" data-testid="detail" onclick={() => showDetail(!detailed)}>
                     {detailed ? "Swing it yourself" : "Show the detail"}
                 </button>

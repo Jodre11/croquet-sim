@@ -13,11 +13,13 @@
     import { frameBetween } from "./compare/between";
     import { EASE, ballsNow, following, headSolid, onLawn } from "./follow";
     import { drawHeadOver } from "./headScene";
+    import { farFrom, joined, loudness, readyFrom } from "./knockSound";
     import type { Marking } from "./markers";
     import { drawScene } from "./scene";
+    import { hush, playKnock } from "./sounds.svelte";
     import { drawStrike } from "./strikeScene";
     import type { CameThrough, Telling } from "./swung";
-    import { slowly } from "./time";
+    import { slowly, takes } from "./time";
 
     interface Props {
         framed: FramedPlay;
@@ -57,8 +59,24 @@
     /** Whether the stroke is still to be seen side on. */
     const close = $derived(t < framed.settled);
 
+    const rate = (at: number): number => (slow ? slowly(at, framed.impactStart, framed.settled) : 1);
+    const knocks = $derived(joined(framed.knocks));
+    /** The next knock to be made ready. */
+    let next = 0;
+    /** Makes ready the knocks that are soon to be heard, each from where the view is by then. */
+    function sound(aspect: number): void {
+        const waits = (at: number): number => takes(t, at, rate);
+        const count = readyFrom(knocks, next, t, waits);
+        for (const knock of knocks.slice(next, next + count)) {
+            const far = farFrom(follow(knock.t, aspect), laid.place, knock);
+            playKnock(knock.kind, knock.speed, loudness(knock.speed, far), waits(knock.t));
+        }
+        next += count;
+    }
+
     function play(slowed: boolean): void {
         t = start;
+        next = 0;
         slow = slowed;
         playing = true;
         last = null;
@@ -72,7 +90,8 @@
         if (playing) {
             // A page come back to goes on from where it was.
             const wall = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
-            t = Math.min(end, t + wall * (slow ? slowly(t, framed.impactStart, framed.settled) : 1));
+            t = Math.min(end, t + wall * rate(t));
+            sound(behind === undefined ? 1 : behind.clientWidth / Math.max(1, behind.clientHeight));
             if (t >= end) {
                 playing = false;
                 onseen?.();
@@ -100,7 +119,10 @@
             drawStrike(ctx, width, height, { framed, t, goal: laid.aim.goal ?? null }, coloursOf(side));
         }
     }
-    onDestroy(() => cancelAnimationFrame(frame));
+    onDestroy(() => {
+        cancelAnimationFrame(frame);
+        hush();
+    });
 </script>
 
 <div class={["struck", { close }]} data-testid="struck">

@@ -9,12 +9,12 @@ import type { ImpactProbe } from "../engine/impact/integrate";
 import { rotate } from "../engine/impact/rigidBody";
 import { faceHalfHeight } from "../engine/impact/shape";
 import type { HeadState, TrackDrive } from "../engine/impact/types";
-import { ZERO, add, dot, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
+import { ZERO, add, dot, length, scale, sub, vec3, type Vec3 } from "../engine/math/vec3";
 import { stateAtTime } from "../engine/sample";
 import { simulateFreeMotion } from "../engine/simulate";
 import { strokeTrajectory } from "../engine/swing/trajectory";
 import { BALL_IDS, type BallId, type BallState, type BallStates, type ShotResult } from "../engine/types";
-import { defaultWorld } from "../engine/world";
+import { defaultWorld, obstaclesOf } from "../engine/world";
 import {
     NOTHING,
     PEG,
@@ -36,6 +36,7 @@ import { allOn, courtFrame, courtRead, nameOf, targetAt, type CourtBall, type Co
 import { stoppedShort } from "./finish";
 import { GOAL_LEAST, HAMPERS_WITHIN, atGoal, goalWorld, type AtGoal, type Goal } from "./goal";
 import { hitsOf, type BallHit } from "./hits";
+import { kindOf, knocksInRoll, knocksInStrike, type KnockKind, type Met } from "./knocks";
 import { openWorld } from "./lawn";
 import {
     FOURTH_ID,
@@ -130,6 +131,14 @@ export interface Departure {
     readonly up: number;
 }
 
+/** One knock to be heard: when (s from the planned contact), of what, closing how fast (m/s), and where. */
+export interface Knock {
+    readonly t: number;
+    readonly kind: KnockKind;
+    readonly speed: number;
+    readonly at: LawnPoint;
+}
+
 /** playFrames's result. */
 export interface FramedPlay {
     readonly sample: MapSample;
@@ -172,6 +181,8 @@ export interface FramedPlay {
      * once either has left the court or met the top of a hoop.
      */
     readonly hits: readonly BallHit[];
+    /** Every knock, in order, however faint: the mallet's on a ball or a hoop, and the balls' (knocks.ts). */
+    readonly knocks: readonly Knock[];
     /** The faults in what the mallet did to the ball. */
     readonly faults: readonly ToldFault[];
     /** Whether a hoop or the peg, met in the strike, or the stance hampers the stroke (Law 29.2.3). */
@@ -366,6 +377,7 @@ export function playFrames(
         others: [],
         court: null,
         hits: [],
+        knocks: [],
         faults: [],
         hampered: false,
         ballReturns: false,
@@ -701,6 +713,26 @@ export function playFrames(
             .map(({ id }) => id),
     ];
     const malletHits = [...new Set([...early, ...barHits.map(({ id }) => id)])];
+    const knockOf = ({ t, kind, speed, where }: Met): Knock => {
+        const off = sub(where, start);
+        return { t, kind, speed, at: { along: dot(off, aim), across: dot(off, left) } };
+    };
+    const unplacedAt = (where: Vec3): Vec3 =>
+        unplaced({ position: where, velocity: ZERO, angularVelocity: ZERO }).position;
+    const knocks = [
+        ...knocksInStrike(run.result, steps, ids, obstaclesOf({ ...world, ...unplacedThings })).map((k) =>
+            knockOf({ ...k, t: k.t - at }),
+        ),
+        ...barHits.flatMap(({ id, t }) => {
+            const mallet = whole.samples.filter((s) => s.t <= t - at).at(-1);
+            return mallet === undefined
+                ? []
+                : [knockOf({ t: t - at, kind: kindOf(id), speed: length(mallet.velocity), where: mallet.head })];
+        }),
+        ...knocksInRoll(rolled, obstaclesOf(world)).map((k) =>
+            knockOf({ ...k, t: end + k.t, where: unplacedAt(k.where) }),
+        ),
+    ].sort((a, b) => a.t - b.t);
     const goalAt = Math.min(...meetings.slice(1));
     // One sent back in the strike is played there: after it, only one sent back again is told of.
     const sentBack = rolled.events.find((e) => e.kind === "ball-obstacle" && e.ball === setup.striker)?.t ?? Infinity;
@@ -757,6 +789,7 @@ export function playFrames(
         others,
         court: onCourt,
         hits,
+        knocks,
         faults: [
             ...toldFaults(judged.findings, run.result, setup.striker),
             ...shook.map((id) => ({ law: "29.1.10" as const, id, ifSeen: false })),
