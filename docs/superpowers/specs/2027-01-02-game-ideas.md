@@ -2,6 +2,7 @@
 
 **Status:** the user's ideas as they give them, from 2027-01-02, to design the game from. Nothing here is built.
 **Designed:** [golf croquet](2027-01-02-golf-croquet-design.md), which comes first (the user, the same day).
+**Next:** [notes towards association croquet](2027-01-02-association-croquet-notes.md), from that and these.
 **Follows:** `2027-01-01-rehearsal-design.md`, whose §8 leaves turns, clips, scoring and pegging out to the games.
 
 ## Players and sides (the user, 2027-01-02)
