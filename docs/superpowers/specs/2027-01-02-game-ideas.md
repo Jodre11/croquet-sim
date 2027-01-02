@@ -1,6 +1,7 @@
 # Ideas for playing a game
 
 **Status:** the user's ideas as they give them, from 2027-01-02, to design the game from. Nothing here is built.
+**Designed:** [golf croquet](2027-01-02-golf-croquet-design.md), which comes first (the user, the same day).
 **Follows:** `2027-01-01-rehearsal-design.md`, whose §8 leaves turns, clips, scoring and pegging out to the games.
 
 ## Players and sides (the user, 2027-01-02)
@@ -14,7 +15,7 @@
 
 | For each player | Now |
 | --- | --- |
-| Grip, which hand is on top, centre or side style | One choice for the whole app (`Holding` in `src/viewer/grips.ts`). It is only drawn, and does not change the shot |
+| Grip, which hand is on top, centre or side style | One choice for the whole app (`Holding` in `src/viewer/grips.ts`). It does not change the shot: it is drawn, and the top hand sets which side the swing's button is on |
 | Mallet | One, built in (`MALLET` in `src/engine/swing/profile.ts`). The player cannot change it |
 
 ## Saved players and guests (the user, 2027-01-02)
