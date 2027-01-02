@@ -1,7 +1,7 @@
 # Notes towards a game of association croquet
 
-**Status:** notes, 2027-01-02, to design from; not a design, and nothing built. **When:** soon, once the user has played
-[golf croquet](2027-01-02-golf-croquet-design.md) in the app and said what it taught (§6). **From:** [the user's
+**Status:** notes, 2027-01-02. **Designed since:** [association croquet](2027-01-02-association-croquet-design.md), which
+leads wherever the two differ. Still to come here: what playing golf croquet taught (§6). **From:** [the user's
 ideas](2027-01-02-game-ideas.md), which hold their own words.
 
 What has a Law's number was looked up for the notes linked here. What is marked † is from memory, and has to be read in
