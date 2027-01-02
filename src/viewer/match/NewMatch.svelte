@@ -112,8 +112,6 @@
         </div>
         <p class="note">The side that starts has blue and black. The other has red and yellow.</p>
     </section>
-    <!-- Until the offside rule is built (golf croquet design §11). -->
-    <p class="wide">The offside rule is not in the app yet: this game is played without it.</p>
     <button type="submit" class="run wide" data-testid="start-match">Start the game</button>
 </form>
 

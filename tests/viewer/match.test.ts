@@ -5,6 +5,7 @@ import {
     answered,
     stateOf,
     turnDeclared,
+    withSent,
     withTurn,
     type Answer,
     type Game,
@@ -95,6 +96,20 @@ describe("a match kept and read back", () => {
             game = played(game, { runs: [run(0, on, HOOPS[7][on]?.way)] });
         }
         expect(stateOf((back(game) as Match).game)).toMatchObject({ winner: 0, score: [4, 0] });
+    });
+
+    it("has the balls sent back as offside", () => {
+        const game = played(played(NEW.game), { runs: [run(0)] });
+        // Blue lies short of the line, so it is moved past it.
+        const [blue, black] = game.turns;
+        const up = { ...blue, after: { ...blue?.after, place: { x: 4, y: 25, bearing: 0 } } } as typeof blue;
+        const past = {
+            ...game,
+            turns: [up, { ...black, after: { ...black?.after, others: [{ x: 4, y: 25 }] } }],
+        } as Game;
+        const sent = withSent(past, 0, "east");
+        expect(sent.turns.at(-1)?.sent).toEqual([{ ball: 0, to: "east", again: false }]);
+        expect(stateOf((back(sent) as Match).game)).toEqual(stateOf(sent));
     });
 
     it("is none where there is none, or it was ended", () => {

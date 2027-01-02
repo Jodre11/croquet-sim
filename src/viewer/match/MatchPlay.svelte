@@ -11,6 +11,7 @@
         turnDeclared,
         turnMissed,
         turnOf,
+        withSent,
         withTurn,
         withoutLast,
         type Answer,
@@ -80,6 +81,8 @@
     {played}
     onstage={stage === "swing" && !played ? openStage : null}
     back={match.game.turns.length === 0 ? null : () => goTo(withoutLast(match.game))}
+    call={waits(match.game) ? null : match.game}
+    onsend={(ball, to) => goTo(withSent(match.game, ball, to))}
     onpass={() => goTo(withTurn(shown, turnDeclared(now.laid)))}
     {onpractice}
     {onend}

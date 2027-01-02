@@ -1,6 +1,6 @@
 <!--
     One turn of a match (golf croquet design §3): the aim, which starts at the hoop, the set-up and the swing, as in
-    practice. Only the aim is moved, and a ball in the corner within its yard.
+    practice. Only the aim is moved, and a ball to be played in within its yard.
 -->
 <script lang="ts">
     import { untrack, type Snippet } from "svelte";
@@ -31,7 +31,7 @@
     import { startOn, usualShot, type Shot } from "../shots";
     import type { Stage } from "../stages";
     import type { Player } from "./match";
-    import { ballSays, begun } from "./say";
+    import { YARDS, ballSays, begun } from "./say";
 
     interface Props {
         /** The balls as the turn begins, aimed at the hoop that is next. */
@@ -60,8 +60,9 @@
     let stroke = $state.raw<Stroke>(from);
     const laid = $derived<Laid>({ ...lie, aim: own.aim });
     const ball = $derived(ballOf(laid, 0));
-    /** Whether the ball may be moved, in the corner. */
-    const free = $derived(inHand(laid));
+    /** The yard that the ball may be moved about in, if it is played in from one. */
+    const yard = $derived(inHand(laid));
+    const free = $derived(yard !== null);
     /** What a drag moves: the aim, or the ball where it may be. */
     let chosen = $state<Held>("aim");
     let enlarged = $state<AimView>("line");
@@ -83,7 +84,7 @@
         stroke = own;
         step = null;
     }
-    /** The player turned, or the ball moved in the corner, as `next` has it: no other ball is. */
+    /** The player turned, or the ball moved in its yard, as `next` has it: no other ball is. */
     function lay(next: Laid, fine = false): void {
         if (next === laid || still) {
             return;
@@ -134,10 +135,10 @@
                     You are facing {nameOf(hoop.id)}. Touch a name under “Aim at” to face something else, or drag the
                     grass to turn. To line up finely, press “A little left” or “A little right”, and hold to go on.
                 </p>
-                {#if free}
+                {#if yard !== null}
                     <p class="note">
-                        {begun(ballSays(ball))} is played from the corner. To start from elsewhere within a yard of it, touch
-                        “Move {ballSays(ball)}” and drag the ball.
+                        {begun(ballSays(ball))} is played from {YARDS[yard]}. To start from elsewhere within a yard of
+                        it, touch “Move {ballSays(ball)}” and drag the ball.
                     </p>
                 {/if}
                 <p class="note">

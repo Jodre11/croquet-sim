@@ -121,8 +121,20 @@ export const GC_START: readonly CourtPoint[] = [0, 1, 2, 3].map((i) =>
         : { x: COURT.lawn.width - EDGE, y: CORNER_IN + i * MATCH_GAP },
 );
 
-/** Whether `point` is within a yard of corner IV, where a golf croquet ball is first played from (GC Rule 5.2.1). */
-export const inCorner = ({ x, y }: CourtPoint): boolean => Math.hypot(COURT.lawn.width - x, y) <= YARD;
+/**
+ * The middles of the yards that a golf croquet ball in hand is played from: corner IV, where each starts (GC Rule 5.2.1),
+ * and the middle of the west or the east boundary, where an offside ball is sent (Rule 17.1.1).
+ */
+export const GC_YARDS = {
+    corner: { x: COURT.lawn.width, y: 0 },
+    west: { x: 0, y: COURT.lawn.length / 2 },
+    east: { x: COURT.lawn.width, y: COURT.lawn.length / 2 },
+} as const satisfies Readonly<Record<string, CourtPoint>>;
+export type GcYard = keyof typeof GC_YARDS;
+
+/** Whether `point` is within `yard`. */
+export const inGcYard = ({ x, y }: CourtPoint, yard: GcYard): boolean =>
+    Math.hypot(GC_YARDS[yard].x - x, GC_YARDS[yard].y - y) <= YARD;
 
 /** How far short of hoop 1 (m) a golf croquet match's first ball is aimed, to lie in front of it. */
 const BEFORE_HOOP = 1;
@@ -133,6 +145,13 @@ export const GC_FIRST: Place = ((from: CourtPoint) => ({
     ...from,
     bearing: bearingOf(Math.atan2(HOOP_1.x - from.x, HOOP_1.y - BEFORE_HOOP - from.y)),
 }))(GC_START[0] as CourtPoint);
+
+/** Where in each yard a ball is put to begin with, and its aim: from a side, straight across the lawn. */
+export const GC_FROM: Readonly<Record<GcYard, Place>> = {
+    corner: GC_FIRST,
+    west: { x: CORNER_IN, y: GC_YARDS.west.y, bearing: Math.PI / 2 },
+    east: { x: COURT.lawn.width - CORNER_IN, y: GC_YARDS.east.y, bearing: (3 * Math.PI) / 2 },
+};
 
 /** The hoop or peg a stroke is at: the hoop's id, or "peg", with where it stands from the aim. */
 export interface Target {

@@ -7,6 +7,7 @@ import {
     BOMBARD_MOST,
     BOMBARD_TURN,
     COURT,
+    GC_YARDS,
     CUT_MOST,
     RUSH_LEAST,
     SPLIT_MOST,
@@ -14,6 +15,7 @@ import {
     mayLie,
     type CourtPoint,
     type FourthBall,
+    type GcYard,
     type Laid,
     type Partway,
     type ThirdBall,
@@ -22,7 +24,7 @@ import {
 import type { Aim } from "../lab/setUp";
 import { NAMES } from "./balls";
 import { keep, read } from "./kept";
-import { list, number, readBack, refuse, thing, type Found } from "./readBack";
+import { list, number, oneOf, readBack, refuse, thing, truth, type Found } from "./readBack";
 
 /** The lawn's speeds to choose from (s). */
 export const LAWNS = [6, 10, 14] as const;
@@ -114,8 +116,14 @@ function partwayOf(value: unknown): Partway {
 }
 
 function waitingOf(value: unknown): Waiting {
-    const { ball, corner } = thing(value);
-    return typeof corner === "boolean" ? { ...point(value), ball: number(ball), corner } : refuse("waiting nowhere");
+    const { ball, yard, corner } = thing(value);
+    // Kept before a ball could be sent to a side of the lawn, it says only whether it waits for the corner.
+    const from = yard === undefined ? (truth(corner) ? "corner" : null) : yard;
+    return {
+        ...point(value),
+        ball: number(ball),
+        yard: from === null ? null : oneOf(from, Object.keys(GC_YARDS) as GcYard[]),
+    };
 }
 
 /** The balls that writtenOf wrote as `value`, each part checked; refused where the app could not have laid them so. */

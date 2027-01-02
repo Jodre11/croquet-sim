@@ -6,10 +6,12 @@ import {
     HOOPS,
     LENGTHS,
     asks,
+    callOf,
     counts,
     facing,
     inHand,
     othersOn,
+    pastHalfway,
     placedAt,
     shotOf,
     sideOf,
@@ -17,6 +19,7 @@ import {
     turnDeclared,
     turnMissed,
     turnOf,
+    withSent,
     withTurn,
     withoutLast,
     type Answer,
@@ -90,13 +93,13 @@ describe("the turns", () => {
         let game = NEW;
         for (const on of [1, 2, 3, 4]) {
             const { laid } = stateOf(game);
-            expect(inHand(laid)).toBe(true);
+            expect(inHand(laid)).toBe("corner");
             expect(mayLie(laid)).toBe(true);
             expect([liesOf(laid).length, offCourt(laid).length]).toEqual([on, 4 - on]);
             expect(othersOn(laid)).toEqual([0, 1, 2, 3].slice(0, on - 1));
             game = played(game);
         }
-        expect(inHand(stateOf(game).laid)).toBe(false);
+        expect(inHand(stateOf(game).laid)).toBeNull();
         expect(stateOf(game).laid.place).toMatchObject(spot(0));
     });
 
@@ -105,7 +108,7 @@ describe("the turns", () => {
         const { ball, laid } = stateOf(game);
         expect(ball).toBe(1);
         expect(offCourt(laid).map((w) => w.ball)).toEqual([0, 2, 3]);
-        expect(offCourt(laid)[0]?.corner).toBe(true);
+        expect(offCourt(laid)[0]?.yard).toBe("corner");
     });
 
     it("are taken back one at a time", () => {
@@ -162,9 +165,9 @@ describe("a fault", () => {
         const { score, ball, laid } = stateOf(fault("back", 2));
         expect([score, ball]).toEqual([[0, 0], 2]);
         // Red, played from the corner, is to be played from there again (Rule 5.4).
-        expect(offCourt(laid).map((w) => [w.ball, w.corner])).toEqual([
-            [1, true],
-            [3, true],
+        expect(offCourt(laid).map((w) => [w.ball, w.yard])).toEqual([
+            [1, "corner"],
+            [3, "corner"],
         ]);
     });
 
@@ -231,7 +234,7 @@ describe("what a shot did", () => {
         const left = { left: { x: 0, y: 7, at: 1, side: "west" } };
         const turn = turnOf(laid, framed(laid, [from, to], [{}, left]), 0, true);
         expect(turn).toMatchObject({ ball: 2, answer: null, shot: { moved: [2, 3], fault: true } });
-        expect(offCourt(turn.after)).toMatchObject([{ ball: 3, corner: false, y: 7 }]);
+        expect(offCourt(turn.after)).toMatchObject([{ ball: 3, yard: null, y: 7 }]);
     });
 
     it("does not count where a ball met the top of a hoop, or the app could not play it", () => {
@@ -259,6 +262,164 @@ describe("what a shot did", () => {
         expect(stateOf(game).score).toEqual([0, 0]);
         expect(offCourt(stateOf(game).laid).map((w) => w.ball)).toEqual([0, 2, 3]);
         expect(asks({ ball: 0, shot: { ...out, fault: true }, answer: null, after: edge })).toBe(false);
+    });
+});
+
+describe("two balls that lay touching before a shot", () => {
+    const laid: Laid = {
+        place: { x: 6, y: 4, bearing: 0 },
+        aim: { type: "single-ball", split: 0 },
+        others: [
+            { x: 6, y: 4 + 2 * R + 1e-4 },
+            { x: 20, y: 20 },
+        ],
+        order: [0, 1, 2],
+    };
+    const from = liesOf(laid);
+
+    /** Rule 8.3.3. */
+    it("touched in it only where both moved", () => {
+        const away = { x: 6, y: 2 };
+        const far = framed(laid, [from, [away, ...from.slice(1)]]);
+        expect(shotOf(laid, far, false)).toMatchObject({ moved: [0], met: [] });
+        const both = framed(laid, [from, [{ x: 6, y: 5 }, { x: 6, y: 8 }, ...from.slice(2)]]);
+        expect(shotOf(laid, both, false)).toMatchObject({ moved: [0, 1], met: [[0, 1]] });
+    });
+});
+
+/** Rule 8. */
+describe("offside", () => {
+    const at = (x: number, y: number): CourtPoint => ({ x, y });
+
+    it.each([
+        // A 7-point game: hoop, a spot past its line, and one just short of wholly so.
+        [7, 2, at(3, 16 + 2 * R), at(3, 16 + R / 2)],
+        [7, 3, at(13, 3), at(12.8, 30)],
+        [7, 5, at(15, 3), at(16, 3)],
+        [7, 7, at(20, 15), at(20, 17)],
+        [13, 7, at(9, 3), at(9.6, 3)],
+        [13, 9, at(13, 3), at(12, 3)],
+        [13, 11, at(15, 30), at(17, 30)],
+        [13, 13, at(3, 17), at(3, 15)],
+        [19, 15, at(12, 3), at(13, 3)],
+        [19, 17, at(10, 3), at(9, 3)],
+        [19, 19, at(3, 17), at(3, 15)],
+    ] as const)("in a game of %i has hoop %i's halfway line, past it on the hoop's side", (length, n, past, short) => {
+        expect(pastHalfway(past, length, n)).toBe(true);
+        expect(pastHalfway(short, length, n)).toBe(false);
+        expect(pastHalfway(hoopOf(length, n), length, n)).toBe(true);
+        expect(pastHalfway(hoopOf(length, n - 1), length, n)).toBe(false);
+    });
+    const hoopOf = (length: Length, n: number): CourtPoint =>
+        COURT.hoops.find((h) => h.id === HOOPS[length][n - 1]?.id)?.centre as CourtPoint;
+
+    /** `game` with its next ball played to `to`, past hoop 2's halfway line or short of it. */
+    function to(game: Game, point: CourtPoint, did: Partial<Shot> = {}, answer: Answer | null = null): Game {
+        const next = played(game, did, answer);
+        const { after, ...turn } = next.turns.at(-1) as (typeof next.turns)[number];
+        return withTurn(game, { ...turn, after: { ...after, place: { ...after.place, ...point } } });
+    }
+    const UP = [at(4, 25), at(8, 28), at(12, 25), at(16, 28)] as const;
+    const DOWN = [at(5, 5), at(8, 4), at(12, 5), at(16, 4)] as const;
+    /** Blue short of the line, red `did` its way past it, black short, yellow past it; then blue scores hoop 1. */
+    const scored = (did: Partial<Shot> = {}, answer: Answer | null = null): Game => {
+        const red = to(to(NEW, DOWN[0]), UP[1], did, answer);
+        const yellow = to(to(red, DOWN[2]), UP[3]);
+        return to(yellow, at(6.4, 7.5), { runs: [runs(yellow, 0)] });
+    };
+    const why = (game: Game, ball: number): string => {
+        const call = callOf(game, ball);
+        return call.offside ? "offside" : call.why;
+    };
+
+    it("is a ball past the line as a hoop is scored, and not the one that scored, nor one short of it", () => {
+        const game = scored();
+        expect(stateOf(game)).toMatchObject({ score: [1, 0], hoop: { id: "2" }, ball: 1 });
+        expect([0, 1, 2, 3].map((ball) => why(game, ball))).toEqual(["line", "offside", "line", "offside"]);
+        expect(callOf(game, 1)).toEqual({ offside: true, again: false });
+        // Blue, had its shot carried it past the line.
+        const yellow = withoutLast(game);
+        expect(why(to(yellow, UP[0], { runs: [runs(yellow, 0)] }), 0)).toBe("shot");
+    });
+
+    it("is none before a hoop is scored, nor once the game is over", () => {
+        expect(why(withoutLast(scored()), 1)).toBe("none");
+        expect(why(NEW, 1)).toBe("away");
+        let game = scored();
+        for (let i = 0; i < 3; i += 1) {
+            game = played(game, { runs: [runs(game, 0)] });
+        }
+        expect(stateOf(game).winner).toBe(0);
+        expect(why(game, 1)).toBe("over");
+    });
+
+    it("has those excused that the side calling sent there, or that touched a ball of its", () => {
+        expect(why(scored({ met: [[1, 0]] }), 1)).toBe("met");
+        expect(why(scored({ met: [[1, 3]] }), 1)).toBe("offside");
+        // Black sends red there, though red's own shot had taken it past the line.
+        const red = to(to(NEW, DOWN[0]), UP[1]);
+        const black = to(red, DOWN[2], { moved: [1, 2], met: [[2, 1]] });
+        const yellow = to(black, DOWN[3]);
+        expect(why(to(yellow, at(6.4, 7.5), { runs: [runs(yellow, 0)] }), 1)).toBe("theirs");
+        // Put back after black's fault, it is where its own shot took it.
+        const fault = to(red, DOWN[2], { moved: [1, 2], met: [[2, 1]], fault: true }, "back");
+        const after = to(fault, DOWN[3]);
+        expect(why(to(after, at(6.4, 7.5), { runs: [runs(after, 0)] }), 1)).toBe("offside");
+    });
+
+    it("excuses none that got there by its own side's fault, or that its side has since declared played", () => {
+        expect(why(scored({ met: [[1, 0]], fault: true }, "left"), 1)).toBe("offside");
+        let game = scored({ met: [[1, 0]] });
+        game = withTurn(withoutLast(game), turnDeclared(stateOf(withoutLast(game)).laid));
+        expect(why(game, 1)).toBe("none");
+        game = withTurn(game, turnDeclared(stateOf(game).laid));
+        game = to(game, at(6.4, 7.5), { runs: [runs(game, 2)] });
+        expect(stateOf(game).score).toEqual([1, 0]);
+        expect(why(game, 1)).toBe("offside");
+    });
+
+    it("sends the ball off the lawn, to be played in from the side chosen when its turn comes", () => {
+        let game = withSent(scored(), 3, "east");
+        expect(offCourt(stateOf(game).laid)).toMatchObject([{ ball: 3, yard: "east" }]);
+        expect(stateOf(game).ball).toBe(1);
+        expect(why(game, 3)).toBe("away");
+        expect(why(game, 1)).toBe("offside");
+        game = withSent(game, 1, "west");
+        const { laid, hoop } = stateOf(game);
+        expect(inHand(laid)).toBe("west");
+        expect(mayLie(laid)).toBe(true);
+        expect(laid.place).toMatchObject({ y: COURT.lawn.length / 2, bearing: facing(laid.place, hoop) });
+        for (const point of [at(0, 30), at(9, 16), at(0.1, 16.3)]) {
+            const { place } = placedAt(laid, point);
+            expect(Math.hypot(place.x, place.y - COURT.lawn.length / 2)).toBeLessThanOrEqual(YARD);
+            expect(mayLie(placedAt(laid, point))).toBe(true);
+        }
+        // Not played, it still waits; played, it is in play again.
+        expect(offCourt(stateOf(withTurn(game, turnDeclared(laid))).laid).map((w) => w.ball)).toEqual([3, 1]);
+        game = played(game);
+        expect(offCourt(stateOf(game).laid).map((w) => w.ball)).toEqual([3]);
+        expect(stateOf(withoutLast(game)).laid).toEqual(laid);
+    });
+
+    it("has a ball played meanwhile played again, any point it scored cancelled, and its side not call until the next", () => {
+        const game = scored();
+        const red = to(game, at(6.4, 26), { runs: [runs(game, 1)] });
+        expect(stateOf(red).score).toEqual([1, 1]);
+        expect(callOf(red, 1)).toEqual({ offside: true, again: true });
+        const again = withSent(red, 1, "west");
+        expect(stateOf(again)).toMatchObject({ score: [1, 0], ball: 1 });
+        expect(inHand(stateOf(again).laid)).toBe("west");
+        expect(why(again, 0)).toBe("barred");
+        expect(why(withSent(game, 1, "west"), 0)).toBe("line");
+        // Another that its side played instead leaves the call open, and is not taken back.
+        expect(callOf(red, 3)).toEqual({ offside: true, again: false });
+        expect(stateOf(withSent(red, 3, "east")).score).toEqual([1, 1]);
+    });
+
+    it("is no longer called once the side calling has played", () => {
+        const game = to(played(scored()), DOWN[2]);
+        expect(why(game, 3)).toBe("none");
+        expect(withSent(game, 3, "east")).toBe(game);
     });
 });
 

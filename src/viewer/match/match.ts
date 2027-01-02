@@ -10,6 +10,7 @@ import {
     type Answer,
     type Game,
     type Run,
+    type Sent,
     type Shot,
     type Side,
     type Turn,
@@ -144,6 +145,11 @@ function shotFrom(value: unknown): Shot {
     };
 }
 
+function sentFrom(value: unknown): Sent {
+    const { ball, to, again } = thing(value);
+    return { ball: ballFrom(ball), to: oneOf<Sent["to"]>(to, ["west", "east"]), again: truth(again) };
+}
+
 /** The turn `value`, that of `ball`; only the `last` may have still to be answered. */
 function turnFrom(value: unknown, ball: number, last: boolean): Turn {
     const found = thing(value);
@@ -152,6 +158,7 @@ function turnFrom(value: unknown, ball: number, last: boolean): Turn {
         shot: found["shot"] === null ? null : shotFrom(found["shot"]),
         answer: found["answer"] === null ? null : oneOf<Answer>(found["answer"], ["left", "back"]),
         after: laidFrom(found["after"]),
+        ...(found["sent"] === undefined ? {} : { sent: list(found["sent"]).map(sentFrom) }),
     };
     const waits = turn.shot?.fault === true && turn.answer === null;
     return waits && !(last && asks(turn)) ? refuse("a fault not answered") : turn;

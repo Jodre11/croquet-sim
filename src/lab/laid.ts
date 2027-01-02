@@ -7,14 +7,15 @@ import { STILL } from "./among";
 import { croquetGapAt } from "./canonical";
 import {
     COURT,
-    GC_FIRST,
+    GC_FROM,
     GC_START,
+    GC_YARDS,
     MATCH_START,
     bearingOf,
     besideCourt,
     broughtInTo,
     clearOfPosts,
-    inCorner,
+    inGcYard,
     keptInYard,
     keptOn,
     offPosts,
@@ -24,6 +25,7 @@ import {
     targetAt,
     type Code,
     type CourtPoint,
+    type GcYard,
     type Place,
     type Running,
 } from "./court";
@@ -63,16 +65,27 @@ export interface Partway extends Running, CourtPoint {}
 export interface Waiting extends CourtPoint {
     /** Which of the four it is. */
     readonly ball: number;
-    /** Whether it has still to be played in, from anywhere within a yard of corner IV. */
-    readonly corner: boolean;
+    /** The yard it has still to be played in from, and from anywhere within it; null where it went off. */
+    readonly yard: GcYard | null;
 }
 
 /** The balls as a golf croquet match starts: each waiting to be played in from the corner (GC Rule 5.2.1). */
-export const GC_WAITING: readonly Waiting[] = GC_START.map((lie, ball) => ({ ...lie, ball, corner: true }));
+export const GC_WAITING: readonly Waiting[] = GC_START.map((lie, ball) => ({ ...lie, ball, yard: "corner" }));
 
-/** Where off the court `waiting` lies meanwhile, in nobody's way (GC Rules 6.4.1 and 6.6.2). */
-export const waitsAt = (waiting: Waiting): CourtPoint =>
-    besideCourt(waiting.corner ? { ...waiting, x: COURT.lawn.width } : waiting);
+/** How far (m) from its yard's middle a ball of each side waits beside the lawn, its partner the other way. */
+const WAITS_ASIDE = 0.3;
+
+/** Where off the court `waiting` lies meanwhile, in nobody's way (GC Rules 6.4.1, 6.6.2 and 8.4.3). */
+export function waitsAt({ ball, yard, x, y }: Waiting): CourtPoint {
+    if (yard === null) {
+        return besideCourt({ x, y });
+    }
+    const middle = GC_YARDS[yard];
+    return besideCourt({
+        x: middle.x,
+        y: yard === "corner" ? y : middle.y + (ball < 2 ? -WAITS_ASIDE : WAITS_ASIDE),
+    });
+}
 
 /**
  * The balls of `aim`, with the striker's lying, and aimed, at `place`; and where the balls not in the stroke lie. A ball
@@ -545,7 +558,7 @@ export function playedOn(
     const own = (striker.off ? roomBy(striker.lie, others) : null) ?? striker.lie;
     const waiting = [
         ...offCourt(laid),
-        ...now.flatMap(({ ball, off, lie }, i) => (off ? [{ ...(i === 0 ? own : lie), ball, corner: false }] : [])),
+        ...now.flatMap(({ ball, off, lie }, i) => (off ? [{ ...(i === 0 ? own : lie), ball, yard: null }] : [])),
     ];
     const kept = [striker, ...on];
     const next = roomMade({
@@ -564,14 +577,14 @@ export function playedOn(
 
 /** Whether `laid`'s striker's ball was put on the court to be played, as `put` has it, and has not been moved since. */
 const justPutOn = ({ place, aim }: Laid, put: Waiting): boolean =>
-    aim.type === "single-ball" && (put.corner ? inCorner(place) : apartBy(put, place) < STILL);
+    aim.type === "single-ball" && (put.yard === null ? apartBy(put, place) < STILL : inGcYard(place, put.yard));
 
 /**
  * `laid` with ball `ball` of the four taken up as the striker's, on its own and aimed at the peg, the others lying where
  * they did. In association croquet the balls just played come in to the yard-line, for their turn is over (Law 14.1), and
- * so does `ball`, which has to lie there already (Law 14.2). One waiting off the court is put on it: in the corner, aimed
- * in front of hoop 1 as a golf croquet match starts, or where it went off. The ball before it, put on so and not played,
- * goes off again.
+ * so does `ball`, which has to lie there already (Law 14.2). One waiting off the court is put on it: in the yard it is
+ * played from, aimed as GC_FROM has it, or where it went off. The ball before it, put on so and not played, goes off
+ * again.
  */
 export function struckBy(laid: Laid, ball: number, code: Code = "association"): Laid {
     const lies = liesOf(laid).map((lie, i) => ({ lie, i, ball: ballOf(laid, i) }));
@@ -582,11 +595,11 @@ export function struckBy(laid: Laid, ball: number, code: Code = "association"): 
     const broughtIn = (lie: CourtPoint): CourtPoint => (code === "association" ? keptInYard(lie) : lie);
     const rest = lies.filter((b) => b.ball !== ball && !(b.i === 0 && put.some((w) => w.ball === before)));
     const others = rest.map(({ lie, i }) => (i < played ? broughtIn(lie) : lie));
-    const at =
-        found?.corner === true ? GC_FIRST : broughtIn(found ?? lies.find((b) => b.ball === ball)?.lie ?? laid.place);
+    const from = found === undefined || found.yard === null ? null : GC_FROM[found.yard];
+    const at = from ?? broughtIn(found ?? lies.find((b) => b.ball === ball)?.lie ?? laid.place);
     // A ball put on the court is put clear of those lying there, which are not moved for it.
     const own = found === undefined ? at : (roomBy(at, others) ?? at);
-    const bearing = found?.corner === true ? GC_FIRST.bearing : bearingTo(own, COURT.peg.centre);
+    const bearing = from?.bearing ?? bearingTo(own, COURT.peg.centre);
     return roomMade({
         place: { x: own.x, y: own.y, bearing },
         aim: { type: "single-ball", split: 0 },
@@ -595,8 +608,28 @@ export function struckBy(laid: Laid, ball: number, code: Code = "association"): 
         ...(laid.partway === undefined ? {} : { partway: laid.partway }),
         ...(laid.waiting === undefined
             ? {}
-            : { waiting: put.map((w) => (w !== found || w.corner ? w : { ...w, x: own.x, y: own.y })) }),
+            : { waiting: put.map((w) => (w !== found || w.yard !== null ? w : { ...w, x: own.x, y: own.y })) }),
     });
+}
+
+/**
+ * `laid`, its striker's ball on its own, with ball `ball` of the four sent off the lawn to be played in from `yard`: where
+ * it is the striker's, it is put there for that.
+ */
+export function sentTo(laid: Laid, ball: number, yard: GcYard): Laid {
+    const from = GC_FROM[yard];
+    const sent: Waiting = { x: from.x, y: from.y, ball, yard };
+    const waiting = [...(laid.waiting ?? []).filter((w) => w.ball !== ball), sent];
+    if (ball === ballOf(laid, 0)) {
+        return struckBy({ ...laid, place: from, waiting }, ball, "golf");
+    }
+    const order = liesOf(laid).map((_, i) => ballOf(laid, i));
+    return {
+        ...laid,
+        others: (laid.others ?? []).filter((_, i) => order[i + 1] !== ball),
+        order: order.filter((other) => other !== ball),
+        waiting,
+    };
 }
 
 /**

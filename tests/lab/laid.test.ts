@@ -4,7 +4,7 @@ import {
     EAST_SPAN,
     GC_FIRST,
     GC_START,
-    inCorner,
+    inGcYard,
     MATCH_START,
     NORTH_SPAN,
     YARD,
@@ -868,7 +868,7 @@ describe("golf croquet's corner and boundary", () => {
     it("plays each ball in from the corner in turn, the ones before lying where they stopped", () => {
         const first = gone(START, [{ x: 7, y: 5.2 }]);
         const red = struckBy(first, 1, "golf");
-        expect(inCorner(red.place)).toBe(true);
+        expect(inGcYard(red.place, "corner")).toBe(true);
         expect(red.place.bearing).toBe(GC_FIRST.bearing);
         expect(red.order).toEqual([1, 0]);
         expect(apart(liesOf(red)[1], { x: 7, y: 5.2 })).toBeLessThan(1e-9);
@@ -915,7 +915,7 @@ describe("golf croquet's corner and boundary", () => {
         expect(next.order).toEqual([0]);
         expect(mayLie(next)).toBe(true);
         const red = offCourt(next).find(({ ball }) => ball === 1);
-        expect(red?.corner).toBe(false);
+        expect(red?.yard).toBeNull();
         expect(isOff(waitsAt(red as NonNullable<typeof red>))).toBe(true);
         const back = struckBy(next, 1, "golf");
         expect(back.place.y).toBeCloseTo(9.5, 9);
@@ -929,7 +929,7 @@ describe("golf croquet's corner and boundary", () => {
         expect(NORTH - next.place.y).toBeLessThan(R + 2e-3);
         const red = struckBy(next, 1, "golf");
         expect(red.order).toEqual([1]);
-        expect(offCourt(red).find(({ ball }) => ball === 0)).toMatchObject({ x: 10, corner: false });
+        expect(offCourt(red).find(({ ball }) => ball === 0)).toMatchObject({ x: 10, yard: null });
     });
 
     it("puts a ball back clear of one lying on its spot, which is not moved", () => {
