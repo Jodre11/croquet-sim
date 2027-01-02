@@ -30,7 +30,7 @@
     import { setUpSays } from "../say";
     import { startOn, usualShot, type Shot } from "../shots";
     import type { Stage } from "../stages";
-    import type { Player } from "./match";
+    import type { Player } from "./players";
     import { YARDS, ballSays, begun } from "./say";
 
     interface Props {
@@ -46,11 +46,27 @@
         stage: Stage;
         onstage: (stage: Stage) => void;
         onhold: (holding: Holding) => void;
+        /** Whether the player is kept from one match to the next. */
+        known: boolean;
+        onkeep: () => void;
         onshot: (shot: PlayedShot) => void;
         /** What is asked after the shot. */
         after: Snippet<[After]>;
     }
-    let { laid: start, hoop, markers, lawn, player, stage, onstage, onhold, onshot, after }: Props = $props();
+    let {
+        laid: start,
+        hoop,
+        markers,
+        lawn,
+        player,
+        stage,
+        onstage,
+        onhold,
+        known,
+        onkeep,
+        onshot,
+        after,
+    }: Props = $props();
 
     let lie = $state.raw(untrack(() => start));
     let shot = $state.raw<Shot>(untrack(() => usualShot(start.aim)));
@@ -129,7 +145,7 @@
 {:else}
     <div class="layout turn">
         <aside>
-            <You name={player.name} holding={player.holding} {onhold} />
+            <You name={player.name} holding={player.holding} {onhold} {known} {onkeep} />
             <StagePart key="aim" number={1} {stage} summary={`aimed ${bearingText(laid.place.bearing)}`} {onstage}>
                 <p class="note">
                     You are facing {nameOf(hoop.id)}. Touch a name under “Aim at” to face something else, or drag the

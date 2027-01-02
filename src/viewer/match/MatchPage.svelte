@@ -5,6 +5,7 @@
     import MatchPlay from "./MatchPlay.svelte";
     import NewMatch from "./NewMatch.svelte";
     import { keepMatch, savedMatch, type Match } from "./match";
+    import { keepPlayers, savedPlayers, withPlayer, withoutPlayer, type Player } from "./players";
 
     interface Props {
         /** Back to practice: a match is kept as it stands. */
@@ -17,6 +18,12 @@
         match = next;
         keepMatch(next);
     }
+    let players = $state.raw(savedPlayers());
+    function changePlayers(next: readonly Player[]): void {
+        players = next;
+        keepPlayers(next);
+    }
+    const save = (player: Player): void => changePlayers(withPlayer(players, player));
     /** A match set up, or ended. */
     function open(next: Match | null): void {
         change(next);
@@ -26,8 +33,14 @@
 
 <main>
     {#if match === null}
-        <NewMatch onstart={open} {onpractice} />
+        <NewMatch
+            onstart={open}
+            {onpractice}
+            {players}
+            onkeep={save}
+            onforget={(name) => changePlayers(withoutPlayer(players, name))}
+        />
     {:else}
-        <MatchPlay {match} onmatch={change} {onpractice} onend={() => open(null)} />
+        <MatchPlay {match} {players} onkeep={save} onmatch={change} {onpractice} onend={() => open(null)} />
     {/if}
 </main>

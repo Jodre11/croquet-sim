@@ -16,16 +16,11 @@ import {
     type Turn,
 } from "../../match/golf";
 import { NAMES } from "../balls";
-import { GRIPS, STYLES, TOP_HANDS, type Grip, type Holding, type Style, type TopHand } from "../grips";
+import type { Holding } from "../grips";
 import { keep, read } from "../kept";
 import { laidFrom, lawnSpeed, writtenOf } from "../keptLawn";
 import { list, number, oneOf, readBack, refuse, thing, truth, type Found } from "../readBack";
-
-export interface Player {
-    readonly name: string;
-    /** How they hold the mallet. */
-    readonly holding: Holding;
-}
+import { playerFrom, type Player } from "./players";
 
 /** One player, or two partners, the first with the side's blue or red ball. */
 export type Players = readonly [Player] | readonly [Player, Player];
@@ -61,9 +56,6 @@ export function withHolding(match: Match, ball: number, holding: Holding): Match
 export const sideSays = ({ sides }: Pick<Match, "sides">, side: Side): string =>
     sides[side].map(({ name }) => name).join(" and ");
 
-/** The longest name kept. */
-export const NAME_MOST = 24;
-
 const KEY = "croquet-sim.match";
 const VERSION = 1;
 
@@ -86,21 +78,6 @@ export function keepMatch(match: Match | null): void {
 export function savedMatch(): Match | null {
     const text = read(KEY);
     return text === null ? null : matchOf(text);
-}
-
-const keys = <T extends string>(choices: Readonly<Record<T, unknown>>): readonly T[] => Object.keys(choices) as T[];
-
-function playerFrom(value: unknown): Player {
-    const { name, holding } = thing(value);
-    const { grip, topHand, style } = thing(holding);
-    return {
-        name: typeof name === "string" && name !== "" ? name.slice(0, NAME_MOST) : refuse("no name"),
-        holding: {
-            grip: oneOf<Grip>(grip, keys(GRIPS)),
-            topHand: oneOf<TopHand>(topHand, keys(TOP_HANDS)),
-            style: oneOf<Style>(style, keys(STYLES)),
-        },
-    };
 }
 
 function playersFrom(value: unknown): Players {
