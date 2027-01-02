@@ -6,7 +6,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import type { FramedPlay } from "../lab/frames";
-    import { playedOn, type Laid } from "../lab/index";
+    import { playedOn, type Code, type Laid } from "../lab/index";
     import CourtMap from "./CourtMap.svelte";
     import { coloursOf, fitCanvas } from "./draw";
     import { frameBetween } from "./compare/between";
@@ -27,6 +27,8 @@
         came: CameThrough;
         /** What came of it. */
         told: Telling;
+        /** The laws the balls are brought in by. */
+        code: Code;
         /** The flags and pegs round the lawn. */
         markers: readonly Marker[];
         /** The shot is over. */
@@ -37,7 +39,7 @@
         /** The next shot is to be aimed, from where the balls have come to lie. */
         onplayon: (laid: Laid) => void;
     }
-    let { framed, laid, came, told, markers, onseen, back, onback, onplayon }: Props = $props();
+    let { framed, laid, came, told, code, markers, onseen, back, onback, onplayon }: Props = $props();
     let side: HTMLCanvasElement | undefined = $state();
     let behind: HTMLCanvasElement | undefined = $state();
     const follow = $derived(following(framed, laid.place, came.aimed));
@@ -110,6 +112,7 @@
         {t}
         large={false}
         still
+        {code}
         {markers}
         guides={false}
         onlay={() => undefined}
@@ -128,7 +131,8 @@
     {#if asking}
         <WhatNext
             {told}
-            laid={playedOn(laid, framed, came.aimed)}
+            laid={playedOn(laid, framed, came.aimed, code)}
+            {code}
             met={framed.hits.filter(({ balls }) => balls.includes(0)).map(({ balls: [a, b] }) => (a === 0 ? b : a))}
             {onplayon}
             {onback}

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
     import type { FramedPlay } from "../lab/frames";
-    import { flightOf, labelOf, nameOf, type AtGoal, type CourtBall } from "../lab/index";
+    import { flightOf, labelOf, nameOf, type AtGoal, type Code, type CourtBall } from "../lab/index";
 
     interface Props {
         lawn: number;
@@ -16,8 +16,10 @@
         firmness: number | null;
         /** The balls by name, in the order a frame lists them, those not in the stroke last. */
         balls: readonly (string | undefined)[];
+        /** The laws a ball is brought in by. */
+        code: Code;
     }
-    let { lawn, split, power, framed, firmness, balls }: Props = $props();
+    let { lawn, split, power, framed, firmness, balls, code }: Props = $props();
     const read = $derived(framed?.sample.byLawn[lawn] ?? null);
     const rush = $derived(framed?.rush ?? null);
     const goal = $derived(framed?.goal ?? null);
@@ -92,7 +94,7 @@
         [
             ...deeds.filter((d) => d.id !== goal?.id).map((d) => DEEDS[d.did](d.id)),
             ...(left === null ? [] : [`goes off over the ${left.side} boundary`]),
-            ...(placed === null ? [] : ["is brought in to the yard-line"]),
+            ...(placed === null || code === "golf" ? [] : ["is brought in to the yard-line"]),
         ].join(", ");
     const further = $derived([
         { name: "Third ball", id: "third-ball", ball: framed?.third ?? null },

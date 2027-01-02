@@ -11,7 +11,9 @@ import {
     goneRound,
     guidesOf,
     liesOf,
+    offCourt,
     turnOf,
+    waitsAt,
     type CourtPoint,
     type Guide,
     type Laid,
@@ -528,7 +530,13 @@ export function drawScene(
             },
         }));
     const colours = [c.striker, c.croqueted, c.third, c.fourth];
-    const balls = now.map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) }));
+    const waiting = offCourt(laid)
+        .map((w) => ({ at: { ...waitsAt(w), z: RADIUS }, colour: c.bands[w.ball] ?? c.ink }))
+        .filter(({ at }) => !inTheWay(camera, at));
+    const balls = [
+        ...now.map((at, i) => ({ at, draw: () => ball(at, colours[i] ?? c.ink, i === chosen) })),
+        ...waiting.map(({ at, colour }) => ({ at, draw: () => ball(at, colour, false) })),
+    ];
     // The furthest first: from above, the balls, under the hoops' crowns.
     const far = ({ at }: { readonly at: CourtPoint }): number => (above ? 0 : seen(camera, { ...at, z: 0 }).z);
     under();

@@ -3,10 +3,10 @@
  * to read once it has (docs/superpowers/specs/2027-01-01-faults-by-playing-design.md).
  */
 import { lawsReference, type FaultLawKey } from "../reference/index";
+import type { Code } from "../lab/index";
 import type { SetFor } from "./markers";
 
-/** Which of the two a shot is told by. */
-export type Code = "association" | "golf";
+export type { Code };
 
 /** The code of a lawn set for `setFor`: for both games, association croquet's, whose strokes the app has all of. */
 export const codeOf = (setFor: SetFor): Code => (setFor === "golf" ? "golf" : "association");

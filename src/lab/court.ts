@@ -29,6 +29,9 @@ export interface Place extends CourtPoint {
     readonly bearing: number;
 }
 
+/** Which game's laws a lawn is played by. */
+export type Code = "association" | "golf";
+
 const TURN = 2 * Math.PI;
 const EAST = Math.PI / 2;
 
@@ -117,6 +120,9 @@ export const GC_START: readonly CourtPoint[] = [0, 1, 2, 3].map((i) =>
         ? { x: COURT.lawn.width - CORNER_IN, y: CORNER_IN }
         : { x: COURT.lawn.width - EDGE, y: CORNER_IN + i * MATCH_GAP },
 );
+
+/** Whether `point` is within a yard of corner IV, where a golf croquet ball is first played from (GC Rule 5.2.1). */
+export const inCorner = ({ x, y }: CourtPoint): boolean => Math.hypot(COURT.lawn.width - x, y) <= YARD;
 
 /** How far short of hoop 1 (m) a golf croquet match's first ball is aimed, to lie in front of it. */
 const BEFORE_HOOP = 1;
@@ -296,6 +302,26 @@ function sideOf({ x, y }: CourtPoint): Side {
         ["north", COURT.lawn.length - y],
     ];
     return gaps.reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+}
+
+/** How far (m) outside the boundary a ball off the court waits: clear of any on it, and still on the map. */
+const ASIDE = 0.5;
+
+/** The point straight off the court from `point`, over the boundary nearest to it, where a ball waits for its turn. */
+export function besideCourt(point: CourtPoint): CourtPoint {
+    const side = sideOf(point);
+    return {
+        x: side === "west" ? -ASIDE : side === "east" ? COURT.lawn.width + ASIDE : point.x,
+        y: side === "south" ? -ASIDE : side === "north" ? COURT.lawn.length + ASIDE : point.y,
+    };
+}
+
+/**
+ * Where a ball that did as `ball` has it is brought in to by `code`, null where it lies still: to the yard-line in
+ * association croquet, and in golf croquet, if it went off, to touch the boundary where it did (GC Rule 6.6.1).
+ */
+export function broughtInTo({ left, placed }: Pick<CourtBall, "left" | "placed">, code: Code): CourtPoint | null {
+    return code === "association" ? placed : left === null ? null : inside(left, EDGE);
 }
 
 /** Whether a ball at `p` lies between `hoop`'s wires and out of the jaws both ways, as one partway through it does. */

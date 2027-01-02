@@ -99,22 +99,34 @@ to practice".
 
 ## 6. Balls too far ahead (offside)
 
-After a point, a ball that is already more than halfway to the next hoop may be sent back, if the other side wishes
-(Rule 8).
+After a point, a ball that is already more than halfway to the next hoop is offside (Rule 8). It is no fault: the Rules
+let the other side choose whether to send it back.
 
-- **Which balls:** all of the ball is past the halfway line of Rule 8.1.3, on the next hoop's side.
+**The other side has to notice it** (the user, 2027-01-02). The app never says that a ball is offside, or that one might
+be.
+
+- **"Call offside"** is a button in the bar, there on every turn and always the same, so that it gives nothing away.
+- **Pressed, it asks which ball.** Only the side that does not own a ball may call it (8.4.1), so the ball says who is
+  calling.
+- **If it is offside,** that side chooses: "Leave it, send it to the west side, or send it to the east side?"
+- **If it is not,** the app says why: it is not past the halfway line, or how it got there. Anyone may ask that in a real
+  game (14.1). A wrong call costs nothing.
+- **It may be called until** the calling side plays its next stroke (8.4.1). If the ball has been played meanwhile, that
+  stroke is taken back with any point it scored, and the ball is played again from where it is sent (8.4.4).
+- **If nobody calls it,** play goes on and the app says nothing.
+
+How the app judges a call:
+
+- **Offside** is all of the ball past the halfway line of Rule 8.1.3, on the next hoop's side, as the turn that scored
+  the point ends (8.2.1). A ball that went off counts from where it crossed the boundary.
 - **Not if** it got there by the shot just played, by a stroke of the other side's, or by touching one of their balls in
   the turn it last moved (8.3.1). That is lost if its owner made a fault in the stroke that last moved it, or has chosen
   not to play it since (8.3.2).
-- **The other side is asked** at once, for each such ball: "Yellow is past halfway. Leave it, send it to the west side,
-  or send it to the east side?"
-- **Sent back,** it waits outside the lawn until its turn. Its owner then plays it from anywhere within a yard of the
-  middle of that side (17.1.1).
 
-The app works out which balls these are. On a lawn the players have to notice, but each must also say how a ball got
-there if asked (14.1), so nothing is given away that could be kept back.
+**Sent back,** it waits outside the lawn until its turn. Its owner then plays it from anywhere within a yard of the
+middle of that side (17.1.1).
 
-It needs to know of each ball who last moved it, and what it touched then. That is kept from the first turn.
+The app needs to know of each ball who last moved it, and what it touched then. That is kept from the first turn.
 
 ## 7. What the screen shows
 
@@ -125,7 +137,8 @@ It needs to know of each ball who last moved it, and what it touched then. That 
   four in a 19. On the map they are dots beside the hoop, big enough to read on a phone.
 - **The next hoop** is marked on the map, with an arrow for the way it is run. Anyone may ask which it is in a real
   game (14.1), so this is no warning.
-- **Nothing is said beforehand** of a fault, a ball in the way, or a hoop that cannot be run.
+- **Nothing is said beforehand** of a fault, a ball in the way, or a hoop that cannot be run, and nothing at all of a
+  ball that is offside (§6).
 
 **Cannot happen:** a wrong ball (Rule 10) or two shots at once (Rule 12), for the app offers one ball at a time.
 
@@ -189,7 +202,7 @@ halfway.
 
 ## 12. To check with the user
 
-Everything marked "assumed" above, and these most:
+The user said "Build it" on 2027-01-02, with no change to the three below. Everything marked "assumed" above, and these most:
 
 1. **One device handed round.** Two devices, or an opponent played by the app, would each be a project of its own.
 2. **A 13-point game** to begin with, and not a shorter 7.

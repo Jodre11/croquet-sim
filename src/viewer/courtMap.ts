@@ -9,11 +9,15 @@ import {
     YARD,
     aimedAt,
     bearingOf,
+    broughtInTo,
     draggedTo,
     guidesOf,
     joinedIn,
     liesOf,
+    offCourt,
     onCourt,
+    waitsAt,
+    type Code,
     type CourtPoint,
     type Guide,
     type Laid,
@@ -264,6 +268,8 @@ export interface CourtView {
     readonly arcs?: readonly Arc[] | undefined;
     /** Whether the aim and the stroke's other lines are drawn; absent, they are. */
     readonly guides?: boolean | "aim" | undefined;
+    /** The laws that bring a ball in; absent, association croquet's. */
+    readonly code?: Code | undefined;
     /** The flags and pegs round the edge; absent, none. */
     readonly markers?: readonly Marker[] | undefined;
 }
@@ -414,6 +420,12 @@ export function drawCourt(
             line(...path);
         }
     }
+    for (const waiting of offCourt(laid)) {
+        ctx.fillStyle = c.bands[waiting.ball] ?? c.ink;
+        ctx.beginPath();
+        ctx.arc(...at(waitsAt(waiting)), radius, 0, 2 * Math.PI);
+        ctx.fill();
+    }
     const done = framed !== null && t >= framed.finish;
     for (const [i, ball] of [...balls.entries()].reverse()) {
         ctx.fillStyle = colours[i] ?? c.ink;
@@ -427,7 +439,8 @@ export function drawCourt(
             ctx.arc(...ball, radius + 3, 0, 2 * Math.PI);
             ctx.stroke();
         }
-        const placed = framed?.court?.[i]?.placed ?? null;
+        const did = framed?.court?.[i] ?? null;
+        const placed = did === null ? null : broughtInTo(did, view.code ?? "association");
         if (done && placed !== null) {
             // Where it is brought in to.
             ctx.strokeStyle = colours[i] ?? c.ink;

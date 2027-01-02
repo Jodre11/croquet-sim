@@ -383,4 +383,26 @@ describe("the court map", () => {
         expect(rings(2)).toHaveLength(1);
         expect(rings(2)[0]?.colour).toBe("blue");
     });
+
+    it("has a ball that waits off the lawn outside it, and one gone off brought in as golf croquet has it", () => {
+        const waiting = [
+            { ball: 0, corner: false, x: 5, y: 5 },
+            { ball: 3, corner: false, x: 0.05, y: 20 },
+        ];
+        const laid: Laid = { ...SINGLE, others: [], order: [0], waiting };
+        // All but the peg.
+        const all = circles({ laid, framed: null, t: 0, large: true }).filter(({ colour }) => colour !== "ink");
+        expect(all.map(({ colour }) => colour).sort()).toEqual(["blue", "yellow flag"]);
+        const yellow = all.find(({ colour }) => colour === "yellow flag") as Drawn;
+        expect(yellow.x).toBeLessThan(px(0, 20)[0]);
+        expect(yellow.y).toBeCloseTo(px(0, 20)[1], 6);
+        const framed = {
+            frames: [{ t: 0, lawn: ballsAt(laid.aim) }],
+            finish: 0,
+            court: [{ deeds: [], left: { x: 12, y: 0, at: 1, side: "south" }, placed: { x: 12, y: 0.9 } }],
+        } as unknown as FramedPlay;
+        const ring = (code: "association" | "golf") =>
+            circles({ laid, framed, t: 1, large: false, code }).find((b) => b.how === "ring")?.y ?? NaN;
+        expect(ring("golf")).toBeGreaterThan(ring("association"));
+    });
 });

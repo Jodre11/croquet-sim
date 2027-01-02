@@ -3,12 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     AC_FIRST,
     COURT,
+    GC_FIRST,
+    GC_WAITING,
     MATCH_START,
     aimedAt,
     aimedFrom,
     croquetFrom,
     draggedTo,
     liesOf,
+    offCourt,
     relaid,
     struckBy,
     type Laid,
@@ -94,6 +97,28 @@ describe("a lawn kept and read back", () => {
             partway: [{ id: hoop.id, way: 1, ...at }],
         };
         expect(backAs(jaws)?.laid.partway).toEqual(jaws.partway);
+    });
+
+    it("has golf croquet's balls still off the lawn, and one from before they could be", () => {
+        const { aim, partway } = start;
+        const gc: Laid = { place: GC_FIRST, aim, others: [], order: [0], partway: partway ?? [], waiting: GC_WAITING };
+        for (const laid of [gc, struckBy(gc, 2, "golf")]) {
+            expect(offCourt(backAs(laid)?.laid as Laid)).toEqual(offCourt(laid));
+        }
+        expect(read(damaged({ waiting: undefined }))?.laid.waiting).toEqual([]);
+        const off = { x: 20, y: 9, ball: 1, corner: false };
+        for (const waiting of [
+            [off],
+            [{ ...off, ball: 0 }, off],
+            [
+                { ...off, ball: 0 },
+                { ...off, ball: 0 },
+            ],
+            [{ ...off, ball: 0, x: -3 }],
+            [{ ...off, ball: 0, corner: "IV" }],
+        ]) {
+            expect(read(damaged({ waiting }))).toBeNull();
+        }
     });
 
     it("leaves the hoop ahead and the shot's own ways to be worked out again", () => {
