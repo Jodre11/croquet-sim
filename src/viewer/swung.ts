@@ -198,8 +198,12 @@ const sayHits = (hits: readonly BallHit[], i: number, names: readonly string[]):
 export interface Telling {
     readonly said: readonly string[];
     readonly rules: readonly Rule[];
+    /** Whether any of it was a fault beyond doubt. */
+    readonly fault: boolean;
+    /** The one of `said` that is what a fault leads to in a game, if any: a match asks it instead. */
+    readonly leads?: string;
 }
-export const NOTHING_SAID: Telling = { said: [], rules: [] };
+export const NOTHING_SAID: Telling = { said: [], rules: [], fault: false };
 
 /** One thing said of a shot, the rule it is said by, and whether it is a fault beyond doubt. */
 interface Told {
@@ -213,6 +217,7 @@ const tellingOf = (told: readonly Told[]): Telling => ({
     rules: told
         .flatMap(({ rule }) => (rule === null ? [] : [rule]))
         .filter(({ name }, i, all) => all.findIndex((r) => r.name === name) === i),
+    fault: told.some(({ fault }) => fault),
 });
 
 /** A fault on `breach` in plain words; nothing where `code` has no such fault. */
@@ -231,6 +236,9 @@ function afterFault(told: readonly Told[], code: Code): Told[] {
             : "In a game the other side chooses whether the balls go back, and then plays";
     return told.some(({ fault }) => fault) ? [{ says: `${says} (${rule?.name}).`, rule, fault: false }] : [];
 }
+
+const leadsTo = ([after]: readonly Told[]): Pick<Telling, "leads"> =>
+    after === undefined ? {} : { leads: after.says };
 
 /** What `fault` was in a stroke, `joined` where it was played with balls touching. */
 function tellFault({ law, id, ifSeen }: ToldFault, joined: boolean, code: Code): Told[] {
@@ -329,7 +337,7 @@ export function tellMiss(
         : `It is not a stroke (${rule?.name}): swing again.`;
     const after = faults.length > 0 ? afterFault(faults, code) : [{ says, rule, fault: false }];
     const told = tellingOf([...faults, ...after]);
-    return { said: [...said, ...told.said], rules: told.rules, counts };
+    return { ...told, ...(faults.length > 0 ? leadsTo(after) : {}), said: [...said, ...told.said], counts };
 }
 
 /**
@@ -344,7 +352,7 @@ export function tellPlay(
     touched: Touched | null = null,
 ): Telling {
     if (framed.rejected !== null) {
-        return { said: [`The app cannot play that shot: ${framed.rejected}.`], rules: [] };
+        return { ...NOTHING_SAID, said: [`The app cannot play that shot: ${framed.rejected}.`] };
     }
     const [first, last] = [framed.frames[0], framed.frames.at(-1)];
     const listed = (frame: typeof first) => [...(frame?.lawn ?? []), ...(frame?.others ?? [])];
@@ -374,13 +382,9 @@ export function tellPlay(
         malletEarly: framed.malletEarly.filter(unsaid),
     };
     const faults = [...before, ...tellFaults(through, joined, code)];
-    const told = tellingOf([
-        ...faults,
-        ...afterFault(faults, code),
-        ...tellBars(bars),
-        ...tellTurf(play, framed, code),
-    ]);
-    return { said: [...said, ...told.said], rules: told.rules };
+    const after = afterFault(faults, code);
+    const told = tellingOf([...faults, ...after, ...tellBars(bars), ...tellTurf(play, framed, code)]);
+    return { ...told, ...leadsTo(after), said: [...said, ...told.said] };
 }
 
 /** A mallet that went into the lawn. */

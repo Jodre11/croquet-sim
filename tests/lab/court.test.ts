@@ -131,7 +131,7 @@ describe("a stroke on the court", () => {
             expect(goal?.id).toBe(targetAt(place)?.id);
             expect(goal?.balls[0]?.run).toBe("ran");
             expect(goal?.balls[0]?.past).toBeCloseTo(open?.balls[0]?.past as number, 2);
-            expect(court?.[0]?.deeds).toMatchObject([{ id: goal?.id, did: "ran" }]);
+            expect(court?.[0]?.deeds).toMatchObject([{ id: goal?.id, did: "ran", way: place.bearing === 0 ? 1 : -1 }]);
         }
     });
 

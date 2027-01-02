@@ -37,12 +37,14 @@
         down?: boolean;
         /** Whether it is only to be looked at: a drag moves nothing. */
         still?: boolean;
+        /** The balls a drag may move; absent, all of them. */
+        free?: readonly number[] | undefined;
         /** What a drag moves. */
         chosen: Held;
         onchoose: (chosen: Held) => void;
         onlay: (laid: Laid) => void;
     }
-    let { name, laid, camera, markers, down = false, still = false, chosen, onchoose, onlay }: Props = $props();
+    let { name, laid, camera, markers, down = false, still = false, free, chosen, onchoose, onlay }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let size = $state({ width: 0, height: 0 });
     let held: Held | null = $state(null);
@@ -137,7 +139,8 @@
         canvas?.setPointerCapture(e.pointerId);
         const { width, height } = size;
         pressed = view;
-        const on = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
+        const near = heldIn(pressed, width, height, laid, e.offsetX, e.offsetY);
+        const on = near !== "aim" && free?.includes(near) === false ? "aim" : near;
         taps.press({ x: e.offsetX, y: e.offsetY, at: e.timeStamp }, on === "aim");
         const holds = on === "aim" ? chosen : on;
         start = laid;

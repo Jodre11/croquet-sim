@@ -279,6 +279,8 @@ export interface Deed {
      * nothing known of how it got there.
      */
     readonly did: "hit" | "ran" | "jaws" | "crown" | "finished" | "back" | "through";
+    /** Which way along its normal it ran the hoop, or finished running it; absent of anything else it did. */
+    readonly way?: 1 | -1;
 }
 
 /** What a ball did on the court. */
@@ -363,7 +365,7 @@ export function courtRead(
         const passages = own.flatMap((e) => (e.kind === "hoop-passage" && e.hoopId === hoop.id ? [e] : []));
         const began = liesPartway(world, hoop, from);
         const started = began && running?.id === hoop.id ? running.way : null;
-        const ran = ([1, -1] as const).some(
+        const ran = ([1, -1] as const).find(
             (direction) =>
                 judgeHoopRun(motion, ball, { hoopId: hoop.id, direction, started: started === direction }, world) ===
                 "ran",
@@ -376,8 +378,8 @@ export function courtRead(
             deeds.push({ at: crown, id: hoop.id, did: "crown" });
         }
         const at = passages.at(-1)?.t ?? stopped;
-        if (ran) {
-            deeds.push({ at, id: hoop.id, did: started === null ? "ran" : "finished" });
+        if (ran !== undefined) {
+            deeds.push({ at, id: hoop.id, did: started === ran ? "finished" : "ran", way: ran });
         } else if (liesPartway(world, hoop, stop)) {
             deeds.push({ at, id: hoop.id, did: "jaws" });
             // It started to run the hoop from the side it first came in by, even if it has been out beyond and come back

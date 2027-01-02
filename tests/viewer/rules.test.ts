@@ -105,6 +105,7 @@ describe("a fault, as each code has it", () => {
         expect(tellPlay(played("single-ball"), framed({ malletMeets: ["2"] }), [], "association")).toEqual({
             said: ["The mallet hit hoop 2, which is no fault by itself."],
             rules: [],
+            fault: false,
         });
         const early = framed({ malletMeets: ["2"], malletEarly: ["2"] });
         expect(tellPlay(played("single-ball"), early, [], "golf").said).toEqual([
@@ -126,11 +127,19 @@ describe("a fault, as each code has it", () => {
         expect(faults("3")).toHaveLength(2);
         const early = framed({ malletMeets: ["2"], malletEarly: ["2"] });
         expect(tellPlay(played("single-ball"), early, [], "association", HOOP).said).toEqual([]);
-        expect(tellPlay(played("single-ball"), framed(), [], "association", HOOP)).toEqual({ said: [], rules: [] });
+        expect(tellPlay(played("single-ball"), framed(), [], "association", HOOP)).toEqual({
+            said: [],
+            rules: [],
+            fault: false,
+        });
     });
 
     it("leads to nothing where there is none, or only one that may be seen", () => {
-        expect(tellPlay(played("single-ball"), framed(), [], "association")).toEqual({ said: [], rules: [] });
+        expect(tellPlay(played("single-ball"), framed(), [], "association")).toEqual({
+            said: [],
+            rules: [],
+            fault: false,
+        });
         const push = framed({ faults: [{ law: "29.1.7", id: null, ifSeen: true }] });
         expect(tellPlay(played("single-ball"), push, [], "association").said).toHaveLength(1);
     });

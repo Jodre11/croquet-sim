@@ -44,6 +44,8 @@
         close?: boolean;
         /** Whether it is only to be looked at: a drag moves nothing. */
         still?: boolean;
+        /** The balls a drag may move; absent, all of them. */
+        free?: readonly number[] | undefined;
         /** How far the ball goes at each strength. */
         arcs?: readonly Arc[];
         /** Whether the aim is drawn. */
@@ -65,6 +67,7 @@
         code = "association",
         close = false,
         still = false,
+        free,
         arcs = [],
         guides = true,
         chosen,
@@ -132,7 +135,7 @@
         return [liesOf(laid), ...(now === null ? [] : [lawnOf(now, laid.place)])];
     });
     const doesAt = (x: number, y: number): Press =>
-        pressAt(fit, laid.place, sets, x, y, { moves: large && !still, looks: onpeek !== undefined, chosen });
+        pressAt(fit, laid.place, sets, x, y, { moves: large && !still, looks: onpeek !== undefined, chosen, free });
     const does = $derived(peeking ? "look" : (held ?? (over === null ? null : doesAt(over.x, over.y))));
 
     function press(e: PointerEvent): void {

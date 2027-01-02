@@ -4,7 +4,8 @@
     until it is hit, then from behind the balls. Then it may be seen again, slowly, or played on from (WhatNext).
 -->
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, type Snippet } from "svelte";
+    import type { After } from "./after";
     import type { FramedPlay } from "../lab/frames";
     import { playedOn, type Code, type Laid } from "../lab/index";
     import CourtMap from "./CourtMap.svelte";
@@ -17,7 +18,6 @@
     import { drawStrike } from "./strikeScene";
     import type { CameThrough, Telling } from "./swung";
     import { slowly } from "./time";
-    import WhatNext from "./WhatNext.svelte";
 
     interface Props {
         framed: FramedPlay;
@@ -33,13 +33,13 @@
         markers: readonly Marker[];
         /** The shot is over. */
         onseen?: () => void;
-        /** What the button that puts the balls back as they lay is called, and what it does. */
-        back: string;
+        /** What the button that puts the balls back as they lay is called, null for no button, and what it does. */
+        back: string | null;
         onback: () => void;
-        /** The next shot is to be aimed, from where the balls have come to lie. */
-        onplayon: (laid: Laid) => void;
+        /** What is asked after the shot. */
+        after: Snippet<[After]>;
     }
-    let { framed, laid, came, told, code, markers, onseen, back, onback, onplayon }: Props = $props();
+    let { framed, laid, came, told, code, markers, onseen, back, onback, after }: Props = $props();
     let side: HTMLCanvasElement | undefined = $state();
     let behind: HTMLCanvasElement | undefined = $state();
     const follow = $derived(following(framed, laid.place, came.aimed));
@@ -123,21 +123,21 @@
             <button type="button" onclick={() => play(true)}>Watch in slow motion</button>
             <button type="button" onclick={() => play(false)}>Watch again</button>
         {/if}
-        <button type="button" onclick={onback}>{back}</button>
+        {#if back !== null}
+            <button type="button" onclick={onback}>{back}</button>
+        {/if}
         {#if !playing}
             <button type="button" class="on" onclick={() => (asking = true)}>Play on</button>
         {/if}
     </div>
     {#if asking}
-        <WhatNext
-            {told}
-            laid={playedOn(laid, framed, came.aimed, code)}
-            {code}
-            met={framed.hits.filter(({ balls }) => balls.includes(0)).map(({ balls: [a, b] }) => (a === 0 ? b : a))}
-            {onplayon}
-            {onback}
-            onclose={() => (asking = false)}
-        />
+        {@render after({
+            told,
+            laid: playedOn(laid, framed, came.aimed, code),
+            met: framed.hits.filter(({ balls }) => balls.includes(0)).map(({ balls: [a, b] }) => (a === 0 ? b : a)),
+            onback,
+            onclose: () => (asking = false),
+        })}
     {/if}
 </div>
 

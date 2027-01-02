@@ -22,6 +22,7 @@ import {
 import type { Aim } from "../lab/setUp";
 import { NAMES } from "./balls";
 import { keep, read } from "./kept";
+import { list, number, readBack, refuse, thing, type Found } from "./readBack";
 
 /** The lawn's speeds to choose from (s). */
 export const LAWNS = [6, 10, 14] as const;
@@ -37,13 +38,15 @@ const KEY = "lawn";
 /** What the text is written as: one of another number is not read. */
 const VERSION = 1;
 
-/** `lawn` as text, without what the balls' places decide and what the shot does. */
-export function textOf({ laid: { place, aim, others, order, partway, waiting }, lawn }: KeptLawn): string {
+/** `laid` as it is kept, without what the balls' places decide and what the shot does. */
+export function writtenOf({ place, aim, others, order, partway, waiting }: Laid): Found {
     const { split, rush, third } = aim;
-    const joined = aim.type !== "single-ball";
-    const balls = { others, order, partway, waiting };
-    return JSON.stringify({ version: VERSION, lawn, place, joined, split, rush, third, ...balls });
+    return { place, joined: aim.type !== "single-ball", split, rush, third, others, order, partway, waiting };
 }
+
+/** `lawn` as text. */
+export const textOf = ({ laid, lawn }: KeptLawn): string =>
+    JSON.stringify({ version: VERSION, lawn, ...writtenOf(laid) });
 
 /** Keeps `text`, a lawn's textOf, unless it is of one that could not be gone on with. */
 export function keepLawn(text: string): void {
@@ -58,21 +61,6 @@ export function savedLawn(): KeptLawn | null {
     return text === null ? null : lawnOf(text);
 }
 
-type Found = Readonly<Record<string, unknown>>;
-
-/** What is thrown, and caught, where what was kept is not a lawn. */
-class Unreadable extends Error {}
-
-const refuse = (why: string): never => {
-    throw new Unreadable(why);
-};
-const thing = (value: unknown): Found =>
-    typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Found) : refuse("not a thing");
-const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : refuse("not a list"));
-const number = (value: unknown, least = -Infinity, most = Infinity): number =>
-    typeof value === "number" && Number.isFinite(value) && value >= least && value <= most
-        ? value
-        : refuse("not a number, or too great");
 const point = (value: unknown): CourtPoint => {
     const { x, y } = thing(value);
     return { x: number(x), y: number(y) };
@@ -130,38 +118,36 @@ function waitingOf(value: unknown): Waiting {
     return typeof corner === "boolean" ? { ...point(value), ball: number(ball), corner } : refuse("waiting nowhere");
 }
 
+/** The balls that writtenOf wrote as `value`, each part checked; refused where the app could not have laid them so. */
+export function laidFrom(value: unknown): Laid {
+    const found = thing(value);
+    const order = list(found["order"]).map((i) => number(i));
+    // Kept before golf croquet's balls could wait off the lawn, it says nothing of them.
+    const waiting = list(found["waiting"] ?? []).map(waitingOf);
+    const off = waiting.map(({ ball }) => ball).filter((ball) => ball !== order[0]);
+    const all = [...order, ...off];
+    if (all.length !== NAMES.length || !NAMES.every((_, i) => all.includes(i)) || waiting.length > off.length + 1) {
+        return refuse("not the four balls");
+    }
+    const laid: Laid = {
+        place: { ...point(found["place"]), bearing: number(thing(found["place"])["bearing"]) },
+        aim: aimOf(found),
+        others: list(found["others"]).map(point),
+        order,
+        partway: list(found["partway"]).map(partwayOf),
+        waiting,
+    };
+    return mayLie(laid) ? laid : refuse("not as balls may lie");
+}
+
+/** The speed `value` of a lawn, one of those to choose from. */
+export const lawnSpeed = (value: unknown): number => LAWNS.find((speed) => speed === value) ?? refuse("no such speed");
+
 /** The lawn that `text` has, each part of it checked; null where it is not one that the app could have laid. */
 function lawnOf(text: string): KeptLawn | null {
-    try {
-        const found = thing(JSON.parse(text));
-        const order = list(found["order"]).map((i) => number(i));
-        const lawn = number(found["lawn"]);
-        // Kept before golf croquet's balls could wait off the lawn, it says nothing of them.
-        const waiting = list(found["waiting"] ?? []).map(waitingOf);
-        const off = waiting.map(({ ball }) => ball).filter((ball) => ball !== order[0]);
-        const all = [...order, ...off];
-        if (
-            found["version"] !== VERSION ||
-            !(LAWNS as readonly number[]).includes(lawn) ||
-            all.length !== NAMES.length ||
-            !NAMES.every((_, i) => all.includes(i)) ||
-            waiting.length > off.length + 1
-        ) {
-            return null;
-        }
-        const laid: Laid = {
-            place: { ...point(found["place"]), bearing: number(thing(found["place"])["bearing"]) },
-            aim: aimOf(found),
-            others: list(found["others"]).map(point),
-            order,
-            partway: list(found["partway"]).map(partwayOf),
-            waiting,
-        };
-        return mayLie(laid) ? { laid, lawn } : null;
-    } catch (error) {
-        if (error instanceof Unreadable || error instanceof SyntaxError) {
-            return null;
-        }
-        throw error;
-    }
+    return readBack(text, (found) =>
+        found["version"] === VERSION
+            ? { laid: laidFrom(found), lawn: lawnSpeed(found["lawn"]) }
+            : refuse("another version"),
+    );
 }

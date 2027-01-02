@@ -1,10 +1,10 @@
 <!--
-    The app's first screen: one set of inputs decides the shot, a shot's pick only setting them (user ruling
+    Practice, the app's first screen: one set of inputs decides the shot, a shot's pick only setting them (user ruling
     2026-11-23), and each set-up step those after it (set-up chain design). The swing is the player's own (swing capture
     design); its detail, with every input of it, is there when asked for (the user, 2027-01-01).
 -->
 <script lang="ts">
-    import { onDestroy, type Snippet } from "svelte";
+    import { onDestroy } from "svelte";
     import type { FramedPlay } from "./lab/frames";
     import { nearestGripAt, type GripPlan } from "./lab/judge";
     import {
@@ -17,7 +17,6 @@
         croquetFrom,
         isCannon,
         joinedIn,
-        openWorld,
         parted,
         placeFor,
         putOn,
@@ -25,8 +24,6 @@
         roomMade,
         runningOf,
         struckBy,
-        turnedBySome,
-        turns,
         type CourtPoint,
         type Laid,
         type Partway,
@@ -36,68 +33,53 @@
     import {
         changeAim,
         changeStep,
-        looksDown,
         ownShot,
         playOf,
         stanceOf,
-        standardFeet,
-        stepSpan,
         type Aim,
         type OwnShot,
         type SetUpStep,
         type Stroke,
     } from "./lab/setUp";
-    import { defaultProfile } from "./engine/swing/profile";
-    import { faceHalfHeight } from "./engine/impact/shape";
-    import { headShapeOf } from "./engine/swing/buildContact";
+    import AimViews from "./viewer/AimViews.svelte";
     import Badges from "./viewer/Badges.svelte";
     import Cast from "./viewer/Cast.svelte";
     import Compare from "./viewer/compare/Compare.svelte";
     import CourtMap from "./viewer/CourtMap.svelte";
-    import FineTurn from "./viewer/FineTurn.svelte";
     import Inputs from "./viewer/Inputs.svelte";
     import Lift from "./viewer/Lift.svelte";
-    import Peek from "./viewer/Peek.svelte";
     import Readout from "./viewer/Readout.svelte";
-    import SceneView from "./viewer/SceneView.svelte";
-    import StanceCanvas from "./viewer/StanceCanvas.svelte";
+    import SetUpViews from "./viewer/SetUpViews.svelte";
     import SideOn from "./viewer/SideOn.svelte";
     import Struck from "./viewer/Struck.svelte";
     import TimeBar from "./viewer/TimeBar.svelte";
     import TopDown from "./viewer/TopDown.svelte";
+    import WhatNext from "./viewer/WhatNext.svelte";
+    import type { After } from "./viewer/after";
+    import { onlyLooking, type AimView, type Look } from "./viewer/aimViews";
     import { NAMES } from "./viewer/balls";
     import type { Held } from "./viewer/courtMap";
     import { loadData } from "./viewer/data";
     import { departuresOf } from "./viewer/departures";
     import type { SideView } from "./viewer/draw";
     import { savedHolding, saveHolding, type Holding } from "./viewer/grips";
+    import { HEAD, RADIUS, startBalls } from "./viewer/mallet";
     import { markersFor, saveSetFor, savedSetFor } from "./viewer/markers";
     import { plannedPath, type PathSample } from "./viewer/plannedPath";
     import { keepLawn, savedLawn, textOf } from "./viewer/keptLawn";
     import { createRunner, type WorkerLike } from "./viewer/runner";
-    import {
-        aimCamera,
-        arrowheadCamera,
-        lookingAhead,
-        lookingDown,
-        lookingFrom,
-        standingBack,
-        type Camera,
-    } from "./viewer/scene";
-    import { STEPS, feetSay } from "./viewer/say";
+    import { arrowheadCamera } from "./viewer/scene";
     import { FIRST, laidOut, playable, startOn, usualShot, type Shot } from "./viewer/shots";
-    import type { Seen, StanceView } from "./viewer/stance";
     import type { Stage } from "./viewer/stages";
     import { movedFrom, withStep, type Step } from "./viewer/steps";
     import { codeOf } from "./viewer/rules";
     import { tellPlay } from "./viewer/swung";
 
-    const RADIUS = openWorld(10).ball.radius;
-    const HEAD = {
-        length: defaultProfile.mallet.headLength,
-        halfHeight: faceHalfHeight(headShapeOf(defaultProfile.mallet.head)),
-        shaft: defaultProfile.mallet.shaftLength,
-    };
+    interface Props {
+        /** A game is to be played, in place of practice. */
+        ongame: () => void;
+    }
+    let { ongame }: Props = $props();
 
     let grips = $state<readonly GripPlan[]>([]);
     let loadError = $state("");
@@ -173,11 +155,8 @@
     const goal = $derived(own.aim.goal ?? null);
     /** The balls where they lie on the court, and the aim. */
     const laid = $derived<Laid>({ place, aim: own.aim, others, order, partway, waiting });
-    const startBalls = $derived(ballsAt(own.aim).map(({ along, across }) => ({ x: along, z: RADIUS, across })));
     const notch = $derived(arrowheadCamera(laid));
-    /** The aim's views, and the one shown large, which only the player changes (user ruling 2026-12-28). */
-    const AIM_VIEWS = { line: "Aim line", arrowhead: "Arrowhead", lawn: "Lawn" } as const;
-    type AimView = keyof typeof AIM_VIEWS;
+    /** The aim's view shown large, which only the player changes (user ruling 2026-12-28). */
     let enlarged = $state<AimView>("line");
     /** What a drag in any of them moves, one of the four balls or the aim, which only the player changes too. */
     let moving = $state<Held>("aim");
@@ -253,8 +232,7 @@
             before = null;
         }
     };
-    /** Where on the map the player looks from, while it is held, and whether that is in the window's upper half. */
-    let spot = $state.raw<CourtPoint | null>(null);
+    /** Whether the last press was in the window's upper half. */
     let high = $state(false);
     function pointerDown({ pointerId, isPrimary, clientY }: PointerEvent): void {
         if (isPrimary) {
@@ -301,53 +279,12 @@
             forPair = joined > 1;
         }
     });
-    /** Whether the set-up's views have the feet from above among them: likewise only once a drag is over. */
-    let below = $state(false);
-    $effect.pre(() => {
-        const next = looksDown(own, stroke);
-        if (before === null) {
-            below = next;
-        }
-    });
     const pairShown = $derived(forPair && notch !== null);
     /** The joined balls, the striker's first, and those on their own, as the buttons have them. */
     const group = $derived(pairShown ? order.slice(0, joined) : []);
     const alone = $derived(IN_TURN.filter((ball) => !group.includes(ball)));
-    /** Whether the lawn is close up on the balls. */
-    let close = $state(false);
-    const mainView = $derived(enlarged === "arrowhead" && !pairShown ? "line" : enlarged);
-    /**
-     * How else than from close behind the balls the main view, along the lawn, may be had (the user, 2026-12-30): stood
-     * back, of the target a little larger, or straight down on the balls. Looking ahead lasts until the balls or the aim
-     * are moved in any way but by a small turn.
-     */
-    const LOOKS = {
-        back: { says: "Stand back", tells: "See the balls and the target in one line" },
-        ahead: { says: "Look ahead", tells: "See the target a little larger" },
-        down: { says: "Look down", tells: "See the balls from above, close up" },
-    } as const;
-    type Look = keyof typeof LOOKS;
     let look = $state<Look | null>(null);
-    /** What is up the view from above: where the view was looking, kept, so that the balls lie still as the aim turns. */
-    let upward = $state(0);
-    const seenIn = (key: AimView, camera: Camera): Camera =>
-        key !== mainView || look === null
-            ? camera
-            : look === "down"
-              ? lookingDown(laid, upward)
-              : (look === "back" ? standingBack : lookingAhead)(camera);
-    function lookBy(next: Look | null): void {
-        look = next;
-        upward = (mainView === "arrowhead" ? notch : null)?.bearing ?? place.bearing;
-    }
-    function enlarge(next: AimView): void {
-        enlarged = next;
-        lookBy(look);
-    }
-    /** Whether the aim line and the arrowhead lie side by side, one of them large, to be swapped by the arrow between. */
-    const swappable = $derived(pairShown && mainView !== "lawn");
-    /** Whether the player is stood back, only to look: no ball is moved then, nor the aim (the user, 2026-12-30). */
-    const still = $derived(stage === "aim" && look === "back" && mainView !== "lawn");
+    const still = $derived(stage === "aim" && onlyLooking(look, enlarged));
     const departures = $derived(departuresOf(play.type, play.plan, framed?.sample.strokeEffort ?? 0));
     // Before a Run the planned path's span, so the swing replays along it (hands-from-lean design §5.2).
     const frameSpan = $derived.by(() => {
@@ -358,29 +295,16 @@
         const [first, final] = [path[0], path[path.length - 1]];
         return first === undefined || final === undefined ? { start: 0, end: 0 } : { start: first.t, end: final.t };
     });
-    /** The set-up's mallet at the ball, with the shot's usual one where the player has moved it. */
-    const stanceView: StanceView = $derived({
-        stance: stanceOf(own, stroke),
-        usual: stroke.setUp === own.setUp ? null : stanceOf(own, own),
-        standardFeet: standardFeet(own, stroke),
-        balls: startBalls,
-        radius: RADIUS,
-        head: HEAD,
-        goal,
-        holding,
-        away: own.aim.away ?? false,
-        place,
-    });
     /** The step of the set-up last taken hold of. */
     let step = $state<SetUpStep | null>(null);
     const view: SideView = $derived({
         path: planned.path,
         framed,
         t,
-        balls: startBalls,
+        balls: startBalls(own.aim),
         radius: RADIUS,
         head: HEAD,
-        feet: stanceView.stance.feet,
+        feet: stanceOf(own, stroke).feet,
         goal,
         ...(rush === null && goal === null && (third === null || isCannon(third)) ? {} : { reach: RUSH_REACH }),
     });
@@ -549,7 +473,7 @@
     async function run(): Promise<void> {
         running = true;
         runError = "";
-        const asked = { play, lawn, place, others, running: runningOf(laid) };
+        const asked = { play, lawn, place, others, running: runningOf(laid), roquets: code === "association" };
         try {
             const { type, plan, power, extras, firmness } = asked.play;
             const result = await runner.run({
@@ -557,7 +481,13 @@
                 plan,
                 power,
                 lawn,
-                extras: { ...extras, court: asked.place, others: asked.others, running: asked.running },
+                extras: {
+                    ...extras,
+                    court: asked.place,
+                    others: asked.others,
+                    running: asked.running,
+                    roquets: asked.roquets,
+                },
                 firmness,
             });
             // A Run whose inputs have since changed is dropped: the swing shown is the inputs' own.
@@ -667,6 +597,9 @@
                 Compare with a filmed clip
             </label>
         {/if}
+        {#if !comparing && !byHand}
+            <button type="button" class="game" data-testid="play-game" onclick={ongame}>Play a game</button>
+        {/if}
         {#if stage === "swing" && !comparing}
             <!-- It takes the focus from the button pressed to come here, now gone. -->
             <div
@@ -693,16 +626,7 @@
         <Compare {lawn} />
     {:else}
         {#if byHand}
-            <Cast
-                {lawn}
-                {markers}
-                {code}
-                topHand={holding.topHand}
-                {own}
-                {stroke}
-                {laid}
-                onplayon={(next) => playOn(next, shotSaid)}
-            />
+            <Cast {lawn} {markers} {code} topHand={holding.topHand} {own} {stroke} {laid} after={whatNext} />
         {/if}
         <!-- The inputs are kept, out of sight, while the player swings. -->
         <div class={["layout", { away: byHand }]}>
@@ -738,6 +662,7 @@
                     onsetfor={(next) => {
                         setFor = next;
                         saveSetFor(next);
+                        replay();
                     }}
                     onhold={(next) => {
                         hold(next);
@@ -772,50 +697,34 @@
                     <button type="button" class="undo" data-testid="undo" disabled={steps.length === 0} onclick={undo}>
                         {steps.length === 0 ? "Undo" : `Undo ${steps.at(-1)?.says}`}
                     </button>
-                    <div class={["views", { pair: pairShown }]}>
-                        {@render aimView("line", aimLine)}
-                        {#if pairShown}
-                            {@render aimView("arrowhead", arrowhead)}
-                        {/if}
-                        {@render aimView("lawn", lawnMap)}
-                        {#if swappable}
-                            <button
-                                type="button"
-                                class="swap"
-                                data-testid="swap-aim"
-                                aria-label="Swap the aim line and the arrowhead"
-                                title="Swap the aim line and the arrowhead"
-                                onclick={() => enlarge(mainView === "line" ? "arrowhead" : "line")}
-                            >
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M3 12H21M8 7L3 12L8 17M16 7L21 12L16 17" />
-                                </svg>
-                            </button>
-                        {/if}
-                        {@render peek(mainView === "lawn")}
-                    </div>
+                    <AimViews
+                        {laid}
+                        {markers}
+                        bind:enlarged
+                        bind:look
+                        {still}
+                        pair={pairShown}
+                        {chosen}
+                        what={chosen === "aim" ? "the aim" : `${named[chosen]}`}
+                        onchoose={choose}
+                        onlay={lay}
+                        {high}
+                        {chooser}
+                    />
                 {:else if stage === "setUp"}
-                    <div class={["views", "pair", "set-up", { below }]}>
-                        {@render setUpView("close", "Face and ball")}
-                        {@render setUpView("side", "Mallet")}
-                        {#if below}
-                            {@render setUpView("above", "Your feet")}
-                        {/if}
-                        <figure class="lawn">
-                            <CourtMap
-                                {laid}
-                                framed={null}
-                                t={0}
-                                large={false}
-                                {markers}
-                                onlay={(next) => lay(next)}
-                                onenlarge={() => undefined}
-                                onpeek={(at) => (spot = at)}
-                            />
-                            <figcaption>Lawn</figcaption>
-                        </figure>
-                        {@render peek(false)}
-                    </div>
+                    <SetUpViews
+                        {own}
+                        {stroke}
+                        {laid}
+                        {markers}
+                        {holding}
+                        bind:step
+                        dragging={before !== null}
+                        {high}
+                        onstep={moveStep}
+                        onusual={backToUsual}
+                        onhold={hold}
+                    />
                 {:else if !byHand && shown}
                     <div class="watched" {@attach (view) => view.scrollIntoView({ block: "nearest" })}>
                         {#if framed === null}
@@ -832,7 +741,7 @@
                                     {markers}
                                     back="Back to the detail"
                                     onback={() => (watching = false)}
-                                    onplayon={(next) => playOn(next, shotSaid)}
+                                    after={whatNext}
                                 />
                             {/key}
                         {/if}
@@ -907,101 +816,8 @@
     {/if}
 </main>
 
-{#snippet setUpView(seen: Seen, name: string)}
-    {@const main = seen === "side"}
-    {@const said = main ? (step === "up" ? null : step) : seen === "close" ? "up" : "feet"}
-    <figure class={{ main, above: seen === "above", close: seen === "close" }}>
-        <StanceCanvas
-            {name}
-            view={stanceView}
-            {seen}
-            values={stroke.setUp}
-            usual={(of) => stepSpan(own, stroke, of).usual}
-            onhold={(of) => (step = of)}
-            onstep={moveStep}
-        />
-        <div class="tools">
-            <span class="said" data-testid={`said-${seen}`}>
-                {said === null
-                    ? "Drag a round handle"
-                    : `${STEPS[said].name}: ${STEPS[said].shown(stroke.setUp[said])}`}
-                {#if said === "feet" && !(main && looksDown(own, stroke)) && feetSay(own, stroke) !== ""}
-                    ({feetSay(own, stroke)})
-                {/if}
-            </span>
-            {#if main}
-                <button type="button" disabled={stroke.setUp === own.setUp} onclick={backToUsual}>
-                    Back to usual
-                </button>
-            {/if}
-        </div>
-        {#if seen === "above"}
-            <div class="tools">
-                <button
-                    type="button"
-                    data-testid="style"
-                    onclick={() => hold({ ...holding, style: holding.style === "side" ? "centre" : "side" })}
-                >
-                    {holding.style === "side" ? "Switch to centre" : "Switch to side"}
-                </button>
-            </div>
-        {/if}
-        <figcaption>{name}</figcaption>
-    </figure>
-{/snippet}
-
-{#snippet aimLine()}
-    <SceneView
-        name={AIM_VIEWS.line}
-        {laid}
-        camera={seenIn("line", aimCamera(laid))}
-        {markers}
-        down
-        {still}
-        {chosen}
-        onchoose={choose}
-        onlay={(next) => lay(next)}
-    />
-{/snippet}
-
-{#snippet arrowhead()}
-    {#if notch !== null}
-        <SceneView
-            name={AIM_VIEWS.arrowhead}
-            {laid}
-            camera={seenIn("arrowhead", notch)}
-            {markers}
-            {still}
-            {chosen}
-            onchoose={choose}
-            onlay={(next) => lay(next)}
-        />
-    {/if}
-{/snippet}
-
-{#snippet lawnMap()}
-    <CourtMap
-        {laid}
-        framed={null}
-        t={0}
-        large
-        {markers}
-        {close}
-        {still}
-        {chosen}
-        onchoose={choose}
-        onlay={(next) => lay(next)}
-        onenlarge={() => undefined}
-        onpeek={close ? undefined : (at) => (spot = at)}
-    />
-{/snippet}
-
-{#snippet peek(aside: boolean)}
-    {#if spot !== null}
-        <figure class={["peek", { aside, low: high }]} data-testid="peek">
-            <Peek name="From where you are pressing" {laid} camera={lookingFrom(laid, spot)} {markers} />
-        </figure>
-    {/if}
+{#snippet whatNext(after: After)}
+    <WhatNext {...after} {code} onplayon={(next) => playOn(next, shotSaid)} />
 {/snippet}
 
 {#snippet ballButton(ball: number, role: string)}
@@ -1014,10 +830,6 @@
         title={label}
         onclick={() => (moving = ball)}
     ></button>
-{/snippet}
-
-{#snippet lookingOnly()}
-    <p class="chooser" data-testid="looking">Press “Stand back” again to aim</p>
 {/snippet}
 
 {#snippet chooser()}
@@ -1076,56 +888,4 @@
             Aim
         </button>
     </div>
-{/snippet}
-
-{#snippet aimView(key: AimView, body: Snippet)}
-    <figure class={{ main: key === mainView }}>
-        {@render body()}
-        <div class="tools">
-            {#if key === mainView}
-                {#if still}
-                    {@render lookingOnly()}
-                {:else}
-                    {@render chooser()}
-                {/if}
-                <FineTurn
-                    what={chosen === "aim" ? "the aim" : `${named[chosen]}`}
-                    disabled={still || !turns(laid, chosen)}
-                    onturn={(by) => lay(turnedBySome(laid, chosen, by), true)}
-                >
-                    {#if key !== "lawn"}
-                        {#each Object.entries(LOOKS) as [way, { says, tells }] (way)}
-                            <button
-                                type="button"
-                                aria-pressed={look === way}
-                                data-testid="look-{way}"
-                                title={look === way ? "See the balls from close behind again" : tells}
-                                onclick={() => lookBy(look === way ? null : (way as Look))}
-                            >
-                                {says}
-                            </button>
-                        {/each}
-                    {/if}
-                </FineTurn>
-            {/if}
-            {#if key === "lawn"}
-                <button
-                    type="button"
-                    onclick={() => {
-                        close = !close;
-                        // Another finger may be holding the map, which is then no longer looked from.
-                        spot = null;
-                    }}
-                >
-                    {close ? "Whole lawn" : "Zoom in"}
-                </button>
-            {/if}
-            {#if key !== mainView && (key === "lawn" || !swappable)}
-                <button type="button" aria-label={`Enlarge: ${AIM_VIEWS[key]}`} onclick={() => enlarge(key)}>
-                    Enlarge
-                </button>
-            {/if}
-        </div>
-        <figcaption>{key === mainView && look === "down" ? "From above" : AIM_VIEWS[key]}</figcaption>
-    </figure>
 {/snippet}
