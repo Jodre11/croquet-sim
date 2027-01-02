@@ -9,8 +9,12 @@
         onhold: (holding: Holding) => void;
         /** Who they are. */
         name?: string;
+        /** Whether they are kept from one game to the next; where that is not asked, it is the only player. */
+        known?: boolean;
+        /** Keeps them so. */
+        onkeep?: () => void;
     }
-    let { holding, onhold, name = "You" }: Props = $props();
+    let { holding, onhold, name = "You", known, onkeep }: Props = $props();
 </script>
 
 <details class="panel inputs" data-testid="player">
@@ -44,4 +48,9 @@
         {/each}
     </div>
     <p class="note">These are kept for every shot, and change only how you are drawn.</p>
+    {#if known === true}
+        <p class="note" data-testid="known">{name} is saved for other games, held like this.</p>
+    {:else if known === false}
+        <button type="button" onclick={onkeep}>Save {name} for other games</button>
+    {/if}
 </details>

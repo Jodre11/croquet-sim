@@ -24,17 +24,22 @@
     import Won from "./Won.svelte";
     import { marksOf } from "./marks";
     import { playerOf, withHolding, type Match } from "./match";
+    import { named, type Player } from "./players";
+    import type { Holding } from "../grips";
     import type { Stage } from "../stages";
     import { NOTHING_SAID } from "../swung";
 
     interface Props {
         match: Match;
+        /** The players kept on this device. */
+        players: readonly Player[];
+        onkeep: (player: Player) => void;
         onmatch: (match: Match) => void;
         onpractice: () => void;
         /** The match is over with, and another may be set up. */
         onend: () => void;
     }
-    let { match, onmatch, onpractice, onend }: Props = $props();
+    let { match, players, onkeep, onmatch, onpractice, onend }: Props = $props();
 
     /** Whether the other side has still to choose what becomes of the balls after the last turn's fault. */
     const waits = ({ turns }: Game): boolean => {
@@ -52,6 +57,13 @@
     const played = $derived(match.game.turns.length > shown.turns.length);
     const last = $derived(played ? (match.game.turns.at(-1) ?? null) : null);
     const player = $derived(playerOf(match, now.ball));
+    const known = $derived(named(players, player.name) !== undefined);
+    function hold(holding: Holding): void {
+        if (known) {
+            onkeep({ ...player, holding });
+        }
+        onmatch(withHolding(match, now.ball, holding));
+    }
 
     let stage = $state<Stage>("aim");
     function openStage(next: Stage): void {
@@ -103,7 +115,9 @@
             {player}
             {stage}
             onstage={openStage}
-            onhold={(holding) => onmatch(withHolding(match, now.ball, holding))}
+            onhold={hold}
+            {known}
+            onkeep={() => onkeep(player)}
             onshot={shot}
             {after}
         />

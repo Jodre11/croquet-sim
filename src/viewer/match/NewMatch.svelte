@@ -5,13 +5,18 @@
     import { LENGTHS, type Length } from "../../match/golf";
     import { savedHolding } from "../grips";
     import { LAWNS } from "../keptLawn";
-    import { NAME_MOST, type Match, type Player, type Players } from "./match";
+    import type { Match, Players } from "./match";
+    import { NAME_MOST, named as known, type Player } from "./players";
 
     interface Props {
         onstart: (match: Match) => void;
         onpractice: () => void;
+        /** The players kept on this device. */
+        players: readonly Player[];
+        onkeep: (player: Player) => void;
+        onforget: (name: string) => void;
     }
-    let { onstart, onpractice }: Props = $props();
+    let { onstart, onpractice, players: saved, onkeep, onforget }: Props = $props();
 
     /** The names typed, of each side's player and of their partner, null for none. */
     let typed = $state<[string, string | null][]>([
@@ -30,17 +35,46 @@
             name === null ? [] : [name.trim().slice(0, NAME_MOST) || unnamed(side, part)],
         );
 
+    /** The saved players who are not in the match yet. */
+    const free = $derived(
+        saved.filter((player) => !typed.flat().some((name) => name !== null && known([player], name) !== undefined)),
+    );
+    /** The player typed as `name`: a saved one, or a guest who holds the mallet as in practice until they change it. */
+    const playerFor = (name: string): Player => known(saved, name) ?? { name, holding: savedHolding() };
+    /** The saved player whom the app was asked to forget, to be asked once more. */
+    let forgetting = $state<string | null>(null);
+
     function start(): void {
         const first = starts === "toss" ? (Math.random() < 0.5 ? 0 : 1) : starts;
-        const holding = savedHolding();
-        const players = (side: number): Players =>
-            named(side).map((name): Player => ({ name, holding })) as unknown as Players;
+        const players = (side: number): Players => named(side).map(playerFor) as unknown as Players;
         onstart({ sides: [players(first), players(1 - first)], lawn, game: { length, first: 0, turns: [] } });
     }
 </script>
 
 {#snippet choice(says: string, on: boolean, onclick: () => void)}
     <button type="button" aria-pressed={on} {onclick}>{says}</button>
+{/snippet}
+
+<!-- Under a name: the saved players to touch instead of typing, or whether the one typed is saved. -->
+{#snippet who(name: string, pick: (name: string) => void)}
+    {#if name.trim() === ""}
+        {#if free.length > 0}
+            <div class="pair" role="group" aria-label="Saved players">
+                {#each free as { name: one } (one)}
+                    <button type="button" onclick={() => pick(one)}>{one}</button>
+                {/each}
+            </div>
+        {/if}
+    {:else}
+        <div class="pair">
+            {#if known(saved, name) === undefined}
+                <button type="button" onclick={() => onkeep(playerFor(name.trim().slice(0, NAME_MOST)))}>
+                    Save for other games
+                </button>
+            {/if}
+            <button type="button" onclick={() => pick("")}>Someone else</button>
+        </div>
+    {/if}
 {/snippet}
 
 <header>
@@ -64,6 +98,7 @@
                 {names[1] === null ? "Name" : "Plays blue or red"}
                 <input bind:value={names[0]} maxlength={NAME_MOST} placeholder={unnamed(side, 0)} autocomplete="off" />
             </label>
+            {@render who(names[0], (name) => (names[0] = name))}
             {#if names[1] === null}
                 <button type="button" onclick={() => (names[1] = "")}>Add a partner</button>
             {:else}
@@ -76,6 +111,7 @@
                         autocomplete="off"
                     />
                 </label>
+                {@render who(names[1], (name) => (names[1] = name))}
                 <div class="pair">
                     <button type="button" onclick={() => (typed[side] = [names[1] ?? "", names[0]])}>
                         Swap their balls
@@ -112,6 +148,34 @@
         </div>
         <p class="note">The side that starts has blue and black. The other has red and yellow.</p>
     </section>
+    {#if saved.length > 0}
+        <details class="panel wide" data-testid="saved-players">
+            <summary>Saved players</summary>
+            {#if forgetting === null}
+                <p class="note">Touch a name to take it off this device.</p>
+                <div class="pair">
+                    {#each saved as { name } (name)}
+                        <button type="button" onclick={() => (forgetting = name)}>{name}</button>
+                    {/each}
+                </div>
+            {:else}
+                {@const name = forgetting}
+                <p>Take {name} off this device? Their grip goes too.</p>
+                <div class="pair">
+                    <button
+                        type="button"
+                        onclick={() => {
+                            onforget(name);
+                            forgetting = null;
+                        }}
+                    >
+                        Yes, take {name} off
+                    </button>
+                    <button type="button" onclick={() => (forgetting = null)}>No</button>
+                </div>
+            {/if}
+        </details>
+    {/if}
     <button type="submit" class="run wide" data-testid="start-match">Start the game</button>
 </form>
 
@@ -133,6 +197,12 @@
     h2 {
         margin: 4px 0;
         font-size: 1.1rem;
+    }
+
+    summary {
+        min-height: 48px;
+        line-height: 48px;
+        cursor: pointer;
     }
 
     label {
@@ -173,6 +243,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
+        margin-bottom: 8px;
     }
 
     .note {
