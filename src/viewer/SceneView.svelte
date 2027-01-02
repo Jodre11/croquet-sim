@@ -132,7 +132,8 @@
     });
 
     function press(e: PointerEvent): void {
-        if (still || (held !== null && e.pointerId !== pointer)) {
+        // Not yet drawn, it has no size to read a drag by.
+        if (still || size.height === 0 || (held !== null && e.pointerId !== pointer)) {
             return;
         }
         pointer = e.pointerId;
