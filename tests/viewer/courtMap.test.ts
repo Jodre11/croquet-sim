@@ -114,6 +114,39 @@ describe("the court map", () => {
         }
     });
 
+    it("shows a game's pegs to the right of the hoop won, in the order they were won, and its score off the court", () => {
+        const view: CourtView = { laid: SINGLE, framed: null, t: 0, large: true };
+        const hoop = COURT.hoops.find(({ id }) => id === "3") as (typeof COURT.hoops)[number];
+        const [x, y] = toCanvas(FIT, hoop.centre);
+        const flagged = (markers: CourtView["markers"]): Drawn[] =>
+            drawnFor({ ...view, markers }).filter(({ colour }) => colour.endsWith(" flag"));
+        const pegs = flagged([{ hoop: "3", won: [1, 0, 1] }]);
+        expect(pegs.map(({ colour }) => colour)).toEqual(["red flag", "blue flag", "red flag"]);
+        // No ball's shape.
+        expect(pegs.every((peg) => peg.how === "square" && Math.abs(peg.y - y) < 1e-9)).toBe(true);
+        const across = pegs.map((peg) => peg.x - x);
+        expect(across[0]).toBeGreaterThan(0);
+        expect(across).toEqual([...across].sort((a, b) => a - b));
+        expect(fromCanvas(FIT, across[2] === undefined ? 0 : x + across[2], y).x).toBeLessThan(COURT.lawn.width);
+        const score = flagged([{ score: [2, 1] }]);
+        expect(score.map(({ colour }) => colour)).toEqual(["blue flag", "black flag", "red flag", "yellow flag"]);
+        expect(score.every((dot) => fromCanvas(FIT, dot.x, dot.y).x > COURT.lawn.width)).toBe(true);
+    });
+
+    it("marks the hoop that is next to its left, with an arrow the way it is run", () => {
+        const view: CourtView = { laid: SINGLE, framed: null, t: 0, large: true };
+        const [x, y] = toCanvas(FIT, (COURT.hoops.find(({ id }) => id === "3") as (typeof COURT.hoops)[number]).centre);
+        const shaft = (way: 1 | -1): Drawn => {
+            const bare = drawnFor(view);
+            const more = drawnFor({ ...view, markers: [{ next: "3", way }] });
+            return more.find((d) => !bare.some((b) => b.how === d.how && b.x === d.x && b.y === d.y)) as Drawn;
+        };
+        // Its tail, which comes first, is to the south of the hoop when it is run to the north.
+        expect(shaft(1).y).toBeGreaterThan(y);
+        expect(shaft(-1).y).toBeLessThan(y);
+        expect(shaft(1).x).toBeLessThan(x);
+    });
+
     it("shows the flags and pegs round the lawn, all of them off the court", () => {
         const view: CourtView = { laid: SINGLE, framed: null, t: 0, large: true };
         const off = ({ x, y }: Drawn): boolean => {

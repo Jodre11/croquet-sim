@@ -28,6 +28,33 @@ export interface Marker {
     readonly flag?: number;
 }
 
+/** The pegs on a hoop's crown, one for each time it has been won: which of the first colours each has, in order. */
+export interface WonHoop {
+    readonly hoop: string;
+    readonly won: readonly number[];
+}
+/** The hoop that is next, and which way along its normal it is run. */
+export interface NextHoop {
+    readonly next: string;
+    readonly way: 1 | -1;
+}
+/** The points of the side with blue and black, and of the one with red and yellow. */
+export interface Tally {
+    readonly score: readonly [number, number];
+}
+
+/** What the lawn is drawn with besides the balls: what stands round its edge, and what a game has on it. */
+export type Marking = Marker | WonHoop | NextHoop | Tally;
+
+export const roundTheEdge = (markings: readonly Marking[]): Marker[] => markings.filter((m) => "at" in m);
+/** The pegs on hoop `id`. */
+export const pegsOn = (markings: readonly Marking[], id: string): readonly number[] =>
+    markings.find((m): m is WonHoop => "won" in m && m.hoop === id)?.won ?? [];
+/** How far (m) to the east of a hoop's middle its peg `i` stands: the first at its west end, and room for four. */
+export const pegEast = (i: number): number => 0.03 * (i - 1.5);
+/** A won hoop's peg (m), by eye: it is to be told from the crown across the lawn. */
+export const HOOP_PEG = { height: 0.06, radius: 0.009 } as const;
+
 /** A flag's post (m), 12 inches high (AC Glossary, "Corner flags"; GC Rule 4.2.4): how thick is by eye. */
 export const POST = { height: 0.3048, radius: 0.005 } as const;
 /** The metal flag on it (m), by eye. */

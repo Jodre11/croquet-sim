@@ -7,7 +7,7 @@ import { DRIVE, LEVER, type Pass, type Style, type Turn } from "./cast";
 import type { Arc } from "./arcs";
 import type { Colours } from "./draw";
 import { CORNERS, HALF_HEIGHT, HALF_LENGTH, hull, type Local as Point } from "./headScene";
-import type { Marker } from "./markers";
+import type { Marking } from "./markers";
 import { drawScene, project, type Camera } from "./scene";
 
 const DEG = Math.PI / 180;
@@ -117,8 +117,8 @@ export interface CastView {
     readonly stop: (Pick<Mark, "back" | "down"> & { readonly name: string }) | null;
     /** How far the ball goes at each strength. */
     readonly arcs: readonly Arc[];
-    /** The flags and pegs round the lawn. */
-    readonly markers: readonly Marker[];
+    /** The flags and pegs round the lawn, and a game's on its hoops. */
+    readonly markers: readonly Marking[];
 }
 
 export function drawCast(

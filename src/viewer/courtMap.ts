@@ -25,7 +25,7 @@ import {
 } from "../lab/index";
 import { FAINT, SOFT, type Arc } from "./arcs";
 import { frameAt, type Colours } from "./draw";
-import type { Marker } from "./markers";
+import { pegsOn, roundTheEdge, type Marking, type NextHoop, type Tally } from "./markers";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
@@ -276,8 +276,8 @@ export interface CourtView {
     readonly guides?: boolean | "aim" | undefined;
     /** The laws that bring a ball in; absent, association croquet's. */
     readonly code?: Code | undefined;
-    /** The flags and pegs round the edge; absent, none. */
-    readonly markers?: readonly Marker[] | undefined;
+    /** The flags and pegs round the edge, and a game's on the hoops; absent, none. */
+    readonly markers?: readonly Marking[] | undefined;
 }
 
 /** What a guide is drawn in: its ball's colour, or the notch's own. */
@@ -303,6 +303,18 @@ export function toBoundary(place: Place): number {
 /** How long a white peg is drawn and how wide a flag (px): outside the court, and no shape a ball has. */
 const PEG_DRAWN = 5;
 const FLAG_DRAWN = 7;
+
+/**
+ * How tall a won hoop's pegs are on the map (px) at the least and the most, and as the court is drawn (m): bars, for only
+ * balls are round.
+ */
+const HOOP_PEGS = { least: 5, most: 13, across: 1.1 } as const;
+/** The arrow beside the hoop that is next (px), likewise, by its length. */
+const ARROW = { least: 9, most: 24, across: 2.4 } as const;
+const sized = ({ least, most, across }: typeof HOOP_PEGS | typeof ARROW, fit: Fit): number =>
+    Math.min(most, Math.max(least, across * fit.scale));
+/** The room (px) the score takes to the right of the court. */
+const TALLY = { width: 66, row: 24 } as const;
 
 /** The least (px) the map is wide for its arcs to be named in full. */
 const NAMED = 300;
@@ -339,7 +351,8 @@ export function drawCourt(
     ctx.setLineDash([2, 4]);
     box(YARD);
     ctx.setLineDash([]);
-    for (const { at: foot, out, flag } of view.markers ?? []) {
+    const { markers = [] } = view;
+    for (const { at: foot, out, flag } of roundTheEdge(markers)) {
         const [x, y] = at(foot);
         if (flag === undefined) {
             ctx.strokeStyle = c.ink;
@@ -403,7 +416,55 @@ export function drawCourt(
         ctx.moveTo(x - half * hoop.normal.y, y - half * hoop.normal.x);
         ctx.lineTo(x + half * hoop.normal.y, y + half * hoop.normal.x);
         ctx.stroke();
+        // The pegs on it stand to its right, and the arrow that says it is next to its left, whichever it has.
+        const tall = sized(HOOP_PEGS, fit);
+        pegsOn(markers, hoop.id).forEach((side, i) => {
+            ctx.fillStyle = c.bands[side] ?? c.ink;
+            ctx.fillRect(x + half + 3 + i * (tall / 2 + 1.5), y - tall / 2, tall / 2, tall);
+        });
+        const next = markers.find((m): m is NextHoop => "next" in m && m.next === hoop.id);
+        if (next !== undefined) {
+            const long = sized(ARROW, fit);
+            const [east, south] = [next.way * hoop.normal.x, -next.way * hoop.normal.y];
+            const tip = [x - half - 3 - long / 3 + (east * long) / 2, y + (south * long) / 2] as const;
+            const back = (along: number, aside: number): [number, number] => [
+                tip[0] - along * east - aside * south,
+                tip[1] - along * south + aside * east,
+            ];
+            ctx.strokeStyle = c.ink;
+            ctx.fillStyle = c.ink;
+            ctx.lineWidth = long > 14 ? 2.5 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(...back(long, 0));
+            ctx.lineTo(...back(long / 2, 0));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(...tip);
+            ctx.lineTo(...back(long / 2, long / 3));
+            ctx.lineTo(...back(long / 2, -long / 3));
+            ctx.fill();
+        }
     }
+    const tally = markers.find((m): m is Tally => "score" in m);
+    // At the top right, where there is lawn no more.
+    if (tally !== undefined && large && width - at({ x: EAST + YARD, y: 0 })[0] >= TALLY.width) {
+        ctx.font = "600 18px system-ui, sans-serif";
+        ctx.textBaseline = "middle";
+        tally.score.forEach((points, side) => {
+            const [left, middle] = [width - TALLY.width, 8 + (side + 0.5) * TALLY.row];
+            [side, side + 2].forEach((ball, i) => {
+                ctx.fillStyle = c.bands[ball] ?? c.ink;
+                ctx.beginPath();
+                ctx.arc(left + 7 + 15 * i, middle, 6, 0, 2 * Math.PI);
+                ctx.fill();
+            });
+            ctx.fillStyle = c.ink;
+            ctx.fillText(String(points), left + 36, middle + 1);
+        });
+        ctx.textBaseline = "alphabetic";
+        ctx.font = "11px system-ui, sans-serif";
+    }
+    ctx.fillStyle = c.ink;
     const { peg } = COURT;
     ctx.beginPath();
     ctx.arc(...at(peg.centre), Math.max(2.5, peg.radius * fit.scale), 0, 2 * Math.PI);

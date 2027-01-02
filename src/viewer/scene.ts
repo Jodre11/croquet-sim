@@ -21,7 +21,7 @@ import {
 import { FAINT, SOFT, type Arc } from "./arcs";
 import { FIRST_HOOP, GRASP, ROVER, SLACK, clusterOf, guideColour, toBoundary, type Held } from "./courtMap";
 import { CARROT, pegParts, type Colours } from "./draw";
-import { PLATE, POST, WHITE_PEG, type Marker } from "./markers";
+import { HOOP_PEG, PLATE, POST, WHITE_PEG, pegEast, pegsOn, roundTheEdge, type Marking } from "./markers";
 
 const { width: EAST, length: NORTH } = COURT.lawn;
 const RADIUS = COURT.ball.radius;
@@ -329,7 +329,7 @@ export function inTheWay({ at, bearing, back }: Camera, p: CourtPoint): boolean 
 
 /**
  * `laid` seen from `camera`, on a canvas of `width` by `height`: with `guides`, the aim alone, or as it is on the lawn,
- * `arcs`, and the `markers` round its edge. The balls are where they are laid, or, once they are played, `now`, z being
+ * `arcs`, and the `markers` round its edge and on its hoops. The balls are where they are laid, or, once they are played, `now`, z being
  * how high their middles are. `under` draws what is to be beneath them.
  */
 export function drawScene(
@@ -342,7 +342,7 @@ export function drawScene(
     chosen: Held | null = null,
     guides: boolean | AimLine = true,
     arcs: readonly Arc[] = [],
-    markers: readonly Marker[] = [],
+    markers: readonly Marking[] = [],
     now: readonly Point[] = liesOf(laid).map((lie) => ({ ...lie, z: RADIUS })),
     under: () => void = () => undefined,
 ): void {
@@ -482,6 +482,22 @@ export function drawScene(
             line(post(1, 0), post(1, crown));
             ctx.strokeStyle = id === FIRST_HOOP ? c.firstHoop : id === ROVER ? c.rover : c.panel;
             line(post(-1, crown, ends), post(1, crown, ends));
+            pegsOn(markers, id).forEach((side, i) => {
+                const foot = { x: centre.x + pegEast(i), y: centre.y, z: crown };
+                const top = { ...foot, z: crown + HOOP_PEG.height };
+                const colour = c.bands[side] ?? c.ink;
+                ctx.strokeStyle = colour;
+                ctx.lineWidth = wideAt(top, 2 * HOOP_PEG.radius, 2.5);
+                line(foot, top);
+                // Its round top is all there is of it from above.
+                const head = project(camera, width, height, top);
+                if (head !== null) {
+                    ctx.fillStyle = colour;
+                    ctx.beginPath();
+                    ctx.ellipse(...head, ctx.lineWidth / 2, ctx.lineWidth / 2, 0, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            });
         },
     }));
     const { peg } = COURT;
@@ -499,7 +515,7 @@ export function drawScene(
             }
         },
     };
-    const edging = markers
+    const edging = roundTheEdge(markers)
         .filter(({ at }) => !inTheWay(camera, at))
         .map(({ at, out, flag }) => ({
             at,

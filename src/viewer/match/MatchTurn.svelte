@@ -26,7 +26,7 @@
     import { NAMES } from "../balls";
     import { bearingText, type Held } from "../courtMap";
     import type { Holding } from "../grips";
-    import { markersFor } from "../markers";
+    import type { Marking } from "../markers";
     import { setUpSays } from "../say";
     import { startOn, usualShot, type Shot } from "../shots";
     import type { Stage } from "../stages";
@@ -37,6 +37,8 @@
         /** The balls as the turn begins, aimed at the hoop that is next. */
         laid: Laid;
         hoop: Hoop;
+        /** The flags and pegs round the lawn, and the game's on its hoops. */
+        markers: readonly Marking[];
         /** The lawn's speed (s). */
         lawn: number;
         player: Player;
@@ -48,9 +50,8 @@
         /** What is asked after the shot. */
         after: Snippet<[After]>;
     }
-    let { laid: start, hoop, lawn, player, stage, onstage, onhold, onshot, after }: Props = $props();
+    let { laid: start, hoop, markers, lawn, player, stage, onstage, onhold, onshot, after }: Props = $props();
 
-    const markers = markersFor("golf");
     let lie = $state.raw(untrack(() => start));
     let shot = $state.raw<Shot>(untrack(() => usualShot(start.aim)));
     const usual = (of: Shot, aim: Aim): OwnShot => ownShot(of.type, startOn(of, aim, lawn));

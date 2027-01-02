@@ -18,7 +18,7 @@
     import StanceCanvas from "./StanceCanvas.svelte";
     import type { Holding } from "./grips";
     import { HEAD, RADIUS, startBalls } from "./mallet";
-    import type { Marker } from "./markers";
+    import type { Marking } from "./markers";
     import { STEPS, feetSay } from "./say";
     import { lookingFrom } from "./scene";
     import type { Seen, StanceView } from "./stance";
@@ -27,8 +27,8 @@
         own: OwnShot;
         stroke: Stroke;
         laid: Laid;
-        /** The flags and pegs round the lawn. */
-        markers: readonly Marker[];
+        /** The flags and pegs round the lawn, and a game's on its hoops. */
+        markers: readonly Marking[];
         holding: Holding;
         /** The step last taken hold of. */
         step: SetUpStep | null;

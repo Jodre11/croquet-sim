@@ -12,7 +12,7 @@
     import SceneView from "./SceneView.svelte";
     import { AIM_VIEWS, LOOKS, type AimView, type Look } from "./aimViews";
     import type { Held } from "./courtMap";
-    import type { Marker } from "./markers";
+    import type { Marking } from "./markers";
     import {
         aimCamera,
         arrowheadCamera,
@@ -25,8 +25,8 @@
 
     interface Props {
         laid: Laid;
-        /** The flags and pegs round the lawn. */
-        markers: readonly Marker[];
+        /** The flags and pegs round the lawn, and a game's on its hoops. */
+        markers: readonly Marking[];
         /** The view shown large. */
         enlarged: AimView;
         /** How else the large view is had than from close behind the balls; null for that. */
