@@ -7,24 +7,26 @@ import { STILL } from "./among";
 import { croquetGapAt } from "./canonical";
 import {
     COURT,
-    GC_FROM,
     GC_START,
     GC_YARDS,
     MATCH_START,
+    PUT_AT,
     bearingOf,
     besideCourt,
     broughtInTo,
     clearOfPosts,
-    inGcYard,
     keptInYard,
     keptOn,
+    mayComeFrom,
     offPosts,
+    onBaulk,
     onCourt,
     staysInYard,
     staysOn,
     targetAt,
     type Code,
     type CourtPoint,
+    type From,
     type GcYard,
     type Place,
     type Running,
@@ -65,19 +67,22 @@ export interface Partway extends Running, CourtPoint {}
 export interface Waiting extends CourtPoint {
     /** Which of the four it is. */
     readonly ball: number;
-    /** The yard it has still to be played in from, and from anywhere within it; null where it went off. */
-    readonly yard: GcYard | null;
+    /** The yard or line it has still to be played in from, and from anywhere on it; null where it went off. */
+    readonly yard: From | null;
 }
 
 /** The balls as a golf croquet match starts: each waiting to be played in from the corner (GC Rule 5.2.1). */
 export const GC_WAITING: readonly Waiting[] = GC_START.map((lie, ball) => ({ ...lie, ball, yard: "corner" }));
+
+/** The same as an association croquet game starts: from anywhere on either baulk-line (Laws 11.1 and 11.2). */
+export const AC_WAITING: readonly Waiting[] = MATCH_START.map((lie, ball) => ({ ...lie, ball, yard: "baulk" }));
 
 /** How far (m) from its yard's middle a ball of each side waits beside the lawn, its partner the other way. */
 const WAITS_ASIDE = 0.3;
 
 /** Where off the court `waiting` lies meanwhile, in nobody's way (GC Rules 6.4.1, 6.6.2 and 8.4.3). */
 export function waitsAt({ ball, yard, x, y }: Waiting): CourtPoint {
-    if (yard === null) {
+    if (yard === null || yard === "baulk") {
         return besideCourt({ x, y });
     }
     const middle = GC_YARDS[yard];
@@ -219,12 +224,12 @@ export const offCourt = (laid: Laid): readonly Waiting[] =>
 
 /**
  * Whether the four balls of `laid` may all lie as it has them: on the court, a croqueted one within the yard-line, and
- * none in another, a hoop's wire or the peg; or waiting off it.
+ * none in another, a hoop's wire or the peg; or waiting off it. `out`: how many of them have left the game.
  */
-export function mayLie(laid: Laid): boolean {
+export function mayLie(laid: Laid, out = 0): boolean {
     const lies = liesOf(laid);
     return (
-        lies.length + offCourt(laid).length === MATCH_START.length &&
+        lies.length + offCourt(laid).length + out === MATCH_START.length &&
         (laid.waiting ?? []).every(staysOn) &&
         liesWell(laid) &&
         lies.every(
@@ -577,13 +582,13 @@ export function playedOn(
 
 /** Whether `laid`'s striker's ball was put on the court to be played, as `put` has it, and has not been moved since. */
 const justPutOn = ({ place, aim }: Laid, put: Waiting): boolean =>
-    aim.type === "single-ball" && (put.yard === null ? apartBy(put, place) < STILL : inGcYard(place, put.yard));
+    aim.type === "single-ball" && (put.yard === null ? apartBy(put, place) < STILL : mayComeFrom(place, put.yard));
 
 /**
  * `laid` with ball `ball` of the four taken up as the striker's, on its own and aimed at the peg, the others lying where
  * they did. In association croquet the balls just played come in to the yard-line, for their turn is over (Law 14.1), and
  * so does `ball`, which has to lie there already (Law 14.2). One waiting off the court is put on it: in the yard it is
- * played from, aimed as GC_FROM has it, or where it went off. The ball before it, put on so and not played, goes off
+ * played from, aimed as PUT_AT has it, or where it went off. The ball before it, put on so and not played, goes off
  * again.
  */
 export function struckBy(laid: Laid, ball: number, code: Code = "association"): Laid {
@@ -595,10 +600,11 @@ export function struckBy(laid: Laid, ball: number, code: Code = "association"): 
     const broughtIn = (lie: CourtPoint): CourtPoint => (code === "association" ? keptInYard(lie) : lie);
     const rest = lies.filter((b) => b.ball !== ball && !(b.i === 0 && put.some((w) => w.ball === before)));
     const others = rest.map(({ lie, i }) => (i < played ? broughtIn(lie) : lie));
-    const from = found === undefined || found.yard === null ? null : GC_FROM[found.yard];
+    const from = found === undefined || found.yard === null ? null : PUT_AT[found.yard];
     const at = from ?? broughtIn(found ?? lies.find((b) => b.ball === ball)?.lie ?? laid.place);
     // A ball put on the court is put clear of those lying there, which are not moved for it.
-    const own = found === undefined ? at : (roomBy(at, others) ?? at);
+    const room = found?.yard === "baulk" ? onBaulk(at, others, CLEAR) : roomBy(at, others);
+    const own = found === undefined ? at : (room ?? at);
     const bearing = from?.bearing ?? bearingTo(own, COURT.peg.centre);
     return roomMade({
         place: { x: own.x, y: own.y, bearing },
@@ -617,7 +623,7 @@ export function struckBy(laid: Laid, ball: number, code: Code = "association"): 
  * it is the striker's, it is put there for that.
  */
 export function sentTo(laid: Laid, ball: number, yard: GcYard): Laid {
-    const from = GC_FROM[yard];
+    const from = PUT_AT[yard];
     const sent: Waiting = { x: from.x, y: from.y, ball, yard };
     const waiting = [...(laid.waiting ?? []).filter((w) => w.ball !== ball), sent];
     if (ball === ballOf(laid, 0)) {
@@ -630,6 +636,26 @@ export function sentTo(laid: Laid, ball: number, yard: GcYard): Laid {
         order: order.filter((other) => other !== ball),
         waiting,
     };
+}
+
+/** `laid` without ball `ball` of the four, which has left the game: not the striker's, another being taken up first. */
+export function withoutBall(laid: Laid, ball: number): Laid {
+    const order = liesOf(laid).map((_, i) => ballOf(laid, i));
+    const played = joinedIn(laid);
+    return {
+        ...laid,
+        others: (laid.others ?? []).filter((_, i) => order[i + played] !== ball),
+        order: order.filter((other) => other !== ball),
+    };
+}
+
+/**
+ * `laid` with its striker's ball, in hand to be played from a baulk-line, put as near to `point` as it may be on either of
+ * them, facing as it was.
+ */
+export function onBaulkBy(laid: Laid, point: CourtPoint): Laid {
+    const at = onBaulk(point, laid.others, CLEAR);
+    return at === null ? laid : { ...laid, place: { ...laid.place, ...at } };
 }
 
 /**

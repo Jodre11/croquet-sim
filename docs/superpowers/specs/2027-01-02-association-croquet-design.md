@@ -99,9 +99,36 @@ As in practice, and as the Laws have it: balls come in to the yard-line after ea
 inside it, which waits for the end of the turn (14.1, 14.2). Balls not yet in play wait outside the lawn.
 
 **Departures:** the app puts balls that would touch just clear of each other, so a turn never starts with croquet from a
-ball already touching (18.1.3), and a roquet makes no cannon (18.4). Both come later, in step 6.
+ball already touching (18.1.3), and a roquet makes no cannon (18.4). Both come later, in step 7.
 
-## 7. Bisques (step 4)
+## 7. Advanced and handicap play
+
+### Advanced and super-advanced singles (step 3)
+
+The user asked for both (2027-01-02). "Which rules" on the set-up page has Level, Advanced and Super-advanced. The side
+coming in gets more as the other's ball scores more lift hoops, for itself, in the turn just ended:
+
+| | Advanced (Law 39) | Super-advanced (Laws 40 and 41) |
+| --- | --- | --- |
+| Lift hoops | 7 and 10, which are 1-back and 4-back | 4, 7 and 10 |
+| One of them scored | A lift: either ball, from anywhere on either baulk-line | The same |
+| Two together in one turn, the partner ball not through the first of them before | A lift, or a contact: either ball put against any other, and croquet taken at once | The same, for two that follow each other |
+| All three in one turn, the partner ball not through hoop 4 before | | Those, or a free placement: either ball, from anywhere on the lawn. None once any ball has been pegged out, by either side |
+| Ends | The side that has pegged out any ball has no more lifts or contacts (39.6) | The same (40.8) |
+| The first stroke | | If it neither leaves the lawn nor hits a hoop or the peg, the other side may have the ball put on either baulk-line, as its owner chooses (41.1) |
+
+- **Shortened games.** At 22 points advanced play is the same (52.1); at 18, from hoop 5, there are lifts but no contact
+  (52.2); at 14, either hoop 4 gives a lift alone (52.3), or hoops 3 and 4 a lift or a contact (52.4). The app has the
+  first at 14 (assumed). Super-advanced play is for 26 points only (40.11), so choosing it sets that length.
+- **Playing as the balls lie** is always allowed. A lift once begun may be moved until the shot, but the ball lifted is
+  then the one to be played, and may not be put back to where it lay (39.8.1).
+- **Who says so.** An opponent has no duty to point a lift out, only to answer when asked (54). So in these games "Take
+  a lift" is there at the start of every turn, earned or not, and where it was not the app says why (assumed). The same
+  goes for a contact and a free placement. "Ask about the game" tells what there is.
+
+These lifts are earned by hoops alone. Only a wiring lift (step 6) needs the app to judge what a ball can hit.
+
+### Bisques (step 5)
 
 From the players' handicaps, one receives the difference, which may end in a half (42.2.1). After any turn of their own,
 the panel has "Take a bisque (3 left)" and "Take the half-bisque" beside "Next: Bob's turn", always when there are any.
@@ -111,11 +138,24 @@ out (Law 43).
 
 Association croquet's handicaps are not golf croquet's, so a saved player has one of each.
 
-## 8. Doubles (step 3)
+## 8. Doubles (step 4)
 
-Each player has one ball (45.1), and the side picks which of them plays as it picks the ball. The first named has blue or
-red, as in golf croquet. In handicap doubles nobody may peel their partner through more than four hoops (47.3). Partners
-playing alternate strokes (Law 48) come with Cheltenham's winter rules.
+**Each side says how it plays,** once, as the game is set up, and the two may differ (the user, 2027-01-02):
+
+- **One ball each** (Law 45), which is the more common and is chosen to begin with. The first named has blue or red, as
+  in golf croquet, and who plays follows from the ball the side picks. It lets a strong player peel a partner.
+- **Alternate strokes** (Law 48): either ball is for both, and the partners play stroke about, through a turn and on into
+  the next (48.1). The side says who plays first. After that the app has it from the strokes, a ball left where it lies
+  being one of them, and always names whose stroke is next: an opponent has to stop anyone about to play out of turn
+  (48.4.1).
+
+An event may allow only one of them, so the set-up can fix the choice for both sides.
+
+**The most peels.** With one ball each, most competitions limit how many hoops a player may peel a partner through, and
+the number is theirs (the user, 2027-01-02). The set-up has it: no limit, or a number for each player. The Laws have one
+only in handicap play: four, or three in a game of 22 or 18 points and two in one of 14 (47.3, 53.2). Those are chosen to
+begin with there, and no limit in level play (assumed). The Laws do not say what becomes of a peel over the limit: the
+app gives no point for it (assumed). Alternate strokes have no limit (50.3).
 
 ## 9. In the code
 
@@ -132,12 +172,12 @@ playing alternate strokes (Law 48) come with Cheltenham's winter rules.
 
 1. **The Laws of level play** in `association.ts`, tested stroke by stroke. Nothing to see yet.
 2. **Level singles on the screen,** with clips, pegging out and the game kept.
-3. **Doubles** (§8).
-4. **Bisques** (§7).
-5. **Lifts:** wiring (Law 16), then the advanced game's (39). The app has to judge what a ball can hit, which nothing
-   does yet.
-6. **Balls left touching, and cannons** (18.1.3, 18.4).
-7. **Short croquet,** smaller lawns and Cheltenham's winter rules.
+3. **Advanced and super-advanced singles** (§7).
+4. **Doubles,** in both forms (§8), level and advanced.
+5. **Bisques** (§7).
+6. **Wiring lifts** (Law 16). The app has to judge what a ball can hit, which nothing does yet.
+7. **Balls left touching, and cannons** (18.1.3, 18.4).
+8. **Short croquet,** smaller lawns and Cheltenham's winter rules.
 
 **Done when** two people can play a 14-point game to its end on a tablet and on a phone, by touch alone. In it croquet is
 taken, a ball is peeled, a dead ball is played by mistake, a fault is answered each way, a ball is pegged out with the
@@ -150,7 +190,7 @@ Everything marked "assumed", and these most:
 1. **A dead ball is offered for croquet like a live one,** and "My turn is over" is the player's to say (§4). It is the
    strict reading of the Laws; a beginner may find it hard.
 2. **A 14-point game** to begin with.
-3. **Level singles first,** then doubles and bisques.
+3. **Level singles first,** then advanced, doubles and bisques.
 
 ## 12. Sources
 

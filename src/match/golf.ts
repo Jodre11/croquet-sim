@@ -16,11 +16,13 @@ import {
     keptOn,
     liesOf,
     offCourt,
+    onBaulkBy,
     onCourt,
     playedOn,
     sentTo,
     struckBy,
     type CourtPoint,
+    type From,
     type GcYard,
     type Laid,
 } from "../lab/index";
@@ -44,7 +46,7 @@ export interface Hoop {
 
 const [NORTH, SOUTH] = [1, -1] as const;
 /** The first twelve hoops in order (Diagram 1), by the hoop's own number. */
-const TWELVE: readonly Hoop[] = (
+export const TWELVE: readonly Hoop[] = (
     [
         ["1", NORTH],
         ["2", NORTH],
@@ -198,18 +200,21 @@ const JAWS = 0.06;
  * The bearing (rad) a player at `at` faces to begin with, for `hoop`: its middle, from the side it is run from and within
  * 45° of straight, and else a spot in front of it (design §3, assumed).
  */
-export function facing(at: CourtPoint, { id, way }: Hoop): number {
+export const facing = (at: CourtPoint, hoop: Hoop): number => lineFrom(at, hoop).bearing;
+
+/** facing, and how far (m) short of the hoop `at` is where that is at its middle, to run it; null where it is not. */
+export function lineFrom(at: CourtPoint, { id, way }: Hoop): { readonly bearing: number; readonly off: number | null } {
     const { centre, normal, innerWidth } = COURT.hoops.find((h) => h.id === id) as (typeof COURT.hoops)[number];
     const [x, y] = [centre.x - at.x, centre.y - at.y];
     const [nx, ny] = [way * normal.x, way * normal.y];
     const short = x * nx + y * ny;
     const aside = Math.abs(x * ny - y * nx);
     if (Math.abs(short) <= JAWS && aside < innerWidth / 2) {
-        return bearingOf(Math.atan2(nx, ny));
+        return { bearing: bearingOf(Math.atan2(nx, ny)), off: 0 };
     }
     return short > 0 && aside <= short
-        ? bearingOf(Math.atan2(x, y))
-        : bearingOf(Math.atan2(x - BEFORE * nx, y - BEFORE * ny));
+        ? { bearing: bearingOf(Math.atan2(x, y)), off: Math.hypot(x, y) }
+        : { bearing: bearingOf(Math.atan2(x - BEFORE * nx, y - BEFORE * ny)), off: null };
 }
 
 /** The balls before the first turn, `first` in the corner to be played and the others waiting (Rule 5.2.1). */
@@ -382,12 +387,12 @@ export const turnDeclared = (laid: Laid): Turn => ({ ball: ballOf(laid, 0), shot
 /** Whether the other side has something to choose after `turn`: a fault that moved a ball. */
 export const asks = ({ shot }: Turn): boolean => shot !== null && shot.fault && shot.into && shot.moved.length > 0;
 
-/** The yard that ball `ball` has still to be played in from; null where it is in play. */
-const yardOf = (laid: Laid, ball: number): GcYard | null =>
+/** What ball `ball` has still to be played in from; null where it is in play. */
+const yardOf = (laid: Laid, ball: number): From | null =>
     (laid.waiting ?? []).find((waiting) => waiting.ball === ball)?.yard ?? null;
 
-/** The yard that `laid`'s striker's ball is to be played from, and may be put anywhere within; null for where it lies. */
-export const inHand = (laid: Laid): GcYard | null => yardOf(laid, ballOf(laid, 0));
+/** What `laid`'s striker's ball is to be played from, and may be put anywhere on; null for where it lies. */
+export const inHand = (laid: Laid): From | null => yardOf(laid, ballOf(laid, 0));
 
 /**
  * `laid` with the ball that is in hand (inHand) brought as near to `point` as it may lie, facing as it was; as it is where
@@ -397,6 +402,9 @@ export function placedAt(laid: Laid, point: CourtPoint): Laid {
     const yard = inHand(laid);
     if (yard === null) {
         return laid;
+    }
+    if (yard === "baulk") {
+        return onBaulkBy(laid, point);
     }
     const middle = GC_YARDS[yard];
     const near = keptOn({ ...point, bearing: 0 });
@@ -414,10 +422,11 @@ export function placedAt(laid: Laid, point: CourtPoint): Laid {
 }
 
 /** The balls of `laid` on the lawn but the striker's, by which of the four they are, in the order of play. */
-export const othersOn = (laid: Laid): readonly number[] => {
-    const off = offCourt(laid).map(({ ball }) => ball);
-    return [0, 1, 2, 3].filter((ball) => ball !== ballOf(laid, 0) && !off.includes(ball));
-};
+export const othersOn = (laid: Laid): readonly number[] =>
+    liesOf(laid)
+        .map((_, i) => ballOf(laid, i))
+        .slice(1)
+        .sort((a, b) => a - b);
 
 const hoopAt = (id: string): CourtPoint =>
     (COURT.hoops.find((h) => h.id === id) as (typeof COURT.hoops)[number]).centre;

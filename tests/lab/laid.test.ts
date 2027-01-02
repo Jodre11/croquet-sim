@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    AC_FIRST,
     COURT,
     EAST_SPAN,
     GC_FIRST,
@@ -8,12 +9,15 @@ import {
     MATCH_START,
     NORTH_SPAN,
     YARD,
+    beyondHoop,
     clearOfPosts,
     fromAim,
+    onBaulk,
     staysOn,
     type CourtPoint,
 } from "../../src/lab/court";
 import {
+    AC_WAITING,
     BROUGHT,
     GC_WAITING,
     SPLIT_MOST,
@@ -29,6 +33,7 @@ import {
     lineOf,
     mayLie,
     offCourt,
+    onBaulkBy,
     parted,
     playedOn,
     putOn,
@@ -39,6 +44,7 @@ import {
     turnedBySome,
     turns,
     waitsAt,
+    withoutBall,
     type Guide,
     type Laid,
 } from "../../src/lab/laid";
@@ -949,5 +955,74 @@ describe("golf croquet's corner and boundary", () => {
         const pair = relaid(START, { type: "drive", split: 0 });
         expect([liesOf(pair).length, offCourt(pair).length]).toEqual([4, 0]);
         expect(pair.order).toEqual([0, 1, 2, 3]);
+    });
+});
+
+/** Laws 11.1 and 11.2. */
+describe("an association match's balls, played in from the baulk-lines", () => {
+    const { width: EAST, length: NORTH } = COURT.lawn;
+    const START = struckBy(
+        { place: AC_FIRST, aim: SINGLE.aim, others: [], order: [0], partway: [], waiting: AC_WAITING },
+        0,
+    );
+
+    it("lie at the point of either line nearest to where they are put", () => {
+        // A is the west half of the south yard-line, and B the east half of the north one.
+        expect(onBaulk({ x: 8, y: 9 })).toEqual({ x: 8, y: YARD });
+        expect(onBaulk({ x: 0, y: 0 })).toEqual({ x: YARD, y: YARD });
+        expect(onBaulk({ x: EAST, y: 0 })).toEqual({ x: EAST / 2, y: YARD });
+        expect(onBaulk({ x: 20, y: NORTH })).toEqual({ x: 20, y: NORTH - YARD });
+        expect(onBaulk({ x: 0, y: NORTH })?.x).toBeCloseTo(EAST / 2, 9);
+    });
+
+    it("are put clear of a ball that lies on the line", () => {
+        const on = { ...START, others: [{ x: 8, y: YARD }], order: [0, 1], waiting: AC_WAITING.slice(2) };
+        const put = onBaulkBy(on, { x: 8.01, y: 3 });
+        expect(put.place.y).toBe(YARD);
+        expect(apart(put.place, { x: 8, y: YARD })).toBeGreaterThan(2 * R);
+        expect(apart(put.place, { x: 8, y: YARD })).toBeLessThan(2 * R + 0.02);
+        expect(mayLie(put)).toBe(true);
+    });
+
+    it("wait outside the lawn, and go off again where another is picked before they are played", () => {
+        expect(offCourt(START).map(({ ball }) => ball)).toEqual([1, 2, 3]);
+        for (const waiting of AC_WAITING) {
+            expect(waitsAt(waiting).y).toBeLessThan(0);
+        }
+        const moved = onBaulkBy(START, { x: 20, y: NORTH });
+        const black = struckBy(moved, 2);
+        expect(black.order).toEqual([2]);
+        expect(black.place).toEqual(AC_FIRST);
+        expect(offCourt(black).map(({ ball }) => ball)).toEqual([0, 1, 3]);
+    });
+
+    it("are three once one has left the game, which mayLie has to be told", () => {
+        const four: Laid = {
+            place: { x: 9, y: 9, bearing: 0 },
+            aim: SINGLE.aim,
+            others: [1, 2, 3].map((i) => ({ x: 9 + i, y: 12 })),
+            order: [2, 3, 0, 1],
+        };
+        const three = withoutBall(four, 0);
+        expect(three.order).toEqual([2, 3, 1]);
+        expect(liesOf(three).map(({ x }) => x)).toEqual([9, 10, 12]);
+        expect([mayLie(three), mayLie(three, 1)]).toEqual([false, true]);
+    });
+});
+
+/** Laws 21.2 and 21.5. */
+describe("a ball beyond a hoop", () => {
+    const hoop = COURT.hoops[0] as (typeof COURT.hoops)[number];
+    const at = (beyond: number): CourtPoint => ({
+        x: hoop.centre.x + beyond * hoop.normal.x,
+        y: hoop.centre.y + beyond * hoop.normal.y,
+    });
+    const clear = R + hoop.uprightRadius;
+
+    it("is so once it is wholly out of the jaws, on the side the hoop is run to", () => {
+        expect(beyondHoop(at(clear + 1e-4), { id: hoop.id, way: 1 })).toBe(true);
+        expect(beyondHoop(at(clear - 1e-4), { id: hoop.id, way: 1 })).toBe(false);
+        expect(beyondHoop(at(clear + 1e-4), { id: hoop.id, way: -1 })).toBe(false);
+        expect(beyondHoop(at(-clear - 1e-4), { id: hoop.id, way: -1 })).toBe(true);
     });
 });

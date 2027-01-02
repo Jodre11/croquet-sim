@@ -1,5 +1,5 @@
 /** What a match says of a turn, in plain words (golf croquet design §3 and §5). */
-import { nameOf, type GcYard } from "../../lab/index";
+import { nameOf, type From } from "../../lab/index";
 import type { NotOffside, Sent, Shot, State, Turn } from "../../match/golf";
 import { NAMES } from "../balls";
 import { playerOf, sideSays, type Match } from "./match";
@@ -69,10 +69,11 @@ export function turnCame(match: Match, before: State, turn: Turn, after: State):
 }
 
 /** Where a ball in hand is played from. */
-export const YARDS: Readonly<Record<GcYard, string>> = {
+export const YARDS: Readonly<Record<From, string>> = {
     corner: "the corner",
     west: "the middle of the west side",
     east: "the middle of the east side",
+    baulk: "either baulk-line",
 };
 
 /** The sides of the lawn that an offside ball may be sent to, as the map has them. */
