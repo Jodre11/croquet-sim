@@ -50,19 +50,42 @@
     let byHandicap = $state(false);
     /** A handicap to begin with (extra strokes design §1, assumed). */
     const USUAL = 10;
-    /** The handicaps given here, by the players' names. */
-    let given = $state<Record<string, number>>({});
-    const handicapOf = (name: string): number => given[name] ?? known(saved, name)?.handicap ?? USUAL;
-    const receives = $derived(extrasFor([named(0).map(handicapOf), named(1).map(handicapOf)], length));
+    /** The handicaps given here, of each side's player and of their partner, as the names are; null for none yet. */
+    let given = $state<[number | null, number | null][]>([
+        [null, null],
+        [null, null],
+    ]);
+    const handicapsOf = (side: number): number[] =>
+        named(side).map((name, part) => given[side]?.[part] ?? known(saved, name)?.handicap ?? USUAL);
+    const receives = $derived(extrasFor([handicapsOf(0), handicapsOf(1)], length));
     const signed = (handicap: number): string => `${handicap}`.replace("-", "−");
+
+    function give(side: number, part: number, handicap: number | null): void {
+        const [one, other] = given[side] ?? [null, null];
+        given[side] = part === 0 ? [handicap, other] : [one, handicap];
+    }
+    /** Another player in that place, null for none: a handicap given there was the last one's. */
+    function pick(side: number, part: 0 | 1, name: string | null): void {
+        const [one, other] = typed[side] ?? ["", null];
+        typed[side] = part === 0 ? [name ?? "", other] : [one, name];
+        give(side, part, null);
+    }
+    function swap(side: number): void {
+        const [one, other] = typed[side] ?? ["", null];
+        typed[side] = [other ?? "", one];
+        const [first, second] = given[side] ?? [null, null];
+        given[side] = [second, first];
+    }
 
     function start(): void {
         const first = starts === "toss" ? (Math.random() < 0.5 ? 0 : 1) : starts;
         const other = first === 0 ? 1 : 0;
-        const players = (side: number): Players =>
-            named(side).map((name) =>
-                byHandicap ? { ...playerFor(name), handicap: handicapOf(name) } : playerFor(name),
+        const players = (side: number): Players => {
+            const handicaps = handicapsOf(side);
+            return named(side).map((name, part) =>
+                byHandicap ? { ...playerFor(name), handicap: handicaps[part] ?? USUAL } : playerFor(name),
             ) as unknown as Players;
+        };
         if (byHandicap) {
             [...players(0), ...players(1)].filter(({ name }) => known(saved, name) !== undefined).forEach(onkeep);
         }
@@ -124,7 +147,7 @@
                 {names[1] === null ? "Name" : "Plays blue or red"}
                 <input bind:value={names[0]} maxlength={NAME_MOST} placeholder={unnamed(side, 0)} autocomplete="off" />
             </label>
-            {@render who(names[0], (name) => (names[0] = name))}
+            {@render who(names[0], (name) => pick(side, 0, name))}
             {#if names[1] === null}
                 <button type="button" onclick={() => (names[1] = "")}>Add a partner</button>
             {:else}
@@ -137,12 +160,10 @@
                         autocomplete="off"
                     />
                 </label>
-                {@render who(names[1], (name) => (names[1] = name))}
+                {@render who(names[1], (name) => pick(side, 1, name))}
                 <div class="pair">
-                    <button type="button" onclick={() => (typed[side] = [names[1] ?? "", names[0]])}>
-                        Swap their balls
-                    </button>
-                    <button type="button" onclick={() => (names[1] = null)}>Take the partner off</button>
+                    <button type="button" onclick={() => swap(side)}> Swap their balls </button>
+                    <button type="button" onclick={() => pick(side, 1, null)}>Take the partner off</button>
                 </div>
             {/if}
         </section>
@@ -183,20 +204,20 @@
         {#if byHandicap}
             {#each [0, 1] as const as side (side)}
                 {#each named(side) as name, part (part)}
-                    {@const handicap = handicapOf(name)}
+                    {@const handicap = handicapsOf(side)[part] ?? USUAL}
                     <div class="handicap" role="group" aria-label={`${name}’s handicap`}>
                         <button
                             type="button"
                             aria-label="Stronger"
                             disabled={handicap <= HANDICAPS.least}
-                            onclick={() => (given[name] = handicap - 1)}>−</button
+                            onclick={() => give(side, part, handicap - 1)}>−</button
                         >
                         <strong>{signed(handicap)}</strong>
                         <button
                             type="button"
                             aria-label="Weaker"
                             disabled={handicap >= HANDICAPS.most}
-                            onclick={() => (given[name] = handicap + 1)}>+</button
+                            onclick={() => give(side, part, handicap + 1)}>+</button
                         >
                         <span>{name}: {extrasSay(receives[side][part] ?? 0)}</span>
                     </div>

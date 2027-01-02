@@ -3,6 +3,7 @@
     what is seldom wanted.
 -->
 <script lang="ts">
+    import { untrack } from "svelte";
     import { callOf, sideOf, type Game, type Sent, type State } from "../../match/golf";
     import { NAMES } from "../balls";
     import type { Stage } from "../stages";
@@ -59,6 +60,11 @@
         asked = null;
         called = null;
     }
+    // What was asked of one turn is not to be answered in another, nor once its shot is played.
+    $effect(() => {
+        void [game, played];
+        untrack(close);
+    });
     function toggle(which: "more" | "offside"): void {
         const opens = open !== which;
         close();
