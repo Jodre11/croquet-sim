@@ -15,7 +15,21 @@
 | Grip, which hand is on top, centre or side style | One choice for the whole app (`Holding` in `src/viewer/grips.ts`). It is only drawn, and does not change the shot |
 | Mallet | One, built in (`MALLET` in `src/engine/swing/profile.ts`). The player cannot change it |
 
-### To settle
+## Saved players and guests (the user, 2027-01-02)
+
+- The app keeps a list of players with their grip, handedness and mallet, as these seldom change.
+- Someone not on the list is added for the round as a guest. Some players are saved, and some are always guests.
+
+Assumed, until the user says otherwise:
+
+- A match is set up by picking from the list, or "Add a guest".
+- A guest starts with the usual grip and mallet, which can be changed, and is forgotten when the match is over.
+- A guest can be saved to the list at any time, so nothing has to be decided when they are added.
+- A change to a saved player's grip or mallet during a match is kept for next time.
+- A match not finished keeps its guests, so that it can be gone on with.
+- The list is kept on the device only, as the lawn is (`src/viewer/kept.ts`), so another device has its own.
+
+## To settle
 
 - **Who plays which ball.** Assumed: in doubles each player keeps to one ball of their side's pair, and a player alone
   plays both.
