@@ -29,6 +29,20 @@ Assumed, until the user says otherwise:
 - A match not finished keeps its guests, so that it can be gone on with.
 - The list is kept on the device only, as the lawn is (`src/viewer/kept.ts`), so another device has its own.
 
+## Pegs and clips on the hoops (the user, 2027-01-02)
+
+- **Golf croquet:** a peg goes on a hoop once it is won, showing which side won it.
+- **Association croquet:** clips on the hoops show which hoop is next for each ball.
+
+Nothing of either is drawn now. `src/viewer/draw.ts` draws the centre peg with the extension that holds its clips.
+
+Assumed, until the user says otherwise:
+
+- They show in every view that draws the hoops, the lawn map included, where they have to be big enough to read.
+- In association croquet each ball has a clip of its own colour, on the crown for its first six hoops and on an upright
+  for the last six. To be checked against the Laws when this is designed.
+- The app moves them itself as hoops are run and won.
+
 ## To settle
 
 - **Who plays which ball.** Assumed: in doubles each player keeps to one ball of their side's pair, and a player alone
