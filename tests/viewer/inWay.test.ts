@@ -48,6 +48,21 @@ describe("what is in the way of a backswing", () => {
         expect(between?.back).toBeLessThan(KNEE);
     });
 
+    it("knows which balls lean on the hoop or the peg, the striker's own among them, and not one just off it", () => {
+        const { innerWidth, uprightRadius } = COURT.hoops[0] as (typeof COURT.hoops)[number];
+        const beside = (gap: number): CourtPoint => ({
+            x: HOOP.x + innerWidth / 2 + 2 * uprightRadius + COURT.ball.radius + gap,
+            y: HOOP.y,
+        });
+        const from = (others: readonly CourtPoint[]) => inWay(laidAt(HOOP.x - 0.04, HOOP.y + 0.5, 0, others));
+        expect(from([])?.leaning).toEqual([]);
+        expect(from([beside(0)])).toMatchObject({ name: "hoop 1", leaning: ["the red ball"] });
+        expect(from([beside(0.002)])).toMatchObject({ name: "hoop 1", leaning: [] });
+        const { centre, radius } = COURT.peg;
+        const own = inWay(laidAt(centre.x, centre.y + radius + COURT.ball.radius, 0));
+        expect(own).toMatchObject({ name: "the peg", ball: null, leaning: ["the blue ball"] });
+    });
+
     it("is the peg", () => {
         const { x, y } = COURT.peg.centre;
         expect(inWay(laidAt(x, y + 0.5, 0))?.name).toBe("the peg");

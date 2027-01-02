@@ -143,6 +143,9 @@ export function besideHit(world: World, hit: readonly string[], still: BallState
 /** A ball no farther (m) than this from a wire or the peg leans on it, and is shaken when that is hit. Assumed. */
 const LEANS = 5e-4;
 
+/** Whether a ball at `p` leans on the hoop or the peg `id` of `world`. */
+export const leansOn = (world: World, id: string, p: Point): boolean => clearOf(world, id, p) < LEANS;
+
 /** How long (s) after the mallet hits a hoop a ball that it touches was moved by that. Assumed. */
 const SHAKEN_BY = 0.1;
 
@@ -187,7 +190,7 @@ export function shookBall(
             return false;
         }
         const next = touches.filter((touch) => touch.ball === ball && touch.t >= t).sort((a, b) => a.t - b.t)[0];
-        return clearOf(world, id, was.position) < LEANS || (next?.by === id && next.t < t + SHAKEN_BY);
+        return leansOn(world, id, was.position) || (next?.by === id && next.t < t + SHAKEN_BY);
     });
 }
 

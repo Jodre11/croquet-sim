@@ -20,6 +20,7 @@ import {
     type Stroke,
 } from "../lab/setUp";
 import { pushedBy, slowed, stoppedBy, strengthOf, styleOf, wentOn, type Hit, type Style } from "./cast";
+import type { InWay } from "./inWay";
 import { ruleOn, type Breach, type Code, type Rule } from "./rules";
 import { shotOf, startOn } from "./shots";
 
@@ -252,9 +253,21 @@ function tellFault({ law, id, ifSeen }: ToldFault, joined: boolean, code: Code):
     return faultOn(breach, what, code, ifSeen && code === "association");
 }
 
-/** The mallet having touched the ball named `touched` on its way back. */
-const tellTouched = (touched: string | null, code: Code): Told[] =>
-    touched === null ? [] : faultOn("other", `the mallet touched ${touched} on its way back`, code);
+/** What the mallet came against on its way back. */
+export type Touched = Pick<InWay, "name" | "ball" | "leaning">;
+
+/** The mallet having touched another ball on its way back, or shaken one by hitting what it leans on. */
+function tellTouched(touched: Touched | null, code: Code): Told[] {
+    if (touched === null) {
+        return [];
+    }
+    const { name, ball, leaning } = touched;
+    if (ball !== null) {
+        return faultOn("other", `the mallet touched ${name} on its way back`, code);
+    }
+    const shook = `the mallet hit ${name} on its way back, which shook ${leaning.join(" and ")} leaning on it`;
+    return leaning.length === 0 ? [] : faultOn("shaken", shook, code);
+}
 
 function tellFaults({ faults, ballReturns, sample }: FramedPlay, joined: boolean, code: Code): Told[] {
     const crushed = faults.some(({ law }) => law === "29.1.9");
@@ -306,7 +319,7 @@ export const inGround = (refused: string): boolean => refused.includes("the head
 export function tellMiss(
     said: readonly string[],
     code: Code,
-    touched: string | null = null,
+    touched: Touched | null = null,
 ): Telling & { counts: boolean } {
     const faults = tellTouched(touched, code);
     const rule = ruleOn("missed", code);
@@ -321,14 +334,14 @@ export function tellMiss(
 
 /**
  * What came of `play` as `framed` in plain words by `code`, its balls named as a frame lists them, the mallet having
- * touched the one named `touched` on its way back.
+ * come against `touched` on its way back.
  */
 export function tellPlay(
     play: Played,
     framed: FramedPlay,
     names: readonly string[],
     code: Code,
-    touched: string | null = null,
+    touched: Touched | null = null,
 ): Telling {
     if (framed.rejected !== null) {
         return { said: [`The app cannot play that shot: ${framed.rejected}.`], rules: [] };
@@ -348,11 +361,23 @@ export function tellPlay(
         const doing = all.length === 0 ? "" : `, ${all.join(" and ")}`;
         return far < TOLD ? [] : [`${named} went ${far.toFixed(1)} m${doing}${left}.`];
     });
-    const faults = [...tellTouched(touched, code), ...tellFaults(framed, joined, code)];
+    const before = tellTouched(touched, code);
+    // What stopped the mallet on its way back is not told of again as met on the way through.
+    const stoppedAt = (id: string | null): boolean => id !== null && nameOf(id) === touched?.name;
+    const again = ({ law, id }: ToldFault): boolean => before.length > 0 && law === "29.1.10" && stoppedAt(id);
+    const through = { ...framed, faults: framed.faults.filter((fault) => !again(fault)) };
+    const known = framed.malletEarly.filter(stoppedAt);
+    const unsaid = (id: string): boolean => !known.includes(id);
+    const bars = {
+        ...framed,
+        malletMeets: framed.malletMeets.filter(unsaid),
+        malletEarly: framed.malletEarly.filter(unsaid),
+    };
+    const faults = [...before, ...tellFaults(through, joined, code)];
     const told = tellingOf([
         ...faults,
         ...afterFault(faults, code),
-        ...tellBars(framed),
+        ...tellBars(bars),
         ...tellTurf(play, framed, code),
     ]);
     return { said: [...said, ...told.said], rules: told.rules };

@@ -36,6 +36,9 @@ A ball that comes back off a wire to a mallet following it is now really hit aga
 - "A fault (Law 29.1.10): the mallet hit hoop 1, which moved or shook a ball lying by it", where a ball lay still and
   leant on what was hit, or was then touched by it before any other ball touched it. In golf croquet it is Rule 11.2.9.
 - "The mallet hit hoop 1, which is no fault by itself", otherwise.
+- "A fault (Law 29.1.10): the mallet hit hoop 1 on its way back, which shook the red ball leaning on it", where the
+  backswing came against a hoop or the peg with a ball leaning on it, the striker's own included (built 2027-01-02). It
+  is told of a swing that got no further too. What stopped the backswing is not told of again as met on the way through.
 - A hoop or the peg the mallet is in as it reaches the ball was met on the way there. The fault is told if a ball leans on
   it, the striker's own included, which is the user's case. The shot is then played as if it had not been met, and the app
   says so.
@@ -62,6 +65,7 @@ Rolls at a hoop take 4.3 s (half), 16.0 s (full) and 6.4 s (pass), against 4.0, 
 
 ## 8. Not done
 
-- The backswing. The app does not let the mallet be drawn back through a hoop, so that case of the fault cannot arise.
+- How hard a hoop is hit on the backswing. The mallet stops at it, and the balls are played from where they lay. So only
+  a ball leaning on it is told of, and not one a little way off that a hard knock would have moved.
 - The player's feet, hands and body hitting a hoop.
 - The app does not draw the hoop shaking.
