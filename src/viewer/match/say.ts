@@ -12,8 +12,11 @@ export const ballSays = (ball: number): string => NAMES[ball] ?? "ball";
 export const begun = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 /** Whose turn it is, and which hoop is next. */
-export const turnSays = (match: Match, { ball, hoop }: State): string =>
-    `${playerOf(match, ball).name} plays ${ballSays(ball)}. ${begun(nameOf(hoop.id))}`;
+export const turnSays = (match: Match, { ball, hoop, extra }: State): string =>
+    `${playerOf(match, ball).name} plays ${ballSays(ball)}${extra ? " again" : ""}. ${begun(nameOf(hoop.id))}`;
+
+/** How many extra strokes, as a button or a note has it. */
+export const extrasSay = (strokes: number): string => `${strokes} extra ${strokes === 1 ? "stroke" : "strokes"}`;
 
 /** The score, the side that has more first. */
 export const scoreSays = ([first, second]: State["score"]): string =>
@@ -31,6 +34,9 @@ function unscored({ runs }: Shot, before: State, scored: State["points"]): strin
             return [`No point for ${name}: ${ballSays(nearer.ball)} was nearer the hoop before the shot (Rule 7.5.1).`];
         }
         const { hoop } = before;
+        if (id === hoop.id && way === hoop.way && before.extra && sideOf(ball) === sideOf(before.ball)) {
+            return [`No point for ${name}: an extra stroke scores none for its own side (Rule 20.4).`];
+        }
         const why = id !== hoop.id ? `${nameOf(hoop.id)} was next` : "that was the wrong way through";
         return id === hoop.id && way === hoop.way ? [] : [`No point for ${name} at ${nameOf(id)}: ${why}.`];
     });

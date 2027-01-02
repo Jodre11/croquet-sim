@@ -3,10 +3,12 @@
 -->
 <script lang="ts">
     import { LENGTHS, type Length } from "../../match/golf";
+    import { HANDICAPS, extrasFor } from "../../match/extras";
     import { savedHolding } from "../grips";
     import { LAWNS } from "../keptLawn";
     import type { Match, Players } from "./match";
     import { NAME_MOST, named as known, type Player } from "./players";
+    import { extrasSay } from "./say";
 
     interface Props {
         onstart: (match: Match) => void;
@@ -44,10 +46,57 @@
     /** The saved player whom the app was asked to forget, to be asked once more. */
     let forgetting = $state<string | null>(null);
 
+    /** Whether weaker players have extra strokes, by the handicaps. */
+    let byHandicap = $state(false);
+    /** A handicap to begin with (extra strokes design §1, assumed). */
+    const USUAL = 10;
+    /** The handicaps given here, of each side's player and of their partner, as the names are; null for none yet. */
+    let given = $state<[number | null, number | null][]>([
+        [null, null],
+        [null, null],
+    ]);
+    const handicapsOf = (side: number): number[] =>
+        named(side).map((name, part) => given[side]?.[part] ?? known(saved, name)?.handicap ?? USUAL);
+    const receives = $derived(extrasFor([handicapsOf(0), handicapsOf(1)], length));
+    const signed = (handicap: number): string => `${handicap}`.replace("-", "−");
+
+    function give(side: number, part: number, handicap: number | null): void {
+        const [one, other] = given[side] ?? [null, null];
+        given[side] = part === 0 ? [handicap, other] : [one, handicap];
+    }
+    /** Another player in that place, null for none: a handicap given there was the last one's. */
+    function pick(side: number, part: 0 | 1, name: string | null): void {
+        const [one, other] = typed[side] ?? ["", null];
+        typed[side] = part === 0 ? [name ?? "", other] : [one, name];
+        give(side, part, null);
+    }
+    function swap(side: number): void {
+        const [one, other] = typed[side] ?? ["", null];
+        typed[side] = [other ?? "", one];
+        const [first, second] = given[side] ?? [null, null];
+        given[side] = [second, first];
+    }
+
     function start(): void {
         const first = starts === "toss" ? (Math.random() < 0.5 ? 0 : 1) : starts;
-        const players = (side: number): Players => named(side).map(playerFor) as unknown as Players;
-        onstart({ sides: [players(first), players(1 - first)], lawn, game: { length, first: 0, turns: [] } });
+        const other = first === 0 ? 1 : 0;
+        const players = (side: number): Players => {
+            const handicaps = handicapsOf(side);
+            return named(side).map((name, part) =>
+                byHandicap ? { ...playerFor(name), handicap: handicaps[part] ?? USUAL } : playerFor(name),
+            ) as unknown as Players;
+        };
+        if (byHandicap) {
+            [...players(0), ...players(1)].filter(({ name }) => known(saved, name) !== undefined).forEach(onkeep);
+        }
+        onstart({
+            sides: [players(first), players(other)],
+            lawn,
+            game: {
+                ...{ length, first: 0, turns: [] },
+                ...(byHandicap ? { receives: [receives[first], receives[other]] as const } : {}),
+            },
+        });
     }
 </script>
 
@@ -98,7 +147,7 @@
                 {names[1] === null ? "Name" : "Plays blue or red"}
                 <input bind:value={names[0]} maxlength={NAME_MOST} placeholder={unnamed(side, 0)} autocomplete="off" />
             </label>
-            {@render who(names[0], (name) => (names[0] = name))}
+            {@render who(names[0], (name) => pick(side, 0, name))}
             {#if names[1] === null}
                 <button type="button" onclick={() => (names[1] = "")}>Add a partner</button>
             {:else}
@@ -111,12 +160,10 @@
                         autocomplete="off"
                     />
                 </label>
-                {@render who(names[1], (name) => (names[1] = name))}
+                {@render who(names[1], (name) => pick(side, 1, name))}
                 <div class="pair">
-                    <button type="button" onclick={() => (typed[side] = [names[1] ?? "", names[0]])}>
-                        Swap their balls
-                    </button>
-                    <button type="button" onclick={() => (names[1] = null)}>Take the partner off</button>
+                    <button type="button" onclick={() => swap(side)}> Swap their balls </button>
+                    <button type="button" onclick={() => pick(side, 1, null)}>Take the partner off</button>
                 </div>
             {/if}
         </section>
@@ -147,6 +194,40 @@
             {@render choice(named(1).join(" and "), starts === 1, () => (starts = 1))}
         </div>
         <p class="note">The side that starts has blue and black. The other has red and yellow.</p>
+    </section>
+    <section class="panel wide" data-testid="handicaps">
+        <h2>Extra strokes for weaker players</h2>
+        <div class="choices" role="group" aria-label="Extra strokes">
+            {@render choice("None", !byHandicap, () => (byHandicap = false))}
+            {@render choice("By handicap", byHandicap, () => (byHandicap = true))}
+        </div>
+        {#if byHandicap}
+            {#each [0, 1] as const as side (side)}
+                {#each named(side) as name, part (part)}
+                    {@const handicap = handicapsOf(side)[part] ?? USUAL}
+                    <div class="handicap" role="group" aria-label={`${name}’s handicap`}>
+                        <button
+                            type="button"
+                            aria-label="Stronger"
+                            disabled={handicap <= HANDICAPS.least}
+                            onclick={() => give(side, part, handicap - 1)}>−</button
+                        >
+                        <strong>{signed(handicap)}</strong>
+                        <button
+                            type="button"
+                            aria-label="Weaker"
+                            disabled={handicap >= HANDICAPS.most}
+                            onclick={() => give(side, part, handicap + 1)}>+</button
+                        >
+                        <span>{name}: {extrasSay(receives[side][part] ?? 0)}</span>
+                    </div>
+                {/each}
+            {/each}
+            <p class="note">
+                A lower handicap is a stronger player. An extra stroke is a second shot with the same ball, and scores
+                no point for its own side.
+            </p>
+        {/if}
     </section>
     {#if saved.length > 0}
         <details class="panel wide" data-testid="saved-players">
@@ -248,6 +329,27 @@
 
     .note {
         font-size: 1rem;
+    }
+
+    .handicap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    .handicap button {
+        flex: none;
+        width: 56px;
+        font-size: 1.4rem;
+    }
+
+    .handicap strong {
+        flex: none;
+        width: 2.2em;
+        text-align: center;
+        font-size: 1.3rem;
+        font-variant-numeric: tabular-nums;
     }
 
     .run {

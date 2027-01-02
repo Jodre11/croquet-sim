@@ -3,6 +3,7 @@
     what is seldom wanted.
 -->
 <script lang="ts">
+    import { untrack } from "svelte";
     import { callOf, sideOf, type Game, type Sent, type State } from "../../match/golf";
     import { NAMES } from "../balls";
     import type { Stage } from "../stages";
@@ -24,12 +25,29 @@
         call: Game | null;
         /** An offside ball is sent back to a side of the lawn. */
         onsend: (ball: number, to: Sent["to"]) => void;
-        /** The ball is not to be played. */
+        /** The game as the turn on the screen began, for the strokes left. */
+        game: Game;
+        /** The last turn's player goes on to an extra stroke after all; null where they may not. */
+        onextra: (() => void) | null;
+        /** The ball is not to be played; an extra stroke is given up. */
         onpass: () => void;
         onpractice: () => void;
         onend: () => void;
     }
-    let { match, state: now, played, onstage, back, call, onsend, onpass, onpractice, onend }: Props = $props();
+    let {
+        match,
+        state: now,
+        played,
+        onstage,
+        back,
+        call,
+        onsend,
+        game,
+        onextra,
+        onpass,
+        onpractice,
+        onend,
+    }: Props = $props();
 
     let open = $state<"more" | "offside" | null>(null);
     /** The ball called offside. */
@@ -42,6 +60,11 @@
         asked = null;
         called = null;
     }
+    // What was asked of one turn is not to be answered in another, nor once its shot is played.
+    $effect(() => {
+        void [game, played];
+        untrack(close);
+    });
     function toggle(which: "more" | "offside"): void {
         const opens = open !== which;
         close();
@@ -61,7 +84,7 @@
             The game is over
         {/if}
     </h1>
-    <Score {match} score={now.score} />
+    <Score {match} score={now.score} {game} />
     <div class="ways">
         {#if onstage !== null}
             <button type="button" onclick={() => onstage("aim")}>Change the aim</button>
@@ -103,7 +126,7 @@
             <p data-testid="is-offside">
                 {begun(ballSays(ball))} is offside. <strong>{sideSays(match, sideOf(ball) === 0 ? 1 : 0)}:</strong>
                 leave it, or send it back?
-                {#if judged.again}
+                {#if judged.again !== null}
                     Sent back, its last shot is taken back and it is played again from there.
                 {/if}
             </p>
@@ -141,7 +164,26 @@
             </button>
             <button type="button" onclick={close}>No</button>
         {:else}
-            {#if now.winner === null && !played}
+            {#if onextra !== null}
+                <button
+                    type="button"
+                    data-testid="late-extra"
+                    onclick={() =>
+                        sure(
+                            "Has the last player not said no to it? Having said so, they may not change their mind " +
+                                "(Rule 20.6.5).",
+                            "Yes, play it",
+                            onextra,
+                        )}
+                >
+                    Extra stroke for the last player
+                </button>
+            {/if}
+            {#if now.extra && !played}
+                <button type="button" data-testid="no-extra" onclick={() => sure("Keep it for later?", "Yes", onpass)}>
+                    Do not play the extra stroke
+                </button>
+            {:else if now.winner === null && !played}
                 <button
                     type="button"
                     onclick={() =>
