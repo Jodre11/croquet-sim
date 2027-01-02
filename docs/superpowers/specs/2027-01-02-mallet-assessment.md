@@ -1,6 +1,6 @@
 # A mallet of the player's own: what it would take
 
-**Status:** assessment, 2027-01-02; nothing built. **For:** `2027-01-02-game-ideas.md`, where each player has their own
+**Status:** assessed 2027-01-02, and left out for now by the user the same day; nothing built. **For:** `2027-01-02-game-ideas.md`, where each player has their own
 mallet.
 
 ## 1. The answer

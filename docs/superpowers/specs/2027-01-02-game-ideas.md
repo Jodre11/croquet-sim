@@ -6,7 +6,9 @@
 ## Players and sides (the user, 2027-01-02)
 
 - A match has 2 to 4 players, in two sides of 1 or 2.
-- Each player has their own grip, their own handedness, and possibly their own mallet.
+- Each player has their own grip and their own handedness.
+- **Not their own mallet, for now** (the user, the same day, after [the assessment](2027-01-02-mallet-assessment.md)):
+  everyone plays with the one built in. It may not be very useful anyway.
 
 ### What the app has now
 
@@ -17,15 +19,15 @@
 
 ## Saved players and guests (the user, 2027-01-02)
 
-- The app keeps a list of players with their grip, handedness and mallet, as these seldom change.
+- The app keeps a list of players with their grip and handedness, as these seldom change.
 - Someone not on the list is added for the round as a guest. Some players are saved, and some are always guests.
 
 Assumed, until the user says otherwise:
 
 - A match is set up by picking from the list, or "Add a guest".
-- A guest starts with the usual grip and mallet, which can be changed, and is forgotten when the match is over.
+- A guest starts with the usual grip, which can be changed, and is forgotten when the match is over.
 - A guest can be saved to the list at any time, so nothing has to be decided when they are added.
-- A change to a saved player's grip or mallet during a match is kept for next time.
+- A change to a saved player's grip during a match is kept for next time.
 - A match not finished keeps its guests, so that it can be gone on with.
 - The list is kept on the device only, as the lawn is (`src/viewer/kept.ts`), so another device has its own.
 
@@ -102,7 +104,6 @@ gives away what the opponent may not say. Assumed, until the user says otherwise
 
 - **Who plays which ball** with three players. In ordinary doubles each player has one ball of their side's, and in
   singles or alternate stroke doubles either may be played (Law 2). Assumed: a player alone against two plays both.
-- **What a different mallet changes:** [assessed](2027-01-02-mallet-assessment.md), 2027-01-02.
 - **"Alternate player"** in Cheltenham's winter rules: by turn, or by stroke. The Laws have a doubles game in which
   partners play alternate strokes (Law 48), which may be what is meant.
 
