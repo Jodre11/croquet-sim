@@ -86,6 +86,9 @@
     const still = $derived(onlyLooking(look, enlarged));
     let step = $state<SetUpStep | null>(null);
 
+    /** Whether the page is one column, as on a phone: the lawn then comes before what can be read later. */
+    const small = window.matchMedia("(max-width: 800px)").matches;
+
     let high = $state(false);
     let dragging = $state(false);
     const onSlider = ({ target }: KeyboardEvent): boolean =>
@@ -143,23 +146,27 @@
 {#if stage === "swing"}
     <Cast topHand={player.holding.topHand} {lawn} {markers} code="golf" {own} {stroke} {laid} {after} {onshot} />
 {:else}
-    <div class="layout turn">
+    <div class={["layout", "turn", { aiming: stage === "aim" }]}>
         <aside>
             <You name={player.name} holding={player.holding} {onhold} {known} {onkeep} />
             <StagePart key="aim" number={1} {stage} summary={`aimed ${bearingText(laid.place.bearing)}`} {onstage}>
-                <p class="note">
-                    You are facing {nameOf(hoop.id)}. Touch a name under “Aim at” to face something else, or drag the
-                    grass to turn. To line up finely, press “A little left” or “A little right”, and hold to go on.
-                </p>
-                {#if yard !== null}
+                <details open={!small}>
+                    <summary>How to aim</summary>
                     <p class="note">
-                        {begun(ballSays(ball))} is played from {YARDS[yard]}. To start from elsewhere within a yard of
-                        it, touch “Move {ballSays(ball)}” and drag the ball.
+                        You are facing {nameOf(hoop.id)}. Touch a name under “Aim at” to face something else, or drag
+                        the grass to turn. To line up finely, press “A little left” or “A little right”, and hold to go
+                        on.
                     </p>
-                {/if}
-                <p class="note">
-                    For a quick look round, press on the grass on the lawn map, and hold. Let go to come back.
-                </p>
+                    {#if yard !== null}
+                        <p class="note">
+                            {begun(ballSays(ball))} is played from {YARDS[yard]}. To start from elsewhere within a yard
+                            of it, touch “Move {ballSays(ball)}” and drag the ball.
+                        </p>
+                    {/if}
+                    <p class="note">
+                        For a quick look round, press on the grass on the lawn map, and hold. Let go to come back.
+                    </p>
+                </details>
             </StagePart>
             <StagePart key="setUp" number={2} {stage} summary={`${shot.name}, ${setUpSays(stroke)}`} {onstage}>
                 <SetUpInputs
@@ -244,6 +251,31 @@
 {/snippet}
 
 <style>
+    summary {
+        min-height: 44px;
+        line-height: 44px;
+        cursor: pointer;
+    }
+
+    /* In one column the lawn follows the way on to the set-up, and the rest comes after it. */
+    @media (max-width: 800px) {
+        .aiming aside {
+            display: contents;
+        }
+
+        .aiming aside > :global(*) {
+            order: 2;
+        }
+
+        .aiming aside > :global([data-testid="stage-aim"]) {
+            order: 0;
+        }
+
+        .aiming .stage {
+            order: 1;
+        }
+    }
+
     /* On a phone the ball in the corner has a row too many: it wraps, with its label still first. */
     .chooser.aim-at {
         flex-wrap: wrap;
