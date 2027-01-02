@@ -5,6 +5,7 @@ import {
     answered,
     stateOf,
     turnDeclared,
+    withExtra,
     withSent,
     withTurn,
     type Answer,
@@ -112,6 +113,14 @@ describe("a match kept and read back", () => {
         expect(stateOf((back(sent) as Match).game)).toEqual(stateOf(sent));
     });
 
+    it("has the extra strokes, and the one that is to be played", () => {
+        const some = { ...NEW.game, receives: [[2], [0, 1]] } as const;
+        const more = withExtra(played(some));
+        expect((back(more) as Match).game.receives).toEqual(some.receives);
+        expect(stateOf((back(more) as Match).game)).toEqual(stateOf(more));
+        expect(stateOf((back(played(more)) as Match).game)).toMatchObject({ ball: 1, extra: false });
+    });
+
     it("is none where there is none, or it was ended", () => {
         expect(savedMatch()).toBeNull();
         keepMatch(NEW);
@@ -139,6 +148,9 @@ describe("a match kept and read back", () => {
             { sides: [[], [player("Bob")]] },
             { sides: [[player("")], [player("Bob")]] },
             { turns: [two, one] },
+            { turns: [{ ...one, extra: true }, two] },
+            { receives: [[1], [1]] },
+            { receives: [[1], [1, -1]] },
             { turns: [{ ...one, after: null }] },
             { turns: [{ ...one, answer: "perhaps" }] },
             { turns: [{ ...one, shot: { ...QUIET, runs: [{ ...run(0), id: "7" }] } }] },
@@ -162,6 +174,12 @@ describe("what is said", () => {
         expect(turnSays(NEW, stateOf(NEW.game))).toBe("Ann plays blue. Hoop 1");
         expect(turnSays(NEW, stateOf(played(NEW.game, { runs: [run(0)] })))).toBe("Bob plays red. Hoop 2");
         expect(scoreSays([2, 4])).toBe("4–2");
+        const more = withExtra(played({ ...NEW.game, receives: [[1], [0, 0]] }));
+        expect(turnSays(NEW, stateOf(more))).toBe("Ann plays blue again. Hoop 1");
+        const ran = played(more, { runs: [run(0)] });
+        expect(turnCame(NEW, stateOf(more), ran.turns[1] as (typeof ran.turns)[number], stateOf(ran))).toEqual([
+            "No point for blue: an extra stroke scores none for its own side (Rule 20.4).",
+        ]);
     });
 
     it("is who a point is to, and why a hoop run was none", () => {

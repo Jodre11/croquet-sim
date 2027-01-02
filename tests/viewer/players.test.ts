@@ -30,6 +30,8 @@ describe("the saved players", () => {
         expect(savedPlayers()).toEqual([]);
         keepPlayers(withPlayer(withPlayer([], BOB), ANN));
         expect(savedPlayers()).toEqual([ANN, BOB]);
+        keepPlayers([{ ...ANN, handicap: -2 }]);
+        expect(savedPlayers()).toEqual([{ ...ANN, handicap: -2 }]);
     });
 
     it("have one of each name, however it is typed, the last saved", () => {
@@ -53,6 +55,7 @@ describe("the saved players", () => {
             { version: 2, players: [ANN] },
             { version: 1, players: ANN },
             { version: 1, players: [{ ...ANN, name: "" }] },
+            { version: 1, players: [{ ...ANN, handicap: 21 }] },
             { version: 1, players: [{ ...ANN, holding: { ...HELD, grip: "none" } }] },
         ]) {
             expect(read(kept)).toEqual([]);

@@ -6,6 +6,8 @@ import { COURT } from "../../lab/index";
 import {
     LENGTHS,
     asks,
+    ballAfter,
+    partOf,
     sideOf,
     type Answer,
     type Game,
@@ -33,19 +35,16 @@ export interface Match {
     readonly game: Game;
 }
 
-/** Which of their side's players has ball `ball`. */
-const partOf = (players: Players, ball: number): 0 | 1 => (players.length === 2 && ball >= 2 ? 1 : 0);
-
 /** Who plays ball `ball`. */
 export function playerOf({ sides }: Pick<Match, "sides">, ball: number): Player {
     const players = sides[sideOf(ball)];
-    return players[partOf(players, ball)] ?? players[0];
+    return players[partOf(ball, players.length)] ?? players[0];
 }
 
 /** `match` with whoever plays ball `ball` holding the mallet so. */
 export function withHolding(match: Match, ball: number, holding: Holding): Match {
     const side = sideOf(ball);
-    const part = partOf(match.sides[side], ball);
+    const part = partOf(ball, match.sides[side].length);
     const held = (players: Players): Players =>
         players.map((player, i) => (i === part ? { ...player, holding } : player)) as unknown as Players;
     const [first, second] = match.sides;
@@ -60,9 +59,9 @@ const KEY = "croquet-sim.match";
 const VERSION = 1;
 
 /** `match` as text. */
-export const matchText = ({ sides, lawn, game: { length, first, turns } }: Match): string =>
+export const matchText = ({ sides, lawn, game: { turns, ...game } }: Match): string =>
     JSON.stringify({
-        ...{ version: VERSION, sides, lawn, length, first },
+        ...{ version: VERSION, sides, lawn, ...game },
         turns: turns.map((turn) => ({ ...turn, after: writtenOf(turn.after) })),
     });
 
@@ -127,6 +126,14 @@ function sentFrom(value: unknown): Sent {
     return { ball: ballFrom(ball), to: oneOf<Sent["to"]>(to, ["west", "east"]), again: truth(again) };
 }
 
+/** The extra strokes that each of `sides`' players has, one number for each. */
+const receivesFrom = (value: unknown, sides: Match["sides"]): NonNullable<Game["receives"]> => {
+    const [first, second] = list(value).map((side) => list(side).map((strokes) => number(strokes, 0)));
+    return first?.length === sides[0].length && second?.length === sides[1].length
+        ? [first, second]
+        : refuse("not each player's strokes");
+};
+
 /** The turn `value`, that of `ball`; only the `last` may have still to be answered. */
 function turnFrom(value: unknown, ball: number, last: boolean): Turn {
     const found = thing(value);
@@ -136,6 +143,7 @@ function turnFrom(value: unknown, ball: number, last: boolean): Turn {
         answer: found["answer"] === null ? null : oneOf<Answer>(found["answer"], ["left", "back"]),
         after: laidFrom(found["after"]),
         ...(found["sent"] === undefined ? {} : { sent: list(found["sent"]).map(sentFrom) }),
+        ...(found["extra"] === undefined ? {} : { extra: truth(found["extra"]) }),
     };
     const waits = turn.shot?.fault === true && turn.answer === null;
     return waits && !(last && asks(turn)) ? refuse("a fault not answered") : turn;
@@ -150,14 +158,19 @@ function matchFrom(found: Found): Match {
         return refuse("not two sides");
     }
     const first = ballFrom(found["first"]);
-    const turns = list(found["turns"]);
+    const written = list(found["turns"]);
+    const turns = written.reduce<readonly Turn[]>((so, turn, i) => {
+        const before = so.at(-1);
+        return [...so, turnFrom(turn, before === undefined ? first : ballAfter(before), i === written.length - 1)];
+    }, []);
     return {
         sides: [one, two],
         lawn: lawnSpeed(found["lawn"]),
         game: {
             length: oneOf(found["length"], LENGTHS),
             first,
-            turns: turns.map((turn, i) => turnFrom(turn, (first + i) % NAMES.length, i === turns.length - 1)),
+            turns,
+            ...(found["receives"] === undefined ? {} : { receives: receivesFrom(found["receives"], [one, two]) }),
         },
     };
 }

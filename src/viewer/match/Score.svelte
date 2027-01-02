@@ -2,10 +2,29 @@
     The score: each side's two balls, with its name and points.
 -->
 <script lang="ts">
-    import type { State } from "../../match/golf";
+    import { extrasLeft, type Game, type State } from "../../match/golf";
     import { sideSays, type Match } from "./match";
 
-    let { match, score }: { match: Match; score: State["score"] } = $props();
+    interface Props {
+        match: Match;
+        score: State["score"];
+        /** The game, for each player's extra strokes left. */
+        game: Game;
+    }
+    let { match, score, game }: Props = $props();
+
+    /** The extra strokes that `side`'s players have left, with their names where there are two; empty where they had none. */
+    const extras = (side: 0 | 1): string => {
+        const had = game.receives?.[side] ?? [];
+        return had
+            .flatMap((strokes, part) => {
+                const left = extrasLeft(game, side + 2 * part);
+                return strokes === 0
+                    ? []
+                    : [had.length > 1 ? `${match.sides[side][part]?.name ?? ""} ${left}` : `${left}`];
+            })
+            .join(", ");
+    };
 
     const COLOURS = [
         ["blue", "black"],
@@ -21,6 +40,9 @@
             {/each}
             <span class="name">{sideSays(match, side)}</span>
             <strong>{score[side]}</strong>
+            {#if extras(side) !== ""}
+                <span class="note" data-testid="extras-left">extra strokes: {extras(side)}</span>
+            {/if}
         </span>
     {/each}
 </div>

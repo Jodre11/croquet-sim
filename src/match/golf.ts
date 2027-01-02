@@ -24,6 +24,7 @@ import {
     type GcYard,
     type Laid,
 } from "../lab/index";
+import type { ByPlayer } from "./extras";
 
 /** How many points a game may be played for, the best of them winning (Rule 1.4.1). */
 export const LENGTHS = [7, 13, 19] as const;
@@ -112,6 +113,8 @@ export interface Turn {
     readonly after: Laid;
     /** The balls then sent back as offside. */
     readonly sent?: readonly Sent[];
+    /** Whether its player then went on to an extra stroke, the next turn being with the same ball (Rule 20.5). */
+    readonly extra?: boolean;
 }
 
 /** What a game is worked out from. */
@@ -120,6 +123,8 @@ export interface Game {
     /** The ball that is played first. */
     readonly first: number;
     readonly turns: readonly Turn[];
+    /** The extra strokes that each player of each side has for the game (extrasFor); none where it is left out. */
+    readonly receives?: readonly [ByPlayer, ByPlayer];
 }
 
 /** A point, by the ball that scored it, at the hoop that was then next. */
@@ -139,6 +144,8 @@ export interface State {
     /** The ball to be played, the balls with it taken up as the striker's, and aimed at the hoop. */
     readonly ball: number;
     readonly laid: Laid;
+    /** Whether the turn to be played is an extra stroke. */
+    readonly extra: boolean;
 }
 
 /** How many of `points` each side has. */
@@ -158,9 +165,10 @@ const goesBack = ({ shot, answer }: Turn): boolean => shot !== null && (answer =
 
 /**
  * `points` with those that `turn` scored: for each hoop as it came to be next, the ball that lay nearest to it of those
- * that ran it (Rules 7.5.1 and 7.5.2). After a fault only the other side's count, if the balls are left (Rule 11.4.3).
+ * that ran it (Rules 7.5.1 and 7.5.2). After a fault only the other side's count, if the balls are left (Rule 11.4.3),
+ * and of an `extra` stroke (Rule 20.4).
  */
-function withPoints(points: readonly Point[], turn: Turn, length: Length): readonly Point[] {
+function withPoints(points: readonly Point[], turn: Turn, length: Length, extra: boolean): readonly Point[] {
     const { shot, answer, ball } = turn;
     if (shot === null || goesBack(turn) || (shot.fault && answer !== "left")) {
         return points;
@@ -172,7 +180,7 @@ function withPoints(points: readonly Point[], turn: Turn, length: Length): reado
         const [nearest] = shot.runs
             .filter((run) => run.id === hoop.id && run.way === hoop.way && run.at >= since)
             .sort((a, b) => a.off - b.off);
-        if (nearest === undefined || (shot.fault && sideOf(nearest.ball) === sideOf(ball))) {
+        if (nearest === undefined || ((shot.fault || extra) && sideOf(nearest.ball) === sideOf(ball))) {
             break;
         }
         scored = [...scored, { ...hoop, ball: nearest.ball }];
@@ -225,9 +233,11 @@ export function stateOf({ length, first, turns }: Game): State {
     let points: readonly Point[] = [];
     let ball = first;
     let laid = startOf(first);
+    let extra = false;
     for (const turn of turns) {
-        points = withPoints(points, turn, length);
-        ball = (turn.ball + 1) % 4;
+        points = withPoints(points, turn, length, extra);
+        extra = turn.extra === true;
+        ball = ballAfter(turn);
         laid = struckBy(turn.shot === null || goesBack(turn) ? laid : turn.after, ball, "golf");
         laid = (turn.sent ?? []).reduce((now, sent) => sentTo(now, sent.ball, sent.to), laid);
     }
@@ -240,17 +250,50 @@ export function stateOf({ length, first, turns }: Game): State {
         hoop,
         ball,
         laid: aimedAt(laid, facing(laid.place, hoop)),
+        extra,
     };
 }
+
+/** The ball that is played after `turn`: the next in order, or the same one again for an extra stroke. */
+export const ballAfter = ({ ball, extra }: Pick<Turn, "ball" | "extra">): number =>
+    extra === true ? ball : (ball + 1) % 4;
+
+/** Which of their side's players has ball `ball`, where the side has so many. */
+export const partOf = (ball: number, players: number): 0 | 1 => (players === 2 && ball >= 2 ? 1 : 0);
+
+/** How many extra strokes the player of ball `ball` has left. */
+export function extrasLeft({ receives, turns }: Game, ball: number): number {
+    const strokes = receives?.[sideOf(ball)] ?? [];
+    const theirs = (other: number): boolean =>
+        sideOf(other) === sideOf(ball) && partOf(other, strokes.length) === partOf(ball, strokes.length);
+    const used = turns.filter((turn) => turn.extra === true && theirs(turn.ball)).length;
+    return Math.max(0, (strokes[partOf(ball, strokes.length)] ?? 0) - used);
+}
+
+/** Whether the last turn's player may go on to an extra stroke: not after a ball that was not played. */
+export function mayGoOn(game: Game): boolean {
+    const last = game.turns.at(-1);
+    const answered = last !== undefined && last.shot !== null && !(last.answer === null && asks(last));
+    return answered && last.extra !== true && extrasLeft(game, last.ball) > 0 && stateOf(game).winner === null;
+}
+
+const withLast = (game: Game, change: (turn: Turn) => Turn): Game => ({
+    ...game,
+    turns: game.turns.map((turn, i) => (i === game.turns.length - 1 ? change(turn) : turn)),
+});
+
+/** `game` with its last turn's player going on to an extra stroke, where they may (mayGoOn). */
+export const withExtra = (game: Game): Game =>
+    mayGoOn(game) ? withLast(game, (turn) => ({ ...turn, extra: true })) : game;
+
+/** `game` with the extra stroke that was to be played given up, and not used (Rule 20.6.4). */
+export const withoutExtra = (game: Game): Game => withLast(game, ({ extra: _, ...turn }) => turn);
 
 /** `game` with `turn` taken. */
 export const withTurn = (game: Game, turn: Turn): Game => ({ ...game, turns: [...game.turns, turn] });
 
 /** `game` with what the other side has chosen after the fault in its last turn. */
-export const answered = (game: Game, answer: Answer): Game => ({
-    ...game,
-    turns: game.turns.map((turn, i) => (i === game.turns.length - 1 ? { ...turn, answer } : turn)),
-});
+export const answered = (game: Game, answer: Answer): Game => withLast(game, (turn) => ({ ...turn, answer }));
 
 /** `game` with its last turn taken back. */
 export const withoutLast = (game: Game): Game => ({ ...game, turns: game.turns.slice(0, -1) });
@@ -434,8 +477,11 @@ export type NotOffside =
 /** What comes of calling a ball offside. */
 export type Call =
     | { readonly offside: false; readonly why: NotOffside }
-    /** `again`: it has been played meanwhile, and is to be played again if it is sent back (Rule 8.4.4). */
-    | { readonly offside: true; readonly again: boolean };
+    /**
+     * `again` is the turn, by its place in the game, that it has been played in meanwhile, if any: sent back, that and any
+     * extra stroke after it are taken back, and it is played again (Rule 8.4.4).
+     */
+    | { readonly offside: true; readonly again: number | null };
 
 /** Why ball `ball` is not offside wherever it lay after the last of `turns` (Rule 8.3); null where nothing excuses it. */
 function excused(turns: readonly Turn[], ball: number): NotOffside | null {
@@ -496,7 +542,8 @@ export function callOf(game: Game, ball: number): Call {
         } else {
             const excuse = excused(turns.slice(0, i + 1), ball);
             if (excuse === null) {
-                return { offside: true, again: turns[i + 1]?.ball === ball };
+                const again = turns.findIndex((turn, j) => j > i && turn.ball === ball);
+                return { offside: true, again: again < 0 ? null : again };
             }
             why = excuse;
         }
@@ -516,12 +563,7 @@ export function withSent(game: Game, ball: number, to: Sent["to"]): Game {
     if (!call.offside) {
         return game;
     }
-    const { turns } = call.again ? withoutLast(game) : game;
-    const sent: Sent = { ball, to, again: call.again };
-    return {
-        ...game,
-        turns: turns.map((turn, i) =>
-            i === turns.length - 1 ? { ...turn, sent: [...(turn.sent ?? []), sent] } : turn,
-        ),
-    };
+    const kept = call.again === null ? game : { ...game, turns: game.turns.slice(0, call.again) };
+    const sent: Sent = { ball, to, again: call.again !== null };
+    return withLast(kept, (turn) => ({ ...turn, sent: [...(turn.sent ?? []), sent] }));
 }

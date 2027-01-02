@@ -3,10 +3,12 @@
 -->
 <script lang="ts">
     import { LENGTHS, type Length } from "../../match/golf";
+    import { HANDICAPS, extrasFor } from "../../match/extras";
     import { savedHolding } from "../grips";
     import { LAWNS } from "../keptLawn";
     import type { Match, Players } from "./match";
     import { NAME_MOST, named as known, type Player } from "./players";
+    import { extrasSay } from "./say";
 
     interface Props {
         onstart: (match: Match) => void;
@@ -44,10 +46,34 @@
     /** The saved player whom the app was asked to forget, to be asked once more. */
     let forgetting = $state<string | null>(null);
 
+    /** Whether weaker players have extra strokes, by the handicaps. */
+    let byHandicap = $state(false);
+    /** A handicap to begin with (extra strokes design §1, assumed). */
+    const USUAL = 10;
+    /** The handicaps given here, by the players' names. */
+    let given = $state<Record<string, number>>({});
+    const handicapOf = (name: string): number => given[name] ?? known(saved, name)?.handicap ?? USUAL;
+    const receives = $derived(extrasFor([named(0).map(handicapOf), named(1).map(handicapOf)], length));
+    const signed = (handicap: number): string => `${handicap}`.replace("-", "−");
+
     function start(): void {
         const first = starts === "toss" ? (Math.random() < 0.5 ? 0 : 1) : starts;
-        const players = (side: number): Players => named(side).map(playerFor) as unknown as Players;
-        onstart({ sides: [players(first), players(1 - first)], lawn, game: { length, first: 0, turns: [] } });
+        const other = first === 0 ? 1 : 0;
+        const players = (side: number): Players =>
+            named(side).map((name) =>
+                byHandicap ? { ...playerFor(name), handicap: handicapOf(name) } : playerFor(name),
+            ) as unknown as Players;
+        if (byHandicap) {
+            [...players(0), ...players(1)].filter(({ name }) => known(saved, name) !== undefined).forEach(onkeep);
+        }
+        onstart({
+            sides: [players(first), players(other)],
+            lawn,
+            game: {
+                ...{ length, first: 0, turns: [] },
+                ...(byHandicap ? { receives: [receives[first], receives[other]] as const } : {}),
+            },
+        });
     }
 </script>
 
@@ -147,6 +173,40 @@
             {@render choice(named(1).join(" and "), starts === 1, () => (starts = 1))}
         </div>
         <p class="note">The side that starts has blue and black. The other has red and yellow.</p>
+    </section>
+    <section class="panel wide" data-testid="handicaps">
+        <h2>Extra strokes for weaker players</h2>
+        <div class="choices" role="group" aria-label="Extra strokes">
+            {@render choice("None", !byHandicap, () => (byHandicap = false))}
+            {@render choice("By handicap", byHandicap, () => (byHandicap = true))}
+        </div>
+        {#if byHandicap}
+            {#each [0, 1] as const as side (side)}
+                {#each named(side) as name, part (part)}
+                    {@const handicap = handicapOf(name)}
+                    <div class="handicap" role="group" aria-label={`${name}’s handicap`}>
+                        <button
+                            type="button"
+                            aria-label="Stronger"
+                            disabled={handicap <= HANDICAPS.least}
+                            onclick={() => (given[name] = handicap - 1)}>−</button
+                        >
+                        <strong>{signed(handicap)}</strong>
+                        <button
+                            type="button"
+                            aria-label="Weaker"
+                            disabled={handicap >= HANDICAPS.most}
+                            onclick={() => (given[name] = handicap + 1)}>+</button
+                        >
+                        <span>{name}: {extrasSay(receives[side][part] ?? 0)}</span>
+                    </div>
+                {/each}
+            {/each}
+            <p class="note">
+                A lower handicap is a stronger player. An extra stroke is a second shot with the same ball, and scores
+                no point for its own side.
+            </p>
+        {/if}
     </section>
     {#if saved.length > 0}
         <details class="panel wide" data-testid="saved-players">
@@ -248,6 +308,27 @@
 
     .note {
         font-size: 1rem;
+    }
+
+    .handicap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    .handicap button {
+        flex: none;
+        width: 56px;
+        font-size: 1.4rem;
+    }
+
+    .handicap strong {
+        flex: none;
+        width: 2.2em;
+        text-align: center;
+        font-size: 1.3rem;
+        font-variant-numeric: tabular-nums;
     }
 
     .run {

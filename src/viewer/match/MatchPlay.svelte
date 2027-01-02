@@ -7,12 +7,15 @@
         answered,
         asks,
         counts,
+        mayGoOn,
         stateOf,
         turnDeclared,
         turnMissed,
         turnOf,
+        withExtra,
         withSent,
         withTurn,
+        withoutExtra,
         withoutLast,
         type Answer,
         type Game,
@@ -57,10 +60,11 @@
     const played = $derived(match.game.turns.length > shown.turns.length);
     const last = $derived(played ? (match.game.turns.at(-1) ?? null) : null);
     const player = $derived(playerOf(match, now.ball));
-    const known = $derived(named(players, player.name) !== undefined);
+    /** The player as kept on this device. */
+    const saved = $derived(named(players, player.name));
     function hold(holding: Holding): void {
-        if (known) {
-            onkeep({ ...player, holding });
+        if (saved !== undefined) {
+            onkeep({ ...saved, holding });
         }
         onmatch(withHolding(match, now.ball, holding));
     }
@@ -95,7 +99,9 @@
     back={match.game.turns.length === 0 ? null : () => goTo(withoutLast(match.game))}
     call={waits(match.game) ? null : match.game}
     onsend={(ball, to) => goTo(withSent(match.game, ball, to))}
-    onpass={() => goTo(withTurn(shown, turnDeclared(now.laid)))}
+    game={shown}
+    onextra={!played && mayGoOn(shown) ? () => goTo(withExtra(shown)) : null}
+    onpass={() => goTo(now.extra ? withoutExtra(shown) : withTurn(shown, turnDeclared(now.laid)))}
     {onpractice}
     {onend}
 />
@@ -116,7 +122,7 @@
             {stage}
             onstage={openStage}
             onhold={hold}
-            {known}
+            known={saved !== undefined}
             onkeep={() => onkeep(player)}
             onshot={shot}
             {after}
@@ -132,6 +138,7 @@
         {told}
         onanswer={answer}
         onnext={() => goTo(match.game)}
+        onextra={() => goTo(withExtra(match.game))}
         {onback}
         {onclose}
     />

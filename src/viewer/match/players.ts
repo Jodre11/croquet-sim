@@ -4,12 +4,15 @@
  */
 import { GRIPS, STYLES, TOP_HANDS, type Grip, type Holding, type Style, type TopHand } from "../grips";
 import { keep, read } from "../kept";
-import { list, oneOf, readBack, refuse, thing } from "../readBack";
+import { HANDICAPS } from "../../match/extras";
+import { list, number, oneOf, readBack, refuse, thing } from "../readBack";
 
 export interface Player {
     readonly name: string;
     /** How they hold the mallet. */
     readonly holding: Holding;
+    /** Their golf croquet handicap, where they have been given one. */
+    readonly handicap?: number;
 }
 
 /** The longest name kept. */
@@ -22,7 +25,7 @@ const keys = <T extends string>(choices: Readonly<Record<T, unknown>>): readonly
 
 /** The player that `value` was written as, each part checked. */
 export function playerFrom(value: unknown): Player {
-    const { name, holding } = thing(value);
+    const { name, holding, handicap } = thing(value);
     const { grip, topHand, style } = thing(holding);
     return {
         name: typeof name === "string" && name !== "" ? name.slice(0, NAME_MOST) : refuse("no name"),
@@ -31,6 +34,7 @@ export function playerFrom(value: unknown): Player {
             topHand: oneOf<TopHand>(topHand, keys(TOP_HANDS)),
             style: oneOf<Style>(style, keys(STYLES)),
         },
+        ...(handicap === undefined ? {} : { handicap: number(handicap, HANDICAPS.least, HANDICAPS.most) }),
     };
 }
 
