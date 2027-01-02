@@ -450,6 +450,7 @@
             laid={struck.laid}
             came={struck.came}
             told={struck.told}
+            {code}
             {markers}
             onseen={() => (came = struck?.told ?? NOTHING_SAID)}
             back="Swing again"
@@ -457,7 +458,7 @@
             {onplayon}
         />
     {:else if missed !== null}
-        <WhatNext told={missed} {laid} met={[]} {onplayon} onback={again} onclose={null} />
+        <WhatNext told={missed} {laid} {code} met={[]} {onplayon} onback={again} onclose={null} />
     {/if}
 </div>
 <div class="panel said" role="status">

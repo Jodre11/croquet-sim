@@ -17,6 +17,7 @@ import {
     type Laid,
     type Partway,
     type ThirdBall,
+    type Waiting,
 } from "../lab/index";
 import type { Aim } from "../lab/setUp";
 import { NAMES } from "./balls";
@@ -37,10 +38,11 @@ const KEY = "lawn";
 const VERSION = 1;
 
 /** `lawn` as text, without what the balls' places decide and what the shot does. */
-export function textOf({ laid: { place, aim, others, order, partway }, lawn }: KeptLawn): string {
+export function textOf({ laid: { place, aim, others, order, partway, waiting }, lawn }: KeptLawn): string {
     const { split, rush, third } = aim;
     const joined = aim.type !== "single-ball";
-    return JSON.stringify({ version: VERSION, lawn, place, joined, split, rush, third, others, order, partway });
+    const balls = { others, order, partway, waiting };
+    return JSON.stringify({ version: VERSION, lawn, place, joined, split, rush, third, ...balls });
 }
 
 /** Keeps `text`, a lawn's textOf, unless it is of one that could not be gone on with. */
@@ -123,17 +125,27 @@ function partwayOf(value: unknown): Partway {
     return way === 1 || way === -1 ? { ...point(value), id: hoop.id, way } : refuse("no way through it");
 }
 
+function waitingOf(value: unknown): Waiting {
+    const { ball, corner } = thing(value);
+    return typeof corner === "boolean" ? { ...point(value), ball: number(ball), corner } : refuse("waiting nowhere");
+}
+
 /** The lawn that `text` has, each part of it checked; null where it is not one that the app could have laid. */
 function lawnOf(text: string): KeptLawn | null {
     try {
         const found = thing(JSON.parse(text));
         const order = list(found["order"]).map((i) => number(i));
         const lawn = number(found["lawn"]);
+        // Kept before golf croquet's balls could wait off the lawn, it says nothing of them.
+        const waiting = list(found["waiting"] ?? []).map(waitingOf);
+        const off = waiting.map(({ ball }) => ball).filter((ball) => ball !== order[0]);
+        const all = [...order, ...off];
         if (
             found["version"] !== VERSION ||
             !(LAWNS as readonly number[]).includes(lawn) ||
-            order.length !== NAMES.length ||
-            !NAMES.every((_, i) => order.includes(i))
+            all.length !== NAMES.length ||
+            !NAMES.every((_, i) => all.includes(i)) ||
+            waiting.length > off.length + 1
         ) {
             return null;
         }
@@ -143,6 +155,7 @@ function lawnOf(text: string): KeptLawn | null {
             others: list(found["others"]).map(point),
             order,
             partway: list(found["partway"]).map(partwayOf),
+            waiting,
         };
         return mayLie(laid) ? { laid, lawn } : null;
     } catch (error) {

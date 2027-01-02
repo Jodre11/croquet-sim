@@ -8,7 +8,7 @@
 <script lang="ts">
     import { onDestroy, untrack } from "svelte";
     import type { FramedPlay } from "../lab/frames";
-    import { liesOf, type CourtPoint, type Laid } from "../lab/index";
+    import { liesOf, type Code, type CourtPoint, type Laid } from "../lab/index";
     import type { Arc } from "./arcs";
     import {
         dragged,
@@ -38,6 +38,8 @@
         large: boolean;
         /** The flags and pegs round the lawn. */
         markers: readonly Marker[];
+        /** The laws that bring in a ball gone off. */
+        code?: Code;
         /** Whether it is close up on the balls, and not the whole lawn. */
         close?: boolean;
         /** Whether it is only to be looked at: a drag moves nothing. */
@@ -60,6 +62,7 @@
         t,
         large,
         markers,
+        code = "association",
         close = false,
         still = false,
         arcs = [],
@@ -118,7 +121,7 @@
             ctx,
             width,
             height,
-            { laid, framed, t, large, chosen: still ? undefined : chosen, fit, arcs, guides, markers },
+            { laid, framed, t, large, chosen: still ? undefined : chosen, fit, arcs, guides, code, markers },
             coloursOf(canvas),
         );
     });

@@ -20,6 +20,7 @@
         openWorld,
         parted,
         placeFor,
+        putOn,
         relaid,
         roomMade,
         runningOf,
@@ -30,6 +31,7 @@
         type Laid,
         type Partway,
         type Place,
+        type Waiting,
     } from "./lab/index";
     import {
         changeAim,
@@ -114,13 +116,15 @@
     /** Where on the court the stroke is played, and whether the player put it there, so that another shot stays there. */
     let place = $state.raw<Place>(START);
     let placed = false;
-    /** Where the balls not in the stroke lie: every one of the four is always on the lawn. */
+    /** Where the balls not in the stroke lie, but for those off the lawn. */
     let others = $state.raw<readonly CourtPoint[]>([]);
     /** Which of the four each ball is, the striker's first. */
     const IN_TURN: readonly number[] = NAMES.map((_, i) => i);
     let order = $state.raw(IN_TURN);
     /** The balls the last shot left partway through a hoop, where they came to lie. */
     let partway = $state.raw<readonly Partway[]>([]);
+    /** The balls off the lawn, each until it is played. */
+    let waiting = $state.raw<readonly Waiting[]>([]);
     let stage = $state<Stage>("aim");
     /** Whether the swing's detail has been asked for, in place of the player's own swing. */
     let detailed = $state(false);
@@ -168,7 +172,7 @@
     const third = $derived(own.aim.third ?? null);
     const goal = $derived(own.aim.goal ?? null);
     /** The balls where they lie on the court, and the aim. */
-    const laid = $derived<Laid>({ place, aim: own.aim, others, order, partway });
+    const laid = $derived<Laid>({ place, aim: own.aim, others, order, partway, waiting });
     const startBalls = $derived(ballsAt(own.aim).map(({ along, across }) => ({ x: along, z: RADIUS, across })));
     const notch = $derived(arrowheadCamera(laid));
     /** The aim's views, and the one shown large, which only the player changes (user ruling 2026-12-28). */
@@ -178,7 +182,9 @@
     /** What a drag in any of them moves, one of the four balls or the aim, which only the player changes too. */
     let moving = $state<Held>("aim");
     /** The same as the views have it: a ball by its place in the stroke. */
-    const chosen = $derived<Held>(moving === "aim" ? moving : order.indexOf(moving));
+    const chosen = $derived<Held>(moving === "aim" || !order.includes(moving) ? "aim" : order.indexOf(moving));
+    /** The ball chosen, where it waits off the lawn: a drag then still turns the aim. */
+    const off = $derived(moving === "aim" || order.includes(moving) ? null : moving);
     const choose = (next: Held): void => {
         moving = next === "aim" ? next : ballOf(laid, next);
     };
@@ -193,6 +199,9 @@
     const other = $derived(chosen !== "aim" && chosen >= joined && chosen > 0 ? chosen : null);
     const croquet = $derived(other === null ? null : croquetFrom(laid, other));
     const movingText = $derived.by(() => {
+        if (off !== null) {
+            return `${NAMES[off]?.replace(/^./, (c) => c.toUpperCase())} is off the lawn`;
+        }
         if (chosen === "aim") {
             return "Turning the aim";
         }
@@ -214,16 +223,20 @@
         readonly others: readonly CourtPoint[];
         readonly order: readonly number[];
         readonly partway: readonly Partway[];
+        readonly waiting: readonly Waiting[];
         readonly position: string | null;
         readonly moving: Held;
     }
-    const asItIs = (): Lawn => ({ shot, own, stroke, place, placed, others, order, partway, position, moving });
-    const laidIn = ({ place, own, others, order, partway }: Lawn): Laid => ({
+    const asItIs = (): Lawn => ({
+        ...{ shot, own, stroke, place, placed, others, order, partway, waiting, position, moving },
+    });
+    const laidIn = ({ place, own, others, order, partway, waiting }: Lawn): Laid => ({
         place,
         aim: own.aim,
         others,
         order,
         partway,
+        waiting,
     });
     /**
      * The lawn as it was when a pointer, or a slider's key, went down, null once it is up: for what one drag does to be one
@@ -276,7 +289,7 @@
             return;
         }
         steps = steps.slice(0, -1);
-        ({ shot, own, stroke, place, placed, others, order, partway, position, moving } = last.was);
+        ({ shot, own, stroke, place, placed, others, order, partway, waiting, position, moving } = last.was);
         step = null;
         look = look === "down" ? look : null;
         replay();
@@ -426,10 +439,11 @@
         }
         own = ahead === undefined ? { ...start.own, aim: aimedFrom(aim, place) } : start.own;
         stroke = start.stroke;
-        order = IN_TURN;
+        order = next.waiting === undefined ? IN_TURN : IN_TURN.slice(0, 1);
         partway = [];
+        waiting = next.waiting ?? [];
         others =
-            roomMade({ place, aim: own.aim, others: (next.lies ?? MATCH_START).slice(ballsAt(own.aim).length) })
+            roomMade({ place, aim: own.aim, others: MATCH_START.slice(ballsAt(own.aim).length, order.length) })
                 .others ?? [];
         replay();
     }
@@ -475,6 +489,7 @@
         placed = true;
         others = roomMade(next).others ?? [];
         order = next.order ?? IN_TURN;
+        waiting = next.waiting ?? waiting;
         position = null;
         const aim = aimedFrom(next.aim, next.place);
         if (playable(shot, aim)) {
@@ -507,6 +522,8 @@
         } else {
             const next = relaid(laid, aim);
             others = next.others ?? [];
+            order = next.order ?? IN_TURN;
+            waiting = next.waiting ?? waiting;
             if (next.place !== place) {
                 place = next.place;
                 placed = true;
@@ -599,6 +616,7 @@
         others = next.others ?? [];
         order = next.order ?? IN_TURN;
         partway = next.partway ?? [];
+        waiting = next.waiting ?? [];
         position = null;
         look = null;
         own = { ...own, aim };
@@ -810,6 +828,7 @@
                                     {laid}
                                     came={{ aimed: place.bearing, line: place.bearing, right: 0, on: 0 }}
                                     told={tellPlay(play, framed, named, code)}
+                                    {code}
                                     {markers}
                                     back="Back to the detail"
                                     onback={() => (watching = false)}
@@ -834,6 +853,7 @@
                             {laid}
                             {framed}
                             {t}
+                            {code}
                             large={large === "court"}
                             {markers}
                             onlay={(next) => lay(next)}
@@ -872,7 +892,15 @@
                     {#if framed !== null && framed.rush !== null}
                         <Lift {framed} rush={framed.rush} {t} />
                     {/if}
-                    <Readout {lawn} split={own.aim.split} power={play.power} {framed} firmness={played} balls={named} />
+                    <Readout
+                        {lawn}
+                        split={own.aim.split}
+                        power={play.power}
+                        {framed}
+                        firmness={played}
+                        balls={named}
+                        {code}
+                    />
                 {/if}
             </section>
         </div>
@@ -995,12 +1023,25 @@
 {#snippet chooser()}
     <div class="chooser" role="group" aria-label="What a drag moves">
         <span data-testid="chosen">{movingText}</span>
-        {#if other !== null}
+        {#if off !== null}
             <div class="take">
                 <button
                     type="button"
                     data-testid="play-ball"
-                    onclick={() => playOn(struckBy(laid, other), `playing ${named[other]}`)}
+                    onclick={() => playOn(struckBy(laid, off, code), `playing ${NAMES[off]}`)}
+                >
+                    Play {NAMES[off]}
+                </button>
+                <button type="button" data-testid="put-on" onclick={() => lay(putOn(laid, off))}>
+                    Put {NAMES[off]} on the lawn
+                </button>
+            </div>
+        {:else if other !== null}
+            <div class="take">
+                <button
+                    type="button"
+                    data-testid="play-ball"
+                    onclick={() => playOn(struckBy(laid, ballOf(laid, other), code), `playing ${named[other]}`)}
                 >
                     Play {named[other]}
                 </button>

@@ -4,7 +4,7 @@
     get to the ball, but counts as the shot, comes to the same (faults by playing design §3).
 -->
 <script lang="ts">
-    import { ballOf, croquetFrom, liesOf, struckBy, type Laid } from "../lab/index";
+    import { ballOf, croquetFrom, struckBy, type Code, type Laid } from "../lab/index";
     import { NAMES } from "./balls";
     import Rules from "./Rules.svelte";
     import type { Telling } from "./swung";
@@ -14,6 +14,8 @@
         told: Telling;
         /** The balls as they now lie, the striker's first. */
         laid: Laid;
+        /** The laws they are brought in by. */
+        code: Code;
         /** The balls the striker's hit, by their places in `laid`, in order. */
         met: readonly number[];
         /** The next shot is to be aimed, with the balls lying so. */
@@ -23,7 +25,7 @@
         /** The shot is to be seen again; null where there is none to see. */
         onclose: (() => void) | null;
     }
-    let { told, laid, met, onplayon, onback, onclose }: Props = $props();
+    let { told, laid, code, met, onplayon, onback, onclose }: Props = $props();
 
     const nameAt = (i: number): string => NAMES[ballOf(laid, i)] ?? "ball";
     const croquets = $derived(
@@ -32,8 +34,8 @@
             return next === null ? [] : [{ name: nameAt(i), next }];
         }),
     );
-    /** The other balls, in the order of play. */
-    const others = $derived([...liesOf(laid).keys()].slice(1).sort((a, b) => ballOf(laid, a) - ballOf(laid, b)));
+    /** The other balls, in the order of play, and those off the lawn with them. */
+    const others = $derived([...NAMES.entries()].filter(([ball]) => ball !== ballOf(laid, 0)));
 </script>
 
 {#snippet choice(name: string, says: string, onclick: () => void)}
@@ -72,8 +74,8 @@
         {/each}
         {@render choice(nameAt(0), `Play ${nameAt(0)} again`, () => onplayon(laid))}
         <div class="row">
-            {#each others as i (i)}
-                {@render choice(nameAt(i), `Play ${nameAt(i)}`, () => onplayon(struckBy(laid, i)))}
+            {#each others as [ball, name] (ball)}
+                {@render choice(name, `Play ${name}`, () => onplayon(struckBy(laid, ball, code)))}
             {/each}
         </div>
         <div class="row">

@@ -7,7 +7,7 @@
 import {
     AC_FIRST,
     GC_FIRST,
-    GC_START,
+    GC_WAITING,
     MAP_TYPES,
     angledHoopStart,
     bombardStart,
@@ -27,10 +27,10 @@ import {
     topspinStart,
     waferPlace,
     waferStart,
-    type CourtPoint,
     type MapPlan,
     type MapType,
     type Place,
+    type Waiting,
 } from "../lab/index";
 import type { ShotStart } from "../lab/jump";
 import type { StrokeExtras } from "../lab/play";
@@ -48,8 +48,8 @@ export interface Shot {
     readonly position?: string;
     /** Where the lawn it lays out is, given its split (rad), if anywhere in particular. */
     readonly place?: (split: number) => Place;
-    /** Where the four balls lie on it before those in the stroke are put there; absent, as an association match starts. */
-    readonly lies?: readonly CourtPoint[];
+    /** The balls that wait off it, the striker's first; absent, all four lie where an association match starts. */
+    readonly waiting?: readonly Waiting[];
     /** The shot it is played as, by id, where only its lawn is its own; absent, it is a shot to choose. */
     readonly plays?: string;
     /** The balls it is played with; absent, any its type is. */
@@ -77,7 +77,7 @@ export const SHOTS: readonly Shot[] = [
         type: "single-ball",
         position: "start of a GC match",
         place: () => GC_FIRST,
-        lies: GC_START,
+        waiting: GC_WAITING,
         plays: "single-ball",
         start: (lawn) => shotOf("single-ball").start(lawn),
     },

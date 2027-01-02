@@ -4,6 +4,7 @@ import {
     EAST_SPAN,
     GC_FIRST,
     GC_START,
+    inCorner,
     MATCH_START,
     NORTH_SPAN,
     YARD,
@@ -14,6 +15,7 @@ import {
 } from "../../src/lab/court";
 import {
     BROUGHT,
+    GC_WAITING,
     SPLIT_MOST,
     aimedAt,
     ballTo,
@@ -25,14 +27,18 @@ import {
     joinedIn,
     liesOf,
     lineOf,
+    mayLie,
+    offCourt,
     parted,
     playedOn,
+    putOn,
     relaid,
     roomMade,
     struckBy,
     turnOf,
     turnedBySome,
     turns,
+    waitsAt,
     type Guide,
     type Laid,
 } from "../../src/lab/laid";
@@ -775,7 +781,7 @@ describe("taking up another ball", () => {
         ];
         const pair: Laid = { ...PAIR, others, order: [2, 0, 1, 3] };
         for (const i of [1, 2, 3]) {
-            const next = struckBy(pair, i);
+            const next = struckBy(pair, pair.order?.[i] ?? NaN);
             expect(joinedIn(next)).toBe(1);
             expect(next.order?.[0]).toBe(pair.order?.[i]);
             for (const [k, ball] of (next.order ?? []).entries()) {
@@ -819,5 +825,129 @@ describe("taking up another ball", () => {
         const next = croquetFrom(laid, 1) as Laid;
         expect(clearOfPosts(next.place)).toBe(true);
         expect(apart(next.place, red)).toBeLessThan(2 * R + TOUCH);
+    });
+});
+
+/** Golf croquet's balls are off the lawn until their turns (golf croquet design §4). */
+describe("golf croquet's corner and boundary", () => {
+    const { width: EAST, length: NORTH } = COURT.lawn;
+    const START: Laid = {
+        place: GC_FIRST,
+        aim: { type: "single-ball", split: 0 },
+        others: [],
+        order: [0],
+        partway: [],
+        waiting: GC_WAITING,
+    };
+    const isOff = ({ x, y }: CourtPoint): boolean => x < -R || y < -R || x > EAST + R || y > NORTH + R;
+    /** `laid` once its balls have gone to `rests`, those of `left` having left the court there. */
+    const gone = (laid: Laid, rests: readonly CourtPoint[], left: readonly number[] = []): Laid => {
+        const played = {
+            frames: [{ lawn: [fromAim(laid.place, rests[0] as CourtPoint)], others: rests.slice(1) }],
+            court: rests.map((at, i) => ({
+                deeds: [],
+                left: left.includes(i) ? { ...at, at: 1, side: "east" } : null,
+                placed: { x: 1, y: 1 },
+                partway: null,
+            })),
+        };
+        const lawn = played.frames[0]?.others.map((p) => fromAim(laid.place, p)) ?? [];
+        const frames = [{ ...played.frames[0], others: lawn }];
+        return playedOn(laid, { ...played, frames } as unknown as Parameters<typeof playedOn>[1], 1, "golf");
+    };
+
+    it("has one ball on the lawn as a match starts, and the rest waiting outside it", () => {
+        expect(mayLie(START)).toBe(true);
+        expect(liesOf(START)).toHaveLength(1);
+        expect(offCourt(START).map(({ ball }) => ball)).toEqual([1, 2, 3]);
+        for (const waiting of GC_WAITING) {
+            expect(isOff(waitsAt(waiting))).toBe(true);
+        }
+    });
+
+    it("plays each ball in from the corner in turn, the ones before lying where they stopped", () => {
+        const first = gone(START, [{ x: 7, y: 5.2 }]);
+        const red = struckBy(first, 1, "golf");
+        expect(inCorner(red.place)).toBe(true);
+        expect(red.place.bearing).toBe(GC_FIRST.bearing);
+        expect(red.order).toEqual([1, 0]);
+        expect(apart(liesOf(red)[1], { x: 7, y: 5.2 })).toBeLessThan(1e-9);
+        expect(offCourt(red).map(({ ball }) => ball)).toEqual([2, 3]);
+        expect(mayLie(red)).toBe(true);
+        const black = struckBy(
+            gone(red, [
+                { x: 9, y: 6 },
+                { x: 7, y: 5.2 },
+            ]),
+            2,
+            "golf",
+        );
+        expect(black.order).toEqual([2, 1, 0]);
+        expect(offCourt(black).map(({ ball }) => ball)).toEqual([3]);
+    });
+
+    it("takes a ball off the corner again that was not played from it", () => {
+        const red = struckBy(START, 1, "golf");
+        expect(red.order).toEqual([1]);
+        expect(offCourt(red).map(({ ball }) => ball)).toEqual([0, 2, 3]);
+        const moved: Laid = { ...START, place: { x: 12, y: 12, bearing: 0 } };
+        expect(struckBy(moved, 1, "golf").order).toEqual([1, 0]);
+    });
+
+    it("leaves a ball in the yard-line area where it stopped", () => {
+        const red = struckBy(gone(START, [{ x: 20, y: 0.2 }]), 1, "golf");
+        expect(liesOf(red)[1]?.y).toBeCloseTo(0.2, 9);
+        const blue = struckBy(
+            gone(red, [
+                { x: 9, y: 6 },
+                { x: 20, y: 0.2 },
+            ]),
+            0,
+            "golf",
+        );
+        expect(blue.place.y).toBeCloseTo(0.2, 9);
+    });
+
+    it("keeps a ball that went off outside until its turn, then puts it back touching the boundary there", () => {
+        const both: Laid = { ...START, order: [0, 1], others: [{ x: 20, y: 9 }], waiting: GC_WAITING.slice(2) };
+        const off = { x: EAST, y: 9.5 };
+        const next = gone(both, [{ x: 20, y: 9.2 }, off], [1]);
+        expect(next.order).toEqual([0]);
+        expect(mayLie(next)).toBe(true);
+        const red = offCourt(next).find(({ ball }) => ball === 1);
+        expect(red?.corner).toBe(false);
+        expect(isOff(waitsAt(red as NonNullable<typeof red>))).toBe(true);
+        const back = struckBy(next, 1, "golf");
+        expect(back.place.y).toBeCloseTo(9.5, 9);
+        expect(EAST - back.place.x).toBeGreaterThanOrEqual(R);
+        expect(EAST - back.place.x).toBeLessThan(R + 2e-3);
+    });
+
+    it("has the striker's ball play on from the boundary, or go off again while another is played", () => {
+        const next = gone({ ...START, waiting: GC_WAITING.slice(1) }, [{ x: 10, y: NORTH }], [0]);
+        expect(next.place.x).toBeCloseTo(10, 9);
+        expect(NORTH - next.place.y).toBeLessThan(R + 2e-3);
+        const red = struckBy(next, 1, "golf");
+        expect(red.order).toEqual([1]);
+        expect(offCourt(red).find(({ ball }) => ball === 0)).toMatchObject({ x: 10, corner: false });
+    });
+
+    it("puts a ball back clear of one lying on its spot, which is not moved", () => {
+        const both: Laid = { ...START, order: [0, 1], others: [{ x: 20, y: 9 }], waiting: GC_WAITING.slice(2) };
+        const lies = { x: EAST - R - 1e-3, y: 9.51 };
+        const red = struckBy(gone(both, [lies, { x: EAST, y: 9.5 }], [1]), 1, "golf");
+        expect(liesOf(red)[1]?.y).toBeCloseTo(9.51, 9);
+        expect(apart(red.place, lies)).toBeGreaterThanOrEqual(2 * R);
+        expect(apart(red.place, lies)).toBeLessThan(2 * R + 0.02);
+        expect(red.place.y).toBeLessThan(9.5);
+    });
+
+    it("puts a waiting ball on the lawn when asked, or when the stroke is to have it", () => {
+        const on = putOn(START, 2);
+        expect([on.order, mayLie(on)]).toEqual([[0, 2], true]);
+        expect(putOn(on, 2)).toBe(on);
+        const pair = relaid(START, { type: "drive", split: 0 });
+        expect([liesOf(pair).length, offCourt(pair).length]).toEqual([4, 0]);
+        expect(pair.order).toEqual([0, 1, 2, 3]);
     });
 });
