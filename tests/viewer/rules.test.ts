@@ -4,7 +4,7 @@ import type { FramedPlay } from "../../src/lab/frames";
 import { textBook } from "../../src/lab/index";
 import type { Played } from "../../src/lab/setUp";
 import { codeOf, ruleOn, type Breach } from "../../src/viewer/rules";
-import { inGround, tellMiss, tellPlay } from "../../src/viewer/swung";
+import { inGround, tellMiss, tellPlay, type Touched } from "../../src/viewer/swung";
 
 const FAULTS: readonly Breach[] = [
     ...([
@@ -31,6 +31,8 @@ const framed = (over: Partial<FramedPlay> = {}, klass: string | null = null): Fr
         ...{ frames: [{ low: -0.004 }], sample: { reason: null, klass } },
         ...over,
     }) as unknown as FramedPlay;
+const RED: Touched = { name: "the red ball", ball: 1, leaning: [] };
+const HOOP: Touched = { name: "hoop 2", ball: null, leaning: [] };
 const twice = framed({ faults: [{ law: "29.1.6", id: null, ifSeen: false }] });
 
 describe("a Law or a Rule to read", () => {
@@ -110,6 +112,23 @@ describe("a fault, as each code has it", () => {
         ]);
     });
 
+    it("is a ball shaken on the way back, told once though the same hoop is hit on the way through", () => {
+        const leaning = { ...HOOP, leaning: ["the blue ball", "the red ball"] };
+        const faults = (id: string) => {
+            const shaken = framed({ malletMeets: [id], faults: [{ law: "29.1.10", id, ifSeen: false }] });
+            const { said } = tellPlay(played("single-ball"), shaken, [], "association", leaning);
+            return said.filter((says) => says.startsWith("A fault"));
+        };
+        expect(faults("2")).toEqual([
+            "A fault (Law 29.1.10): the mallet hit hoop 2 on its way back, which shook the blue ball and the red ball " +
+                "leaning on it.",
+        ]);
+        expect(faults("3")).toHaveLength(2);
+        const early = framed({ malletMeets: ["2"], malletEarly: ["2"] });
+        expect(tellPlay(played("single-ball"), early, [], "association", HOOP).said).toEqual([]);
+        expect(tellPlay(played("single-ball"), framed(), [], "association", HOOP)).toEqual({ said: [], rules: [] });
+    });
+
     it("leads to nothing where there is none, or only one that may be seen", () => {
         expect(tellPlay(played("single-ball"), framed(), [], "association")).toEqual({ said: [], rules: [] });
         const push = framed({ faults: [{ law: "29.1.7", id: null, ifSeen: true }] });
@@ -140,11 +159,22 @@ describe("a swing that did not get to the ball", () => {
 
     it("is the player's shot in both where the mallet touched another ball", () => {
         for (const code of ["association", "golf"] as const) {
-            const told = tellMiss(["Blocked."], code, "the red ball");
+            const told = tellMiss(["Blocked."], code, RED);
             expect(told.counts).toBe(true);
             expect(told.said[1]).toMatch(/^A fault \(.*\): the mallet touched the red ball on its way back\.$/);
             expect(told.said).toHaveLength(3);
         }
+    });
+
+    it("is a fault in both where the mallet shook a ball by the hoop it leans on, but not by hitting the hoop", () => {
+        const leaning = { ...HOOP, leaning: ["the red ball"] };
+        const what = "the mallet hit hoop 2 on its way back, which shook the red ball leaning on it.";
+        expect(tellMiss(["Blocked."], "association", leaning).said[1]).toBe(`A fault (Law 29.1.10): ${what}`);
+        const golf = tellMiss(["Blocked."], "golf", leaning);
+        expect(golf.said[1]).toBe(`A fault (Rule 11.2.9): ${what}`);
+        expect(golf.counts).toBe(true);
+        expect(tellMiss(["Blocked."], "golf", HOOP).counts).toBe(false);
+        expect(tellMiss(["Blocked."], "association", HOOP).said.join()).not.toMatch(/fault/);
     });
 
     it("is one that the ground stopped, but not one that the app cannot play", () => {

@@ -24,6 +24,8 @@ What is in the way still stops the mallet:
   mallet back, so it did not get to the ball." It is a try only once the hand swings through at the ball, or lets go.
 - **A mallet set up in the ground** is blocked by it in the same way.
 - **Another ball that the mallet comes against on the way back** has been touched, which is a fault in both games.
+- **A hoop or the peg that it comes against** is no fault of itself. With a ball leaning on it that ball is shaken, which
+  is one in both games (Law 29.1.10, Rule 11.2.9).
 
 The swing's detail, and the comparison with filmed clips, still show all of it beforehand. They are for looking into a
 shot and not for playing one (assumed).
@@ -37,6 +39,7 @@ count.
 | --- | --- | --- |
 | Missed or blocked, touching nothing | the player's shot (Law 8.3.3) | no stroke: swing again (Rule 6.3.2) |
 | The same, another ball touched | a fault (Law 29.1.11) | a fault (Rule 11.2.8), which makes it a stroke |
+| The same, a ball shaken by the hoop it leans on | a fault (Law 29.1.10) | a fault (Rule 11.2.9), which makes it a stroke |
 | What follows a fault | the turn ends; the opponent chooses whether the balls go back (29.3) | the other side chooses, and plays next (11.4) |
 
 One that counts opens "What next?", with "Swing again" in place of "Put the balls back", as no ball has moved. One that
@@ -64,8 +67,6 @@ The app enforces nothing. After a fault the balls may be put back or played on f
 
 ## 6. Left out
 
-- Moving a ball by hitting a hoop or the peg on the way back (Law 29.1.10, Rule 11.2.9). Coming against a hoop there is
-  no fault of itself. On the way through it is [played and told](2027-01-01-mallet-hits-hoop-design.md).
 - The commentaries on both books.
 - Golf croquet's rule on touching balls (11.3.3), by which some faults count only if seen: the engine judges them as
   association croquet does.

@@ -44,6 +44,7 @@
         tellPlay,
         type Swung,
         type Telling,
+        type Touched,
     } from "./swung";
     import WhatNext from "./WhatNext.svelte";
     import type { FramedPlay } from "../lab/frames";
@@ -145,11 +146,10 @@
     let came = $state.raw<Telling>(NOTHING_SAID);
     /** What came of a swing that did not get to the ball and is the player's shot all the same, until they go on. */
     let missed = $state.raw<Telling | null>(null);
-    /** The ball that `made`'s mallet touched on its way back, by name; null for none. */
-    const touchedBy = (made: Hit): string | null =>
-        made.against === undefined || blocked === null || blocked.ball === null ? null : blocked.name;
+    /** What `made`'s mallet came against on its way back; null for nothing. */
+    const touchedBy = (made: Hit): Touched | null => (made.against === undefined ? null : blocked);
     /** A swing that did not get to the ball, `why` in plain words. */
-    function miss(why: readonly string[], touched: string | null): void {
+    function miss(why: readonly string[], touched: Touched | null): void {
         const { counts, ...told } = tellMiss(why, code, touched);
         came = told;
         if (counts) {

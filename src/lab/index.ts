@@ -17,6 +17,7 @@ export {
     type MapType,
     type RushTarget,
 } from "./play";
+export { PEG, leansOn } from "./among";
 export { searchFirmness } from "./firmness";
 export { hammerStart } from "./hammer";
 export { flightOf, jumpStart, type Flight } from "./jump";

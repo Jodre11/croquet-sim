@@ -2,7 +2,7 @@
  * What stands in the way of a backswing: a hoop, the peg or another ball (the user, 2026-12-31: a mallet is not to be
  * swung through one). The mallet goes back along the aim until its head or its shaft comes to it, and no further.
  */
-import { COURT, CROWN, ballOf, fromAim, liesOf, nameOf, type CourtPoint, type Laid } from "../lab/index";
+import { COURT, CROWN, PEG, ballOf, fromAim, leansOn, liesOf, nameOf, type CourtPoint, type Laid } from "../lab/index";
 import { NAMES } from "./balls";
 import { DRIVE, LEVER, type Style } from "./cast";
 import { EXTENSION, PEG_HEIGHT } from "./draw";
@@ -28,6 +28,8 @@ interface Thing {
     readonly name: string;
     /** Which of the four balls it is; null for a hoop or the peg. */
     readonly ball: number | null;
+    /** The balls that lean on a hoop or the peg, by name. */
+    readonly leaning: readonly string[];
     readonly pieces: readonly Piece[];
 }
 
@@ -44,6 +46,11 @@ function bar(a: Omit<Piece, "radius">, b: Omit<Piece, "radius">, radius: number)
 function thingsAbout(laid: Laid): Thing[] {
     const at = (p: CourtPoint, up: number): Omit<Piece, "radius"> => ({ ...fromAim(laid.place, p), up });
     const { peg } = COURT;
+    const balls = liesOf(laid).map((lie, i) => {
+        const ball = ballOf(laid, i);
+        return { lie, ball, name: `the ${NAMES[ball] ?? "other"} ball` };
+    });
+    const leaning = (id: string) => balls.filter(({ lie }) => leansOn(COURT, id, lie)).map(({ name }) => name);
     return [
         ...COURT.hoops.map(({ id, centre, normal, innerWidth, uprightRadius: r }) => {
             const half = innerWidth / 2 + r;
@@ -53,20 +60,17 @@ function thingsAbout(laid: Laid): Thing[] {
             })) as [CourtPoint, CourtPoint];
             const top = CROWN + r;
             const pieces = [bar(at(a, 0), at(a, top), r), bar(at(b, 0), at(b, top), r), bar(at(a, top), at(b, top), r)];
-            return { name: nameOf(id), ball: null, pieces: pieces.flat() };
+            return { name: nameOf(id), ball: null, leaning: leaning(id), pieces: pieces.flat() };
         }),
         {
-            name: nameOf("peg"),
+            name: nameOf(PEG),
             ball: null,
+            leaning: leaning(PEG),
             pieces: bar(at(peg.centre, 0), at(peg.centre, PEG_HEIGHT + EXTENSION), peg.radius),
         },
-        ...liesOf(laid)
-            .map((lie, i) => ({
-                name: `the ${NAMES[ballOf(laid, i)] ?? "other"} ball`,
-                ball: ballOf(laid, i),
-                pieces: [{ ...at(lie, RADIUS), radius: RADIUS }],
-            }))
-            .slice(1),
+        ...balls
+            .slice(1)
+            .map(({ lie, ...ball }) => ({ ...ball, leaning: [], pieces: [{ ...at(lie, RADIUS), radius: RADIUS }] })),
     ];
 }
 
@@ -89,6 +93,8 @@ export interface InWay {
     readonly name: string;
     /** Which of the four balls it is, for the mallet may not touch one; null for a hoop or the peg. */
     readonly ball: number | null;
+    /** The balls that lean on that hoop or the peg, by name, which hitting it shakes. */
+    readonly leaning: readonly string[];
     readonly back: number;
 }
 
@@ -100,7 +106,8 @@ export function inWay(laid: Laid, style = DRIVE): InWay | null {
     for (let back = 0; back <= style.highest; back += TURN) {
         const met = things.find(({ pieces }) => pieces.some((piece) => meets(back, piece, style)));
         if (met !== undefined) {
-            return { name: met.name, ball: met.ball, back: Math.max(0, back - TURN) };
+            const { name, ball, leaning } = met;
+            return { name, ball, leaning, back: Math.max(0, back - TURN) };
         }
     }
     return null;
