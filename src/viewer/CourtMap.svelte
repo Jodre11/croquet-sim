@@ -139,6 +139,10 @@
     const does = $derived(peeking ? "look" : (held ?? (over === null ? null : doesAt(over.x, over.y))));
 
     function press(e: PointerEvent): void {
+        // Not yet drawn, it has no size to read a drag by.
+        if (size.height === 0) {
+            return;
+        }
         const takes = doesAt(e.offsetX, e.offsetY);
         if (e.button !== 0 || peeking || waiting !== undefined || held !== null || takes === null) {
             return;
