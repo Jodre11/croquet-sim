@@ -22,6 +22,7 @@ import {
     withHolding,
     type Match,
 } from "../../src/viewer/match/match";
+import { marksOf } from "../../src/viewer/match/marks";
 import { scoreSays, turnCame, turnSays } from "../../src/viewer/match/say";
 
 const HELD: Holding = { grip: "standard", topHand: "left", style: "centre" };
@@ -165,5 +166,34 @@ describe("what is said", () => {
         );
         expect(came({ fault: true, runs: [run(1)] }, "back")).toBe("The balls go back to where they were.");
         expect(came({ into: false })).toContain("Blue was not played into the court");
+    });
+});
+
+describe("what a match has on the lawn", () => {
+    it("puts a peg on a hoop each time it is won, and marks the one that is next until the game is over", () => {
+        const pegs = (game: Game) => marksOf(stateOf(game)).flatMap((m) => ("won" in m && m.won.length > 0 ? [m] : []));
+        const next = (game: Game) => marksOf(stateOf(game)).flatMap((m) => ("next" in m ? [m] : []));
+        const score = (game: Game) => marksOf(stateOf(game)).flatMap((m) => ("score" in m ? [m.score] : []));
+        let game: Game = { length: 7, first: 0, turns: [] };
+        expect(pegs(game)).toEqual([]);
+        expect(next(game)).toEqual([{ next: "1", way: 1 }]);
+        const win = (ball: number): void => {
+            const { hoop } = stateOf(game);
+            game = played(game, { runs: [{ ...hoop, ball, off: 1, at: 1 }] });
+        };
+        // Three to each side, and the deciding hoop, the first again, to red and yellow.
+        [2, 0, 2, 3, 1, 3].forEach(win);
+        expect(next(game)).toEqual([{ next: "1", way: 1 }]);
+        win(3);
+        expect(pegs(game)).toEqual([
+            { hoop: "1", won: [0, 1] },
+            { hoop: "2", won: [0] },
+            { hoop: "3", won: [0] },
+            { hoop: "4", won: [1] },
+            { hoop: "5", won: [1] },
+            { hoop: "6", won: [1] },
+        ]);
+        expect(next(game)).toEqual([]);
+        expect(score(game)).toEqual([[3, 4]]);
     });
 });

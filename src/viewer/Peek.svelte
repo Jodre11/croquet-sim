@@ -7,7 +7,7 @@
     import { Spring } from "svelte/motion";
     import { turnOf, type Laid } from "../lab/index";
     import { coloursOf, fitCanvas } from "./draw";
-    import type { Marker } from "./markers";
+    import type { Marking } from "./markers";
     import { redraws } from "./redraws.svelte";
     import { drawScene, type Camera } from "./scene";
 
@@ -15,8 +15,8 @@
         name: string;
         laid: Laid;
         camera: Camera;
-        /** The flags and pegs round the lawn. */
-        markers: readonly Marker[];
+        /** The flags and pegs round the lawn, and a game's on its hoops. */
+        markers: readonly Marking[];
     }
     let { name, laid, camera, markers }: Props = $props();
     let canvas: HTMLCanvasElement | undefined = $state();

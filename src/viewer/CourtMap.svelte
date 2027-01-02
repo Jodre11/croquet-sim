@@ -26,7 +26,7 @@
         type Press,
     } from "./courtMap";
     import { coloursOf, fitCanvas, frameAt } from "./draw";
-    import type { Marker } from "./markers";
+    import type { Marking } from "./markers";
     import { redraws } from "./redraws.svelte";
     import { TAP, Taps } from "./taps";
 
@@ -36,8 +36,8 @@
         framed: FramedPlay | null;
         t: number;
         large: boolean;
-        /** The flags and pegs round the lawn. */
-        markers: readonly Marker[];
+        /** The flags and pegs round the lawn, and a game's on its hoops. */
+        markers: readonly Marking[];
         /** The laws that bring in a ball gone off. */
         code?: Code;
         /** Whether it is close up on the balls, and not the whole lawn. */

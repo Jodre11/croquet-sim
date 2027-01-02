@@ -28,7 +28,7 @@
     import { coloursOf, fitCanvas } from "./draw";
     import { saveBeside, savedBeside, type TopHand } from "./grips";
     import { inWay } from "./inWay";
-    import type { Marker } from "./markers";
+    import type { Marking } from "./markers";
     import { NAMES } from "./balls";
     import { createRunner, type WorkerLike } from "./runner";
     import { type Code } from "./rules";
@@ -60,8 +60,8 @@
         topHand: TopHand;
         /** The lawn's speed (s). */
         lawn: number;
-        /** The flags and pegs round the lawn. */
-        markers: readonly Marker[];
+        /** The flags and pegs round the lawn, and a game's on its hoops. */
+        markers: readonly Marking[];
         /** The laws the shot is told by. */
         code: Code;
         /** The shot picked, the stroke as the player has set it up, and the balls as they lie. */

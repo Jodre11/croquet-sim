@@ -13,7 +13,7 @@
     import { frameBetween } from "./compare/between";
     import { EASE, ballsNow, following, headSolid, onLawn } from "./follow";
     import { drawHeadOver } from "./headScene";
-    import type { Marker } from "./markers";
+    import type { Marking } from "./markers";
     import { drawScene } from "./scene";
     import { drawStrike } from "./strikeScene";
     import type { CameThrough, Telling } from "./swung";
@@ -29,8 +29,8 @@
         told: Telling;
         /** The laws the balls are brought in by. */
         code: Code;
-        /** The flags and pegs round the lawn. */
-        markers: readonly Marker[];
+        /** The flags and pegs round the lawn, and a game's on its hoops. */
+        markers: readonly Marking[];
         /** The shot is over. */
         onseen?: () => void;
         /** What the button that puts the balls back as they lay is called, null for no button, and what it does. */

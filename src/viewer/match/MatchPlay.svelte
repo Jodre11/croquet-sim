@@ -21,6 +21,7 @@
     import MatchBar from "./MatchBar.svelte";
     import MatchTurn from "./MatchTurn.svelte";
     import Won from "./Won.svelte";
+    import { marksOf } from "./marks";
     import { playerOf, withHolding, type Match } from "./match";
     import type { Stage } from "../stages";
     import { NOTHING_SAID } from "../swung";
@@ -94,6 +95,7 @@
         <MatchTurn
             laid={now.laid}
             hoop={now.hoop}
+            markers={marksOf(now)}
             lawn={match.lawn}
             {player}
             {stage}

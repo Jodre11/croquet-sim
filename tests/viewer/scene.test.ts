@@ -12,7 +12,7 @@ import {
     type Laid,
 } from "../../src/lab/index";
 import { PEG_HEIGHT, type Colours } from "../../src/viewer/draw";
-import { markersFor } from "../../src/viewer/markers";
+import { markersFor, type Marking } from "../../src/viewer/markers";
 import {
     aimCamera,
     aimedRound,
@@ -349,7 +349,7 @@ describe("the views of the balls", () => {
         };
         const bands = ["blue flag", "red flag", "black flag", "yellow flag"];
         const colours = { bands, secondBands: [], white: "white peg" } as unknown as Colours;
-        const drawn = (markers: ReturnType<typeof markersFor>): void => {
+        const drawn = (markers: readonly Marking[]): void => {
             posts.clear();
             plates.clear();
             drawScene(
@@ -374,6 +374,11 @@ describe("the views of the balls", () => {
         }
         expect(posts).toContain("white peg");
         expect(plates).not.toContain("white peg");
+        // A won hoop's pegs, in every view that has the hoops.
+        drawn([{ hoop: "6", won: [1, 0] }]);
+        expect(plates).toContain("red flag");
+        expect(plates).toContain("blue flag");
+        expect(plates).not.toContain("black flag");
     });
 
     it("draws a quick look with none of the guides", () => {

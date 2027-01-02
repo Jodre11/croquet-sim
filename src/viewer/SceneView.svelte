@@ -10,7 +10,7 @@
     import { draggedTo, liesOf, turnOf, type CourtPoint, type Laid } from "../lab/index";
     import type { Held } from "./courtMap";
     import { coloursOf, fitCanvas } from "./draw";
-    import type { Marker } from "./markers";
+    import type { Marking } from "./markers";
     import {
         aimedRound,
         ballAt,
@@ -31,8 +31,8 @@
         name: string;
         laid: Laid;
         camera: Camera;
-        /** The flags and pegs round the lawn. */
-        markers: readonly Marker[];
+        /** The flags and pegs round the lawn, and a game's on its hoops. */
+        markers: readonly Marking[];
         /** Whether the view is down the aim. */
         down?: boolean;
         /** Whether it is only to be looked at: a drag moves nothing. */
