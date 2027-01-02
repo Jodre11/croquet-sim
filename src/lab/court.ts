@@ -153,6 +153,47 @@ export const GC_FROM: Readonly<Record<GcYard, Place>> = {
     east: { x: COURT.lawn.width - CORNER_IN, y: GC_YARDS.east.y, bearing: (3 * Math.PI) / 2 },
 };
 
+/** The baulk-lines, each a half of the yard-line, by their ends (Law 11.1): A by the south boundary, B by the north. */
+const BAULKS = [
+    { y: YARD, from: YARD, to: COURT.peg.centre.x },
+    { y: COURT.lawn.length - YARD, from: COURT.peg.centre.x, to: COURT.lawn.width - YARD },
+] as const;
+
+/** Numerical: how far apart (m) the places tried along a baulk-line are. */
+const ALONG = 5e-3;
+
+/**
+ * The point nearest `point` on either baulk-line where a ball lies `clear` (m), middle to middle, of `balls`; null where
+ * there is none.
+ */
+export function onBaulk(point: CourtPoint, balls: readonly CourtPoint[] = [], clear = 0): CourtPoint | null {
+    const off = (p: CourtPoint): number => Math.hypot(p.x - point.x, p.y - point.y);
+    const places = BAULKS.flatMap(({ y, from, to }) => {
+        const nearest = within(point.x, from, to);
+        const steps = Math.ceil((to - from) / ALONG);
+        return [0, ...Array.from({ length: steps }, (_, i) => i + 1).flatMap((i) => [i, -i])]
+            .map((i) => ({ x: nearest + i * ALONG, y }))
+            .filter(({ x }) => x >= from && x <= to)
+            .filter((p) => balls.every((b) => Math.hypot(b.x - p.x, b.y - p.y) >= clear))
+            .slice(0, 1);
+    });
+    return places.sort((a, b) => off(a) - off(b))[0] ?? null;
+}
+
+/** What a ball in hand is played in from: one of golf croquet's yards, or either baulk-line. */
+export type From = GcYard | "baulk";
+
+/** Where from each a ball is put to begin with, and its aim. */
+export const PUT_AT: Readonly<Record<From, Place>> = { ...GC_FROM, baulk: AC_FIRST };
+
+/** Whether a ball at `point` may be played in so `from`. */
+export function mayComeFrom(point: CourtPoint, from: From): boolean {
+    const line = from === "baulk" ? onBaulk(point) : null;
+    return from === "baulk"
+        ? line !== null && Math.hypot(line.x - point.x, line.y - point.y) < STILL
+        : inGcYard(point, from);
+}
+
 /** The hoop or peg a stroke is at: the hoop's id, or "peg", with where it stands from the aim. */
 export interface Target {
     readonly id: string;
@@ -343,6 +384,18 @@ export function besideCourt(point: CourtPoint): CourtPoint {
  */
 export function broughtInTo({ left, placed }: Pick<CourtBall, "left" | "placed">, code: Code): CourtPoint | null {
     return code === "association" ? placed : left === null ? null : inside(left, EDGE);
+}
+
+/**
+ * Whether a ball at `point` is beyond a hoop run `way` and wholly out of its jaws, on the non-playing side (Law 21.2):
+ * further on than one that has only just run it. One on the borderline is in them (Law 21.5).
+ */
+export function beyondHoop({ x, y }: CourtPoint, { id, way }: Running): boolean {
+    const hoop = COURT.hoops.find((h) => h.id === id);
+    return (
+        hoop !== undefined &&
+        way * dot(sub(vec3(x, y, 0), hoop.centre), hoop.normal) > COURT.ball.radius + hoop.uprightRadius
+    );
 }
 
 /** Whether a ball at `p` lies between `hoop`'s wires and out of the jaws both ways, as one partway through it does. */

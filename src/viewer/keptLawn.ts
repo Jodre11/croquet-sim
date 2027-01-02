@@ -15,6 +15,7 @@ import {
     mayLie,
     type CourtPoint,
     type FourthBall,
+    type From,
     type GcYard,
     type Laid,
     type Partway,
@@ -122,18 +123,21 @@ function waitingOf(value: unknown): Waiting {
     return {
         ...point(value),
         ball: number(ball),
-        yard: from === null ? null : oneOf(from, Object.keys(GC_YARDS) as GcYard[]),
+        yard: from === null ? null : oneOf<From>(from, [...(Object.keys(GC_YARDS) as GcYard[]), "baulk"]),
     };
 }
 
-/** The balls that writtenOf wrote as `value`, each part checked; refused where the app could not have laid them so. */
-export function laidFrom(value: unknown): Laid {
+/**
+ * The balls that writtenOf wrote as `value`, each part checked; refused where the app could not have laid them so. Those
+ * `out` have left the game.
+ */
+export function laidFrom(value: unknown, out: readonly number[] = []): Laid {
     const found = thing(value);
     const order = list(found["order"]).map((i) => number(i));
     // Kept before golf croquet's balls could wait off the lawn, it says nothing of them.
     const waiting = list(found["waiting"] ?? []).map(waitingOf);
     const off = waiting.map(({ ball }) => ball).filter((ball) => ball !== order[0]);
-    const all = [...order, ...off];
+    const all = [...order, ...off, ...out];
     if (all.length !== NAMES.length || !NAMES.every((_, i) => all.includes(i)) || waiting.length > off.length + 1) {
         return refuse("not the four balls");
     }
@@ -145,7 +149,7 @@ export function laidFrom(value: unknown): Laid {
         partway: list(found["partway"]).map(partwayOf),
         waiting,
     };
-    return mayLie(laid) ? laid : refuse("not as balls may lie");
+    return mayLie(laid, out.length) ? laid : refuse("not as balls may lie");
 }
 
 /** The speed `value` of a lawn, one of those to choose from. */

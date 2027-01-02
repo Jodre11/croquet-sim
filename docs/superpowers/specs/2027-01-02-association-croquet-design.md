@@ -113,9 +113,22 @@ Association croquet's handicaps are not golf croquet's, so a saved player has on
 
 ## 8. Doubles (step 3)
 
-Each player has one ball (45.1), and the side picks which of them plays as it picks the ball. The first named has blue or
-red, as in golf croquet. In handicap doubles nobody may peel their partner through more than four hoops (47.3). Partners
-playing alternate strokes (Law 48) come with Cheltenham's winter rules.
+**Each side says how it plays,** once, as the game is set up, and the two may differ (the user, 2027-01-02):
+
+- **One ball each** (Law 45), which is the more common and is chosen to begin with. The first named has blue or red, as
+  in golf croquet, and who plays follows from the ball the side picks. It lets a strong player peel a partner.
+- **Alternate strokes** (Law 48): either ball is for both, and the partners play stroke about, through a turn and on into
+  the next (48.1). The side says who plays first. After that the app has it from the strokes, a ball left where it lies
+  being one of them, and always names whose stroke is next: an opponent has to stop anyone about to play out of turn
+  (48.4.1).
+
+An event may allow only one of them, so the set-up can fix the choice for both sides.
+
+**The most peels.** With one ball each, most competitions limit how many hoops a player may peel a partner through, and
+the number is theirs (the user, 2027-01-02). The set-up has it: no limit, or a number for each player. The Laws have only
+one, four in a handicap game of full length (47.3), so four is chosen to begin with there and no limit in level play
+(assumed). What a peel over the limit comes to is to be read in Law 47.3 and Law 53.2 before this is built. Alternate
+strokes have no limit (50.3).
 
 ## 9. In the code
 
@@ -132,7 +145,7 @@ playing alternate strokes (Law 48) come with Cheltenham's winter rules.
 
 1. **The Laws of level play** in `association.ts`, tested stroke by stroke. Nothing to see yet.
 2. **Level singles on the screen,** with clips, pegging out and the game kept.
-3. **Doubles** (§8).
+3. **Doubles,** in both forms (§8).
 4. **Bisques** (§7).
 5. **Lifts:** wiring (Law 16), then the advanced game's (39). The app has to judge what a ball can hit, which nothing
    does yet.
