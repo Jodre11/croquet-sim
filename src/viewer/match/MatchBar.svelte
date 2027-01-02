@@ -7,6 +7,7 @@
     import { callOf, sideOf, type Game, type Sent, type State } from "../../match/golf";
     import { NAMES } from "../balls";
     import type { Stage } from "../stages";
+    import SoundButton from "../SoundButton.svelte";
     import Score from "./Score.svelte";
     import { sideSays, type Match } from "./match";
     import { SENT_TO, ballSays, begun, notOffsideSays, turnSays } from "./say";
@@ -201,6 +202,7 @@
                     Take back the last shot
                 </button>
             {/if}
+            <SoundButton />
             <button type="button" onclick={onpractice}>Practice, and come back to this game</button>
             <button type="button" onclick={() => sure("End this game? It is not kept.", "Yes, end it", onend)}>
                 End this game

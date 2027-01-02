@@ -5,6 +5,7 @@
     import App from "./App.svelte";
     import { keep, saved } from "./viewer/kept";
     import MatchPage from "./viewer/match/MatchPage.svelte";
+    import { wake } from "./viewer/sounds.svelte";
 
     const MODES = { practice: true, game: true } as const;
     type Mode = keyof typeof MODES;
@@ -17,6 +18,8 @@
         window.scrollTo(0, 0);
     }
 </script>
+
+<svelte:window onpointerup={wake} onkeydown={wake} />
 
 {#if mode === "game"}
     <MatchPage onpractice={() => go("practice")} />
