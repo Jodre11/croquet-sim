@@ -8,16 +8,20 @@ import {
     EAST_SPAN,
     GC_FIRST,
     GC_WAITING,
+    GC_YARDS,
     YARD,
     aimedAt,
     ballOf,
     bearingOf,
+    keptOn,
     liesOf,
     offCourt,
     onCourt,
     playedOn,
+    sentTo,
     struckBy,
     type CourtPoint,
+    type GcYard,
     type Laid,
 } from "../lab/index";
 
@@ -79,7 +83,7 @@ export interface Shot {
     readonly runs: readonly Run[];
     /** The balls that moved. */
     readonly moved: readonly number[];
-    /** Which balls hit which, in order, but not two that lay touching before it. */
+    /** Which balls touched which; two that lay touching before it only where both moved, as Rule 8.3.3 has it. */
     readonly met: readonly (readonly [number, number])[];
     readonly fault: boolean;
     /** Whether the ball was played into the court: one that lay on the boundary has to be (Rule 6.7). */
@@ -88,6 +92,14 @@ export interface Shot {
 
 /** What the other side has chosen after a fault: the balls left where they stopped, or put back (Rule 11.4.2). */
 export type Answer = "left" | "back";
+
+/** A ball sent back as offside, to be played in from the side of the lawn that the other side chose (Rule 8.4). */
+export interface Sent {
+    readonly ball: number;
+    readonly to: Exclude<GcYard, "corner">;
+    /** Whether it had been played meanwhile, that shot being taken back. */
+    readonly again: boolean;
+}
 
 /** A turn: one shot, or the word that the ball is not played (Rule 6.3.1(c)). */
 export interface Turn {
@@ -98,6 +110,8 @@ export interface Turn {
     readonly answer: Answer | null;
     /** The balls as the shot left them, whatever was then chosen. */
     readonly after: Laid;
+    /** The balls then sent back as offside. */
+    readonly sent?: readonly Sent[];
 }
 
 /** What a game is worked out from. */
@@ -215,6 +229,7 @@ export function stateOf({ length, first, turns }: Game): State {
         points = withPoints(points, turn, length);
         ball = (turn.ball + 1) % 4;
         laid = struckBy(turn.shot === null || goesBack(turn) ? laid : turn.after, ball, "golf");
+        laid = (turn.sent ?? []).reduce((now, sent) => sentTo(now, sent.ball, sent.to), laid);
     }
     const winner = winnerOf(points, length);
     const hoop = hoops[winner === null ? points.length : points.length - 1] as Hoop;
@@ -262,7 +277,15 @@ export function shotOf(laid: Laid, framed: Pick<FramedPlay, "frames" | "court" |
             striker === undefined ? -Infinity : inFrom(onCourt(laid.place, striker)),
         ),
     );
-    const touching = inFrom(laid.place) < EAST_SPAN.least + INTO;
+    const onEdge = inFrom(laid.place) < EAST_SPAN.least + INTO;
+    const moved = (i: number): boolean => {
+        const [lie, rest] = [before[i], rests[i]];
+        const left = (framed.court?.[i]?.left ?? null) !== null;
+        return left || (lie !== undefined && rest !== undefined && apart(rest, lie) > MOVED);
+    };
+    const touched = before.flatMap((a, i) =>
+        before.flatMap((b, j) => (j > i && apart(a, b) < CLEAR && moved(i) && moved(j) ? [[i, j] as const] : [])),
+    );
     return {
         runs: (framed.court ?? []).flatMap(({ deeds }, i) =>
             deeds.flatMap(({ id, way, at }) => {
@@ -273,16 +296,17 @@ export function shotOf(laid: Laid, framed: Pick<FramedPlay, "frames" | "court" |
                     : [{ id, way, at, ball: ballOf(laid, i), off: apart(from, hoop.centre) }];
             }),
         ),
-        moved: before.flatMap((lie, i) => {
-            const rest = rests[i];
-            const left = (framed.court?.[i]?.left ?? null) !== null;
-            return left || (rest !== undefined && apart(rest, lie) > MOVED) ? [ballOf(laid, i)] : [];
-        }),
-        met: framed.hits.map(({ balls: [a, b] }) => [ballOf(laid, a), ballOf(laid, b)] as const),
+        moved: before.flatMap((_, i) => (moved(i) ? [ballOf(laid, i)] : [])),
+        met: [...touched, ...framed.hits.map(({ balls }) => balls)].map(
+            ([a, b]) => [ballOf(laid, a), ballOf(laid, b)] as const,
+        ),
         fault,
-        into: !touching || inside > EAST_SPAN.least + INTO,
+        into: !onEdge || inside > EAST_SPAN.least + INTO,
     };
 }
+
+/** The nearest (m) two balls are put: clear of touching. */
+const CLEAR = 2 * COURT.ball.radius + 1e-3;
 
 const apart = (a: CourtPoint, b: CourtPoint): number => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -315,27 +339,32 @@ export const turnDeclared = (laid: Laid): Turn => ({ ball: ballOf(laid, 0), shot
 /** Whether the other side has something to choose after `turn`: a fault that moved a ball. */
 export const asks = ({ shot }: Turn): boolean => shot !== null && shot.fault && shot.into && shot.moved.length > 0;
 
-/** Whether `laid`'s striker's ball is to be played from the corner, and may be put anywhere within a yard of it. */
-export const inHand = (laid: Laid): boolean =>
-    (laid.waiting ?? []).some(({ ball, corner }) => corner && ball === ballOf(laid, 0));
+/** The yard that ball `ball` has still to be played in from; null where it is in play. */
+const yardOf = (laid: Laid, ball: number): GcYard | null =>
+    (laid.waiting ?? []).find((waiting) => waiting.ball === ball)?.yard ?? null;
 
-/** The nearest (m) two balls are put: clear of touching. */
-const CLEAR = 2 * COURT.ball.radius + 1e-3;
+/** The yard that `laid`'s striker's ball is to be played from, and may be put anywhere within; null for where it lies. */
+export const inHand = (laid: Laid): GcYard | null => yardOf(laid, ballOf(laid, 0));
 
 /**
  * `laid` with the ball that is in hand (inHand) brought as near to `point` as it may lie, facing as it was; as it is where
  * another ball lies there.
  */
 export function placedAt(laid: Laid, point: CourtPoint): Laid {
-    if (!inHand(laid)) {
+    const yard = inHand(laid);
+    if (yard === null) {
         return laid;
     }
-    const { least } = EAST_SPAN;
-    const { width } = COURT.lawn;
-    const [west, north] = [Math.max(least, width - point.x), Math.max(least, point.y)];
+    const middle = GC_YARDS[yard];
+    const near = keptOn({ ...point, bearing: 0 });
     // A hair inside the yard, for the boundary's own hair to be added again.
-    const share = Math.min(1, (YARD - INTO) / Math.hypot(west, north));
-    const at = { x: width - Math.max(least, west * share), y: Math.max(least, north * share) };
+    const share = Math.min(1, (YARD - INTO) / Math.max(INTO, apart(near, middle)));
+    const { x, y } = keptOn({
+        x: middle.x + share * (near.x - middle.x),
+        y: middle.y + share * (near.y - middle.y),
+        bearing: 0,
+    });
+    const at = { x, y };
     return (laid.others ?? []).some((other) => apart(other, at) < CLEAR)
         ? laid
         : { ...laid, place: { ...laid.place, ...at } };
@@ -346,3 +375,153 @@ export const othersOn = (laid: Laid): readonly number[] => {
     const off = offCourt(laid).map(({ ball }) => ball);
     return [0, 1, 2, 3].filter((ball) => ball !== ballOf(laid, 0) && !off.includes(ball));
 };
+
+const hoopAt = (id: string): CourtPoint =>
+    (COURT.hoops.find((h) => h.id === id) as (typeof COURT.hoops)[number]).centre;
+const between = (a: number, b: number): number => (a + b) / 2;
+const MIDDLE = hoopAt("5").x;
+/** The halfway lines (Rule 8.1.2 and Diagram 3): how far (m) east, or north, each lies. */
+const LINES = {
+    AF: { axis: "x", at: between(MIDDLE, hoopAt("1").x) },
+    BG: { axis: "x", at: MIDDLE },
+    CH: { axis: "x", at: between(MIDDLE, hoopAt("3").x) },
+    DE: { axis: "y", at: COURT.peg.centre.y },
+} as const;
+
+/** The halfway line for the `n`th hoop, from 1, of a game of `length` points (Rule 8.1.3). */
+function lineFor(length: Length, n: number): (typeof LINES)[keyof typeof LINES] {
+    if (n === length) {
+        return LINES.DE;
+    }
+    return n === 7 || n === 17
+        ? LINES.AF
+        : n === 3 || n === 9 || n === 15
+          ? LINES.BG
+          : n === 5 || n === 11
+            ? LINES.CH
+            : LINES.DE;
+}
+
+/** How far (m) past a halfway line the whole of a ball is for all to see: "clearly beyond" it (Rule 8.2.1, assumed). */
+const CLEARLY = 5e-3;
+
+/** Whether a ball at `point` is past the halfway line for the `n`th hoop, from 1: on that hoop's side of it. */
+export function pastHalfway(point: CourtPoint, length: Length, n: number): boolean {
+    const { axis, at } = lineFor(length, n);
+    const way = Math.sign(hoopAt((HOOPS[length][n - 1] as Hoop).id)[axis] - at);
+    return way * (point[axis] - at) > COURT.ball.radius + CLEARLY;
+}
+
+/** Why a ball that was called is not offside, or may not be called. */
+export type NotOffside =
+    /** The game is over. */
+    | "over"
+    /** No point has been scored since the side calling last played (Rules 8.2.1 and 8.4.1). */
+    | "none"
+    /** The side calling had to play its own offside ball again, and no point has been scored since (Rule 8.4.5). */
+    | "barred"
+    /** It is not on the lawn, waiting to be played in. */
+    | "away"
+    /** It was not past the halfway line. */
+    | "line"
+    /** The shot that scored took it there (Rule 8.3.1(a)). */
+    | "shot"
+    /** The side calling sent it there (Rule 8.3.1(b)). */
+    | "theirs"
+    /** It touched a ball of the side calling on its way there (Rule 8.3.1(c)). */
+    | "met";
+
+/** What comes of calling a ball offside. */
+export type Call =
+    | { readonly offside: false; readonly why: NotOffside }
+    /** `again`: it has been played meanwhile, and is to be played again if it is sent back (Rule 8.4.4). */
+    | { readonly offside: true; readonly again: boolean };
+
+/** Why ball `ball` is not offside wherever it lay after the last of `turns` (Rule 8.3); null where nothing excuses it. */
+function excused(turns: readonly Turn[], ball: number): NotOffside | null {
+    for (let i = turns.length - 1; i >= 0; i -= 1) {
+        const turn = turns[i] as Turn;
+        const { shot } = turn;
+        const own = sideOf(turn.ball) === sideOf(ball);
+        if (turn.ball !== ball && shot?.moved.includes(ball) !== true) {
+            continue;
+        }
+        // Its side declared it played, or made a fault with it (Rule 8.3.2).
+        if (shot === null || (own && shot.fault)) {
+            return null;
+        }
+        if (goesBack(turn)) {
+            continue;
+        }
+        if (i === turns.length - 1) {
+            return "shot";
+        }
+        if (!own) {
+            return "theirs";
+        }
+        const met = shot.met.some((pair) => pair.includes(ball) && pair.some((b) => sideOf(b) !== sideOf(ball)));
+        return met ? "met" : null;
+    }
+    return null;
+}
+
+/** What comes of the other side's calling ball `ball` offside as `game` stands (Rule 8). */
+export function callOf(game: Game, ball: number): Call {
+    const { turns, length } = game;
+    const not = (why: NotOffside): Call => ({ offside: false, why });
+    const now = stateOf(game);
+    if (now.winner !== null) {
+        return not("over");
+    }
+    if (yardOf(now.laid, ball) !== null) {
+        return not("away");
+    }
+    const mine = ({ ball: played }: Pick<Turn, "ball">): boolean => sideOf(played) !== sideOf(ball);
+    let why: NotOffside = "none";
+    // A call is open until the side calling plays again (Rule 8.4.1): on its own last turn, and the other side's since.
+    const since = turns.reduce((last, turn, i) => (mine(turn) ? i : last), 0);
+    for (let i = since; i < turns.length; i += 1) {
+        const before = stateOf({ ...game, turns: turns.slice(0, i) });
+        const then = stateOf({ ...game, turns: turns.slice(0, i + 1) });
+        if (then.points.length === before.points.length) {
+            continue;
+        }
+        const at = lieOf(then.laid, ball);
+        if ((turns[i]?.sent ?? []).some((sent) => sent.again && mine(sent))) {
+            why = "barred";
+        } else if (at === null) {
+            why = "away";
+        } else if (!pastHalfway(at, length, then.points.length + 1)) {
+            why = "line";
+        } else {
+            const excuse = excused(turns.slice(0, i + 1), ball);
+            if (excuse === null) {
+                return { offside: true, again: turns[i + 1]?.ball === ball };
+            }
+            why = excuse;
+        }
+    }
+    return not(why);
+}
+
+/** Where ball `ball` lies, or where it went off; null where it has still to be played in. */
+function lieOf(laid: Laid, ball: number): CourtPoint | null {
+    const on = liesOf(laid).find((_, i) => ballOf(laid, i) === ball);
+    return yardOf(laid, ball) !== null ? null : (on ?? offCourt(laid).find((off) => off.ball === ball) ?? null);
+}
+
+/** `game` with ball `ball`, which is offside (callOf), sent back to the side `to`; a shot since played with it is taken back. */
+export function withSent(game: Game, ball: number, to: Sent["to"]): Game {
+    const call = callOf(game, ball);
+    if (!call.offside) {
+        return game;
+    }
+    const { turns } = call.again ? withoutLast(game) : game;
+    const sent: Sent = { ball, to, again: call.again };
+    return {
+        ...game,
+        turns: turns.map((turn, i) =>
+            i === turns.length - 1 ? { ...turn, sent: [...(turn.sent ?? []), sent] } : turn,
+        ),
+    };
+}

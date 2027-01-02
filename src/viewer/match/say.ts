@@ -1,6 +1,6 @@
 /** What a match says of a turn, in plain words (golf croquet design §3 and §5). */
-import { nameOf } from "../../lab/index";
-import type { Shot, State, Turn } from "../../match/golf";
+import { nameOf, type GcYard } from "../../lab/index";
+import type { NotOffside, Sent, Shot, State, Turn } from "../../match/golf";
 import { NAMES } from "../balls";
 import { playerOf, sideSays, type Match } from "./match";
 import { sideOf } from "../../match/golf";
@@ -60,4 +60,42 @@ export function turnCame(match: Match, before: State, turn: Turn, after: State):
             ? []
             : [answer === "left" ? "The balls are left where they are." : "The balls go back to where they were."];
     return [...chosen, ...scored, ...lost];
+}
+
+/** Where a ball in hand is played from. */
+export const YARDS: Readonly<Record<GcYard, string>> = {
+    corner: "the corner",
+    west: "the middle of the west side",
+    east: "the middle of the east side",
+};
+
+/** The sides of the lawn that an offside ball may be sent to, as the map has them. */
+export const SENT_TO: Readonly<Record<Sent["to"], string>> = {
+    west: "Send it to the west side",
+    east: "Send it to the east side",
+};
+
+/** Why ball `ball`, called offside by the other side, is not. */
+export function notOffsideSays(match: Match, ball: number, why: NotOffside): string {
+    const name = begun(ballSays(ball));
+    const calls = sideSays(match, sideOf(ball) === 0 ? 1 : 0);
+    const not = `${name} is not offside`;
+    switch (why) {
+        case "over":
+            return "The game is over.";
+        case "none":
+            return `${not}: no hoop has been scored since ${calls} last played (Rules 8.2.1 and 8.4.1).`;
+        case "barred":
+            return `${calls} may not call offside until another hoop is scored, having had to play an offside ball again (Rule 8.4.5).`;
+        case "away":
+            return `${not}: it is waiting off the lawn to be played in.`;
+        case "line":
+            return `${not}: it was not wholly past the halfway line when the hoop was scored (Rule 8.2.1).`;
+        case "shot":
+            return `${not}: the shot that scored the hoop took it there (Rule 8.3.1).`;
+        case "theirs":
+            return `${not}: a shot by ${calls} sent it there (Rule 8.3.1).`;
+        case "met":
+            return `${not}: it touched a ball of ${calls} on its way there (Rule 8.3.1).`;
+    }
 }

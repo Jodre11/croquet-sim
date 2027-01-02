@@ -3,11 +3,12 @@
     what is seldom wanted.
 -->
 <script lang="ts">
-    import type { State } from "../../match/golf";
+    import { callOf, sideOf, type Game, type Sent, type State } from "../../match/golf";
+    import { NAMES } from "../balls";
     import type { Stage } from "../stages";
     import Score from "./Score.svelte";
-    import type { Match } from "./match";
-    import { ballSays, turnSays } from "./say";
+    import { sideSays, type Match } from "./match";
+    import { SENT_TO, ballSays, begun, notOffsideSays, turnSays } from "./say";
 
     interface Props {
         match: Match;
@@ -19,19 +20,32 @@
         onstage: ((stage: Stage) => void) | null;
         /** Takes back the last shot; null where there is none. */
         back: (() => void) | null;
+        /** The game that a call of offside is judged by; null while the other side has still to answer a fault. */
+        call: Game | null;
+        /** An offside ball is sent back to a side of the lawn. */
+        onsend: (ball: number, to: Sent["to"]) => void;
         /** The ball is not to be played. */
         onpass: () => void;
         onpractice: () => void;
         onend: () => void;
     }
-    let { match, state: now, played, onstage, back, onpass, onpractice, onend }: Props = $props();
+    let { match, state: now, played, onstage, back, call, onsend, onpass, onpractice, onend }: Props = $props();
 
-    let open = $state(false);
+    let open = $state<"more" | "offside" | null>(null);
+    /** The ball called offside. */
+    let called = $state<number | null>(null);
+    const judged = $derived(call === null || called === null ? null : callOf(call, called));
     /** What is asked once more before it is done. */
     let asked = $state.raw<{ readonly says: string; readonly yes: string; readonly does: () => void } | null>(null);
     function close(): void {
-        open = false;
+        open = null;
         asked = null;
+        called = null;
+    }
+    function toggle(which: "more" | "offside"): void {
+        const opens = open !== which;
+        close();
+        open = opens ? which : null;
     }
     const sure = (says: string, yes: string, does: () => void): void => {
         asked = { says, yes, does };
@@ -53,12 +67,63 @@
             <button type="button" onclick={() => onstage("aim")}>Change the aim</button>
             <button type="button" onclick={() => onstage("setUp")}>Change the set-up</button>
         {/if}
-        <button type="button" data-testid="menu" aria-expanded={open} onclick={() => (open ? close() : (open = true))}>
-            {open ? "Close" : "More"}
+        <!-- There on every turn, for a side to call it or not: the app never says that a ball is offside (design §6). -->
+        {#if now.winner === null}
+            <button
+                type="button"
+                data-testid="offside"
+                aria-expanded={open === "offside"}
+                onclick={() => toggle("offside")}
+            >
+                {open === "offside" ? "Close" : "Call offside"}
+            </button>
+        {/if}
+        <button type="button" data-testid="menu" aria-expanded={open === "more"} onclick={() => toggle("more")}>
+            {open === "more" ? "Close" : "More"}
         </button>
     </div>
 </header>
-{#if open}
+{#if open === "offside"}
+    <div class="panel items" data-testid="offside-items">
+        {#if call === null}
+            <p>First choose what should happen to the balls after the fault.</p>
+        {:else if called === null || judged === null}
+            <p>Which ball? The side that does not play it makes the call.</p>
+            {#each NAMES as name, ball (name)}
+                <button type="button" onclick={() => (called = ball)}>
+                    <span class="dot" style:background="var(--{name})"></span>
+                    {begun(name)}
+                </button>
+            {/each}
+        {:else if !judged.offside}
+            <p data-testid="not-offside">{notOffsideSays(match, called, judged.why)}</p>
+            <button type="button" onclick={close}>Go on</button>
+        {:else}
+            {@const ball = called}
+            <p data-testid="is-offside">
+                {begun(ballSays(ball))} is offside. <strong>{sideSays(match, sideOf(ball) === 0 ? 1 : 0)}:</strong>
+                leave it, or send it back?
+                {#if judged.again}
+                    Sent back, its last shot is taken back and it is played again from there.
+                {/if}
+            </p>
+            <button type="button" onclick={close}>Leave it</button>
+            {#each ["west", "east"] as const as to (to)}
+                <button
+                    type="button"
+                    data-testid={to}
+                    onclick={() => {
+                        onsend(ball, to);
+                        // Only now, for with it goes which ball was called.
+                        close();
+                    }}
+                >
+                    {SENT_TO[to]}
+                </button>
+            {/each}
+        {/if}
+    </div>
+{:else if open === "more"}
     <div class="panel items" data-testid="menu-items">
         {#if asked !== null}
             <p>{asked.says}</p>
@@ -134,6 +199,9 @@
     }
 
     .items button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         min-height: 48px;
         padding: 4px 18px;
         border-radius: 999px;

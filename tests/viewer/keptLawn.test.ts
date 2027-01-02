@@ -106,7 +106,7 @@ describe("a lawn kept and read back", () => {
             expect(offCourt(backAs(laid)?.laid as Laid)).toEqual(offCourt(laid));
         }
         expect(read(damaged({ waiting: undefined }))?.laid.waiting).toEqual([]);
-        const off = { x: 20, y: 9, ball: 1, corner: false };
+        const off = { x: 20, y: 9, ball: 1, yard: null };
         for (const waiting of [
             [off],
             [{ ...off, ball: 0 }, off],
@@ -115,9 +115,18 @@ describe("a lawn kept and read back", () => {
                 { ...off, ball: 0 },
             ],
             [{ ...off, ball: 0, x: -3 }],
-            [{ ...off, ball: 0, corner: "IV" }],
+            [{ ...off, ball: 0, yard: "north" }],
+            [{ ...off, ball: 0, yard: undefined, corner: "IV" }],
         ]) {
             expect(read(damaged({ waiting }))).toBeNull();
+        }
+        // Kept before a ball could be sent to a side of the lawn.
+        for (const [corner, yard] of [
+            [true, "corner"],
+            [false, null],
+        ]) {
+            const waiting = [{ x: 20, y: 9, ball: 0, corner }];
+            expect(read(damaged({ waiting }))?.laid.waiting).toEqual([{ x: 20, y: 9, ball: 0, yard }]);
         }
     });
 

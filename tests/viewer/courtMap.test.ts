@@ -419,8 +419,8 @@ describe("the court map", () => {
 
     it("has a ball that waits off the lawn outside it, and one gone off brought in as golf croquet has it", () => {
         const waiting = [
-            { ball: 0, corner: false, x: 5, y: 5 },
-            { ball: 3, corner: false, x: 0.05, y: 20 },
+            { ball: 0, yard: null, x: 5, y: 5 },
+            { ball: 3, yard: null, x: 0.05, y: 20 },
         ];
         const laid: Laid = { ...SINGLE, others: [], order: [0], waiting };
         // All but the peg.
